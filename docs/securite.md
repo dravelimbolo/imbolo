@@ -50,6 +50,10 @@ flowchart LR
 
 Un service extrait applique la limite au vrai client, grâce au jeton `FW_INTERNAL_TOKEN` partagé avec l'application.
 
+## Dépendances
+
+`fw check` cherche les vulnérabilités connues avec cargo-deny. `fw sbom` écrit l'inventaire CycloneDX de toutes les crates de `Cargo.lock`, avec version, licence, empreinte et liens. La CI du framework le produit à chaque changement et le joint à chaque version publiée.
+
 ## Développement
 
 `FW_DEVELOPMENT=1` retire les exigences liées à HTTPS. `fw serve` et les tests la définissent. Ne jamais la définir en production.

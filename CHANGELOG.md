@@ -33,3 +33,4 @@ Ce projet suit le versionnement sémantique.
 25. Requêtes JSON ou formulaires, avec toutes les erreurs rattachées à leur champ.
 26. Documentation OpenAPI et interface Swagger, réunies après extraction.
 27. Double authentification par code à usage unique, avec codes de secours.
+28. Inventaire des dépendances au format CycloneDX avec `fw sbom`.

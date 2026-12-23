@@ -23,6 +23,7 @@ flowchart LR
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw serve` | Lancer l'application et la recharger après une modification |
 | `fw openapi` | Écrire la documentation OpenAPI |
+| `fw sbom` | Écrire l'inventaire des dépendances |
 | `fw doctor` | Diagnostiquer le projet et l'environnement |
 | `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
 | `fw evolve --plan` | Simuler l'extraction d'un module |
