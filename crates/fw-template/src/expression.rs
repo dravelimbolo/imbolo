@@ -19,15 +19,16 @@ const ENTITIES: [(&str, &str); 7] = [
 ];
 
 /// Formes refusées hors d'une chaîne, de la plus longue à la plus courte.
-const FORBIDDEN: [(&str, &str); 9] = [
-    ("===", "écrire =="),
-    ("!==", "écrire !="),
+const FORBIDDEN: [(&str, &str); 7] = [
     (
         "=>",
         "une fonction n'est pas acceptée : préparer la valeur en Rust",
     ),
     ("`", "écrire \"texte\" ~ valeur pour assembler un texte"),
-    ("?", "écrire v-if et v-else, ou préparer la valeur en Rust"),
+    (
+        "?",
+        "écrire v-if et v-else, ou préparer la valeur en Rust. Dans une propriété, a ? b : c choisit entre deux textes fixes",
+    ),
     (
         "|",
         "les filtres ne sont pas acceptés : préparer la valeur en Rust",
@@ -42,8 +43,16 @@ const FORBIDDEN: [(&str, &str); 9] = [
     ),
     (";", "une seule expression est acceptée"),
 ];
-/// Doublés, ces caractères ont un autre sens.
-const ALLOWED: [&str; 1] = ["||"];
+/// Formes acceptées, avec leur écriture en Rust.
+///
+/// Un texte n'a pas de `iter` : sa longueur en octets tromperait, elle est donc refusée.
+const REWRITTEN: [(&str, &str); 4] = [
+    ("===", "=="),
+    ("!==", "!="),
+    ("||", "||"),
+    (LENGTH, ".iter().len()"),
+];
+const LENGTH: &str = ".length";
 
 /// Rend l'expression pour Askama.
 pub(crate) fn translate(source: Source<'_>) -> Result<String> {
@@ -59,9 +68,9 @@ pub(crate) fn translate(source: Source<'_>) -> Result<String> {
             let (literal, length) = string(rest, source.offset + index)?;
             output.push_str(&literal);
             index += length;
-        } else if let Some(allowed) = ALLOWED.iter().find(|allowed| rest.starts_with(**allowed)) {
-            output.push_str(allowed);
-            index += allowed.len();
+        } else if let Some((written, rust)) = REWRITTEN.iter().find(|(w, _)| is_form(rest, w)) {
+            output.push_str(rust);
+            index += written.len();
         } else if let Some((form, advice)) = FORBIDDEN.iter().find(|(f, _)| rest.starts_with(f)) {
             return refuse(
                 source.offset + index,
@@ -80,6 +89,9 @@ pub(crate) fn translate(source: Source<'_>) -> Result<String> {
 fn string(text: &str, offset: usize) -> Result<(String, usize)> {
     let mut letters = text.char_indices();
     let quote = letters.next().map(|(_, quote)| quote);
+    if !matches!(quote, Some('"' | '\'')) {
+        return refuse(offset, "ce n'est pas un texte");
+    }
     let mut content = String::new();
     while let Some((index, letter)) = letters.next() {
         match letter {
@@ -142,4 +154,92 @@ pub(crate) fn attribute(source: Source<'_>) -> Result<String> {
         text: &text,
         offset: source.offset,
     })
+}
+
+/// `.length` ne doit pas être le début d'un autre nom, ni une méthode.
+fn is_form(text: &str, form: &str) -> bool {
+    let Some(rest) = text.strip_prefix(form) else {
+        return false;
+    };
+    let is_name = |c: char| c.is_alphanumeric() || c == '_' || c == '(';
+    form != LENGTH || !rest.starts_with(is_name)
+}
+
+/// Les trois parties de `condition ? oui : non`.
+fn choice<'a>(source: Source<'a>) -> Option<[Source<'a>; 3]> {
+    let text = source.text;
+    let mut quote = None;
+    let mut depth = 0_i32;
+    let mut marks = Vec::new();
+    let mut letters = text.char_indices().peekable();
+    while let Some((index, letter)) = letters.next() {
+        match (quote, letter) {
+            (Some(_), '\\') => drop(letters.next()),
+            (Some(open), _) if open == letter => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(letter),
+            (None, '(' | '[') => depth += 1,
+            (None, ')' | ']') => depth -= 1,
+            (None, '?') if depth == 0 => marks.push((index, letter)),
+            // `::` appartient à un chemin de Rust.
+            (None, ':') if letters.next_if(|(_, next)| *next == ':').is_some() => {}
+            (None, ':') if depth == 0 => marks.push((index, letter)),
+            _ => {}
+        }
+    }
+    let [(first, '?'), (second, ':')] = marks[..] else {
+        return None;
+    };
+    let part = |start: usize, end: usize| Source {
+        text: &text[start..end],
+        offset: source.offset + start,
+    };
+    Some([
+        part(0, first),
+        part(first + 1, second),
+        part(second + 1, text.len()),
+    ])
+}
+
+/// Affiche une valeur, ou l'une des deux de `condition ? oui : non`.
+pub(crate) fn shown(source: Source<'_>) -> Result<String> {
+    let Some([condition, yes, no]) = choice(source) else {
+        return Ok(format!("{{{{ {} }}}}", translate(source)?));
+    };
+    let (condition, yes, no) = (translate(condition)?, translate(yes)?, translate(no)?);
+    Ok(format!(
+        "{{% if {condition} %}}{{{{ {yes} }}}}{{% else %}}{{{{ {no} }}}}{{% endif %}}"
+    ))
+}
+
+/// Comme `shown`, pour un attribut.
+pub(crate) fn shown_attribute(source: Source<'_>) -> Result<String> {
+    let text = decode(source)?;
+    shown(Source {
+        text: &text,
+        offset: source.offset,
+    })
+}
+
+/// Valeur donnée à un composant. Un choix se fait seulement entre deux textes fixes : des
+/// valeurs de types différents ne peuvent pas partager un paramètre.
+pub(crate) fn argument(source: Source<'_>) -> Result<String> {
+    let text = decode(source)?;
+    let source = Source {
+        text: &text,
+        offset: source.offset,
+    };
+    let is_text = |part: &Source<'_>| {
+        let part = part.text.trim();
+        string(part, 0).is_ok_and(|(_, length)| length == part.len())
+    };
+    match choice(source) {
+        Some([condition, yes, no]) if is_text(&yes) && is_text(&no) => Ok(format!(
+            "({}).then_some({}).unwrap_or({})",
+            translate(condition)?,
+            translate(yes)?,
+            translate(no)?
+        )),
+        _ => translate(source),
+    }
 }

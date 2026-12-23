@@ -133,7 +133,7 @@ fn layout(page: &Element<'_>, output: &mut String) -> Result<()> {
                 output.push_str(&format!("{{{{ {text} }}}}"));
             }
             (":titre", Some(value)) => {
-                output.push_str(&format!("{{{{ {} }}}}", expression::attribute(value)?));
+                output.push_str(&expression::shown_attribute(value)?);
             }
             _ => {
                 return refuse(
@@ -178,7 +178,7 @@ fn children(nodes: &[Node<'_>], output: &mut String) -> Result<()> {
             Node::Text(text) => output.push_str(text),
             Node::Comment(text) => blank(text, output),
             Node::Value(value) => {
-                output.push_str(&format!("{{{{ {} }}}}", expression::translate(*value)?));
+                output.push_str(&expression::shown(*value)?);
                 blank(value.text, output);
             }
             Node::Element(element) => {
@@ -503,11 +503,11 @@ fn calculated(name: &str, attribute: &Attribute<'_>, output: &mut String) -> Res
             format!("la valeur de {} manque", attribute.name.text),
         );
     };
-    let value = expression::attribute(value)?;
     output.push_str(&if BOOLEAN.contains(&name) {
+        let value = expression::attribute(value)?;
         format!("{{% if {value} %}} {name}{{% endif %}}")
     } else {
-        format!(" {name}=\"{{{{ {value} }}}}\"")
+        format!(" {name}=\"{}\"", expression::shown_attribute(value)?)
     });
     Ok(())
 }
@@ -528,6 +528,6 @@ fn classes(fixed: Option<Source<'_>>, attribute: &Attribute<'_>) -> Result<Strin
         }
         None => String::new(),
     };
-    let value = expression::attribute(value)?;
-    Ok(format!(" class=\"{start}{{{{ {value} }}}}\""))
+    let value = expression::shown_attribute(value)?;
+    Ok(format!(" class=\"{start}{value}\""))
 }

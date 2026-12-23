@@ -5,6 +5,7 @@
       <p v-if="prix.len() > 2">Beaucoup</p>
       <p v-else>Peu</p>
     </Carte>
+    <p :class="prix.length === 2 ? nom : 'x'">{{ prix.length > 5 ? 'x' : nom }}</p>
     <Bouton genre="danger">Retirer {{ nom }}</Bouton>
   </Page>
 </template>
