@@ -8,7 +8,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use fw_arch::Violation;
-use proc_macro2::{TokenStream, TokenTree};
+use proc_macro2::{Spacing, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
@@ -200,28 +200,62 @@ impl<'ast> Visit<'ast> for Blockers {
     }
 }
 
-/// Noms présents dans un fichier, macros comprises.
+/// Noms employés dans un fichier, macros comprises.
 ///
 /// Dans `crate::models::Article`, seul `crate` compte : les autres noms n'ont besoin d'aucun import.
+/// Celui d'une fonction, d'un champ ou d'un paramètre non plus.
 pub(crate) fn identifiers(syntax: &syn::File) -> BTreeSet<String> {
-    fn collect(tokens: TokenStream, names: &mut BTreeSet<String>) {
-        let mut colons = 0;
-        for token in tokens {
-            let is_after_path = colons == 2;
-            colons = match &token {
-                TokenTree::Punct(mark) if mark.as_char() == ':' => colons + 1,
-                _ => 0,
-            };
-            match token {
-                TokenTree::Group(group) => collect(group.stream(), names),
-                TokenTree::Ident(ident) if !is_after_path => {
+    let mut names = BTreeSet::new();
+    collect_identifiers(syntax.to_token_stream(), &mut names);
+    names
+}
+
+fn collect_identifiers(tokens: TokenStream, names: &mut BTreeSet<String>) {
+    let mut before = String::new();
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        match token {
+            TokenTree::Group(group) => {
+                collect_identifiers(group.stream(), names);
+                before.clear();
+            }
+            TokenTree::Ident(ident) => {
+                let is_member = ["::", ".", "fn"].contains(&before.as_str());
+                if !is_member && !tokens.peek().is_some_and(is_single_colon) {
                     names.insert(ident.to_string());
                 }
-                _ => {}
+                before = ident.to_string();
             }
+            TokenTree::Punct(mark) => {
+                if !before.chars().all(|sign| sign == mark.as_char()) {
+                    before.clear();
+                }
+                before.push(mark.as_char());
+            }
+            TokenTree::Literal(_) => before.clear(),
         }
     }
-    let mut names = BTreeSet::new();
-    collect(syntax.to_token_stream(), &mut names);
-    names
+}
+
+/// `nom: Type`, et non `module::Type`.
+fn is_single_colon(token: &TokenTree) -> bool {
+    matches!(token, TokenTree::Punct(mark) if mark.as_char() == ':' && mark.spacing() == Spacing::Alone)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn garde_seulement_les_noms_a_importer() {
+        let text = "trait Depot { fn links(&self, files: Vec<Article>) -> io::Result<Total> \
+            { self.names.sort(); Reponse { photo: valeur, ..defaut } } }";
+        let names = identifiers(&syn::parse_str(text).unwrap());
+        for name in ["Article", "Total", "Reponse", "io", "valeur", "defaut"] {
+            assert!(names.contains(name), "{name} doit être importé");
+        }
+        for name in ["links", "files", "names", "sort", "photo", "Result"] {
+            assert!(!names.contains(name), "{name} n'est pas un import");
+        }
+    }
 }
