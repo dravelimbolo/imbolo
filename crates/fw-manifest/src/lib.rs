@@ -130,6 +130,12 @@ impl Manifest {
             .map_or_else(TemplateSyntax::default, |interface| interface.syntax)
     }
 
+    /// Fuseau des pages du serveur. `None` les laisse en UTC.
+    #[must_use]
+    pub fn zone(&self) -> Option<&str> {
+        self.interface()?.zone.as_deref()
+    }
+
     /// Choisit la syntaxe des prochaines pages du serveur.
     ///
     /// # Errors

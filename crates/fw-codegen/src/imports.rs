@@ -1,7 +1,7 @@
 //! Imports du câblage, déduits de ce que le code emploie.
 
 /// Texte recherché dans le code, et l'import qu'il demande.
-const IMPORTS: [(&str, &str); 14] = [
+const IMPORTS: [(&str, &str); 15] = [
     ("Router::new", "axum::Router"),
     ("Events::", "fw_data::events::Events"),
     ("Relay::", "fw_data::events::Relay"),
@@ -16,6 +16,7 @@ const IMPORTS: [(&str, &str); 14] = [
     ("Transactions::", "fw_runtime::transaction::Transactions"),
     ("Some(Internal", "fw_runtime::server::Internal"),
     ("server::serve", "fw_runtime::server"),
+    ("Zone::layer", "fw_runtime::time::Zone"),
 ];
 
 pub(crate) fn imports(body: &str) -> String {
