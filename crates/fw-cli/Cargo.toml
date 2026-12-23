@@ -27,7 +27,10 @@ jiff.workspace = true
 notify.workspace = true
 
 [dev-dependencies]
+reqwest.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

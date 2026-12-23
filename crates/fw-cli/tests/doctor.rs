@@ -30,7 +30,7 @@ fn diagnostique_sans_reveler_de_secret() {
         .success()
     );
     let root = parent.path().join("essai");
-    let resource = ["generate", "resource", "Produit", "nom:text"];
+    let resource = ["generate", "resource", "Produit", "nom:text", "--public"];
     assert!(fw(&root, &resource, url).status.success());
     let wiring = root.join("generated/wiring/src/lib.rs");
     let edited = fs::read_to_string(&wiring).unwrap() + "// modifié\n";

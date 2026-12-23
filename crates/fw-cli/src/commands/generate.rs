@@ -30,6 +30,9 @@ pub struct Arguments {
     /// Pluriel employé dans les URL [défaut : nom suivi de s]
     #[arg(long, value_name = "NOM")]
     plural: Option<String>,
+    /// Ouvre toutes les URL, même en écriture, sans connexion
+    #[arg(long)]
+    public: bool,
 }
 
 pub fn run(project: &Project, target: &Target) -> anyhow::Result<ExitCode> {
@@ -64,6 +67,7 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
             .defaults()
             .database
             .unwrap_or(Database::Sqlite),
+        is_public: arguments.public,
         fields: arguments.fields.clone(),
     };
     let date = jiff::Timestamp::now()
@@ -77,6 +81,11 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         "\nRessource disponible sur /{}/{}",
         resource.module, resource.plural
     );
+    if resource.is_public {
+        println!("Attention : chacun peut lire et modifier ces données sans se connecter");
+    } else {
+        println!("Lecture : personnes connectées. Écriture : rôle admin");
+    }
     println!("Préparer la base : fw migrate\nLancer les tests : cargo test --workspace");
     Ok(ExitCode::SUCCESS)
 }

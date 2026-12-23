@@ -30,10 +30,50 @@ pub(super) fn render(template: &str, resource: &Resource, date: &str) -> String 
     let replacements = field_lines(&resource.fields)
         .into_iter()
         .chain(field_tests(resource))
+        .chain(access(resource.is_public))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {
         text.replace(from, &to)
     })
+}
+
+const PUBLIC_START: &str = "    let app = App::start();\n";
+const PROTECTED_START: &str =
+    "    let mut app = App::start();\n    app.login_as_administrator().await;\n";
+const ACCESS_TEST: &str = r#"
+#[tokio::test]
+async fn protege_les_donnees() {
+    let mut app = App::start();
+    assert_eq!(app.get(PATH).await.0, 401);
+    assert_eq!(app.post(PATH, body()).await.0, 401);
+
+    let (email, password) = (App::unique_email(), "une phrase assez longue");
+    let account = json!({ "email": email, "password": password });
+    assert_eq!(app.post("/auth/inscription", account).await.0, 201);
+    assert_eq!(app.login(&email, password).await, 200);
+    assert_eq!(app.get(PATH).await.0, 200);
+    assert_eq!(app.post(PATH, body()).await.0, 403);
+}
+"#;
+
+/// Règles d'accès et tests correspondants.
+fn access(is_public: bool) -> [(&'static str, String); 4] {
+    let [read, write, start, test] = if is_public {
+        ["Access::Public", "Access::Public", PUBLIC_START, ""]
+    } else {
+        [
+            "Access::Authenticated",
+            "Access::Role(\"admin\")",
+            PROTECTED_START,
+            ACCESS_TEST,
+        ]
+    };
+    [
+        ("{{read}}", read.to_owned()),
+        ("{{write}}", write.to_owned()),
+        ("{{start}}", start.to_owned()),
+        ("{{access_test}}", test.to_owned()),
+    ]
 }
 
 /// Une ligne par champ, selon l'endroit du modèle.

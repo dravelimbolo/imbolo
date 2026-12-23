@@ -1,0 +1,133 @@
+//! Les droits restent valables quand un module devient un service.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::path::Path;
+
+use common::{command, fw, succeeds};
+use fw_evolve::{Mode, launch};
+use fw_manifest::Manifest;
+use reqwest::{Client, StatusCode, header};
+use serde_json::json;
+
+const PATH: &str = "/catalogue/produits";
+const PASSWORD: &str = "une phrase assez longue";
+
+async fn login(client: &Client, url: &str, email: &str, password: &str) -> String {
+    let request = client.post(format!("{url}/auth/connexion"));
+    let request = request.json(&json!({ "email": email, "password": password }));
+    let response = request.send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+    cookie.split(';').next().unwrap().to_owned()
+}
+
+fn extract_catalogue(root: &Path) {
+    succeeds(&fw(root, &["add", "auth"]));
+    let resource = [
+        "generate",
+        "resource",
+        "Produit",
+        "nom:text",
+        "--module",
+        "catalogue",
+    ];
+    succeeds(&fw(root, &resource));
+    let git = |arguments: &[&str]| {
+        succeeds(&command("git", root, arguments).output().unwrap());
+    };
+    // `fw evolve` crée aussi un commit : l'identité appartient au projet.
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@example.invalid"]);
+    // Une évolution exige un Cargo.lock à jour et enregistré.
+    succeeds(
+        &command("cargo", root, &["generate-lockfile"])
+            .output()
+            .unwrap(),
+    );
+    git(&["add", "--all"]);
+    git(&["commit", "--quiet", "--message", "départ"]);
+    let evolve = [
+        "evolve",
+        "--module",
+        "catalogue",
+        "--to",
+        "microservices",
+        "--apply",
+    ];
+    succeeds(&fw(root, &evolve));
+    git(&["switch", "--quiet", "evolution/catalogue-microservices"]);
+}
+
+#[tokio::test]
+async fn chaque_processus_verifie_les_droits() {
+    let parent = tempfile::tempdir().unwrap();
+    succeeds(&fw(parent.path(), &["new", "essai"]));
+    let root = parent.path().join("essai");
+    extract_catalogue(&root);
+
+    let text = std::fs::read_to_string(root.join("fw.toml")).unwrap();
+    let manifest = Manifest::parse(&text).unwrap();
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("migrate");
+    fw_evolve::build(&root, &target).unwrap();
+    let mut running = launch(&root, &manifest, &target, &Mode::Test).unwrap();
+    let administrator = running.administrator.clone().unwrap();
+    let application = running.base_url.clone();
+    let service = running.service_url("catalogue").unwrap();
+    assert_ne!(application, service);
+
+    let client = Client::new();
+    let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
+    let request = client
+        .post(format!("{application}/auth/inscription"))
+        .json(&account);
+    assert_eq!(request.send().await.unwrap().status(), StatusCode::CREATED);
+    let reader = login(&client, &application, "ada@exemple.fr", PASSWORD).await;
+    let admin = login(
+        &client,
+        &application,
+        &administrator.email,
+        &administrator.password,
+    )
+    .await;
+
+    let read = async |url: &str, cookie: &str| {
+        let request = client
+            .get(format!("{url}{PATH}"))
+            .header(header::COOKIE, cookie);
+        request.send().await.unwrap().status().as_u16()
+    };
+    let write = async |url: &str, cookie: &str, site: &str| {
+        let request = client
+            .post(format!("{url}{PATH}"))
+            .json(&json!({ "nom": "x" }));
+        let request = request
+            .header(header::COOKIE, cookie)
+            .header("sec-fetch-site", site);
+        request.send().await.unwrap().status().as_u16()
+    };
+    for url in [&application, &service] {
+        assert_eq!(read(url, "").await, 401, "{url}");
+        assert_eq!(read(url, "session=faux").await, 401, "{url}");
+        assert_eq!(read(url, &reader).await, 200, "{url}");
+        assert_eq!(write(url, "", "none").await, 401, "{url}");
+        assert_eq!(write(url, &reader, "same-origin").await, 403, "{url}");
+        assert_eq!(write(url, &admin, "cross-site").await, 403, "{url}");
+        assert_eq!(write(url, &admin, "same-origin").await, 201, "{url}");
+    }
+
+    // Une déconnexion vaut aussitôt partout.
+    let request = client.post(format!("{application}/auth/deconnexion"));
+    request
+        .header(header::COOKIE, &reader)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(read(&service, &reader).await, 401);
+
+    // Identité injoignable : le service refuse au lieu d'ouvrir l'accès.
+    running.stop("application").unwrap();
+    assert_eq!(read(&service, &admin).await, 503);
+}

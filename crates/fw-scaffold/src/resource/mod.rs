@@ -26,6 +26,8 @@ pub struct Resource {
     pub module: String,
     /// Base d'un nouveau module.
     pub database: Database,
+    /// Ouvre toutes les URL, même en écriture, à des personnes non connectées.
+    pub is_public: bool,
     /// Champs, sans l'identifiant.
     pub fields: Vec<Field>,
 }
@@ -102,6 +104,11 @@ pub fn add(
     date: &str,
 ) -> Result<Vec<PathBuf>, ScaffoldError> {
     resource.validate()?;
+    if !resource.is_public && !manifest.modules().contains_key(fw_codegen::IDENTITY_MODULE) {
+        return Err(ScaffoldError::InvalidResource(
+            "les URL seront réservées aux personnes connectées : lancer d'abord fw add auth, ou ajouter --public pour les ouvrir à tous".to_owned(),
+        ));
+    }
     reversible(root, |workspace| write(workspace, manifest, resource, date))
 }
 

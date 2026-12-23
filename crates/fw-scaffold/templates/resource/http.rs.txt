@@ -17,6 +17,11 @@ use crate::domain::{{name}}::{{{Name}}, {{Name}}Content};
 /// Chemin des URL dans le module.
 pub const PATH: &str = "/{{plural}}";
 
+/// Règle des lectures.
+const READ: Access = {{read}};
+/// Règle des créations, des modifications et des suppressions.
+const WRITE: Access = {{write}};
+
 type Service = State<Arc<{{Name}}Service>>;
 
 #[derive(Serialize)]
@@ -59,11 +64,11 @@ impl From<{{Name}}Request> for {{Name}}Content {
 pub fn routes(database: DatabaseConnection) -> Routes {
     let repository = Arc::new(Database{{Name}}Repository::new(database));
     Routes::new()
-        .get("/", Access::Public, list)
-        .post("/", Access::Public, create)
-        .get("/{id}", Access::Public, find)
-        .put("/{id}", Access::Public, update)
-        .delete("/{id}", Access::Public, delete)
+        .get("/", READ, list)
+        .post("/", WRITE, create)
+        .get("/{id}", READ, find)
+        .put("/{id}", WRITE, update)
+        .delete("/{id}", WRITE, delete)
         .with_state(Arc::new({{Name}}Service::new(repository)))
 }
 
