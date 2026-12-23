@@ -1,18 +1,22 @@
 <script setup lang="ts">
+import { t } from "../../api/language";
 import { LienBouton } from "../../ui";
 </script>
 
 <template>
   <!-- Même réponse que le compte existe ou non : rien n'est révélé. -->
-  <h1>Consultez vos messages</h1>
+  <h1>{{ t("Consultez vos messages") }}</h1>
   <p role="status">
-    Si cette adresse peut être utilisée, un lien valable une heure vient d'être
-    envoyé.
+    {{
+      t(
+        "Si cette adresse peut être utilisée, un lien valable une heure vient d'être envoyé.",
+      )
+    }}
   </p>
-  <p>Rien reçu ? Regardez dans les courriers indésirables.</p>
+  <p>{{ t("Rien reçu ? Regardez dans les courriers indésirables.") }}</p>
   <div class="actions">
     <LienBouton to="/auth/connexion" genre="secondaire">
-      Revenir à la connexion
+      {{ t("Revenir à la connexion") }}
     </LienBouton>
   </div>
 </template>

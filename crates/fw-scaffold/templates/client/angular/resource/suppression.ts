@@ -7,6 +7,7 @@ import {
 } from "@tanstack/angular-query";
 
 import { {{display_functions}} } from "../../../api/display";
+import { t } from "../../../api/language";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
 import { remove } from "./data";
@@ -18,6 +19,8 @@ import { itemOf, KEY } from "./queries";
   templateUrl: "./suppression.html",
 })
 export class Suppression {
+  protected readonly t = t;
+
   private readonly queries = inject(QueryClient);
   private readonly router = inject(Router);
 
@@ -30,7 +33,7 @@ export class Suppression {
     mutationFn: () => remove(this.id()),
     onSuccess: async () => {
       const { queryKey } = itemOf(this.id());
-      const state: Notice = { notice: "L'élément est supprimé." };
+      const state: Notice = { notice: t("L'élément est supprimé.") };
       await this.router.navigateByUrl(this.path, { state });
       this.queries.removeQueries({ queryKey });
       await this.queries.invalidateQueries({ queryKey: KEY });

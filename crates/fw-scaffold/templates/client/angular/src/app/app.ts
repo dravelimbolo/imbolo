@@ -16,6 +16,7 @@ import {
   RouterOutlet,
 } from "@angular/router";
 
+import { t } from "../api/language";
 import { Erreur } from "../pages/erreur";
 import { Alerte } from "../ui";
 import { Menu } from "./menu";
@@ -28,6 +29,8 @@ import type { Notice } from "./screen";
   templateUrl: "./app.html",
 })
 export class App {
+  protected readonly t = t;
+
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");

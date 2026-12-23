@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { choosePassword } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { text } from "../../api/form";
+import { t } from "../../api/language";
 import type { Notice } from "../../app/screen";
 import { Alerte, Bouton, Champ, LienBouton } from "../../ui";
 
@@ -16,7 +17,9 @@ export function MotDePasseChoix() {
     mutationFn: (form: FormData) =>
       choosePassword(token, text(form, "password")),
     onSuccess: async () => {
-      const notice = "Le mot de passe est enregistré. Connectez-vous avec lui.";
+      const notice = t(
+        "Le mot de passe est enregistré. Connectez-vous avec lui.",
+      );
       const state: Notice = { notice };
       await navigate("/auth/connexion", { state, replace: true });
     },
@@ -24,8 +27,8 @@ export function MotDePasseChoix() {
   const error = fieldsOf(choose.error).password;
   return (
     <>
-      <title>Choisir un mot de passe | {{name}}</title>
-      <h1>Choisir un mot de passe</h1>
+      <title>{`${t("Choisir un mot de passe")} | {{name}}`}</title>
+      <h1>{t("Choisir un mot de passe")}</h1>
       <form
         className="formulaire"
         onSubmit={(event) => {
@@ -36,21 +39,23 @@ export function MotDePasseChoix() {
         {choose.error && <Alerte genre="erreur">{choose.error.message}</Alerte>}
         <Champ
           nom="password"
-          libelle="Mot de passe"
+          libelle={t("Mot de passe")}
           type="password"
-          aide="12 caractères au moins. Une phrase convient bien."
+          aide={t("12 caractères au moins. Une phrase convient bien.")}
           autoComplete="new-password"
           erreur={error}
         />
-        <Bouton enCours={choose.isPending}>Enregistrer le mot de passe</Bouton>
+        <Bouton enCours={choose.isPending}>
+          {t("Enregistrer le mot de passe")}
+        </Bouton>
       </form>
       {choose.error && !error && (
         <div className="actions">
           <LienBouton to="/auth/inscription" genre="secondaire">
-            Créer un compte
+            {t("Créer un compte")}
           </LienBouton>
           <LienBouton to="/auth/mot-de-passe/oubli" genre="secondaire">
-            Mot de passe oublié
+            {t("Mot de passe oublié")}
           </LienBouton>
         </div>
       )}

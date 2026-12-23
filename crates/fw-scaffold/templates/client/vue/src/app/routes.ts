@@ -1,6 +1,7 @@
 import type { RouteRecordRaw } from "vue-router";
 import { RouterView } from "vue-router";
 
+import { t } from "../api/language";
 import { accounts, screens } from "../generated/screens";
 import Accueil from "../pages/Accueil.vue";
 import Introuvable from "../pages/Introuvable.vue";
@@ -17,6 +18,6 @@ export const routes: RouteRecordRaw[] = [
   {
     path: "/:reste(.*)*",
     component: Introuvable,
-    meta: { title: "Page introuvable" },
+    meta: { title: t("Page introuvable") },
   },
 ];

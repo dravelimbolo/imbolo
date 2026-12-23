@@ -4,6 +4,8 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import TextField from "@mui/material/TextField";
 import type { ComponentProps } from "react";
 
+import { t } from "../api/language";
+
 interface Props extends Omit<
   ComponentProps<"input">,
   "name" | "required" | "defaultValue"
@@ -18,7 +20,7 @@ interface Props extends Omit<
 }
 
 const fullLabel = (libelle: string, facultatif: boolean) =>
-  facultatif ? `${libelle} (facultatif)` : libelle;
+  facultatif ? `${libelle} ${t("(facultatif)")}` : libelle;
 
 export function Champ({
   nom,
@@ -94,9 +96,9 @@ export function OuiNon({ nom, libelle, valeur }: OuiNonProps) {
       select
       slotProps={{ inputLabel: { shrink: true }, select: { native: true } }}
     >
-      <option value="">Non renseigné</option>
-      <option value="true">Oui</option>
-      <option value="false">Non</option>
+      <option value="">{t("Non renseigné")}</option>
+      <option value="true">{t("Oui")}</option>
+      <option value="false">{t("Non")}</option>
     </TextField>
   );
 }

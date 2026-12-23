@@ -1,31 +1,32 @@
+import { t } from "../../../api/language";
 import type { Screen } from "../../../app/screen";
 
 const form = async () => (await import("./formulaire")).Formulaire;
 
 const screen: Screen = {
-  title: "{{title}}",
+  title: t("{{title}}"),
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
   routes: [
     {
       path: "",
       pathMatch: "full",
-      title: "{{title}} | {{project}}",
+      title: `${t("{{title}}")} | {{project}}`,
       loadComponent: async () => (await import("./liste")).Liste,
     },
     {
       path: "ajout",
-      title: "{{label}} : ajout | {{project}}",
+      title: `${t("{{label}}")} : ${t("ajout")} | {{project}}`,
       loadComponent: form,
     },
     {
       path: ":id",
-      title: "{{label}} : modification | {{project}}",
+      title: `${t("{{label}}")} : ${t("modification")} | {{project}}`,
       loadComponent: form,
     },
     {
       path: ":id/suppression",
-      title: "{{label}} : suppression | {{project}}",
+      title: `${t("{{label}}")} : ${t("suppression")} | {{project}}`,
       loadComponent: async () => (await import("./suppression")).Suppression,
     },
   ],

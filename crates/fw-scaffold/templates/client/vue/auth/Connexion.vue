@@ -6,6 +6,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { nextPage, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, sent, text } from "../../api/form";
+import { t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
 import { Alerte, Bouton, Champ } from "../../ui";
@@ -34,41 +35,43 @@ const errors = computed(() => fieldsOf(error.value));
 </script>
 
 <template>
-  <h1>Se connecter</h1>
+  <h1>{{ t("Se connecter") }}</h1>
   <form class="formulaire" @submit="mutate(sent($event))">
     <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
     <Champ
       nom="email"
-      libelle="Adresse électronique"
+      :libelle="t('Adresse électronique')"
       type="email"
       autocomplete="username"
       :erreur="errors.email"
     />
     <Champ
       nom="password"
-      libelle="Mot de passe"
+      :libelle="t('Mot de passe')"
       type="password"
       autocomplete="current-password"
       :erreur="errors.password"
     />
     <details :open="errors.code ? true : undefined">
-      <summary>J'utilise la double authentification</summary>
+      <summary>{{ t("J'utilise la double authentification") }}</summary>
       <Champ
         nom="code"
-        libelle="Code"
-        aide="Code à 6 chiffres du téléphone, ou code de secours"
+        :libelle="t('Code')"
+        :aide="t('Code à 6 chiffres du téléphone, ou code de secours')"
         autocomplete="one-time-code"
         :erreur="errors.code"
         facultatif
       />
     </details>
-    <Bouton :en-cours="isPending">Se connecter</Bouton>
+    <Bouton :en-cours="isPending">{{ t("Se connecter") }}</Bouton>
   </form>
   <p v-if="sendsMessages">
-    <RouterLink to="/auth/mot-de-passe/oubli">Mot de passe oublié ?</RouterLink>
+    <RouterLink to="/auth/mot-de-passe/oubli">{{
+      t("Mot de passe oublié ?")
+    }}</RouterLink>
   </p>
   <p>
-    Pas encore de compte ?
-    <RouterLink to="/auth/inscription">Créer un compte</RouterLink>
+    {{ t("Pas encore de compte ?") }}
+    <RouterLink to="/auth/inscription">{{ t("Créer un compte") }}</RouterLink>
   </p>
 </template>

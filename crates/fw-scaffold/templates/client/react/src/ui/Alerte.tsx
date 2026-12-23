@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { t } from "../api/language";
 import { classes } from "./classes";
 
 interface Props {
@@ -11,7 +12,7 @@ export function Alerte({ genre, children }: Props) {
   const isError = genre === "erreur";
   return (
     <div className={classes.alerte[genre]} role={isError ? "alert" : "status"}>
-      <strong>{isError ? "À corriger" : "C'est fait"}</strong>
+      <strong>{isError ? t("À corriger") : t("C'est fait")}</strong>
       <p className="message">{children}</p>
     </div>
   );

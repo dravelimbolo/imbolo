@@ -5,6 +5,7 @@ import { injectMutation } from "@tanstack/angular-query";
 import { askForLink } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { sent, text } from "../../api/form";
+import { t } from "../../api/language";
 import { Alerte, Bouton, Champ } from "../../ui";
 import { MessageEnvoye } from "./message-envoye";
 
@@ -14,6 +15,8 @@ import { MessageEnvoye } from "./message-envoye";
   templateUrl: "./mot-de-passe-oublie.html",
 })
 export class MotDePasseOublie {
+  protected readonly t = t;
+
   protected readonly fieldsOf = fieldsOf;
   protected readonly ask = injectMutation(() => ({
     mutationFn: (form: FormData) => askForLink(text(form, "email")),

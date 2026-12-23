@@ -2,6 +2,8 @@ import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import type { ReactNode } from "react";
 
+import { t } from "../api/language";
+
 interface Props {
   genre: "erreur" | "succes";
   children: ReactNode;
@@ -20,7 +22,7 @@ export function Alerte({ genre, children }: Props) {
         "& .MuiAlert-icon": { color: "inherit" },
       }}
     >
-      <AlertTitle>{isError ? "À corriger" : "C'est fait"}</AlertTitle>
+      <AlertTitle>{isError ? t("À corriger") : t("C'est fait")}</AlertTitle>
       <p className="message">{children}</p>
     </Alert>
   );

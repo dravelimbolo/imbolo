@@ -2,6 +2,8 @@
 import { ref } from "vue";
 import { VTextField } from "vuetify/components/VTextField";
 
+import { t } from "../api/language";
+
 interface Props {
   nom: string;
   libelle: string;
@@ -27,7 +29,7 @@ const saisie = ref(valeur);
       v-model="saisie"
       :name="nom"
       :type="type"
-      :label="facultatif ? `${libelle} (facultatif)` : libelle"
+      :label="facultatif ? `${libelle} ${t('(facultatif)')}` : libelle"
       :error="Boolean(erreur)"
       autocomplete="off"
       :required="!facultatif"

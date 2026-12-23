@@ -1,3 +1,4 @@
+import { t } from "../../../api/language";
 import type { Screen } from "../../../app/screen";
 
 const form = async () => ({
@@ -5,7 +6,7 @@ const form = async () => ({
 });
 
 const screen: Screen = {
-  title: "{{title}}",
+  title: t("{{title}}"),
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
   routes: [

@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 
 {{errors_import}}{{input_import}}import { sent } from "../../../api/form";
+import { t } from "../../../api/language";
 import { announce } from "../../../app/notice";
 import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";
@@ -28,7 +29,7 @@ const { mutate, error, isPending } = useMutation({
   onSuccess: async () => {
     await queries.invalidateQueries({ queryKey: KEY });
     announce(
-      isNew ? "L'élément est créé." : "Les modifications sont enregistrées.",
+      isNew ? t("L'élément est créé.") : t("Les modifications sont enregistrées."),
     );
     await router.push(PATH);
   },
@@ -36,9 +37,9 @@ const { mutate, error, isPending } = useMutation({
 {{vue_errors}}</script>
 
 <template>
-  <h1>{{label}} : {{ isNew ? "ajout" : "modification" }}</h1>
+  <h1>{{ t("{{label}}") }} : {{ isNew ? t("ajout") : t("modification") }}</h1>
   <Alerte v-if="loadError" genre="erreur">{{ loadError.message }}</Alerte>
-  <p v-if="isLoading" role="status">Chargement…</p>
+  <p v-if="isLoading" role="status">{{ t("Chargement…") }}</p>
   <form
     v-else-if="isNew || item"
     class="formulaire"
@@ -46,8 +47,8 @@ const { mutate, error, isPending } = useMutation({
   >
     <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
 {{vue_inputs}}    <div class="actions">
-      <Bouton :en-cours="isPending">Enregistrer l'élément</Bouton>
-      <LienBouton :to="PATH" genre="secondaire">Annuler</LienBouton>
+      <Bouton :en-cours="isPending">{{ t("Enregistrer l'élément") }}</Bouton>
+      <LienBouton :to="PATH" genre="secondaire">{{ t("Annuler") }}</LienBouton>
     </div>
   </form>
 </template>

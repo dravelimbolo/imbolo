@@ -3,6 +3,7 @@ import { RouterLink } from "@angular/router";
 import { injectQuery } from "@tanstack/angular-query";
 
 import { {{display_functions}} } from "../../../api/display";
+import { t } from "../../../api/language";
 {{angular_role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
 import { PAGE_SIZE } from "./data";
 import { pageOf } from "./queries";
@@ -13,6 +14,8 @@ import { pageOf } from "./queries";
   templateUrl: "./liste.html",
 })
 export class Liste {
+  protected readonly t = t;
+
   /** Lu dans l'adresse. */
   readonly page = input(0, {
     transform: (text: string | undefined) =>

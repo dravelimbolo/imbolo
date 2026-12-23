@@ -2,6 +2,8 @@
 import { ref } from "vue";
 import { VField } from "vuetify/components/VField";
 
+import { t } from "../api/language";
+
 interface Props {
   nom: string;
   libelle: string;
@@ -19,15 +21,15 @@ const choix = ref(valeur?.toString() ?? "");
     <!-- La liste du navigateur reste la plus simple au clavier et sur un téléphone. -->
     <VField
       :id="nom"
-      :label="`${libelle} (facultatif)`"
+      :label="`${libelle} ${t('(facultatif)')}`"
       active
       variant="outlined"
     >
       <template #default="{ props }">
         <select v-bind="props" :id="nom" v-model="choix" :name="nom">
-          <option value="">Non renseigné</option>
-          <option value="true">Oui</option>
-          <option value="false">Non</option>
+          <option value="">{{ t("Non renseigné") }}</option>
+          <option value="true">{{ t("Oui") }}</option>
+          <option value="false">{{ t("Non") }}</option>
         </select>
       </template>
     </VField>

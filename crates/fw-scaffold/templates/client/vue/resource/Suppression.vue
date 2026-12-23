@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 
 import { {{display_functions}} } from "../../../api/display";
+import { t } from "../../../api/language";
 import { announce } from "../../../app/notice";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
 import { remove } from "./data";
@@ -17,7 +18,7 @@ const { data: item, error: loadError } = useQuery(itemOf(id));
 const { mutate, error, isPending } = useMutation({
   mutationFn: () => remove(id),
   onSuccess: async () => {
-    announce("L'élément est supprimé.");
+    announce(t("L'élément est supprimé."));
     await router.push(PATH);
     queries.removeQueries({ queryKey: itemOf(id).queryKey });
     await queries.invalidateQueries({ queryKey: KEY });
@@ -26,13 +27,13 @@ const { mutate, error, isPending } = useMutation({
 </script>
 
 <template>
-  <h1>Supprimer cet élément ?</h1>
+  <h1>{{ t("Supprimer cet élément ?") }}</h1>
   <Alerte v-if="error ?? loadError" genre="erreur">
     {{ (error ?? loadError)?.message }}
   </Alerte>
-  <p v-if="!item && !loadError" role="status">Chargement…</p>
+  <p v-if="!item && !loadError" role="status">{{ t("Chargement…") }}</p>
   <template v-if="item">
-    <p>Cette action est définitive.</p>
+    <p>{{ t("Cette action est définitive.") }}</p>
     <dl class="carte">
 {{vue_details}}    </dl>
     <div class="actions">
@@ -42,9 +43,9 @@ const { mutate, error, isPending } = useMutation({
         :en-cours="isPending"
         @click="mutate()"
       >
-        Supprimer l'élément
+        {{ t("Supprimer l'élément") }}
       </Bouton>
-      <LienBouton :to="PATH" genre="secondaire">Garder l'élément</LienBouton>
+      <LienBouton :to="PATH" genre="secondaire">{{ t("Garder l'élément") }}</LienBouton>
     </div>
   </template>
 </template>

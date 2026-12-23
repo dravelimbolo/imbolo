@@ -2,6 +2,7 @@
 import { watchEffect } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 
+import { t } from "../api/language";
 import { Alerte } from "../ui";
 import { useSession } from "./session";
 
@@ -21,7 +22,7 @@ watchEffect(() => {
 </script>
 
 <template>
-  <p v-if="isPending" role="status">Chargement…</p>
+  <p v-if="isPending" role="status">{{ t("Chargement…") }}</p>
   <Alerte v-else-if="error" genre="erreur">{{ error.message }}</Alerte>
   <RouterView v-else-if="session" />
 </template>

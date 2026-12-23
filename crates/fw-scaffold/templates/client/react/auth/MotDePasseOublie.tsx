@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { askForLink } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { text } from "../../api/form";
+import { t } from "../../api/language";
 import { Alerte, Bouton, Champ } from "../../ui";
 import { MessageEnvoye } from "./MessageEnvoye";
 
@@ -14,8 +15,8 @@ export function MotDePasseOublie() {
   if (ask.isSuccess) return <MessageEnvoye />;
   return (
     <>
-      <title>Mot de passe oublié | {{name}}</title>
-      <h1>Mot de passe oublié</h1>
+      <title>{`${t("Mot de passe oublié")} | {{name}}`}</title>
+      <h1>{t("Mot de passe oublié")}</h1>
       <form
         className="formulaire"
         onSubmit={(event) => {
@@ -26,16 +27,16 @@ export function MotDePasseOublie() {
         {ask.error && <Alerte genre="erreur">{ask.error.message}</Alerte>}
         <Champ
           nom="email"
-          libelle="Adresse électronique"
+          libelle={t("Adresse électronique")}
           type="email"
-          aide="Celle de votre compte"
+          aide={t("Celle de votre compte")}
           autoComplete="username"
           erreur={fieldsOf(ask.error).email}
         />
-        <Bouton enCours={ask.isPending}>Recevoir un lien</Bouton>
+        <Bouton enCours={ask.isPending}>{t("Recevoir un lien")}</Bouton>
       </form>
       <p>
-        <Link to="/auth/connexion">Revenir à la connexion</Link>
+        <Link to="/auth/connexion">{t("Revenir à la connexion")}</Link>
       </p>
     </>
   );

@@ -1,12 +1,18 @@
 import type { Routes } from "@angular/router";
 
+import { t } from "../api/language";
 import { accounts, screens } from "../generated/screens";
 import { Accueil } from "../pages/accueil";
 import { Introuvable } from "../pages/introuvable";
 import { Reserve } from "./reserve";
 
 export const routes: Routes = [
-  { path: "", pathMatch: "full", component: Accueil, title: "Accueil | {{name}}" },
+  {
+    path: "",
+    pathMatch: "full",
+    component: Accueil,
+    title: `${t("Accueil")} | {{name}}`,
+  },
   { path: "auth", children: accounts },
   ...screens.map(({ path, isPublic, routes }) => ({
     path,
@@ -16,6 +22,6 @@ export const routes: Routes = [
   {
     path: "**",
     component: Introuvable,
-    title: "Page introuvable | {{name}}",
+    title: `${t("Page introuvable")} | {{name}}`,
   },
 ];

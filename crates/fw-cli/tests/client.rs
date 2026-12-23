@@ -197,6 +197,9 @@ fn verify(kind: &str) {
     let manifest = root.join("fw.toml");
     let text = fs::read_to_string(&manifest).unwrap();
     let text = text.replace("\"monolithe-modulaire\"", "\"microservices\"");
+    // Les tests gardent leurs textes français, même dans un navigateur en anglais.
+    let text = text.replacen("schema = 1", "schema = 1\nlangues = [\"fr\", \"en\"]", 1);
+    assert!(text.contains("langues"));
     let entry = "[modules.catalogue]\n";
     assert!(text.contains(entry) && text.contains("\"microservices\""));
     let extracted = text.replace(entry, &format!("{entry}execution = \"service\"\n"));

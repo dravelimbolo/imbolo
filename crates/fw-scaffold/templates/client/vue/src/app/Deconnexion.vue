@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 
+import { t } from "../api/language";
 import { signOut } from "../api/session";
 import { Bouton } from "../ui";
 
@@ -25,6 +26,6 @@ const { mutate, isError, isPending } = useMutation({
     :en-cours="isPending"
     @click="mutate()"
   >
-    {{ isError ? "Réessayer de se déconnecter" : "Se déconnecter" }}
+    {{ isError ? t("Réessayer de se déconnecter") : t("Se déconnecter") }}
   </Bouton>
 </template>

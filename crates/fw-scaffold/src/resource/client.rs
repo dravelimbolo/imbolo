@@ -154,14 +154,20 @@ fn display(field: &Field) -> &'static str {
     }
 }
 
-/// Attributs propres au type d'un `Champ`.
-fn attributes(field: &Field) -> &'static [&'static str] {
-    match field.kind {
-        FieldType::Integer => &["type=\"number\"", "aide=\"Nombre entier\""],
-        FieldType::Date => &["type=\"date\""],
-        FieldType::Instant => &["type=\"datetime-local\""],
-        FieldType::Text | FieldType::Boolean => &[],
-    }
+/// Attribut propre au type d'un `Champ`.
+fn attributes(field: &Field) -> impl Iterator<Item = &'static str> {
+    let attribute = match field.kind {
+        FieldType::Integer => Some("type=\"number\""),
+        FieldType::Date => Some("type=\"date\""),
+        FieldType::Instant => Some("type=\"datetime-local\""),
+        FieldType::Text | FieldType::Boolean => None,
+    };
+    attribute.into_iter()
+}
+
+/// Aide affichée sous le libellé d'un `Champ`.
+fn help(field: &Field) -> Option<&'static str> {
+    (field.kind == FieldType::Integer).then_some("Nombre entier")
 }
 
 /// Valeur de départ d'une saisie, lue à `path`.

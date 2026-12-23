@@ -6,6 +6,7 @@ import { RouterLink, useRouter } from "vue-router";
 import { register } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { sent, text } from "../../api/form";
+import { t } from "../../api/language";
 import { announce } from "../../app/notice";
 import { sendsMessages } from "../../generated/settings";
 import { Alerte, Bouton, Champ } from "../../ui";
@@ -20,7 +21,7 @@ const { mutate, error, isPending, isSuccess } = useMutation({
   },
   onSuccess: async () => {
     if (sendsMessages) return;
-    announce("Le compte est créé. Connectez-vous.");
+    announce(t("Le compte est créé. Connectez-vous."));
     await router.push("/auth/connexion");
   },
 });
@@ -30,37 +31,40 @@ const errors = computed(() => fieldsOf(error.value));
 <template>
   <MessageEnvoye v-if="isSuccess && sendsMessages" />
   <template v-else>
-    <h1>Créer un compte</h1>
+    <h1>{{ t("Créer un compte") }}</h1>
     <form class="formulaire" @submit="mutate(sent($event))">
       <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
       <Champ
         nom="email"
-        libelle="Adresse électronique"
+        :libelle="t('Adresse électronique')"
         type="email"
-        aide="Par exemple nom@exemple.fr"
+        :aide="t('Par exemple nom@exemple.fr')"
         autocomplete="username"
         :erreur="errors.email"
       />
       <p v-if="sendsMessages">
-        Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette
-        adresse.
+        {{
+          t(
+            "Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette adresse.",
+          )
+        }}
       </p>
       <Champ
         v-else
         nom="password"
-        libelle="Mot de passe"
+        :libelle="t('Mot de passe')"
         type="password"
-        aide="12 caractères au moins. Une phrase convient bien."
+        :aide="t('12 caractères au moins. Une phrase convient bien.')"
         autocomplete="new-password"
         :erreur="errors.password"
       />
       <Bouton :en-cours="isPending">
-        {{ sendsMessages ? "Recevoir le lien" : "Créer mon compte" }}
+        {{ sendsMessages ? t("Recevoir le lien") : t("Créer mon compte") }}
       </Bouton>
     </form>
     <p>
-      Déjà inscrit ?
-      <RouterLink to="/auth/connexion">Se connecter</RouterLink>
+      {{ t("Déjà inscrit ?") }}
+      <RouterLink to="/auth/connexion">{{ t("Se connecter") }}</RouterLink>
     </p>
   </template>
 </template>
