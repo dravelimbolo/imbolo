@@ -6,6 +6,7 @@ mod interface;
 pub mod mail;
 mod name;
 pub mod resource;
+pub mod websocket;
 mod workspace;
 
 use std::fs;
@@ -70,6 +71,9 @@ pub enum ScaffoldError {
         /// Texte attendu.
         line: String,
     },
+    /// Le projet n'a pas de comptes.
+    #[error("les notifications sont liées à un compte : lancer d'abord fw add auth")]
+    MissingAccounts,
     /// Le projet ne fournit que des API.
     #[error("le tableau de bord est une page : il demande un projet créé avec --interface serveur")]
     MissingInterface,

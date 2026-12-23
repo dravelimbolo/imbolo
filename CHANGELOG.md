@@ -55,3 +55,4 @@ Ce projet suit le versionnement sémantique.
 47. `fw generate resource` crée les écrans d'une ressource : liste, formulaires et suppression.
 48. `fw add dashboard` réunit les ressources dans une page, qui reste disponible quand un service est arrêté.
 49. `fw add mail` envoie des messages, confirme les adresses et permet de remplacer un mot de passe oublié.
+50. `fw add websocket` prévient les personnes connectées. Les droits sont vérifiés avant l'ouverture et pendant toute la connexion.

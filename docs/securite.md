@@ -8,6 +8,7 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 | Durée de traitement | 30 secondes | `FW_TIMEOUT`, en secondes |
 | Requête d'un autre site | Écriture refusée (CSRF) | `FW_TRUSTED_ORIGINS`, adresses séparées par des virgules |
 | Débit par client | 50 requêtes par seconde, 100 en pointe | `FW_RATE_LIMIT`, 0 pour désactiver |
+| Connexions WebSocket ouvertes | 1 000 par processus, 20 par client | `FW_SOCKET_LIMIT` et `FW_SOCKET_LIMIT_PER_CLIENT` |
 | En-têtes de sécurité | CSP, HSTS, `nosniff`, anti-cadre | Une route peut poser sa propre valeur |
 | Panne du code | Réponse 500 sans détail | Détail dans le journal |
 | Journal | Sans paramètre d'URL ni en-tête | `FW_LOG` : `error`, `warn`, `info`, `debug`, `trace` |

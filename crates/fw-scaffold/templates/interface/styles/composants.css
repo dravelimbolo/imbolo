@@ -210,6 +210,30 @@ dt {
   color: var(--couleur-succes);
 }
 
+.alerte-information {
+  background: var(--couleur-surface);
+  color: var(--couleur-texte);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.alerte-information .bouton {
+  min-height: 0;
+  padding-block: 0;
+  text-decoration: underline;
+}
+
+/* Messages reçus pendant la visite */
+.notifications {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+/* Vide, elle reste lue par les lecteurs d'écran mais n'écarte rien. */
+.notifications:empty {
+  margin-block-end: calc(-1 * var(--espace-6));
+}
+
 /* État vide */
 .chiffre {
   font-size: var(--texte-titre);
