@@ -52,7 +52,8 @@ test("garde l'ordre et la page dans l'adresse", async () => {
   const next = await screen.findByRole("link", { name: "Page suivante" });
   await user.click(next);
   await waitFor(() => expect(address().search).toBe("?sort=-id&page=2"));
-  expect(sent.some(({ route }) => route === `GET ${PATH}`)).toBe(true);
+  const read = sent.filter(({ route }) => route === `GET ${PATH}`).at(-1);
+  expect(read?.query).toEqual({ sort: "-id", page: "2", size: "20" });
 });
 
 {{search_client_test}}{{links_test}}test("supprime après confirmation", async () => {

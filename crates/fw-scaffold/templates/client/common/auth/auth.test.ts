@@ -29,6 +29,7 @@ test("connecte puis déconnecte une personne", async () => {
   await screen.findByRole("heading", { name: "Bienvenue" });
   expect(sent.at(-1)).toEqual({
     route: "POST /auth/connexion",
+    query: {},
     body: { email: "ada@exemple.fr", password: "une phrase", code: null },
   });
 

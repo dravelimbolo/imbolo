@@ -6,7 +6,7 @@ use super::choices::variable;
 use super::when;
 
 const TEST: &str = r#"test("cherche, puis efface la recherche", async () => {
-  const { address, replies, user } = open(`${PATH}?sort=-id&page=1`, {
+  const { address, replies, sent, user } = open(`${PATH}?sort=-id&page=1`, {
     "GET /auth/moi": [200, ADMIN],
 {{choices_replies}}    [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "50" }],
   });
@@ -15,6 +15,8 @@ const TEST: &str = r#"test("cherche, puis efface la recherche", async () => {
   replies[`GET ${PATH}`] = [200, []];
   await user.click(screen.getByRole("button", { name: "Rechercher" }));
   await screen.findByRole("heading", { name: "Aucun résultat" });
+  const read = sent.filter(({ route }) => route === `GET ${PATH}`).at(-1);
+  expect(read?.query).toEqual({ search: "a & b", sort: "-id", size: "20" });
   expect(address().searchParams.get("search")).toBe("a & b");
   expect(address().searchParams.get("sort")).toBe("-id");
   expect(address().searchParams.has("page")).toBe(false);
