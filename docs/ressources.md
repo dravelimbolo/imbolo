@@ -11,6 +11,7 @@ cargo test --workspace
 |---|---|
 | Types | `text` (255 caractères), `int` (64 bits), `bool`, `date`, `datetime` |
 | Lien | `categorie:Categorie`, vers une ressource du même module |
+| Fichier | `photo:file?`, toujours facultatif |
 | Champ facultatif | Ajouter `?` au type |
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
 | `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
@@ -56,6 +57,25 @@ Les critères se cumulent. Un paramètre vide ne compte pas, et un ordre inconnu
 Les pages du serveur et les écrans des clients ont un formulaire de recherche et des titres de colonne qui trient. L'adresse garde les critères d'une page à l'autre. Les pages du serveur le font sans JavaScript.
 
 Pour une condition de plus, l'ajouter à `ProduitSearch` dans `domain`, à la fonction `matching` du stockage et à `ProduitQuery` dans `adapters/http`. Voir la [décision](adr/024-recherche.md).
+
+## Joindre un fichier
+
+```bash
+fw generate resource Produit nom:text photo:file? --module catalogue
+curl -X PUT -H "Content-Type: application/octet-stream" --data-binary @lampe.png \
+  "http://127.0.0.1:3000/catalogue/produits/1/fichiers/photo?name=lampe.png"
+```
+
+| Requête | Effet | Règle |
+|---|---|---|
+| `GET /catalogue/produits/1` | `photo` : nom, type et taille, ou `null` | `READ` |
+| `GET /catalogue/produits/1/fichiers/photo` | Contenu du fichier | `READ` |
+| `PUT` à la même adresse | Ajouter ou remplacer | `WRITE` |
+| `DELETE` à la même adresse | Retirer | `WRITE` |
+
+Le fichier s'ajoute après la création de l'élément. Modifier l'élément le garde, supprimer l'élément le supprime. Dans les pages du serveur, la colonne du fichier ouvre une page pour le voir, le remplacer ou le retirer.
+
+La limite est de 5 Mio, réglée par `FW_FILE_LIMIT`. Une règle du projet, comme n'accepter que des images, s'ajoute dans la méthode `photo` du service. Voir la [sécurité](securite.md) et la [décision](adr/026-fichiers.md).
 
 ## Relier deux ressources
 
