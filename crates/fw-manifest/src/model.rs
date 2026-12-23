@@ -89,11 +89,13 @@ pub enum InterfaceKind {
     Server,
     /// Client React, relié à l'API.
     React,
+    /// Client Vue, relié à l'API.
+    Vue,
 }
 
 impl InterfaceKind {
     /// Toutes les interfaces.
-    pub const ALL: [Self; 2] = [Self::Server, Self::React];
+    pub const ALL: [Self; 3] = [Self::Server, Self::React, Self::Vue];
 
     /// Nom employé dans le manifeste.
     #[must_use]
@@ -101,6 +103,7 @@ impl InterfaceKind {
         match self {
             Self::Server => "serveur",
             Self::React => "react",
+            Self::Vue => "vue",
         }
     }
 

@@ -1,0 +1,93 @@
+<script setup lang="ts">
+import { useQuery } from "@tanstack/vue-query";
+import { computed } from "vue";
+import { RouterLink, useRoute } from "vue-router";
+
+import { shown } from "../../../api/display";
+{{role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
+import { PAGE_SIZE } from "./data";
+import { pageOf } from "./queries";
+
+const PATH = "/{{module}}/{{plural}}";
+
+const route = useRoute();
+const page = computed(() =>
+  Math.max(0, Math.trunc(Number(route.query.page)) || 0),
+);
+const { data, error } = useQuery(computed(() => pageOf(page.value)));
+{{vue_can_write}}const items = computed(() => data.value?.items ?? []);
+const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
+</script>
+
+<template>
+  <div class="entete">
+    <h1>{{title}}</h1>
+    <LienBouton v-if="canWrite && items.length > 0" :to="`${PATH}/ajout`">
+      Ajouter un élément
+    </LienBouton>
+  </div>
+  <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
+  <p v-else-if="!data" role="status">Chargement…</p>
+  <EtatVide
+    v-if="data && items.length === 0"
+    titre="Aucun élément"
+    message="Les éléments ajoutés apparaîtront ici."
+  >
+    <LienBouton v-if="page > 0" :to="PATH" genre="secondaire">
+      Revenir au début de la liste
+    </LienBouton>
+    <LienBouton v-else-if="canWrite" :to="`${PATH}/ajout`">
+      Ajouter un élément
+    </LienBouton>
+  </EtatVide>
+  <Tableau
+    v-if="items.length > 0"
+    :legende="`{{title}}, page ${page + 1} sur ${pages}`"
+  >
+    <thead>
+      <tr>
+{{vue_headers}}        <th v-if="canWrite" scope="col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="item in items" :key="item.id">
+{{vue_cells}}        <td v-if="canWrite">
+          <div class="actions">
+            <RouterLink
+              :to="`${PATH}/${item.id}`"
+              :aria-label="`Modifier l'élément ${item.id}`"
+            >
+              Modifier
+            </RouterLink>
+            <RouterLink
+              :to="`${PATH}/${item.id}/suppression`"
+              :aria-label="`Supprimer l'élément ${item.id}`"
+            >
+              Supprimer
+            </RouterLink>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </Tableau>
+  <nav
+    v-if="pages > 1 && page < pages"
+    class="actions"
+    aria-label="Pages de la liste"
+  >
+    <LienBouton
+      v-if="page > 0"
+      :to="`${PATH}?page=${page - 1}`"
+      genre="secondaire"
+    >
+      Page précédente
+    </LienBouton>
+    <LienBouton
+      v-if="page + 1 < pages"
+      :to="`${PATH}?page=${page + 1}`"
+      genre="secondaire"
+    >
+      Page suivante
+    </LienBouton>
+  </nav>
+</template>

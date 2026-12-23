@@ -60,7 +60,9 @@ pub(crate) fn add(
                 workspace.add_dependency("interface", "interface")?;
                 workspace.add_external_dependency("askama", ASKAMA)?;
             }
-            InterfaceKind::React => client::write(workspace, &changed, kind, name)?,
+            InterfaceKind::React | InterfaceKind::Vue => {
+                client::write(workspace, &changed, kind, name)?
+            }
         }
         workspace.save_manifest(&changed)
     })?;

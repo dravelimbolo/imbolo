@@ -27,3 +27,7 @@ export function optionalFlag(form: FormData, name: string): boolean | null {
   const value = text(form, name);
   return value === "" ? null : value === "true";
 }
+
+/** Saisies d'un formulaire envoyé. */
+export const sent = (event: Event): FormData =>
+  new FormData(event.currentTarget as HTMLFormElement);

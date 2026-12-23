@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+
+{{errors_import}}import { sent } from "../../../api/form";
+import { announce } from "../../../app/notice";
+import { Alerte, Bouton, {{vue_fields_import}}LienBouton } from "../../../ui";
+import { read, save } from "./data";
+import { itemOf, KEY } from "./queries";
+
+const PATH = "/{{module}}/{{plural}}";
+
+// Ajout ou modification, selon la présence d'un identifiant dans l'adresse.
+const { id } = defineProps<{ id?: string }>();
+const isNew = id === undefined;
+const queries = useQueryClient();
+const router = useRouter();
+const {
+  data: item,
+  error: loadError,
+  isFetchedAfterMount,
+} = useQuery({ ...itemOf(id ?? ""), enabled: !isNew });
+// Modifier une valeur gardée en mémoire effacerait les changements d'une autre personne.
+const isLoading = computed(() => !isNew && !isFetchedAfterMount.value);
+const { mutate, error, isPending } = useMutation({
+  mutationFn: (form: FormData) => save(id, read(form)),
+  onSuccess: async () => {
+    await queries.invalidateQueries({ queryKey: KEY });
+    announce(
+      isNew ? "L'élément est créé." : "Les modifications sont enregistrées.",
+    );
+    await router.push(PATH);
+  },
+});
+{{vue_errors}}</script>
+
+<template>
+  <h1>{{label}} : {{ isNew ? "ajout" : "modification" }}</h1>
+  <Alerte v-if="loadError" genre="erreur">{{ loadError.message }}</Alerte>
+  <p v-if="isLoading" role="status">Chargement…</p>
+  <form
+    v-else-if="isNew || item"
+    class="formulaire"
+    @submit.prevent="mutate(sent($event))"
+  >
+    <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
+{{vue_inputs}}    <div class="actions">
+      <Bouton :en-cours="isPending">Enregistrer l'élément</Bouton>
+      <LienBouton :to="PATH" genre="secondaire">Annuler</LienBouton>
+    </div>
+  </form>
+</template>

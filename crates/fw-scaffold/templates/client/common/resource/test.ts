@@ -32,6 +32,8 @@ test("montre l'erreur de chaque champ, puis enregistre", async () => {
   });
   const submit = { name: "Enregistrer l'élément" };
   await screen.findByRole("button", submit);
+  const section = screen.getByRole("link", { name: "{{title}}" });
+  expect(section.getAttribute("aria-current")).toBe("page");
 {{fill}}  await user.click(screen.getByRole("button", submit));
   await screen.findByRole("alert");
 {{field_error}}

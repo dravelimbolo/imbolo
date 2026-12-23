@@ -8,9 +8,10 @@ use super::architecture::{described, pick};
 use crate::guide;
 
 const NONE: &str = "aucun";
-const CHOICES: [Choice; 3] = [
+const CHOICES: [Choice; 4] = [
     Choice(Some(InterfaceKind::Server)),
     Choice(Some(InterfaceKind::React)),
+    Choice(Some(InterfaceKind::Vue)),
     Choice(None),
 ];
 

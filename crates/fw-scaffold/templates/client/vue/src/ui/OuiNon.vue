@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import { ref } from "vue";
+
+import Libelle from "./Libelle.vue";
+
+interface Props {
+  nom: string;
+  libelle: string;
+  /** Valeur de départ. */
+  valeur?: boolean | null;
+}
+
+// Oui, non ou aucune réponse : sans valeur, Vue donnerait faux à un booléen.
+const { valeur = undefined } = defineProps<Props>();
+const choix = ref(valeur?.toString() ?? "");
+</script>
+
+<template>
+  <div class="champ">
+    <Libelle :nom="nom" :libelle="libelle" facultatif />
+    <select :id="nom" v-model="choix" :name="nom">
+      <option value="">Non renseigné</option>
+      <option value="true">Oui</option>
+      <option value="false">Non</option>
+    </select>
+  </div>
+</template>

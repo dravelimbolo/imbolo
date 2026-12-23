@@ -90,13 +90,19 @@ fn ajoute_un_client_sans_toucher_aux_pages_du_serveur() {
 /// Les pages d'un compte sans interface passent au client, message compris.
 #[test]
 fn donne_un_client_a_une_api_existante() {
+    for kind in ["react", "vue"] {
+        gives_client(kind);
+    }
+}
+
+fn gives_client(kind: &str) {
     let parent = tempfile::tempdir().unwrap();
     let root = &create(parent.path(), "aucun");
     for module in ["auth", "mail"] {
         succeeds(&fw(root, &["add", module]));
     }
     succeeds(&fw(root, &WIDE_RESOURCE));
-    succeeds(&fw(root, &["add", "react"]));
+    succeeds(&fw(root, &["add", kind]));
     let module = fs::read_to_string(root.join("modules/auth/src/lib.rs")).unwrap();
     assert!(module.contains("\"/app/auth/mot-de-passe\""));
     let settings = root.join("client/src/generated/settings.ts");
@@ -119,6 +125,12 @@ fn donne_un_client_a_une_api_existante() {
 #[ignore = "demande Node, voir le travail Clients de la CI"]
 fn le_client_react_passe_ses_controles() {
     verify("react");
+}
+
+#[test]
+#[ignore = "demande Node, voir le travail Clients de la CI"]
+fn le_client_vue_passe_ses_controles() {
+    verify("vue");
 }
 
 /// Le client et ses tests restent les mêmes après l'extraction d'un module.
