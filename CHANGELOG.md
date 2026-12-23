@@ -45,3 +45,4 @@ Ce projet suit le versionnement sémantique.
 37. `fw evolve` replace un service dans l'application.
 38. Les transactions restées locales gardent leur isolation après une extraction.
 39. Un module réagit aux événements d'un autre, livrés depuis la base sans perte ni double effet.
+40. Le déploiement `evenementiel` est disponible dans `fw new` et `fw evolve`.

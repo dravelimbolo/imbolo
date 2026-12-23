@@ -23,6 +23,8 @@ pub enum Request {
     },
     /// Séparer les contrats des modules d'un monolithe.
     Modularize,
+    /// Permettre aux modules de s'écouter.
+    EventDriven,
     /// Replacer un service dans l'application.
     Regroup {
         /// Module à replacer.
@@ -37,6 +39,7 @@ impl Request {
         match self {
             Self::Extract { module, .. } => format!("evolution/{module}-microservices"),
             Self::Modularize => "evolution/monolithe-modulaire".to_owned(),
+            Self::EventDriven => "evolution/evenementiel".to_owned(),
             Self::Regroup { module } => format!("evolution/{module}-regroupement"),
             Self::Hexagonal => "evolution/hexagonal".to_owned(),
         }
@@ -46,6 +49,7 @@ impl Request {
         match self {
             Self::Extract { module, .. } => format!("extraire {module} en service séparé"),
             Self::Modularize => "séparer les contrats des modules".to_owned(),
+            Self::EventDriven => "permettre aux modules de s'écouter".to_owned(),
             Self::Regroup { module } => format!("replacer {module} dans l'application"),
             Self::Hexagonal => "passer le code en hexagonal".to_owned(),
         }
@@ -98,6 +102,11 @@ pub enum PlanError {
     /// L'organisation visée est déjà en place.
     #[error("le code est déjà en {}", .0.as_str())]
     SameCode(CodeStyle),
+    /// Seul un monolithe modulaire passe en événementiel.
+    #[error(
+        "seul un monolithe modulaire passe en événementiel, ce projet est en {}. En microservices, les modules peuvent déjà s'écouter", .0.as_str()
+    )]
+    NotModular(Deployment),
     /// Code qu'aucune correction sûre ne permet d'adapter.
     #[error("à corriger à la main avant d'évoluer, rien n'a été modifié :\n{}", list(.0))]
     Blocked(Vec<Violation>),
@@ -168,6 +177,7 @@ impl Plan {
                 Self::extract(root, manifest, module, decisions)
             }
             Request::Modularize => Self::modularize(root, manifest),
+            Request::EventDriven => Self::event_driven(root, manifest),
             Request::Regroup { module } => Self::regroup(root, manifest, module),
             Request::Hexagonal => Self::hexagonal(root, manifest),
         }
@@ -223,6 +233,19 @@ impl Plan {
         Self::rewrite(root, Request::Modularize, target, sources, generated)
     }
 
+    fn event_driven(root: &Path, manifest: &Manifest) -> Result<Self, PlanError> {
+        let deployment = manifest.architecture().deployment;
+        if deployment != Deployment::ModularMonolith {
+            return Err(PlanError::NotModular(deployment));
+        }
+        ensure_healthy(root, manifest)?;
+        let mut target = manifest.clone();
+        target.set_deployment(Deployment::EventDriven);
+        let generated = fw_codegen::generate(root, &target)?;
+        let sources = Sources::new(root);
+        Self::rewrite(root, Request::EventDriven, target, sources, generated)
+    }
+
     fn regroup(root: &Path, manifest: &Manifest, module: &str) -> Result<Self, PlanError> {
         let mut target = manifest.clone();
         target.set_execution(module, Execution::Local)?;
@@ -232,7 +255,13 @@ impl Plan {
         ensure_healthy(root, manifest)?;
         let mut modules = target.modules().values();
         if modules.all(|module| module.execution == Execution::Local) {
-            target.set_deployment(Deployment::ModularMonolith);
+            let mut modules = target.modules().values();
+            let has_events = modules.any(|module| !module.listens_to.is_empty());
+            target.set_deployment(if has_events {
+                Deployment::EventDriven
+            } else {
+                Deployment::ModularMonolith
+            });
         }
         for transaction in fw_arch::shared_transactions(root, manifest)? {
             if !crosses(&target, &transaction) {

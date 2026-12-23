@@ -97,7 +97,11 @@ impl Preferences {
 }
 
 /// Déploiements possibles dès la création.
-const AVAILABLE: [Deployment; 2] = [Deployment::Monolith, Deployment::ModularMonolith];
+const AVAILABLE: [Deployment; 3] = [
+    Deployment::Monolith,
+    Deployment::ModularMonolith,
+    Deployment::EventDriven,
+];
 
 fn ensure_available(deployment: Deployment) -> anyhow::Result<()> {
     if AVAILABLE.contains(&deployment) {

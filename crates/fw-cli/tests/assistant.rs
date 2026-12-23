@@ -31,19 +31,20 @@ fn recommande_sans_poser_de_question() {
     // Le choix du développeur l'emporte sur la recommandation.
     let decided = [&small[..], &["--deploiement", "monolithe-modulaire"]].concat();
     assert_eq!(choose(&decided), (CodeStyle::NTiers, modular));
+    let events = ["--deploiement", "evenementiel"];
+    let expected = (CodeStyle::Hexagonal, Deployment::EventDriven);
+    assert_eq!(choose(&events), expected);
 }
 
 #[test]
 fn refuse_un_deploiement_indisponible_sans_rien_creer() {
     let parent = tempfile::tempdir().unwrap();
-    for (name, advice) in [
-        ("microservices", "fw evolve"),
-        ("evenementiel", "Pas encore disponible"),
-    ] {
-        let output = fw(parent.path(), &["new", "essai", "--deploiement", name]);
-        assert_eq!(output.status.code(), Some(2));
-        let text = String::from_utf8_lossy(&output.stderr);
-        assert!(text.contains(advice), "{text}");
-        assert_eq!(fs::read_dir(parent.path()).unwrap().count(), 0);
-    }
+    let output = fw(
+        parent.path(),
+        &["new", "essai", "--deploiement", "microservices"],
+    );
+    assert_eq!(output.status.code(), Some(2));
+    let text = String::from_utf8_lossy(&output.stderr);
+    assert!(text.contains("fw evolve"), "{text}");
+    assert_eq!(fs::read_dir(parent.path()).unwrap().count(), 0);
 }

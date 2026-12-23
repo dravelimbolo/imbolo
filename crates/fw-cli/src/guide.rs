@@ -97,7 +97,7 @@ pub const GUIDES: [Guide; 6] = [
             "Le débogage suit plusieurs traitements",
         ],
         evolutions: "microservices",
-        notice: Some("Pas encore disponible"),
+        notice: Some("Un module en écoute un autre avec « ecoute » dans fw.toml"),
     },
     Guide {
         name: "microservices",

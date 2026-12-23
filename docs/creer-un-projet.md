@@ -14,7 +14,7 @@ Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un scrip
 | `--complexite` | `simple`, `moyenne`, `riche` | `moyenne` |
 | `--charge` | `faible`, `moderee`, `forte` | `moderee` |
 | `--code` | `n-tiers`, `hexagonal` | Organisation recommandée |
-| `--deploiement` | `monolithe`, `monolithe-modulaire` | Déploiement recommandé |
+| `--deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel` | Déploiement recommandé |
 
 `fw explain` compare les architectures et `fw explain <nom>` en détaille une. Un projet ne commence pas en microservices : il y arrive module par module avec [`fw evolve`](evolution.md).
 

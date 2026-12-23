@@ -18,6 +18,7 @@ impl fmt::Display for Plan {
                 out,
                 "Un module ne pourra plus utiliser un autre module que par son contrat.",
             ),
+            Request::EventDriven => self.write_events(out),
             Request::Regroup { module } => self.write_regrouping(out, module),
             Request::Hexagonal => write_correction(
                 out,
@@ -52,6 +53,22 @@ impl Plan {
 }
 
 impl Plan {
+    fn write_events(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(
+            out,
+            "  Le code reste inchangé. Un module peut ensuite en écouter un autre avec « ecoute ».\n\nDonnées\n  Deux tables d'événements s'ajoutent à la base des modules concernés, au premier abonnement.\n\nRisques\n  La donnée d'un abonné est à jour après un court délai."
+        )?;
+        for (caller, module) in self.manifest.modules() {
+            for provider in &module.depends_on {
+                writeln!(
+                    out,
+                    "  {caller} -> {provider} reste un appel direct, à remplacer seulement si sa réponse n'est pas attendue."
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     fn write_regrouping(&self, out: &mut fmt::Formatter<'_>, module: &str) -> fmt::Result {
         let has_database = self.manifest.modules()[module].database.is_some();
         let data = if has_database {
@@ -116,7 +133,7 @@ fn write_decision(out: &mut fmt::Formatter<'_>, decision: &Decision) -> fmt::Res
     )?;
     writeln!(
         out,
-        "    outbox       messages enregistrés puis livrés. Prévu au jalon J5."
+        "    outbox       réponse différée : réécrire ce cas d'usage avec un événement."
     )?;
     writeln!(
         out,

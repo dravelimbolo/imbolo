@@ -48,6 +48,8 @@ struct Change {
 enum Target {
     /// Sépare les contrats d'un monolithe, ou replace un service avec --module
     MonolitheModulaire,
+    /// Permet aux modules de s'écouter
+    Evenementiel,
     /// Passe l'organisation du code du N-tiers à l'hexagonal
     Hexagonal,
     /// Extrait le module dans un service séparé
@@ -57,7 +59,7 @@ enum Target {
 fn decision(text: &str) -> Result<(String, TransactionStrategy), String> {
     match text.split_once('=') {
         Some((name, "saga")) => Ok((name.to_owned(), TransactionStrategy::Saga)),
-        Some((_, "outbox")) => Err("outbox n'est pas encore disponible, prévu au jalon J5".into()),
+        Some((_, "outbox")) => Err("l'outbox change la réponse donnée à l'utilisateur : remplacer begin_shared par un événement, voir docs/evenements.md".into()),
         Some((_, "idempotence")) => {
             Err("l'idempotence seule ne défait pas une étape réussie, choisir saga".into())
         }
@@ -84,10 +86,11 @@ fn evolve(project: &Project, change: Change) -> anyhow::Result<()> {
         (Target::MonolitheModulaire, Some(module)) if change.decisions.is_empty() => {
             Request::Regroup { module }
         }
+        (Target::Evenementiel, None) if change.decisions.is_empty() => Request::EventDriven,
         (Target::Hexagonal, None) if change.decisions.is_empty() => Request::Hexagonal,
-        (Target::MonolitheModulaire | Target::Hexagonal, _) => {
+        (Target::MonolitheModulaire | Target::Evenementiel | Target::Hexagonal, _) => {
             bail!(
-                "cette évolution n'accepte pas --decision, et --to hexagonal n'accepte pas --module"
+                "cette évolution n'accepte pas --decision, et --module ne sert qu'à microservices et monolithe-modulaire"
             )
         }
         (Target::Microservices, None) => bail!("préciser --module"),
