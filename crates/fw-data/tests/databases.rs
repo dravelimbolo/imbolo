@@ -5,13 +5,13 @@
 
 #![allow(clippy::unwrap_used)]
 
-use fw_data::Kind;
 use fw_data::migration::{Migrations, Migrator, prelude::*, schema};
 use fw_data::sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, Database, DatabaseConnection, EntityTrait,
     QueryFilter,
 };
 use fw_data::time::InstantColumn;
+use fw_data::{Kind, links};
 use fw_runtime::ErrorKind;
 use fw_runtime::time::{Date, Instant};
 
@@ -90,6 +90,7 @@ async fn scenario(database: &DatabaseConnection) {
     assert_eq!(other.apply(database).await.unwrap(), 0);
 
     queries(database).await;
+    choices(database).await;
 
     removal(&migrator, database).await;
 }
@@ -139,6 +140,45 @@ async fn queries(database: &DatabaseConnection) {
         assert_eq!(found.jour.map(Date::from), Some(jour));
         assert_eq!(found.debut.map(Instant::from), Some(debut));
     }
+}
+
+/// Au-delà de la limite, l'élément déjà lié reste proposé.
+async fn choices(database: &DatabaseConnection) {
+    let rows = (0..=links::MAXIMUM_CHOICES).map(|number| product::ActiveModel {
+        nom: Set(format!("choix {number:04}")),
+        actif: Set(true),
+        ..Default::default()
+    });
+    let last = product::Entity::insert_many(rows).exec(database).await;
+    last.unwrap();
+    let query = product::Entity::find().filter(product::Column::Nom.eq("Été"));
+    let linked = query.one(database).await.unwrap().unwrap().id;
+    let name = |row: product::Model| (row.id, row.nom);
+    let columns = [product::Column::Id, product::Column::Nom];
+    let list = async |current| {
+        let found = links::choices::<product::Entity>(database, columns, current, name).await;
+        found.unwrap()
+    };
+    let limit = usize::try_from(links::MAXIMUM_CHOICES).unwrap();
+    assert_eq!(list(None).await.len(), limit);
+    let extended = list(Some(linked)).await;
+    assert_eq!(extended.len(), limit + 1);
+    assert!(
+        extended
+            .iter()
+            .any(|choice| choice.id == linked && choice.label == "Été")
+    );
+    assert_eq!(list(Some(i64::MAX)).await.len(), limit);
+    let names = links::names::<product::Entity>(
+        database,
+        product::Column::Id,
+        vec![linked, linked, i64::MAX],
+        name,
+    );
+    assert_eq!(
+        names.await.unwrap().into_iter().collect::<Vec<_>>(),
+        [(linked, "Été".to_owned())]
+    );
 }
 
 async fn server(variable: &str) {

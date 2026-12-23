@@ -2,6 +2,7 @@
 
 mod connection;
 pub mod events;
+pub mod links;
 pub mod migration;
 pub mod time;
 
@@ -18,6 +19,9 @@ use sea_orm::{DbErr, SqlErr};
 pub fn error(cause: &DbErr) -> Error {
     if let Some(SqlErr::UniqueConstraintViolation(_)) = cause.sql_err() {
         return Error::new(ErrorKind::Conflict, "cette valeur existe déjà");
+    }
+    if let Some(SqlErr::ForeignKeyConstraintViolation(_)) = cause.sql_err() {
+        return Error::new(ErrorKind::Conflict, "un élément lié empêche cette action");
     }
     tracing::error!("base de données : {cause}");
     Error::new(

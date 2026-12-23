@@ -220,3 +220,8 @@
 "Il fonctionne une seule fois, pendant une heure." = "It works only once, for one hour."
 "Si vous n'avez rien demandé, ignorez ce message : rien ne change." = "If you did not request anything, ignore this message: nothing changes."
 "Enregistrer" = "Save"
+
+# Liens entre ressources.
+"Choisir" = "Choose"
+"cet élément n'existe pas" = "this item does not exist"
+"un élément lié empêche cette action" = "a linked item prevents this action"
