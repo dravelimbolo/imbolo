@@ -12,3 +12,4 @@
 | [008](008-briques-techniques.md) | Choisir des briques Rust éprouvées | Acceptée |
 | [009](009-organisations-du-code.md) | Organisations du code et frontière du monolithe | Acceptée |
 | [010](010-evenements.md) | Livrer les événements depuis la base du module | Acceptée |
+| [011](011-tls-mutuel.md) | Chiffrer les échanges entre processus avec une identité par service | Acceptée |

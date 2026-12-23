@@ -166,3 +166,16 @@ fn encadre_les_abonnements() {
         assert!(error.contains(expected), "{error}");
     }
 }
+
+#[test]
+fn un_service_ne_prend_pas_la_place_d_un_autre_processus() {
+    let text = with_modules("[modules.application]\n[modules.stock]\n");
+    let mut manifest = Manifest::parse(&text).unwrap();
+    assert!(matches!(
+        manifest.set_execution("application", Execution::Service),
+        Err(ManifestError::ReservedService(_))
+    ));
+    assert!(manifest.set_execution("stock", Execution::Service).is_ok());
+    let written = text.replace("application]\n", "application]\nexecution = \"service\"\n");
+    assert!(matches!(error(&written), ManifestError::ReservedService(_)));
+}

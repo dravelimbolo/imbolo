@@ -2,8 +2,26 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Content, Module};
+use crate::model::{Content, Execution, Module};
 use crate::{ManifestError, SCHEMA_VERSION};
+
+/// Processus déjà présents dans un déploiement. Un service du même nom prendrait leur place.
+const RESERVED_SERVICES: [&str; 7] = [
+    "application",
+    "autorite",
+    "certificats",
+    "frontal",
+    "migrations",
+    "mysql",
+    "postgres",
+];
+
+pub(crate) fn check_service_name(name: &str, execution: Execution) -> Result<(), ManifestError> {
+    if execution == Execution::Service && RESERVED_SERVICES.contains(&name) {
+        return Err(ManifestError::ReservedService(name.to_owned()));
+    }
+    Ok(())
+}
 
 pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
     if content.schema != SCHEMA_VERSION {
@@ -13,6 +31,7 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
         if !is_valid_name(name) {
             return Err(ManifestError::InvalidName(name.clone()));
         }
+        check_service_name(name, module.execution)?;
         check_dependencies(name, module, &content.modules)?;
         check_events(name, module, content)?;
     }

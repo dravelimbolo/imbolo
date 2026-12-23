@@ -73,6 +73,7 @@ impl Manifest {
     ///
     /// Renvoie une erreur si le module n'existe pas.
     pub fn set_execution(&mut self, name: &str, execution: Execution) -> Result<(), ManifestError> {
+        validation::check_service_name(name, execution)?;
         self.module_mut(name)?.execution = execution;
         if execution == Execution::default() {
             if let Some(module) = self.document["modules"][name].as_table_like_mut() {

@@ -47,3 +47,4 @@ Ce projet suit le versionnement sémantique.
 39. Un module réagit aux événements d'un autre, livrés depuis la base sans perte ni double effet.
 40. Le déploiement `evenementiel` est disponible dans `fw new` et `fw evolve`.
 41. Les événements sont livrés entre deux services, avec les mêmes garanties que dans un seul processus.
+42. Les processus échangent en TLS mutuel, avec un certificat par processus et des appelants limités à ceux de `fw.toml`.

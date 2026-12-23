@@ -7,6 +7,7 @@ use std::pin::Pin;
 
 use axum::Router;
 use axum::routing::get;
+use axum::serve::{Listener, ListenerExt};
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::task::JoinSet;
@@ -17,6 +18,8 @@ use crate::protection::{self, Limits};
 
 /// Variable qui fixe l'adresse d'écoute.
 pub const ADDRESS_VARIABLE: &str = "FW_ADDRESS";
+/// Variable qui fixe l'adresse de la sonde d'un service, en clair et sans autre route.
+pub const HEALTH_ADDRESS_VARIABLE: &str = "FW_HEALTH_ADDRESS";
 /// Préfixe de la ligne annonçant l'adresse réelle, lue par les outils de test.
 pub const READY_PREFIX: &str = "écoute sur http://";
 
@@ -30,12 +33,22 @@ pub type Task = Pin<Box<dyn Future<Output = ()> + Send>>;
 pub struct App {
     /// Routes ouvertes aux utilisateurs.
     pub public: Router,
-    /// Routes réservées aux autres services, sur une adresse distincte.
-    pub internal: Option<Router>,
+    /// Seul processus admis sur les routes publiques d'un service, qu'il relaie.
+    pub relay: Option<&'static str>,
+    /// Routes réservées aux autres processus, sur une adresse distincte.
+    pub internal: Option<Internal>,
     /// Tâches de fond, comme la livraison des événements. Elles s'arrêtent avec le serveur.
     pub background: Vec<Task>,
     /// Description des URL, publiée en développement ou sur demande.
     pub documentation: Documentation,
+}
+
+/// Routes qu'appellent les autres processus.
+pub struct Internal {
+    /// Contrats et événements.
+    pub router: Router,
+    /// Processus admis, d'après `fw.toml`.
+    pub callers: &'static [&'static str],
 }
 
 /// Niveau du journal : `error`, `warn`, `info`, `debug` ou `trace`.
@@ -51,32 +64,41 @@ pub const LOG_VARIABLE: &str = "FW_LOG";
 pub async fn serve(app: App) -> io::Result<()> {
     start_log()?;
     let limits = Limits::from_env()?;
-    let internal = match app.internal {
-        Some(router) => Some((
-            bind(INTERNAL_ADDRESS_VARIABLE, "127.0.0.1:3100").await?,
+    let mut servers = JoinSet::new();
+    if let Some(Internal { router, callers }) = app.internal {
+        let listener = bind(INTERNAL_ADDRESS_VARIABLE, "127.0.0.1:3100").await?;
+        servers.spawn(run_reserved(
+            listener,
+            callers,
             protection::internal(router, &limits),
-        )),
-        None => None,
-    };
+        )?);
+    }
     let listener = bind(ADDRESS_VARIABLE, "127.0.0.1:3000").await?;
-    println!("{READY_PREFIX}{}", listener.local_addr()?);
-    // La sonde reste disponible quand un client atteint sa limite.
+    let address = listener.local_addr()?;
     let public = if documentation::is_enabled() {
         app.public.merge(app.documentation.router())
     } else {
         app.public
     };
     let public = protection::public(public, &limits)?;
-    let public = Router::new()
-        .route("/sante", get(|| async { "ok" }))
-        .fallback_service(public);
+    // La sonde reste disponible quand un client atteint sa limite.
+    let health = Router::new().route("/sante", get(|| async { "ok" }));
+    let public = health.clone().fallback_service(public);
+    if let Some(relay) = app.relay {
+        let probe = bind(HEALTH_ADDRESS_VARIABLE, "127.0.0.1:3001").await?;
+        servers.spawn(run_reserved(listener, &[relay], public)?);
+        servers.spawn(run(probe, health));
+        println!("écoute sur https://{address}");
+    } else {
+        servers.spawn(run(listener, public));
+        println!("{READY_PREFIX}{address}");
+    }
     // Abandonner cet ensemble, à la fin de la fonction, arrête les tâches.
     let _background: JoinSet<()> = app.background.into_iter().collect();
-    let public = run(listener, public);
-    match internal {
-        Some((listener, router)) => tokio::try_join!(public, run(listener, router)).map(|_| ()),
-        None => public.await,
+    while let Some(ended) = servers.join_next().await {
+        ended.map_err(io::Error::other)??;
     }
+    Ok(())
 }
 
 /// Le journal va sur la sortie d'erreur. Un journal déjà installé est conservé.
@@ -104,7 +126,32 @@ async fn bind(variable: &str, default: &str) -> io::Result<TcpListener> {
     })
 }
 
-async fn run(listener: TcpListener, router: Router) -> io::Result<()> {
+/// Écoute seulement les processus nommés, par une connexion chiffrée.
+#[cfg(feature = "remote")]
+fn run_reserved(
+    listener: TcpListener,
+    callers: &[&'static str],
+    router: Router,
+) -> io::Result<impl Future<Output = io::Result<()>> + use<>> {
+    use crate::tls::{Identity, TlsListener};
+    let listener = TlsListener::new(listener, Identity::from_env()?, callers)?;
+    Ok(run(listener, router))
+}
+
+#[cfg(not(feature = "remote"))]
+fn run_reserved(
+    _: TcpListener,
+    _: &[&'static str],
+    _: Router,
+) -> io::Result<std::future::Ready<io::Result<()>>> {
+    Err(io::Error::other(
+        "la fonctionnalité remote de fw-runtime est nécessaire pour plusieurs processus",
+    ))
+}
+
+async fn run(listener: impl Listener<Addr = SocketAddr>, router: Router) -> io::Result<()> {
+    // `tap_io` donne l'adresse du client, quel que soit le type d'écoute.
+    let listener = listener.tap_io(|_| {});
     let service = router.into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service)
         .with_graceful_shutdown(stop_requested())

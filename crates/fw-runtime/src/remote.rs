@@ -1,7 +1,8 @@
 //! Appels entre services.
 //!
 //! Deux usages : appeler le contrat d'un module distant, et relayer les URL
-//! publiques d'un module extrait. Les contrats exigent un jeton partagé.
+//! publiques d'un module extrait. Les échanges sont chiffrés, chaque processus
+//! vérifie le certificat de l'autre, et les contrats exigent aussi un jeton.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,6 +10,7 @@ use std::{env, io};
 
 use crate::event::{Envelope, Receipt, Subscriber};
 use crate::protection::{CLIENT_HEADER, Client, RELAY_HEADER};
+use crate::tls::Identity;
 pub use crate::token::Token;
 use crate::{Error, ErrorKind, Result};
 use axum::body::Bytes;
@@ -34,17 +36,30 @@ const CONNECTION_HEADERS: [HeaderName; 7] = [
     header::PROXY_AUTHORIZATION,
 ];
 
-fn required(variable: &str) -> io::Result<String> {
-    env::var(variable)
-        .map_err(|_| io::Error::other(format!("la variable {variable} est obligatoire")))
+/// Lit l'adresse d'un autre processus, toujours chiffrée.
+fn service_url(variable: &str) -> io::Result<String> {
+    let url = env::var(variable)
+        .map_err(|_| io::Error::other(format!("la variable {variable} est obligatoire")))?;
+    if url.starts_with("https://") {
+        Ok(url)
+    } else {
+        Err(io::Error::other(format!(
+            "{variable} doit commencer par https://"
+        )))
+    }
 }
 
-fn http_client() -> io::Result<reqwest::Client> {
-    let builder = reqwest::Client::builder()
+pub(crate) fn client_builder(identity: Identity) -> io::Result<reqwest::ClientBuilder> {
+    Ok(reqwest::Client::builder()
+        .tls_backend_preconfigured(identity.client()?)
+        .https_only(true)
         .timeout(TIMEOUT)
         .redirect(Policy::none())
-        .no_proxy();
-    builder.build().map_err(io::Error::other)
+        .no_proxy())
+}
+
+fn http_client(identity: Identity) -> io::Result<reqwest::Client> {
+    client_builder(identity)?.build().map_err(io::Error::other)
 }
 
 /// Protège les routes internes par le jeton.
@@ -78,8 +93,8 @@ impl ContractClient {
     /// Renvoie une erreur si l'adresse ou le jeton manque.
     pub fn from_env(variable: &str) -> io::Result<Self> {
         Ok(Self {
-            http: http_client()?,
-            url: required(variable)?,
+            http: http_client(Identity::from_env()?)?,
+            url: service_url(variable)?,
             token: Token::from_env()?,
         })
     }
@@ -172,8 +187,8 @@ pub(crate) struct DocumentSource {
 impl DocumentSource {
     pub(crate) fn from_env(variable: &str) -> io::Result<Self> {
         Ok(Self {
-            http: http_client()?,
-            url: required(variable)?,
+            http: http_client(Identity::from_env()?)?,
+            url: service_url(variable)?,
         })
     }
 
@@ -202,8 +217,8 @@ struct Target {
 /// Renvoie une erreur si l'adresse ou le jeton manque.
 pub fn proxy(variable: &str) -> io::Result<Router> {
     let target = Target {
-        http: http_client()?,
-        url: required(variable)?,
+        http: http_client(Identity::from_env()?)?,
+        url: service_url(variable)?,
         token: Token::from_env()?,
     };
     Ok(Router::new().fallback(forward).with_state(target))
@@ -257,22 +272,19 @@ fn remove_connection_headers(headers: &mut HeaderMap) {
 mod tests {
     use axum::response::AppendHeaders;
     use axum::routing::any;
-    use tokio::net::TcpListener;
 
     use super::*;
+    use crate::tls::tests::{identity, start};
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef";
 
-    async fn start(router: Router) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, router).await });
-        url
+    fn http() -> reqwest::Client {
+        http_client(identity("application")).unwrap()
     }
 
     fn client(url: String, secret: &str) -> ContractClient {
         ContractClient {
-            http: http_client().unwrap(),
+            http: http(),
             url,
             token: Token::new(secret).unwrap(),
         }
@@ -304,19 +316,14 @@ mod tests {
         let wrong = client(url.clone(), &SECRET.replace('0', "1"));
         let refused = wrong.call::<u32>("double", &(1,)).await.unwrap_err();
         assert_eq!(refused.kind, ErrorKind::Unavailable);
-        let response = http_client()
-            .unwrap()
-            .post(format!("{url}/double"))
-            .send()
-            .await
-            .unwrap();
+        let response = http().post(format!("{url}/double")).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert!(Token::new("court").is_err());
     }
 
     #[tokio::test]
     async fn signale_un_service_arrete() {
-        let client = client("http://127.0.0.1:1".to_owned(), SECRET);
+        let client = client("https://127.0.0.1:1".to_owned(), SECRET);
         assert_eq!(
             client.call::<u32>("x", &()).await.unwrap_err().kind,
             ErrorKind::Unavailable
@@ -364,7 +371,7 @@ mod tests {
         let expected = Err(ErrorKind::Unavailable);
         assert_eq!(send(&url, &wrong, "accepté").await, expected);
         assert_eq!(
-            send("http://127.0.0.1:1", SECRET, "accepté").await,
+            send("https://127.0.0.1:1", SECRET, "accepté").await,
             expected
         );
     }
@@ -384,17 +391,14 @@ mod tests {
         };
         let url = start(Router::new().fallback(any(echo))).await;
         let target = Target {
-            http: http_client().unwrap(),
+            http: http(),
             url,
             token: Token::new(SECRET).unwrap(),
         };
         let front = Router::new().nest("/m", Router::new().fallback(forward).with_state(target));
         let url = start(front).await;
         for path in ["/m", "/m/a%2Fb?x=1&y=%20"] {
-            let request = http_client()
-                .unwrap()
-                .put(format!("{url}{path}"))
-                .body("corps");
+            let request = http().put(format!("{url}{path}")).body("corps");
             let request = request.header("x-client", "1").header("x-saut", "1");
             let response = request.header("connection", "x-saut").send().await.unwrap();
             assert_eq!(response.status(), StatusCode::IM_A_TEAPOT);
@@ -415,12 +419,12 @@ mod tests {
             (StatusCode::SEE_OTHER, location, AppendHeaders(cookies))
         };
         let target = Target {
-            http: http_client().unwrap(),
+            http: http(),
             url: start(Router::new().fallback(any(leave))).await,
             token: Token::new(SECRET).unwrap(),
         };
         let url = start(Router::new().fallback(forward).with_state(target)).await;
-        let response = http_client().unwrap().get(url).send().await.unwrap();
+        let response = http().get(url).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         let headers = response.headers();
         assert_eq!(headers[header::LOCATION], "http://127.0.0.1:1/ailleurs");
@@ -436,14 +440,14 @@ mod tests {
         };
         let url = start(Router::new().fallback(any(echo))).await;
         let target = Target {
-            http: http_client().unwrap(),
+            http: http(),
             url,
             token: Token::new(SECRET).unwrap(),
         };
         let client = Client([1, 2, 3, 4].into());
         let front = Router::new().fallback(forward).with_state(target);
         let url = start(front.layer(Extension(client))).await;
-        let response = http_client().unwrap().get(url).send().await.unwrap();
+        let response = http().get(url).send().await.unwrap();
         assert_eq!(response.text().await.unwrap(), "1.2.3.4 true");
     }
 }

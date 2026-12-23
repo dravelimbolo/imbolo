@@ -8,9 +8,13 @@ use std::path::{Component, Path, PathBuf};
 use fw_manifest::{Database, Manifest};
 use toml_edit::DocumentMut;
 
-use crate::topology::{Process, internal_url_variable, processes, public_url_variable};
-use crate::{CodegenError, module};
+use crate::topology::{
+    APPLICATION, Process, internal_url_variable, processes, public_url_variable,
+};
+use crate::{CodegenError, certificates, module};
 
+/// Dossier de la clé qui signe les certificats, vu par un seul programme.
+const AUTHORITY: &str = "autorite";
 const DIRECTORY: &str = "deploiement";
 const HEADER: &str = "# Fichier généré par fw, ne pas modifier.\n";
 
@@ -56,7 +60,7 @@ pub fn application_name(root: &Path) -> Result<String, CodegenError> {
         })
 }
 
-fn read(path: &Path) -> Result<DocumentMut, CodegenError> {
+pub(crate) fn read(path: &Path) -> Result<DocumentMut, CodegenError> {
     let text = fs::read_to_string(path).map_err(|source| CodegenError::Io {
         path: path.to_owned(),
         source,
@@ -131,6 +135,14 @@ impl Project<'_> {
         if self.migrates {
             packages.push("migrate".to_owned());
         }
+        let mut certificates = String::new();
+        if self.is_split() {
+            packages.push(certificates::PACKAGE.to_owned());
+            certificates = self
+                .certificate_names()
+                .map(|name| format!(" /tls/{name}"))
+                .collect();
+        }
         let selected: String = packages.iter().map(|name| format!(" -p {name}")).collect();
         let binaries: String = packages
             .iter()
@@ -152,9 +164,33 @@ impl Project<'_> {
             .replace("{{directory}}", &directory)
             .replace("{{selected}}", &selected)
             .replace("{{binaries}}", &binaries)
+            .replace("{{certificates}}", &certificates)
             .replace("{{name}}", &self.name);
         // La directive `syntax` doit rester la première ligne.
         text.replacen('\n', &format!("\n{HEADER}"), 1)
+    }
+
+    /// Indique si plusieurs processus échangent.
+    fn is_split(&self) -> bool {
+        self.processes.len() > 1
+    }
+
+    /// Programme qui crée les certificats, et le volume de chacun.
+    ///
+    /// Seul ce programme voit la clé de l'autorité et celles de tous les processus.
+    fn certificates(&self) -> String {
+        let mut text = format!(
+            "\n  certificats:\n    <<: *processus\n    command: [{:?}]\n    restart: \"no\"\n    healthcheck: {{ disable: true }}\n    network_mode: none\n    environment:\n      FW_TLS_DIRECTORY: /tls\n    volumes:\n",
+            certificates::PACKAGE
+        );
+        for name in self.certificate_names() {
+            let _ = writeln!(text, "      - tls_{name}:/tls/{name}");
+        }
+        text
+    }
+
+    fn certificate_names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(AUTHORITY).chain(self.processes.iter().map(Process::name))
     }
 
     fn uses(&self, database: Database) -> bool {
@@ -181,6 +217,9 @@ impl Project<'_> {
             text += &self.databases(self.manifest.modules().keys());
             text += "      FW_DATA_DIR: /donnees\n";
         }
+        if self.is_split() {
+            text += &self.certificates();
+        }
         for process in &self.processes {
             text += &self.process(process);
         }
@@ -196,6 +235,11 @@ impl Project<'_> {
         }
         if self.uses(Database::Mysql) {
             text += "  mysql:\n";
+        }
+        if self.is_split() {
+            for name in self.certificate_names() {
+                let _ = writeln!(text, "  tls_{name}:");
+            }
         }
         text
     }
@@ -220,33 +264,48 @@ impl Project<'_> {
                 format!("{module}-service"),
                 "interne, donnees",
             ),
-            None => (
-                "application",
-                self.name.clone(),
-                "frontal, interne, donnees",
-            ),
+            None => (APPLICATION, self.name.clone(), "frontal, interne, donnees"),
         };
         let mut text = format!(
             "\n  {name}:\n    <<: *processus\n    command: [{command:?}]\n    networks: [{networks}]\n"
         );
+        if self.is_split() {
+            let _ = writeln!(
+                text,
+                "    volumes: [\"donnees:/donnees\", \"tls_{name}:/tls/{name}:ro\"]"
+            );
+        }
+        if self.migrates || self.is_split() {
+            text += "    depends_on:\n";
+        }
         if self.migrates {
-            text += "    depends_on:\n      migrations: { condition: service_completed_successfully }\n";
+            text += "      migrations: { condition: service_completed_successfully }\n";
+        }
+        if self.is_split() {
+            text += "      certificats: { condition: service_completed_successfully }\n";
         }
         text += "    environment:\n      <<: *reglages\n";
+        if self.is_split() {
+            // Même chemin que dans `certificats` : Docker reprend les droits du dossier de l'image.
+            let _ = writeln!(text, "      FW_TLS_DIRECTORY: /tls/{name}");
+        }
+        if process.service.is_some() {
+            text += "      FW_HEALTH_ADDRESS: 127.0.0.1:3001\n";
+        }
         if process.service.is_none() {
             text += "      FW_TRUSTED_PROXIES: ${FW_PROXY_ADDRESS:-172.30.250.6}\n";
         }
         text += &self.databases(process.modules.iter());
         for other in &self.processes {
-            let host = other.service.as_deref().unwrap_or("application");
+            let host = other.name();
             if let (None, Some(module)) = (&process.service, &other.service) {
                 let variable = public_url_variable(module);
-                let _ = writeln!(text, "      {variable}: http://{host}:3000");
+                let _ = writeln!(text, "      {variable}: https://{host}:3000");
             }
             for module in process.reached(self.manifest) {
                 if other.modules.contains(&module) {
                     let variable = internal_url_variable(&module);
-                    let _ = writeln!(text, "      {variable}: http://{host}:3100");
+                    let _ = writeln!(text, "      {variable}: https://{host}:3100");
                 }
             }
         }

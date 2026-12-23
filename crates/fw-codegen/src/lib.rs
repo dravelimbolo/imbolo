@@ -3,6 +3,7 @@
 //! Un registre retient l'empreinte de chaque fichier écrit par l'outil. Un
 //! fichier absent du registre appartient au développeur et n'est jamais écrit.
 
+mod certificates;
 mod changes;
 mod contract;
 mod deployment;
@@ -18,7 +19,7 @@ pub use contract::{Contract, Operation, internal_path as internal_contract_path}
 pub use deployment::application_name;
 pub use ledger::{LEDGER_PATH, Ledger};
 pub use topology::{
-    IDENTITY_MODULE, Process, database_url_variable, internal_url_variable, processes,
+    APPLICATION, IDENTITY_MODULE, Process, database_url_variable, internal_url_variable, processes,
     public_url_variable,
 };
 pub use wiring::{format_rust, generate};

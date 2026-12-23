@@ -70,7 +70,7 @@ UPDATE fw_outbox SET failed = FALSE, attempts = 0, refusals = 0, next_attempt = 
 
 ## Entre deux services
 
-Extraire l'émetteur ou l'abonné ne change ni le code ni les garanties. La livraison passe alors par l'adresse interne de l'abonné, protégée par le jeton partagé :
+Extraire l'émetteur ou l'abonné ne change ni le code ni les garanties. La livraison passe alors par l'adresse interne de l'abonné, chiffrée et réservée aux processus prévus :
 
 ```mermaid
 flowchart LR

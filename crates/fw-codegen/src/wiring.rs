@@ -12,13 +12,13 @@ use crate::contract::{Contract, Operation};
 use crate::imports::imports;
 use crate::module::{self, Input};
 use crate::topology::{
-    IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
+    APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, deployment, events};
+use crate::{CodegenError, certificates, deployment, events};
 
-const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
+pub(crate) const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
-type Files = BTreeMap<PathBuf, String>;
+pub(crate) type Files = BTreeMap<PathBuf, String>;
 
 /// Produit tous les fichiers de câblage, sans rien écrire.
 ///
@@ -61,6 +61,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         generator.write(&mut files)?;
     }
     migrations(root, manifest, &mut files)?;
+    certificates::generate(root, &processes(manifest), &mut files)?;
     deployment::generate(root, manifest, &mut files)?;
     for (path, content) in &mut files {
         if path.extension().is_some_and(|extension| extension == "rs") {
@@ -161,7 +162,7 @@ fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, Co
 }
 
 /// Début d'un `Cargo.toml` généré, jusqu'aux dépendances.
-fn package(name: &str) -> String {
+pub(crate) fn package(name: &str) -> String {
     format!(
         "# {HEADER}\n[package]\nname = \"{name}\"\nversion.workspace = true\nedition.workspace = true\npublish.workspace = true\n\n[dependencies]\n"
     )
@@ -247,11 +248,8 @@ impl Generator<'_> {
         if uses_database {
             dependencies.insert("fw-data".to_owned());
         }
-        let needs_remote = !(self.process.reached(self.manifest).is_empty()
-            && exposed.is_empty()
-            && receivers.is_empty()
-            && self.relayed().is_empty());
-        let runtime = if needs_remote {
+        // Un service échange toujours avec l'application, qui relaie ses URL.
+        let runtime = if processes(self.manifest).len() > 1 {
             "fw-runtime = { workspace = true, features = [\"remote\"] }\n"
         } else {
             "fw-runtime.workspace = true\n"
@@ -410,8 +408,15 @@ impl Generator<'_> {
         }
         text += ";\n";
         let receivers = self.process.receivers(self.manifest);
+        let relay = match self.process.service {
+            Some(_) => format!("Some({APPLICATION:?})"),
+            None => "None".to_owned(),
+        };
         if exposed.is_empty() && receivers.is_empty() {
-            return text + "Ok(App { public, internal: None, background, documentation })\n";
+            return text
+                + &format!(
+                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation }})\n"
+                );
         }
         text += "let internal = Router::new()";
         for name in exposed {
@@ -423,7 +428,10 @@ impl Generator<'_> {
                 ".merge(remote::events({name:?}, Arc::clone(&{name}_subscriber)))"
             );
         }
-        text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal), background, documentation })\n"
+        let callers = self.process.callers(self.manifest);
+        text + &format!(
+            ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation }})\n"
+        )
     }
 }
 

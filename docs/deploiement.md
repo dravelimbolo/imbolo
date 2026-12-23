@@ -46,6 +46,24 @@ Relancer la commande de l'étape 4. Les migrations passent d'abord ; si l'une é
 | `FW_PROXY_SUBNET`, `FW_PROXY_ADDRESS` | `.env` | Réseau du serveur frontal, si la plage par défaut est déjà prise |
 | Les autres `FW_...` | `.env.application` | Réglages lus par l'application, comme les [fournisseurs externes](comptes.md) |
 
+## Certificats internes
+
+Dès qu'un module est extrait, les processus échangent en TLS mutuel. Le service `certificats` crée ce qu'il faut avant le démarrage, sans action de votre part. Chaque processus reçoit seulement son propre certificat, dans un volume en lecture seule.
+
+| Élément | Durée | Remplacement |
+|---|---|---|
+| Certificat d'un processus | 1 an | Au démarrage, s'il reste moins de 90 jours |
+| Autorité | 10 ans | Au démarrage, s'il reste environ un an, avec tous les certificats |
+
+Un processus lit son certificat au démarrage. Relancer tous les processus au moins une fois par trimestre garantit qu'aucun certificat n'expire :
+
+```bash
+docker compose up --detach --wait
+docker compose restart
+```
+
+Sans Docker, lancer `cargo run -p issue-certificates` avec `FW_TLS_DIRECTORY`, puis donner à chaque processus son sous-dossier dans la même variable. L'adresse de chaque service doit utiliser son nom, par exemple `https://commandes:3100`.
+
 ## Personnaliser
 
 Ne pas modifier les fichiers générés : `fw` refuserait ensuite de les mettre à jour. Écrire les changements dans `deploiement/compose.override.yaml`, que Docker ajoute de lui-même quand la commande est lancée depuis ce dossier.
@@ -55,7 +73,8 @@ Ne pas modifier les fichiers générés : `fw` refuserait ensuite de les mettre 
 1. Les processus n'ont ni droits administrateur ni privilèges, et leur système de fichiers est en lecture seule.
 2. Seul le serveur frontal est accessible de l'extérieur.
 3. Les bases sont sur un réseau sans accès à Internet.
-4. Le démarrage est refusé si un secret manque.
+4. Le démarrage est refusé si un secret ou un certificat manque.
+5. Les processus échangent en TLS mutuel, et chacun n'admet que les appelants prévus dans `fw.toml`.
 
 ## Limites
 

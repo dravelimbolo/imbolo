@@ -65,6 +65,7 @@ pub struct Running {
     /// Administrateur créé pour les tests. Aucun compte connu d'avance n'existe.
     pub administrator: Option<Administrator>,
     processes: Vec<RunningProcess>,
+    certificates: Option<TempDir>,
     /// Supprimé après l'arrêt des processus, déclarés avant lui.
     _data: Option<TempDir>,
 }
@@ -72,6 +73,8 @@ pub struct Running {
 struct RunningProcess {
     name: String,
     address: SocketAddr,
+    /// Adresse en clair qui répond sur `/sante`.
+    health: SocketAddr,
     log: PathBuf,
     child: Child,
 }
@@ -80,6 +83,7 @@ struct Node {
     process: Process,
     public: SocketAddr,
     internal: SocketAddr,
+    health: SocketAddr,
 }
 
 impl Running {
@@ -100,7 +104,14 @@ impl Running {
             .processes
             .iter()
             .find(|process| process.name == module)?;
-        Some(format!("http://{}", process.address))
+        Some(format!("https://{}", process.address))
+    }
+
+    /// Dossier du certificat de l'application, pour appeler un service à sa place.
+    #[must_use]
+    pub fn application_certificate(&self) -> Option<PathBuf> {
+        let certificates = self.certificates.as_ref()?;
+        Some(certificates.path().join(fw_codegen::APPLICATION))
     }
 
     /// Arrête le service d'un module, pour observer une panne.
@@ -150,6 +161,7 @@ pub fn launch(
         .map_or(root, |directory| directory.path());
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let administrator = temporary.as_ref().map(|_| Administrator::random());
+    let certificates = certificates(&nodes)?;
     let mut processes = Vec::new();
     for node in &nodes {
         let mut command = Command::new(binary(root, target, &node.process)?);
@@ -161,6 +173,10 @@ pub fn launch(
             .env("FW_DEVELOPMENT", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null());
+        if let Some(certificates) = &certificates {
+            let directory = certificates.path().join(node.process.name());
+            command.env("FW_TLS_DIRECTORY", directory);
+        }
         if temporary.is_some() || std::env::var_os("FW_DATA_DIR").is_none() {
             command.env("FW_DATA_DIR", data);
         }
@@ -176,20 +192,36 @@ pub fn launch(
         base_url: format!("http://{}", nodes[0].public),
         administrator,
         processes,
+        certificates,
         _data: temporary,
     })
 }
 
+/// Certificats neufs à chaque lancement, dans un dossier privé supprimé à la fin.
+fn certificates(nodes: &[Node]) -> Result<Option<TempDir>, EvolveError> {
+    if nodes.len() < 2 {
+        return Ok(None);
+    }
+    let failed = || EvolveError::io("création des certificats");
+    let directory = tempfile::tempdir().map_err(failed())?;
+    let names: Vec<_> = nodes.iter().map(|node| node.process.name()).collect();
+    fw_certificates::issue(directory.path(), &names, &["127.0.0.1"]).map_err(failed())?;
+    Ok(Some(directory))
+}
+
 fn nodes(manifest: &Manifest, mode: &Mode) -> Result<Vec<Node>, EvolveError> {
     let list = processes(manifest);
-    let mut ports = free_addresses(list.len() * 2)?.into_iter();
+    let mut ports = free_addresses(list.len() * 3)?.into_iter();
     let mut nodes = Vec::new();
     for process in list {
-        if let (Some(public), Some(internal)) = (ports.next(), ports.next()) {
+        if let (Some(public), Some(internal), Some(health)) =
+            (ports.next(), ports.next(), ports.next())
+        {
             nodes.push(Node {
                 process,
                 public,
                 internal,
+                health,
             });
         }
     }
@@ -214,7 +246,7 @@ fn start(
     target: &Path,
     mode: &Mode,
 ) -> Result<RunningProcess, EvolveError> {
-    let name = node.process.service.as_deref().unwrap_or("application");
+    let name = node.process.name();
     let logs = target.join("fw-logs");
     fs::create_dir_all(&logs).map_err(EvolveError::io("création des journaux"))?;
     let log = logs.join(format!("{name}.log"));
@@ -229,6 +261,10 @@ fn start(
     Ok(RunningProcess {
         name: name.to_owned(),
         address: node.public,
+        health: match node.process.service {
+            Some(_) => node.health,
+            None => node.public,
+        },
         log,
         child,
     })
@@ -238,17 +274,18 @@ fn environment(node: &Node, nodes: &[Node], manifest: &Manifest) -> Vec<(String,
     let mut variables = vec![
         ("FW_ADDRESS".to_owned(), node.public.to_string()),
         ("FW_INTERNAL_ADDRESS".to_owned(), node.internal.to_string()),
+        ("FW_HEALTH_ADDRESS".to_owned(), node.health.to_string()),
     ];
     for other in nodes {
         if let (None, Some(module)) = (&node.process.service, &other.process.service) {
             variables.push((
                 public_url_variable(module),
-                format!("http://{}", other.public),
+                format!("https://{}", other.public),
             ));
         }
         for module in node.process.reached(manifest) {
             if other.process.modules.contains(&module) {
-                let url = format!("http://{}", other.internal);
+                let url = format!("https://{}", other.internal);
                 variables.push((internal_url_variable(&module), url));
             }
         }
@@ -272,7 +309,7 @@ fn free_addresses(count: usize) -> Result<Vec<SocketAddr>, EvolveError> {
 fn wait_until_ready(process: &mut RunningProcess) -> Result<(), EvolveError> {
     let deadline = Instant::now() + START_TIMEOUT;
     while Instant::now() < deadline && matches!(process.child.try_wait(), Ok(None)) {
-        if is_healthy(process.address) {
+        if is_healthy(process.health) {
             return Ok(());
         }
         sleep(POLL);

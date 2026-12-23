@@ -31,6 +31,8 @@ fn un_module_extrait_devient_un_service_de_plus() {
     let mut manifest = Manifest::parse(MANIFEST).unwrap();
     let before = generate(&manifest);
     assert!(!before[compose].contains("commandes"));
+    // Un processus seul n'échange rien : ni certificat, ni réglage de plus.
+    assert!(!before[compose].contains("tls") && !before[dockerfile].contains("tls"));
     assert!(before[dockerfile].contains("--locked -p boutique \\\n"));
 
     manifest.set_deployment(Deployment::Microservices);
@@ -40,9 +42,35 @@ fn un_module_extrait_devient_un_service_de_plus() {
     let text = &after[compose];
     assert!(text.contains("\n  commandes:\n"), "{text}");
     assert!(text.contains("command: [\"commandes-service\"]"));
-    assert!(text.contains("FW_COMMANDES_URL: http://commandes:3000"));
-    assert!(text.contains("FW_CATALOGUE_INTERNAL_URL: http://application:3100"));
+    assert!(text.contains("FW_COMMANDES_URL: https://commandes:3000"));
+    assert!(text.contains("FW_CATALOGUE_INTERNAL_URL: https://application:3100"));
     assert!(after[dockerfile].contains("-p boutique -p commandes-service"));
+}
+
+/// Un processus compromis ne doit donner ni la clé d'un autre, ni celle de l'autorité.
+#[test]
+fn chaque_processus_recoit_seulement_son_certificat() {
+    let mut manifest = Manifest::parse(MANIFEST).unwrap();
+    manifest.set_deployment(Deployment::Microservices);
+    let service = Execution::Service;
+    manifest.set_execution("commandes", service).unwrap();
+    let files = generate(&manifest);
+    let text = &files[Path::new("deploiement/compose.yaml")];
+    for name in ["application", "commandes"] {
+        let start = text.find(&format!("\n  {name}:\n")).unwrap();
+        let block = text[start..].split("\n\n").next().unwrap();
+        assert!(
+            block.contains(&format!("\"tls_{name}:/tls/{name}:ro\"")),
+            "{block}"
+        );
+        assert_eq!(block.matches("tls_").count(), 1, "{block}");
+    }
+    assert_eq!(text.matches("tls_autorite:/tls/autorite").count(), 1);
+    // `commandes` appelle `catalogue`, jamais l'inverse.
+    let service = &files[Path::new("generated/commandes-service/src/main.rs")];
+    assert!(service.contains("relay: Some(\"application\")") && service.contains("internal: None"));
+    let wiring = &files[Path::new("generated/wiring/src/lib.rs")];
+    assert!(wiring.contains("callers: &[\"commandes\"]"), "{wiring}");
 }
 
 #[test]

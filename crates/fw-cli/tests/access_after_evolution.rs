@@ -9,7 +9,7 @@ use std::path::Path;
 use common::{command, fw, succeeds};
 use fw_evolve::{Mode, Running, launch};
 use fw_manifest::Manifest;
-use reqwest::{Client, StatusCode, header};
+use reqwest::{Certificate, Client, Identity, StatusCode, header};
 use serde_json::json;
 
 const PATH: &str = "/catalogue/produits";
@@ -89,6 +89,24 @@ fn describes_every_process(running: &Running) {
     );
 }
 
+async fn refuses_strangers(client: &Client, service: &str) {
+    let answer = client.get(format!("{service}{PATH}")).send().await;
+    assert!(answer.is_err(), "sans certificat");
+}
+
+/// Un service n'accepte que l'application : le test présente son certificat.
+fn client_as_application(running: &Running) -> Client {
+    let directory = running.application_certificate().unwrap();
+    let read = |name: &str| std::fs::read(directory.join(name)).unwrap();
+    let identity = [read("certificat.pem"), read("cle.pem")].concat();
+    let authority = Certificate::from_pem(&read("autorite.pem")).unwrap();
+    Client::builder()
+        .identity(Identity::from_pem(&identity).unwrap())
+        .tls_certs_only([authority])
+        .build()
+        .unwrap()
+}
+
 #[tokio::test]
 async fn chaque_processus_verifie_les_droits() {
     let parent = tempfile::tempdir().unwrap();
@@ -107,6 +125,8 @@ async fn chaque_processus_verifie_les_droits() {
     assert_ne!(application, service);
 
     let client = Client::new();
+    let direct = client_as_application(&running);
+    refuses_strangers(&client, &service).await;
     let reader = register(&client, &application, "ada@exemple.fr").await;
     let admin = login(
         &client,
@@ -117,12 +137,14 @@ async fn chaque_processus_verifie_les_droits() {
     .await;
 
     let read = async |url: &str, cookie: &str| {
+        let client = if url == service { &direct } else { &client };
         let request = client
             .get(format!("{url}{PATH}"))
             .header(header::COOKIE, cookie);
         request.send().await.unwrap().status().as_u16()
     };
     let write = async |url: &str, cookie: &str, site: &str| {
+        let client = if url == service { &direct } else { &client };
         let request = client
             .post(format!("{url}{PATH}"))
             .json(&json!({ "nom": "x" }));
