@@ -16,6 +16,7 @@ use fw_data::migration::Migrator;
 use fw_data::sea_orm::{ConnectionTrait, Database, DatabaseConnection, Statement};
 use fw_mail::Mailer;
 use fw_runtime::access::{Guard, Routes};
+use fw_runtime::language::Languages;
 use fw_runtime::protection::Client;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -27,6 +28,14 @@ struct App {
     /// Dernier nombre de l'adresse du client.
     client: u8,
     cookie: String,
+    /// Cookies de préférence reçus en dernier.
+    preferences: Vec<String>,
+    /// Langue du navigateur.
+    language: &'static str,
+}
+
+fn languages() -> Languages {
+    Languages::new(&["fr", "en"]).unwrap()
 }
 
 impl App {
@@ -46,6 +55,8 @@ impl App {
             router: routes.into_router(guard),
             client: 1,
             cookie: String::new(),
+            preferences: Vec::new(),
+            language: "fr",
         }
     }
 
@@ -57,16 +68,23 @@ impl App {
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::COOKIE, &self.cookie)
             .extension(client)
+            .extension(languages().choose(None, Some(self.language)))
+            .extension(languages())
             .body(Body::from(body.to_string()))
             .unwrap();
         let response = self.router.clone().oneshot(request).await.unwrap();
-        if let Some(cookie) = response.headers().get(header::SET_COOKIE) {
-            let cookie = cookie.to_str().unwrap();
-            assert!(
-                cookie.contains("HttpOnly") && cookie.contains("Secure"),
-                "{cookie}"
-            );
+        let cookies = response.headers().get_all(header::SET_COOKIE).iter();
+        let cookies: Vec<_> = cookies.map(|cookie| cookie.to_str().unwrap()).collect();
+        assert!(cookies.iter().all(|cookie| cookie.contains("Secure")));
+        // Un client lit la langue et le fuseau, jamais la session.
+        let (session, preferences): (Vec<_>, Vec<_>) = cookies
+            .into_iter()
+            .partition(|cookie| cookie.contains("HttpOnly"));
+        if let Some(cookie) = session.first() {
             self.cookie = cookie.split(';').next().unwrap().to_owned();
+        }
+        if !preferences.is_empty() {
+            self.preferences = preferences.into_iter().map(str::to_owned).collect();
         }
         let status = response.status().as_u16();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -76,6 +94,12 @@ impl App {
             status,
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
+    }
+
+    /// Vrai si la dernière réponse a effacé la langue et le fuseau.
+    fn has_forgotten(&self) -> bool {
+        let mut cookies = self.preferences.iter();
+        self.preferences.len() == 2 && cookies.all(|cookie| cookie.contains("Max-Age=0"))
     }
 
     async fn login(&mut self, email: &str, password: &str) -> u16 {
@@ -90,13 +114,17 @@ async fn scenario(kind: Kind, url: &str) {
     migrator.apply(&database).await.unwrap();
     let mut app = App::new(database.clone(), Settings::default());
     let account = register(&mut app).await;
+    // Les comptes déjà créés traversent l'ajout des préférences.
+    migrator.revert(&database, 1).await.unwrap();
+    migrator.apply(&database).await.unwrap();
+    remembers_preferences(&mut app).await;
     replaces_sessions(&mut app, &database, &account).await;
     manages_roles(&mut app, &database, account["id"].as_i64().unwrap()).await;
     protects_with_a_code(&mut app).await;
     app.client = 4;
     changes_password(&mut app).await;
     confirms_addresses(&database).await;
-    migrator.revert(&database, 4).await.unwrap();
+    migrator.revert(&database, 5).await.unwrap();
 }
 
 async fn register(app: &mut App) -> Value {
@@ -106,6 +134,51 @@ async fn register(app: &mut App) -> Value {
     assert_eq!(app.call("POST", "/inscription", account).await.0, 409);
     assert_eq!(app.call("GET", "/moi", Value::Null).await.0, 401);
     created
+}
+
+/// La langue et le fuseau suivent la personne sur ses appareils, puis s'effacent.
+async fn remembers_preferences(app: &mut App) {
+    let path = "/preferences";
+    assert_eq!(app.call("GET", path, Value::Null).await.0, 401);
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+    assert!(app.has_forgotten());
+    let none = json!({ "language": null, "zone": null });
+    assert_eq!(
+        app.call("GET", path, Value::Null).await,
+        (200, none.clone())
+    );
+    refuses_unknown_preferences(app).await;
+    keeps_preferences(app).await;
+    let empty = json!({ "language": "", "zone": "" });
+    assert_eq!(app.call("PUT", path, empty).await, (200, none));
+    assert!(app.has_forgotten());
+    app.call("POST", "/deconnexion", Value::Null).await;
+}
+
+async fn keeps_preferences(app: &mut App) {
+    let path = "/preferences";
+    let chosen = json!({ "language": "en", "zone": "Asia/Tokyo" });
+    let saved = app.call("PUT", path, chosen.clone()).await;
+    assert_eq!(saved, (200, chosen.clone()));
+    app.call("POST", "/deconnexion", Value::Null).await;
+    assert!(app.has_forgotten());
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+    assert!(app.preferences[0].starts_with("langue=en; Path=/; SameSite=Lax; Max-Age=604800"));
+    assert!(app.preferences[1].starts_with("fuseau=Asia/Tokyo; "));
+    assert_eq!(app.call("GET", path, Value::Null).await, (200, chosen));
+}
+
+async fn refuses_unknown_preferences(app: &mut App) {
+    for (field, value) in [
+        ("language", "de"),
+        ("zone", "Mars/Olympe"),
+        ("zone", "a; b"),
+    ] {
+        let body = json!({ field: value });
+        let (status, error) = app.call("PUT", "/preferences", body).await;
+        assert_eq!(status, 422, "{field}");
+        assert!(error["fields"][field].is_string(), "{error}");
+    }
 }
 
 /// Se reconnecter change le jeton et ferme l'ancien.
@@ -275,13 +348,19 @@ impl Mailbox {
 
     /// Attend un message adressé à `to`, le retire et rend son jeton.
     async fn token(&self, to: &str) -> String {
+        let message = self.message(to).await;
+        let token = message.split_once("?jeton=").unwrap().1;
+        token.split_whitespace().next().unwrap().to_owned()
+    }
+
+    /// Attend un message adressé à `to` et le retire.
+    async fn message(&self, to: &str) -> String {
         for _ in 0..500 {
             for file in self.files() {
                 let message = std::fs::read_to_string(&file).unwrap();
                 if message.contains(to) {
                     std::fs::remove_file(file).unwrap();
-                    let token = message.split_once("?jeton=").unwrap().1;
-                    return token.split_whitespace().next().unwrap().to_owned();
+                    return message;
                 }
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -442,6 +521,44 @@ async fn repond_pareil_que_le_compte_existe_ou_non() {
     // Une adresse inconnue ne reçoit que la réponse à son inscription.
     mailbox.token("bob@exemple.fr").await;
     assert_eq!(mailbox.files(), Vec::<PathBuf>::new());
+}
+
+#[tokio::test]
+async fn ecrit_dans_la_langue_du_compte_puis_de_la_demande() {
+    let database = memory().await;
+    let mut app = App::new(database.clone(), Settings::default());
+    for (email, language) in [("ada@exemple.fr", "en"), ("bob@exemple.fr", "fr")] {
+        let account = json!({ "email": email, "password": PASSWORD });
+        app.call("POST", "/inscription", account).await;
+        app.login(email, PASSWORD).await;
+        let chosen = json!({ "language": language, "zone": null });
+        assert_eq!(app.call("PUT", "/preferences", chosen).await.0, 200);
+    }
+    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    let english = ["Hello,", "It works only once", "If you did not request"];
+    let french = ["Bonjour,", "Il fonctionne une seule", "Si vous n'avez rien"];
+    for (browser, email, expected, first) in [
+        ("fr", "ada@exemple.fr", english, "An account exists"),
+        ("en", "bob@exemple.fr", french, "Un compte existe"),
+        ("en", "eve@exemple.fr", english, "To confirm this address"),
+        (
+            "fr",
+            "luc@exemple.fr",
+            french,
+            "Pour confirmer cette adresse",
+        ),
+    ] {
+        app.language = browser;
+        let address = json!({ "email": email });
+        assert_eq!(app.call("POST", "/inscription", address).await.0, 202);
+        let message = mailbox.message(email).await;
+        assert!(message.contains(first), "{message}");
+        assert!(
+            expected.iter().all(|text| message.contains(text)),
+            "{message}"
+        );
+        assert!(message.contains("?jeton="), "{message}");
+    }
 }
 
 #[tokio::test]

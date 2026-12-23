@@ -3,6 +3,7 @@
 //! Le jeton de session n'est visible que d'ici : une page reçoit un cookie déjà protégé.
 
 use std::convert::Infallible;
+use std::iter;
 use std::net::{IpAddr, Ipv4Addr};
 
 use axum::extract::FromRequestParts;
@@ -10,11 +11,13 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, IntoResponseParts, Response, ResponseParts};
 use fw_runtime::access::{Identity, cookie};
+use fw_runtime::language::{Language, Languages};
 use fw_runtime::protection::Client;
 use fw_runtime::{Error, ErrorKind, Result};
 
 use crate::accounts::{Accounts, Session, unknown_account};
 use crate::external::{Departure, FLOW_SECONDS};
+use crate::preferences::Preferences;
 use crate::second_factor::Enrolment;
 
 /// Valeurs saisies pour se connecter. Ce type n'est pas affichable.
@@ -51,6 +54,17 @@ pub struct Browser {
     pub(crate) client: IpAddr,
     session: Option<String>,
     flow: Option<String>,
+    pub(crate) language: Option<Language>,
+    pub(crate) languages: Option<Languages>,
+}
+
+impl Browser {
+    /// Langues que la personne peut choisir. Aucune si le projet n'en déclare pas.
+    #[must_use]
+    pub fn languages(&self) -> Vec<Language> {
+        let languages = self.languages.iter().flat_map(Languages::iter);
+        languages.cloned().collect()
+    }
 }
 
 impl<S: Sync> FromRequestParts<S> for Browser {
@@ -66,6 +80,8 @@ impl<S: Sync> FromRequestParts<S> for Browser {
             client: client.map_or(Ipv4Addr::UNSPECIFIED.into(), |client| client.network()),
             session: cookie::SESSION.read(&parts.headers),
             flow: cookie::SIGN_IN.read(&parts.headers),
+            language: parts.extensions.get().cloned(),
+            languages: parts.extensions.get().cloned(),
         })
     }
 }
@@ -75,14 +91,16 @@ impl<S: Sync> FromRequestParts<S> for Browser {
 pub struct Cookies(Vec<HeaderValue>);
 
 impl Cookies {
-    fn new(values: impl IntoIterator<Item = Option<HeaderValue>>) -> Result<Self> {
+    pub(crate) fn new(values: impl IntoIterator<Item = Option<HeaderValue>>) -> Result<Self> {
         let values: Option<Vec<_>> = values.into_iter().collect();
         let values = values.ok_or_else(|| Error::new(ErrorKind::Internal, "erreur interne"))?;
         Ok(Self(values))
     }
 
-    fn session(session: &Session) -> Option<HeaderValue> {
-        cookie::SESSION.open(&session.token, session.seconds)
+    /// Session ouverte, avec la langue et le fuseau du compte.
+    fn session(session: &Session) -> impl Iterator<Item = Option<HeaderValue>> {
+        let opened = cookie::SESSION.open(&session.token, session.seconds);
+        iter::once(opened).chain(session.preferences.cookies(session.seconds))
     }
 }
 
@@ -123,7 +141,7 @@ impl Accounts {
         let session = self
             .login(credentials, browser.client, browser.session)
             .await?;
-        let cookies = Cookies::new([Cookies::session(&session)])?;
+        let cookies = Cookies::new(Cookies::session(&session))?;
         Ok((cookies, session.identity))
     }
 
@@ -136,7 +154,8 @@ impl Accounts {
         if let Some(token) = browser.session {
             self.logout(&token).await?;
         }
-        Cookies::new([cookie::SESSION.close()])
+        let forgotten = Preferences::default().cookies(0);
+        Cookies::new(iter::once(cookie::SESSION.close()).chain(forgotten))
     }
 
     /// Remplace le mot de passe et ferme toutes les sessions du compte.
@@ -237,6 +256,6 @@ impl Accounts {
         if let Some(previous) = browser.session {
             self.logout(&previous).await?;
         }
-        Cookies::new([Cookies::session(&session), cookie::SIGN_IN.close()])
+        Cookies::new(Cookies::session(&session).chain([cookie::SIGN_IN.close()]))
     }
 }

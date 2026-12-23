@@ -3,10 +3,12 @@
 //! Le même lien crée un compte ou remplace un mot de passe oublié. L'adresse est donc
 //! prouvée avant l'existence du compte, et le mot de passe choisi par son propriétaire.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
 use fw_mail::{Mailer, Message};
+use fw_runtime::language::{Language, Languages};
 use fw_runtime::{Error, ErrorKind, Result};
 
 use crate::accounts::{normalize_email, now};
@@ -25,6 +27,21 @@ pub enum Reason {
     Registration,
     /// La personne ne connaît plus son mot de passe.
     ForgottenPassword,
+}
+
+/// Langues connues au moment de la demande : le message s'écrit après la réponse.
+struct Wording {
+    language: Option<Language>,
+    languages: Option<Languages>,
+}
+
+impl Wording {
+    /// Langue du compte, sinon celle de la demande.
+    fn language(self, chosen: Option<String>) -> Option<Language> {
+        let languages = self.languages.as_ref();
+        let found = chosen.and_then(|code| languages?.find(&code).cloned());
+        found.or(self.language)
+    }
 }
 
 impl Accounts {
@@ -57,16 +74,27 @@ impl Accounts {
         // La tentative reste comptée : seul le nombre de demandes importe.
         self.attempt(&format!("message {email}"), browser.client)?;
         let accounts = Arc::clone(self);
+        let wording = Wording {
+            language: browser.language.clone(),
+            languages: browser.languages.clone(),
+        };
         tokio::spawn(async move {
-            if let Err(error) = accounts.prepare(&mailer, email, reason).await {
+            if let Err(error) = accounts.prepare(&mailer, email, reason, wording).await {
                 tracing::error!("préparation d'un message : {error}");
             }
         });
         Ok(())
     }
 
-    async fn prepare(&self, mailer: &Mailer, email: String, reason: Reason) -> Result<()> {
-        let is_known = self.store.find_by_email(&email).await?.is_some();
+    async fn prepare(
+        &self,
+        mailer: &Mailer,
+        email: String,
+        reason: Reason,
+        wording: Wording,
+    ) -> Result<()> {
+        let account = self.store.find_by_email(&email).await?;
+        let is_known = account.is_some();
         if !is_known && reason == Reason::ForgottenPassword {
             return Ok(());
         }
@@ -82,7 +110,9 @@ impl Accounts {
             .add_invitation(token::digest(&token), &email, now, expires_at)
             .await?;
         let link = mailer.link(&format!("{}?jeton={token}", self.settings.password_page));
-        mailer.send_later(message(email, self.settings.issuer, &link, is_known));
+        let language = wording.language(account.and_then(|account| account.language));
+        let message = message(email, self.settings.issuer, &link, is_known);
+        mailer.send_later(message.written(language.as_ref()));
         Ok(())
     }
 
@@ -128,7 +158,16 @@ fn expired() -> Error {
     Error::new(ErrorKind::NotFound, "ce lien a expiré ou a déjà servi")
 }
 
-fn message(to: String, application: &str, link: &str, is_known: bool) -> Message {
+/// Message à écrire dans la langue de la personne. Chaque phrase se traduit seule.
+struct Draft<'a> {
+    to: String,
+    application: &'a str,
+    subject: &'static str,
+    request: &'static str,
+    link: &'a str,
+}
+
+fn message<'a>(to: String, application: &'a str, link: &'a str, is_known: bool) -> Draft<'a> {
     let (subject, request) = if is_known {
         (
             "choisir un nouveau mot de passe",
@@ -140,11 +179,32 @@ fn message(to: String, application: &str, link: &str, is_known: bool) -> Message
             "Pour confirmer cette adresse et créer votre compte, ouvrez ce lien :",
         )
     };
-    Message {
+    Draft {
         to,
-        subject: format!("{application} : {subject}"),
-        text: format!(
-            "Bonjour,\n\n{request}\n\n{link}\n\nIl fonctionne une seule fois, pendant une heure.\nSi vous n'avez rien demandé, ignorez ce message : rien ne change."
-        ),
+        application,
+        subject,
+        request,
+        link,
+    }
+}
+
+impl Draft<'_> {
+    fn written(self, language: Option<&Language>) -> Message {
+        let t = |text| match language {
+            Some(language) => language.translate(text),
+            None => Cow::Borrowed(text),
+        };
+        let paragraphs = [
+            t("Bonjour,"),
+            t(self.request),
+            Cow::Borrowed(self.link),
+            t("Il fonctionne une seule fois, pendant une heure."),
+            t("Si vous n'avez rien demandé, ignorez ce message : rien ne change."),
+        ];
+        Message {
+            to: self.to,
+            subject: format!("{} : {}", self.application, t(self.subject)),
+            text: paragraphs.join("\n\n"),
+        }
     }
 }

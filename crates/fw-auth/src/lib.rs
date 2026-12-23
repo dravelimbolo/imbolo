@@ -8,6 +8,7 @@ mod external;
 mod http;
 mod invitation;
 mod password;
+mod preferences;
 mod second_factor;
 mod store;
 mod throttle;
@@ -17,6 +18,7 @@ pub use accounts::{Accounts, Settings};
 pub use browser::{Browser, Cookies, Credentials, PasswordChange, Profile};
 pub use http::routes;
 pub use invitation::Reason;
+pub use preferences::Preferences;
 pub use second_factor::Enrolment;
 pub use store::migrations;
 

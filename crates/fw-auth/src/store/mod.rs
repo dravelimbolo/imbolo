@@ -90,6 +90,21 @@ impl Store {
         transaction.commit().await.map_err(failed)
     }
 
+    pub(crate) async fn set_preferences(
+        &self,
+        id: i64,
+        language: Option<String>,
+        zone: Option<String>,
+    ) -> Result<()> {
+        let account = account::ActiveModel {
+            id: Set(id),
+            language: Set(language),
+            zone: Set(zone),
+            ..Default::default()
+        };
+        account.update(&self.0).await.map(|_| ()).map_err(failed)
+    }
+
     /// Change le mot de passe et ferme toutes les sessions ensemble.
     pub(crate) async fn replace_password(&self, id: i64, password_hash: String) -> Result<()> {
         let transaction = self.0.begin().await.map_err(failed)?;
