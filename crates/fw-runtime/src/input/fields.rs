@@ -6,22 +6,24 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::invalid;
+use crate::time::{self, Zone};
 use crate::{Error, Result};
 
 /// Nombre de champs examinés avant d'abandonner.
 const MAXIMUM_FIELDS: usize = 100;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) enum Source {
     Json,
-    /// Toutes les valeurs sont du texte et une case décochée est absente.
-    Form,
+    /// Toutes les valeurs sont du texte et une case décochée est absente. Une heure y est
+    /// écrite sans fuseau : c'est celui des pages.
+    Form(Zone),
 }
 
 enum Problem {
     Missing(String),
     Unknown(String),
-    WrongType(String),
+    WrongType(String, Option<&'static str>),
 }
 
 /// Convertit l'objet.
@@ -30,13 +32,17 @@ enum Problem {
 /// jusqu'à la suivante. Si une erreur est trouvée, le résultat n'est jamais rendu.
 pub(super) fn read<T: DeserializeOwned>(
     mut object: Map<String, Value>,
-    source: Source,
+    source: &Source,
 ) -> Result<T> {
+    let zone = match source {
+        Source::Json => None,
+        Source::Form(zone) => Some(zone),
+    };
     let mut errors = BTreeMap::new();
     for _ in 0..=MAXIMUM_FIELDS {
         let problem = match convert::<T>(&object) {
             Ok(value) if errors.is_empty() => {
-                return Ok(if source == Source::Form {
+                return Ok(if zone.is_some() {
                     without_blanks(object, value)
                 } else {
                     value
@@ -52,13 +58,19 @@ pub(super) fn read<T: DeserializeOwned>(
                 continue;
             }
             Problem::Missing(name) => (name, "est obligatoire"),
-            Problem::WrongType(name) if source == Source::Form && is_blank(&object, &name) => {
+            Problem::WrongType(name, _) if zone.is_some() && is_blank(&object, &name) => {
                 (name, "est obligatoire")
             }
-            Problem::WrongType(name) => (name, "valeur incorrecte"),
+            Problem::WrongType(name, reason) => (name, reason.unwrap_or("valeur incorrecte")),
         };
-        if source == Source::Form {
-            let readings = from_text(object.get(&name));
+        let mut message = message;
+        if let Some(zone) = zone {
+            let mut readings = from_text(object.get(&name));
+            match local_time(object.get(&name), zone) {
+                Some(Ok(moment)) => readings.push(moment),
+                Some(Err(reason)) if time::explanation(message).is_some() => message = reason,
+                _ => {}
+            }
             if replace::<T>(&mut object, &name, &readings) {
                 continue;
             }
@@ -71,6 +83,8 @@ pub(super) fn read<T: DeserializeOwned>(
             json!(""),
             json!([]),
             json!({}),
+            json!("2000-01-01"),
+            json!("2000-01-01T00:00:00Z"),
         ];
         if !replace::<T>(&mut object, &name, &placeholders) {
             break;
@@ -116,6 +130,15 @@ fn from_text(value: Option<&Value>) -> Vec<Value> {
     }
 }
 
+/// Heure saisie sans fuseau, avec le fuseau des pages.
+fn local_time(
+    value: Option<&Value>,
+    zone: &Zone,
+) -> Option<std::result::Result<Value, &'static str>> {
+    let found = zone.read(value?.as_str()?.trim())?;
+    Some(found.map(|moment| json!(moment)))
+}
+
 /// Garde la première valeur acceptée pour ce champ.
 fn replace<T: DeserializeOwned>(
     object: &mut Map<String, Value>,
@@ -125,7 +148,9 @@ fn replace<T: DeserializeOwned>(
     for value in values {
         object.insert(name.to_owned(), value.clone());
         let is_refused = match convert::<T>(object) {
-            Err(Some(Problem::WrongType(refused) | Problem::Missing(refused))) => refused == name,
+            Err(Some(Problem::WrongType(refused, _) | Problem::Missing(refused))) => {
+                refused == name
+            }
             Err(None) => true,
             Ok(_) | Err(Some(Problem::Unknown(_))) => false,
         };
@@ -153,6 +178,6 @@ fn convert<T: DeserializeOwned>(
         let name = path.split(['.', '[']).next().unwrap_or_default();
         object
             .contains_key(name)
-            .then(|| Problem::WrongType(name.to_owned()))
+            .then(|| Problem::WrongType(name.to_owned(), time::explanation(&message)))
     })
 }

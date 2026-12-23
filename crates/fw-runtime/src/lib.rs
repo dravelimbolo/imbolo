@@ -11,6 +11,7 @@ pub mod protection;
 pub mod remote;
 pub mod server;
 pub mod socket;
+pub mod time;
 #[cfg(feature = "remote")]
 mod tls;
 mod token;
