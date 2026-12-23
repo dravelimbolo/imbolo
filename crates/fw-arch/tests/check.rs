@@ -247,3 +247,19 @@ fn un_monolithe_utilise_directement_un_module_declare() {
     assert_eq!(found("use c::contract::C;", "monolithe"), 1);
     assert_eq!(found("use b::contract::B;", "monolithe-modulaire"), 1);
 }
+
+#[test]
+fn une_transaction_repartie_demande_une_decision() {
+    let source = "fn f(t: T) { t.begin_shared(\"x\", &[\"b\"]); }";
+    let (directory, _) = project(&[("modules/a/src/application/mod.rs", source)]);
+    let found = |manifest: &str| {
+        let manifest = Manifest::parse(manifest).unwrap();
+        check(directory.path(), &manifest).unwrap().len()
+    };
+    let distant = MANIFEST.replace("[modules.b]", "[modules.b]\nexecution = \"service\"");
+    let decided = format!("{distant}[modules.a.transactions]\nx = \"saga\"\n");
+    assert_eq!(
+        (found(MANIFEST), found(&distant), found(&decided)),
+        (0, 1, 0)
+    );
+}

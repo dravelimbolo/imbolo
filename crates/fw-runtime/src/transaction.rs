@@ -3,9 +3,9 @@
 //! `begin_shared` est l'unique moyen d'en ouvrir une. L'outil `fw` repère cet
 //! appel pour signaler le risque avant une séparation en services.
 //!
-//! Les étapes sont annulées par compensation. En mode local, un verrou empêche
-//! en plus deux transactions de s'entremêler. En mode réparti, cette isolation
-//! disparaît : les étapes doivent être idempotentes.
+//! Les étapes sont annulées par compensation. Un verrou empêche en plus deux
+//! transactions de s'entremêler. Seules celles déclarées en saga perdent cette
+//! isolation : leurs étapes doivent être idempotentes.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -23,31 +23,34 @@ const RETRY_DELAY: Duration = Duration::from_millis(100);
 type Compensation = Box<dyn Fn() -> Pin<Box<dyn Future<Output = Result<()>> + Send>> + Send + Sync>;
 
 /// Ouvre les transactions selon le déploiement choisi au câblage.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Transactions {
-    isolation: Option<Arc<Mutex<()>>>,
+    isolation: Arc<Mutex<()>>,
+    sagas: &'static [&'static str],
 }
 
 impl Transactions {
-    /// Tous les modules partagent le processus : transactions isolées.
+    /// Transactions isolées entre elles, dans ce processus.
     #[must_use]
     pub fn local() -> Self {
-        Self {
-            isolation: Some(Arc::default()),
-        }
+        Self::default()
     }
 
-    /// Modules répartis : compensation sans isolation.
+    /// Même verrou, sauf pour les transactions nommées, réparties entre processus.
     #[must_use]
-    pub fn saga() -> Self {
-        Self { isolation: None }
+    pub fn with_sagas(&self, names: &'static [&'static str]) -> Self {
+        Self {
+            isolation: Arc::clone(&self.isolation),
+            sagas: names,
+        }
     }
 
     /// Ouvre une transaction avec les modules nommés.
     pub async fn begin_shared(&self, name: &'static str, _modules: &[&str]) -> SharedTransaction {
-        let guard = match &self.isolation {
-            Some(lock) => Some(Arc::clone(lock).lock_owned().await),
-            None => None,
+        let guard = if self.sagas.contains(&name) {
+            None
+        } else {
+            Some(Arc::clone(&self.isolation).lock_owned().await)
         };
         SharedTransaction {
             name,
@@ -133,7 +136,7 @@ mod tests {
 
     async fn run(outcome: Result<()>) -> Vec<u8> {
         let log = Arc::new(StdMutex::new(Vec::new()));
-        let mut transaction = Transactions::saga().begin_shared("essai", &[]).await;
+        let mut transaction = Transactions::local().begin_shared("essai", &[]).await;
         for step in [1, 2] {
             let log = Arc::clone(&log);
             transaction.on_rollback(move || {
@@ -155,7 +158,7 @@ mod tests {
     async fn retente_une_annulation_en_echec() {
         let calls = Arc::new(AtomicU32::new(0));
         let seen = Arc::clone(&calls);
-        let mut transaction = Transactions::saga().begin_shared("essai", &[]).await;
+        let mut transaction = Transactions::local().begin_shared("essai", &[]).await;
         transaction.on_rollback(move || {
             let first = seen.fetch_add(1, Ordering::SeqCst) == 0;
             async move { if first { Err(failure()) } else { Ok(()) } }
@@ -165,16 +168,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn seul_le_mode_local_isole_les_transactions() {
+    async fn seules_les_sagas_perdent_l_isolation() {
         let wait = Duration::from_millis(30);
-        for (transactions, isolated) in
-            [(Transactions::local(), true), (Transactions::saga(), false)]
-        {
-            let first = transactions.begin_shared("premiere", &[]).await;
-            let second =
-                tokio::time::timeout(wait, transactions.begin_shared("seconde", &[])).await;
-            assert_eq!(second.is_err(), isolated);
-            let _ = first.finish(Ok(())).await;
-        }
+        let transactions = Transactions::local();
+        // Deux modules du même processus partagent le verrou.
+        let other = transactions.with_sagas(&["repartie"]);
+        let first = transactions.begin_shared("locale", &[]).await;
+        let second = tokio::time::timeout(wait, other.begin_shared("autre", &[])).await;
+        assert!(second.is_err());
+        let saga = tokio::time::timeout(wait, other.begin_shared("repartie", &[])).await;
+        assert!(saga.is_ok());
+        let _ = first.finish(Ok(())).await;
     }
 }

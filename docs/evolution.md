@@ -109,6 +109,8 @@ Une transaction locale annule tout en une fois et reste isolée. Entre deux serv
 | Saga : étapes idempotentes, annulées par compensation | Disponible |
 | Outbox : messages enregistrés puis livrés | Prévue au jalon J5 |
 
+Seules les transactions déclarées en saga perdent leur isolation. Les autres gardent un verrou commun à leur processus, et `fw check` refuse une transaction répartie sans décision. En revanche, une transaction restée locale n'est pas isolée d'une saga qui touche le même module : elle peut lire une étape que la saga annulera ensuite.
+
 L'idempotence seule ne suffit pas : elle évite de répéter une étape, sans défaire une étape réussie. La saga l'utilise.
 
 ## Communication après extraction

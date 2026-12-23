@@ -87,7 +87,7 @@ fn refuse_un_cablage_modifie_ou_perime() {
     project.edit(
         "fw.toml",
         "depend_de = [\"catalogue\"]",
-        "depend_de = [\"catalogue\"]\nexecution = \"service\"\n[modules.autre]",
+        "depend_de = [\"catalogue\"]\nexecution = \"service\"\ntransactions.passer_commande = \"saga\"\n[modules.autre]",
     );
     fs::create_dir_all(project.root().join("modules/autre/src")).unwrap();
     fs::write(project.root().join("modules/autre/Cargo.toml"), "").unwrap();
@@ -106,7 +106,7 @@ fn refuse_un_cablage_modifie_ou_perime() {
     ));
 
     let project = Project::new();
-    project.edit("generated/wiring/src/lib.rs", "local()", "saga()");
+    project.edit("generated/wiring/src/lib.rs", "local()", "default()");
     assert!(matches!(
         plan(&project, "commandes", &[]),
         Err(PlanError::Codegen(_))
@@ -151,4 +151,47 @@ fn n_extrait_pas_un_service_d_un_monolithe() {
     let project = Project::monolith();
     let refused = plan(&project, "commandes", &["passer_commande"]);
     assert!(matches!(refused, Err(PlanError::NeedsContracts)));
+}
+
+/// `commandes` a deux transactions : l'extraction d'un troisième module n'en coupe qu'une.
+#[test]
+fn garde_l_isolation_des_transactions_locales() {
+    let project = Project::new();
+    let write = |path: &str, text: &str| {
+        let path = project.root().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(
+        "contracts/stock/src/lib.rs",
+        "pub trait Stock { async fn count(&self) -> fw_runtime::Result<u32>; }",
+    );
+    write("contracts/stock/Cargo.toml", "");
+    write("modules/stock/src/lib.rs", "pub fn build() {}");
+    write("modules/stock/Cargo.toml", "");
+    write(
+        "modules/commandes/src/application/livrer.rs",
+        "fn f(t: T) { t.begin_shared(\"livrer\", &[\"stock\"]); }",
+    );
+    project.edit(
+        "fw.toml",
+        "depend_de = [\"catalogue\"]",
+        "depend_de = [\"catalogue\", \"stock\"]\n\n[modules.stock]",
+    );
+    project.wire();
+    assert!(
+        project
+            .read("generated/wiring/src/lib.rs")
+            .contains("build(transactions.clone()")
+    );
+
+    let plan = plan(&project, "stock", &["livrer"]).unwrap();
+    let cut: Vec<_> = plan.decisions.iter().map(|d| &d.transaction.name).collect();
+    assert_eq!(cut, ["livrer"]);
+    plan.changes.apply(project.root()).unwrap();
+    let wiring = project.read("generated/wiring/src/lib.rs");
+    assert!(
+        wiring.contains("transactions.with_sagas(&[\"livrer\"])"),
+        "{wiring}"
+    );
 }

@@ -73,7 +73,7 @@ impl Project {
         project
     }
 
-    fn wire(&self) {
+    pub fn wire(&self) {
         let files = fw_codegen::generate(self.root(), &self.manifest()).unwrap();
         let changes = fw_codegen::Changes::compute(self.root(), files).unwrap();
         changes.apply(self.root()).unwrap();
