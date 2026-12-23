@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use fw_runtime::access::{Access, Identity, Routes, cookie};
@@ -13,7 +13,7 @@ use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::{ADMINISTRATOR, Accounts};
+use crate::{ADMINISTRATOR, Accounts, accounts};
 
 const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -32,6 +32,50 @@ struct Credentials {
 struct NewPassword {
     current: String,
     new: String,
+    /// Obligatoire si la double authentification est active.
+    code: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Login {
+    email: String,
+    password: String,
+    /// Obligatoire si la double authentification est active.
+    code: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Password {
+    password: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Code {
+    code: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct PasswordAndCode {
+    password: String,
+    code: String,
+}
+
+#[derive(Serialize, ToSchema)]
+struct EnrolmentResponse {
+    /// Secret à saisir si le code QR ne peut pas être lu.
+    secret: String,
+    /// Adresse à afficher sous forme de code QR.
+    url: String,
+}
+
+#[derive(Serialize, ToSchema)]
+struct RecoveryCodes {
+    /// Chaque code remplace une fois le téléphone. Ils ne seront plus affichés.
+    recovery_codes: Vec<String>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -61,7 +105,7 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .accepts::<Credentials>()
         .returns::<Identity>(StatusCode::CREATED)
         .post("/connexion", Access::Public, login)
-        .accepts::<Credentials>()
+        .accepts::<Login>()
         .returns::<Identity>(StatusCode::OK)
         .post("/deconnexion", Access::Public, logout)
         .answers(StatusCode::NO_CONTENT)
@@ -69,6 +113,23 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .returns::<Identity>(StatusCode::OK)
         .put("/mot-de-passe", Access::Authenticated, change_password)
         .accepts::<NewPassword>()
+        .answers(StatusCode::NO_CONTENT)
+        .post("/double-authentification", Access::Authenticated, enrol)
+        .accepts::<Password>()
+        .returns::<EnrolmentResponse>(StatusCode::OK)
+        .post(
+            "/double-authentification/activation",
+            Access::Authenticated,
+            activate,
+        )
+        .accepts::<Code>()
+        .returns::<RecoveryCodes>(StatusCode::OK)
+        .post(
+            "/double-authentification/retrait",
+            Access::Authenticated,
+            deactivate,
+        )
+        .accepts::<PasswordAndCode>()
         .answers(StatusCode::NO_CONTENT)
         .get("/comptes", administrator, list)
         .parameters::<Page>()
@@ -91,11 +152,20 @@ async fn login(
     State(accounts): Service,
     Extension(client): Extension<Client>,
     headers: HeaderMap,
-    Input(Credentials { email, password }): Input<Credentials>,
+    Input(Login {
+        email,
+        password,
+        code,
+    }): Input<Login>,
 ) -> Result<Response> {
     let previous = cookie::read(&headers);
+    let credentials = accounts::Credentials {
+        email,
+        password,
+        code,
+    };
     let session = accounts
-        .login(&email, password, client.network(), previous)
+        .login(credentials, client.network(), previous)
         .await?;
     let cookie = cookie::open(&session.token, session.seconds);
     with_cookie(cookie, Json(session.identity))
@@ -116,11 +186,48 @@ async fn change_password(
     State(accounts): Service,
     Extension(client): Extension<Client>,
     identity: Identity,
-    Input(NewPassword { current, new }): Input<NewPassword>,
+    Input(NewPassword { current, new, code }): Input<NewPassword>,
 ) -> Result<Response> {
-    let changed = accounts.change_password(identity.id, current, new, client.network());
+    let changed = accounts.change_password(identity.id, current, new, code, client.network());
     changed.await?;
     with_cookie(cookie::close(), StatusCode::NO_CONTENT)
+}
+
+async fn enrol(
+    State(accounts): Service,
+    Extension(client): Extension<Client>,
+    identity: Identity,
+    Input(Password { password }): Input<Password>,
+) -> Result<Response> {
+    let enrolment = accounts
+        .enrol(identity.id, password, client.network())
+        .await?;
+    let (secret, url) = (enrolment.secret, enrolment.url);
+    Ok((NO_STORE, Json(EnrolmentResponse { secret, url })).into_response())
+}
+
+async fn activate(
+    State(accounts): Service,
+    Extension(client): Extension<Client>,
+    identity: Identity,
+    Input(Code { code }): Input<Code>,
+) -> Result<Response> {
+    let recovery_codes = accounts
+        .activate(identity.id, &code, client.network())
+        .await?;
+    Ok((NO_STORE, Json(RecoveryCodes { recovery_codes })).into_response())
+}
+
+async fn deactivate(
+    State(accounts): Service,
+    Extension(client): Extension<Client>,
+    identity: Identity,
+    Input(PasswordAndCode { password, code }): Input<PasswordAndCode>,
+) -> Result<StatusCode> {
+    accounts
+        .deactivate(identity.id, password, code, client.network())
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list(
@@ -145,13 +252,11 @@ async fn set_roles(
     accounts.set_roles(author.id, id, roles).await.map(Json)
 }
 
-/// Une réponse liée à une session ne doit rester dans aucun cache.
+/// Une réponse liée à une session ou à un secret ne doit rester dans aucun cache.
+const NO_STORE: [(HeaderName, HeaderValue); 1] =
+    [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))];
+
 fn with_cookie(cookie: Option<HeaderValue>, response: impl IntoResponse) -> Result<Response> {
     let cookie = cookie.ok_or_else(|| Error::new(ErrorKind::Internal, "erreur interne"))?;
-    let no_store = HeaderValue::from_static("no-store");
-    let headers = [
-        (header::SET_COOKIE, cookie),
-        (header::CACHE_CONTROL, no_store),
-    ];
-    Ok((headers, response).into_response())
+    Ok((NO_STORE, [(header::SET_COOKIE, cookie)], response).into_response())
 }

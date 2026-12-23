@@ -3,6 +3,7 @@
 mod account;
 mod migration;
 mod role;
+mod second_factor;
 mod session;
 
 use fw_data::sea_orm::ActiveValue::Set;

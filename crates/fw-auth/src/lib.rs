@@ -5,6 +5,7 @@
 mod accounts;
 mod http;
 mod password;
+mod second_factor;
 mod store;
 mod throttle;
 mod token;

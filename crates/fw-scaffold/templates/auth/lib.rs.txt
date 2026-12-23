@@ -32,6 +32,7 @@ pub fn build(database: DatabaseConnection) -> Module {
 fn settings() -> Settings {
     Settings {
         open_registration: true,
+        issuer: "Application",
         ..Settings::default()
     }
 }

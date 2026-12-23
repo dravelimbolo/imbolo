@@ -7,11 +7,13 @@ use fw_data::sea_orm::DbErr;
 const ACCOUNTS: &str = "auth_accounts";
 const ROLES: &str = "auth_roles";
 const SESSIONS: &str = "auth_sessions";
+const SECOND_FACTORS: &str = "auth_second_factors";
+const RECOVERY_CODES: &str = "auth_recovery_codes";
 
 /// Migrations des comptes, dans leur ordre d'application.
 #[must_use]
 pub fn migrations() -> Migrations {
-    vec![Box::new(CreateTables)]
+    vec![Box::new(CreateTables), Box::new(CreateSecondFactors)]
 }
 
 struct CreateTables;
@@ -68,12 +70,56 @@ impl MigrationTrait for CreateTables {
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        for table in [SESSIONS, ROLES, ACCOUNTS] {
-            let mut drop = Table::drop();
-            manager
-                .drop_table(drop.table(Alias::new(table)).to_owned())
-                .await?;
-        }
-        Ok(())
+        drop_tables(manager, &[SESSIONS, ROLES, ACCOUNTS]).await
+    }
+}
+
+async fn drop_tables(manager: &SchemaManager<'_>, tables: &[&str]) -> Result<(), DbErr> {
+    for table in tables {
+        let mut drop = Table::drop();
+        manager
+            .drop_table(drop.table(Alias::new(*table)).to_owned())
+            .await?;
+    }
+    Ok(())
+}
+
+struct CreateSecondFactors;
+
+impl MigrationName for CreateSecondFactors {
+    fn name(&self) -> &'static str {
+        "m20261223_000002_ajouter_la_double_authentification"
+    }
+}
+
+#[async_trait]
+impl MigrationTrait for CreateSecondFactors {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut factors = Table::create();
+        factors
+            .table(Alias::new(SECOND_FACTORS))
+            .col(schema::big_integer("account_id").primary_key())
+            .col(schema::string_len("secret", 64))
+            .col(schema::boolean("active"))
+            .col(schema::big_integer("last_step"))
+            .foreign_key(&mut owned_by_account(SECOND_FACTORS));
+        manager.create_table(factors).await?;
+
+        let mut codes = Table::create();
+        codes
+            .table(Alias::new(RECOVERY_CODES))
+            .col(schema::big_integer("account_id"))
+            .col(schema::string_len("digest", 64))
+            .primary_key(
+                Index::create()
+                    .col(Alias::new("account_id"))
+                    .col(Alias::new("digest")),
+            )
+            .foreign_key(&mut owned_by_account(RECOVERY_CODES));
+        manager.create_table(codes).await
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        drop_tables(manager, &[RECOVERY_CODES, SECOND_FACTORS]).await
     }
 }

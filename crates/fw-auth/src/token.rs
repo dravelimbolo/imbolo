@@ -8,11 +8,16 @@ use sha2::{Digest, Sha256};
 /// Tire un jeton de 256 bits avec le générateur du système.
 pub(crate) fn random() -> Result<String> {
     let mut bytes = [0; 32];
-    getrandom::fill(&mut bytes).map_err(|error| {
+    fill(&mut bytes)?;
+    Ok(hexadecimal(&bytes))
+}
+
+/// Remplit une suite d'octets avec le générateur du système.
+pub(crate) fn fill(bytes: &mut [u8]) -> Result<()> {
+    getrandom::fill(bytes).map_err(|error| {
         tracing::error!("générateur aléatoire : {error}");
         Error::new(ErrorKind::Internal, "erreur interne")
-    })?;
-    Ok(hexadecimal(&bytes))
+    })
 }
 
 /// Seule l'empreinte est stockée : lire la base ne donne accès à aucune session.
