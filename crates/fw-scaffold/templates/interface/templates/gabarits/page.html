@@ -1,0 +1,28 @@
+{% import "composants.html" as cadre %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}{% endblock %} | {{name}}</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <header class="barre">
+    <div class="barre-contenu">
+      <a class="marque" href="/">{{name}}</a>
+      {% include "generated/navigation.html" %}
+    </div>
+  </header>
+  <main class="contenu" id="contenu" tabindex="-1">
+    {% match frame.notice() %}
+      {% when "cree" %}{% call cadre::alerte("succes", "L'élément est créé.") %}{% endcall %}
+      {% when "modifie" %}{% call cadre::alerte("succes", "Les modifications sont enregistrées.") %}{% endcall %}
+      {% when "supprime" %}{% call cadre::alerte("succes", "L'élément est supprimé.") %}{% endcall %}
+      {% when _ %}
+    {% endmatch %}
+    {% block contenu %}{% endblock %}
+  </main>
+</body>
+</html>

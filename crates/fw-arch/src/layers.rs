@@ -3,7 +3,8 @@
 use fw_manifest::CodeStyle;
 
 /// Bibliothèques techniques, réservées aux couches extérieures.
-pub(crate) const TECHNICAL: [&str; 8] = [
+pub(crate) const TECHNICAL: [&str; 9] = [
+    "askama",
     "axum",
     "fw_data",
     "hyper",

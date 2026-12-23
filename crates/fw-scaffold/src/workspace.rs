@@ -131,6 +131,20 @@ impl<'a> Workspace<'a> {
         })
     }
 
+    /// Déclare une crate publiée. Une version déjà choisie par le développeur est gardée.
+    pub(crate) fn add_external_dependency(
+        &mut self,
+        name: &str,
+        version: &str,
+    ) -> Result<(), ScaffoldError> {
+        self.edit_dependencies(|dependencies| {
+            if !dependencies.contains_key(name) {
+                dependencies.insert(name, value(version));
+            }
+            Ok(())
+        })
+    }
+
     /// Déclare une crate du framework, prise au même endroit que `fw-runtime`.
     pub(crate) fn add_framework_dependency(&mut self, name: &str) -> Result<(), ScaffoldError> {
         self.edit_dependencies(|dependencies| {

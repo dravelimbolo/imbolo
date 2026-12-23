@@ -36,6 +36,12 @@ pub enum ManifestError {
     /// Ressource déjà déclarée.
     #[error("la ressource « {0} » existe déjà dans ce module")]
     DuplicateResource(String),
+    /// Interface déjà choisie.
+    #[error("l'interface « {0} » existe déjà dans fw.toml")]
+    DuplicateInterface(&'static str),
+    /// Interface sans aucun écran, ou répétée.
+    #[error("interface.clients : indiquer chaque interface une seule fois, ou retirer la section")]
+    InvalidInterfaces,
     /// Module demandé mais absent.
     #[error("le module « {0} » n'existe pas dans fw.toml")]
     UnknownModule(String),

@@ -1,0 +1,60 @@
+# Interface
+
+```bash
+fw new ma-boutique --interface serveur
+```
+
+| Interface | Convient à |
+|---|---|
+| `serveur` | Gestion, formulaires, équipe Rust sans client séparé |
+| `aucun` | Application mobile, client existant, services |
+
+`fw explain serveur` détaille les avantages et les contraintes. Voir la [décision](adr/012-interface.md).
+
+## Fichiers
+
+| Fichier de `interface` | Rôle |
+|---|---|
+| `styles/tokens.css` | Couleurs, espaces, textes et formes : le seul fichier à changer pour une autre apparence |
+| `styles/base.css`, `styles/composants.css` | Mise en page et composants |
+| `templates/composants.html` | Composants |
+| `templates/gabarits/page.html` | Cadre de toutes les pages |
+| `templates/accueil.html`, `templates/erreur.html` | Accueil et erreurs |
+| `templates/generated` | Menu tenu à jour par `fw`, à ne pas modifier |
+| `tests/contrastes.rs` | Refuse une couleur illisible, en clair ou en sombre |
+
+Le mode sombre suit le réglage du système.
+
+## Écrire une page
+
+```html
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Nouveau produit{% endblock %}
+
+{% block contenu %}
+<h1>Nouveau produit</h1>
+<form class="formulaire" method="post">
+  {% call ui::champ(form, "nom", "Nom") %}{% endcall %}
+  {% call ui::bouton("Créer le produit") %}{% endcall %}
+</form>
+{% endblock %}
+```
+
+| Composant | Usage |
+|---|---|
+| `bouton`, `lien_bouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
+| `champ`, `case` | Saisie avec libellé, aide et erreur |
+| `carte` | Groupe d'informations |
+| `tableau` | Liste, qui défile dans son cadre sur un petit écran |
+| `alerte` | Confirmation ou problème |
+| `etat_vide` | Liste sans élément, avec l'action qui la remplit |
+
+Une page a un seul bouton principal. Le genre `danger` est réservé à ce qui détruit.
+
+Le code qui affiche la page est décrit dans [Pages et formulaires](pages.md).
+
+## Limite
+
+L'interface se choisit à la création. L'ajouter à un projet existant n'est pas encore automatique.

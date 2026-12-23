@@ -13,3 +13,4 @@
 | [009](009-organisations-du-code.md) | Organisations du code et frontière du monolithe | Acceptée |
 | [010](010-evenements.md) | Livrer les événements depuis la base du module | Acceptée |
 | [011](011-tls-mutuel.md) | Chiffrer les échanges entre processus avec une identité par service | Acceptée |
+| [012](012-interface.md) | Choisir l'interface séparément de l'architecture | Acceptée |

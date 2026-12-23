@@ -1,0 +1,47 @@
+//! Pages communes : gabarit, composants, styles, accueil et erreurs.
+
+use askama::Template;
+use fw_runtime::access::{Access, Routes};
+use fw_runtime::page::{ErrorView, Frame, Page};
+
+/// Un seul fichier à charger. L'ordre compte : les composants utilisent les tokens.
+const STYLES: &str = concat!(
+    include_str!("../styles/tokens.css"),
+    include_str!("../styles/base.css"),
+    include_str!("../styles/composants.css"),
+);
+
+#[derive(Template)]
+#[template(path = "accueil.html")]
+struct Home {
+    frame: Frame,
+}
+
+#[derive(Template)]
+#[template(path = "erreur.html")]
+struct Failure<'a> {
+    frame: Frame,
+    error: &'a ErrorView,
+}
+
+/// Accueil et fichiers publics.
+pub fn routes() -> Routes {
+    Routes::new()
+        .page("/", Access::Public, home)
+        .asset("/styles.css", "text/css; charset=utf-8", STYLES)
+}
+
+async fn home(frame: Frame) -> Page<Home> {
+    Page(Home { frame })
+}
+
+/// Page affichée à la place d'une erreur.
+#[must_use]
+pub fn error(view: &ErrorView) -> String {
+    let page = Failure {
+        frame: Frame::default(),
+        error: view,
+    };
+    // Sans page, le message reste lisible.
+    page.render().unwrap_or_else(|_| view.message.clone())
+}

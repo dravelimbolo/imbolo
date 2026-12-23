@@ -29,7 +29,7 @@ struct Cli {
 enum Command {
     /// Crée un projet
     New(commands::new::Arguments),
-    /// Explique une architecture : avantages, contraintes et évolutions
+    /// Explique une architecture ou une interface : avantages, contraintes et évolutions
     Explain(commands::explain::Arguments),
     /// Contrôle les règles d'architecture du projet
     Check(commands::check::Arguments),

@@ -9,8 +9,8 @@ mod validation;
 
 pub use error::ManifestError;
 pub use model::{
-    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Layout, Limits, Module,
-    TransactionStrategy,
+    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Interface, InterfaceKind,
+    Layout, Limits, Module, Theme, TransactionStrategy,
 };
 
 use std::collections::BTreeMap;
@@ -59,6 +59,46 @@ impl Manifest {
     #[must_use]
     pub fn limits(&self) -> &Limits {
         &self.content.limits
+    }
+
+    /// Écrans du projet, ou `None` s'il ne fournit que des API.
+    #[must_use]
+    pub fn interface(&self) -> Option<&Interface> {
+        self.content.interface.as_ref()
+    }
+
+    /// Indique si le projet présente ses écrans de cette façon.
+    #[must_use]
+    pub fn has_interface(&self, kind: InterfaceKind) -> bool {
+        self.interface()
+            .is_some_and(|interface| interface.clients.contains(&kind))
+    }
+
+    /// Ajoute une façon de présenter les écrans. Celles déjà présentes sont gardées.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si elle est déjà présente.
+    pub fn add_interface(
+        &mut self,
+        kind: InterfaceKind,
+        theme: Theme,
+    ) -> Result<(), ManifestError> {
+        if self.has_interface(kind) {
+            return Err(ManifestError::DuplicateInterface(kind.as_str()));
+        }
+        let mut document = self.document.clone();
+        if self.interface().is_none() {
+            let mut table = Table::new();
+            table["clients"] = value(toml_edit::Array::new());
+            table["theme"] = value(theme.as_str());
+            document["interface"] = Item::Table(table);
+        }
+        if let Some(clients) = document["interface"]["clients"].as_array_mut() {
+            clients.push(kind.as_str());
+        }
+        *self = Self::parse(&document.to_string())?;
+        Ok(())
     }
 
     /// Modules, triés par nom.

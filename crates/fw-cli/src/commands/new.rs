@@ -19,6 +19,9 @@ pub struct Arguments {
     /// Base de données proposée aux modules
     #[arg(long, value_enum)]
     database: Option<DatabaseChoice>,
+    /// Écrans fournis avec le projet [défaut : aucun]
+    #[arg(long, value_enum)]
+    interface: Option<super::interface::Choice>,
     #[command(flatten)]
     architecture: super::architecture::Preferences,
     /// Ne pose aucune question : le nom est obligatoire, les autres réponses ont une valeur par défaut
@@ -64,6 +67,11 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         None if interactive => ask_database()?,
         None => Database::Sqlite,
     };
+    let interface = match arguments.interface {
+        Some(choice) => choice.0,
+        None if interactive => super::interface::ask()?.0,
+        None => None,
+    };
     let runtime = runtime(arguments.runtime)?;
     let destination = PathBuf::from(&name);
     let options = Options {
@@ -71,6 +79,7 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         code,
         deployment,
         database,
+        interface,
         runtime,
     };
     fw_scaffold::create(&destination, &options)?;

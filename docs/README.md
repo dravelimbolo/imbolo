@@ -7,6 +7,7 @@
 | [Manifeste](manifeste.md) | Champs de `fw.toml` et règles de validation |
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
 | [API](api.md) | Documentation OpenAPI, formulaires et erreurs par champ |
+| [Interface](interface.md) | Écrans, composants et apparence |
 | [Pages](pages.md) | Pages et formulaires HTML, sans JavaScript |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |
 | [Sécurité](securite.md) | Protections par défaut et réglages |

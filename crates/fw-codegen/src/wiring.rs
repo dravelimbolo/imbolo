@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fw_manifest::{Database, FILE_NAME, Layout, Manifest, TransactionStrategy};
+use fw_manifest::{Database, FILE_NAME, InterfaceKind, Layout, Manifest, TransactionStrategy};
 
 use crate::contract::{Contract, Operation};
 use crate::imports::imports;
@@ -59,6 +59,10 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
             process: &process,
         };
         generator.write(&mut files)?;
+    }
+    if manifest.has_interface(InterfaceKind::Server) {
+        let path = "interface/templates/generated/navigation.html";
+        files.insert(path.into(), format!("{{# {HEADER} #}}\n"));
     }
     migrations(root, manifest, &mut files)?;
     certificates::generate(root, &processes(manifest), &mut files)?;
@@ -248,6 +252,9 @@ impl Generator<'_> {
         if uses_database {
             dependencies.insert("fw-data".to_owned());
         }
+        if self.has_pages() {
+            dependencies.insert("interface".to_owned());
+        }
         // Un service échange toujours avec l'application, qui relaie ses URL.
         let runtime = if processes(self.manifest).len() > 1 {
             "fw-runtime = { workspace = true, features = [\"remote\"] }\n"
@@ -392,8 +399,25 @@ impl Generator<'_> {
         )
     }
 
+    fn has_pages(&self) -> bool {
+        self.manifest.has_interface(InterfaceKind::Server)
+    }
+
+    /// Présentation des erreurs, identique dans l'application et dans un service.
+    fn pages(&self) -> &'static str {
+        if self.has_pages() {
+            "Some(Pages { error: interface::error, sign_in: None })"
+        } else {
+            "None"
+        }
+    }
+
     fn routers(&self, exposed: &[String]) -> String {
         let mut text = "let routes = Routes::new()".to_owned();
+        let pages = self.pages();
+        if self.has_pages() && self.process.service.is_none() {
+            text += ".merge(interface::routes())";
+        }
         for name in &self.process.modules {
             let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
@@ -415,7 +439,7 @@ impl Generator<'_> {
         if exposed.is_empty() && receivers.is_empty() {
             return text
                 + &format!(
-                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation, pages: None }})\n"
+                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation, pages: {pages} }})\n"
                 );
         }
         text += "let internal = Router::new()";
@@ -430,7 +454,7 @@ impl Generator<'_> {
         }
         let callers = self.process.callers(self.manifest);
         text + &format!(
-            ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: None }})\n"
+            ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: {pages} }})\n"
         )
     }
 }

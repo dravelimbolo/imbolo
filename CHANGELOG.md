@@ -49,3 +49,5 @@ Ce projet suit le versionnement sémantique.
 41. Les événements sont livrés entre deux services, avec les mêmes garanties que dans un seul processus.
 42. Les processus échangent en TLS mutuel, avec un certificat par processus et des appelants limités à ceux de `fw.toml`.
 43. Une route peut servir une page ou un formulaire HTML, avec saisie conservée, erreurs par champ et retour à la connexion.
+44. `fw new --interface serveur` crée des pages rendues par le serveur, sans JavaScript.
+45. Thème neutre clair et sombre, composants et contrastes contrôlés par un test.

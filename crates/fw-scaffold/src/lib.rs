@@ -1,6 +1,7 @@
 //! Création d'un projet complet, écrit en une seule opération.
 
 pub mod auth;
+mod interface;
 mod name;
 pub mod resource;
 mod workspace;
@@ -10,7 +11,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use fw_codegen::{Changes, CodegenError};
-use fw_manifest::{CodeStyle, Database, Deployment, FILE_NAME, Manifest, ManifestError};
+use fw_manifest::{
+    CodeStyle, Database, Deployment, FILE_NAME, InterfaceKind, Manifest, ManifestError,
+};
 
 pub use name::validate as validate_name;
 
@@ -39,6 +42,8 @@ pub struct Options {
     pub deployment: Deployment,
     /// Base proposée aux nouveaux modules.
     pub database: Database,
+    /// Écrans du projet, ou `None` pour ne fournir que des API.
+    pub interface: Option<InterfaceKind>,
     /// Origine du runtime.
     pub runtime: RuntimeSource,
 }
@@ -168,7 +173,11 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
     for (path, content) in files {
         write(&root.join(path), &content)?;
     }
-    let wiring = fw_codegen::generate(root, &Manifest::parse(&manifest)?)?;
+    let mut manifest = Manifest::parse(&manifest)?;
+    if let Some(kind) = options.interface {
+        interface::add(root, &mut manifest, kind, &options.name)?;
+    }
+    let wiring = fw_codegen::generate(root, &manifest)?;
     Changes::compute(root, wiring)?.apply(root)?;
     Ok(())
 }

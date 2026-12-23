@@ -16,6 +16,7 @@ pub(crate) struct Content {
     pub defaults: Defaults,
     #[serde(default)]
     pub limits: Limits,
+    pub interface: Option<Interface>,
     #[serde(default)]
     pub modules: BTreeMap<String, Module>,
 }
@@ -66,6 +67,58 @@ pub struct Architecture {
     /// Déploiement et communication.
     #[serde(rename = "deploiement")]
     pub deployment: Deployment,
+}
+
+/// Écrans du projet. Sans cette section, il ne fournit que des API.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Interface {
+    /// Façons de présenter les écrans, qui peuvent coexister.
+    pub clients: Vec<InterfaceKind>,
+    /// Apparence.
+    #[serde(default)]
+    pub theme: Theme,
+}
+
+/// Façon de présenter les écrans.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InterfaceKind {
+    /// Pages HTML rendues par le serveur.
+    #[serde(rename = "serveur")]
+    Server,
+}
+
+impl InterfaceKind {
+    /// Toutes les interfaces.
+    pub const ALL: [Self; 1] = [Self::Server];
+
+    /// Nom employé dans le manifeste.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Server => "serveur",
+        }
+    }
+}
+
+/// Apparence des écrans.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum Theme {
+    /// Gris et formes simples, à personnaliser.
+    #[default]
+    #[serde(rename = "neutre")]
+    Neutral,
+}
+
+impl Theme {
+    /// Nom employé dans le manifeste.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Neutral => "neutre",
+        }
+    }
 }
 
 /// Organisation du code d'un module.

@@ -1,0 +1,66 @@
+{# Composants. Dans une page : {% import "composants.html" as ui %} puis {% call ui::bouton("Créer le produit") %}{% endcall %} #}
+
+{# genre : principal, secondaire, danger ou discret. Un seul bouton principal par page. #}
+{% macro bouton(libelle, genre="principal") %}
+<button class="bouton bouton-{{ genre }}" type="submit">{{ libelle }}</button>
+{% endmacro %}
+
+{# Même apparence qu'un bouton, pour ouvrir une page. #}
+{% macro lien_bouton(href, libelle, genre="principal") %}
+<a class="bouton bouton-{{ genre }}" href="{{ href }}">{{ libelle }}</a>
+{% endmacro %}
+
+{# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe n'est jamais réaffiché. #}
+{% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off") %}
+<div class="champ">
+  <label for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="champ-option">(facultatif)</span>{% endif %}</label>
+  {% if !aide.is_empty() %}<p class="champ-aide" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  <input id="{{ nom }}" name="{{ nom }}" type="{{ genre }}" autocomplete="{{ remplissage }}"
+    {%- if genre != "password" %} value="{{ form.value(nom) }}"{% endif %}
+    {%- if requis %} required{% endif %}
+    {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
+    {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+  {% if !form.error(nom).is_empty() %}<p class="champ-erreur message" id="{{ nom }}-erreur">{{ form.error(nom) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro case(form, nom, libelle) %}
+<div class="champ case">
+  <label><input name="{{ nom }}" type="checkbox"{% if form.is_checked(nom) %} checked{% endif %}> {{ libelle }}</label>
+</div>
+{% endmacro %}
+
+{# Le contenu se place entre call et endcall. #}
+{% macro carte(titre) %}
+<section class="carte">
+  <h2>{{ titre }}</h2>
+  {{ caller() }}
+</section>
+{% endmacro %}
+
+{# Contenu : thead et tbody. #}
+{% macro tableau(legende) %}
+<div class="tableau" role="region" aria-label="{{ legende }}" tabindex="0">
+  <table>
+    <caption>{{ legende }}</caption>
+    {{ caller() }}
+  </table>
+</div>
+{% endmacro %}
+
+{# genre : erreur ou succes. #}
+{% macro alerte(genre, message) %}
+<div class="alerte alerte-{{ genre }}" role="{% if genre == "erreur" %}alert{% else %}status{% endif %}">
+  <strong>{% if genre == "erreur" %}À corriger{% else %}C'est fait{% endif %}</strong>
+  <p class="message">{{ message }}</p>
+</div>
+{% endmacro %}
+
+{# Contenu : l'action qui remplit la liste. #}
+{% macro etat_vide(titre, message) %}
+<div class="etat-vide">
+  <h2>{{ titre }}</h2>
+  <p>{{ message }}</p>
+  {{ caller() }}
+</div>
+{% endmacro %}
