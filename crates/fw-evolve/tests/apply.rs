@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 
 use common::{Build, Project, request};
-use fw_evolve::{Applied, EvolveError, launch};
+use fw_evolve::{Applied, EvolveError, Mode, launch};
 
 const DECIDED: &[&str] = &["passer_commande"];
 
@@ -60,7 +60,13 @@ fn extrait_commandes_sans_toucher_au_metier() {
     project.git(&["merge", "--quiet", "--ff-only", &applied.branch]);
     let build = Build::reserve(&project);
     build.verify(&project);
-    let mut running = launch(project.root(), &project.manifest(), &build.target()).unwrap();
+    let mut running = launch(
+        project.root(),
+        &project.manifest(),
+        &build.target(),
+        &Mode::Test,
+    )
+    .unwrap();
     let url = running.base_url.clone();
     let product = r#"{"name":"Lampe","price_cents":1500,"stock":5}"#;
     let order =

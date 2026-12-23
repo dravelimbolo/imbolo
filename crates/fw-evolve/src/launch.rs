@@ -19,13 +19,25 @@ use crate::error::tail;
 const START_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(25);
 
+/// Contexte d'un lancement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Mode {
+    /// Port libre et bases neuves, supprimées à la fin.
+    Test,
+    /// Adresse fixe, bases conservées et journaux affichés.
+    Development {
+        /// Adresse de l'application principale.
+        address: SocketAddr,
+    },
+}
+
 /// Processus en marche, arrêtés à la fin.
 pub struct Running {
     /// Adresse de l'application principale.
     pub base_url: String,
     processes: Vec<RunningProcess>,
     /// Supprimé après l'arrêt des processus, déclarés avant lui.
-    data: TempDir,
+    _data: Option<TempDir>,
 }
 
 struct RunningProcess {
@@ -67,12 +79,53 @@ impl Drop for RunningProcess {
     }
 }
 
-/// Démarre les processus sur des ports locaux libres et attend qu'ils répondent.
+/// Démarre les processus sur des adresses locales et attend qu'ils répondent.
 ///
 /// # Errors
 ///
 /// Renvoie une erreur si un binaire est absent ou si un processus ne répond pas.
-pub fn launch(root: &Path, manifest: &Manifest, target: &Path) -> Result<Running, EvolveError> {
+pub fn launch(
+    root: &Path,
+    manifest: &Manifest,
+    target: &Path,
+    mode: &Mode,
+) -> Result<Running, EvolveError> {
+    let nodes = nodes(manifest, mode)?;
+    // Des bases neuves à chaque test : les données du développeur restent intactes.
+    let temporary = match mode {
+        Mode::Test => Some(tempfile::tempdir().map_err(EvolveError::io("bases de test"))?),
+        Mode::Development { .. } => None,
+    };
+    let data = temporary
+        .as_ref()
+        .map_or(root, |directory| directory.path());
+    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let mut processes = Vec::new();
+    for node in &nodes {
+        let mut command = Command::new(binary(root, target, &node.process)?);
+        command
+            .current_dir(root)
+            .envs(environment(node, &nodes, manifest))
+            .env("FW_INTERNAL_TOKEN", &token)
+            .env("FW_AUTO_MIGRATE", "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null());
+        if temporary.is_some() || std::env::var_os("FW_DATA_DIR").is_none() {
+            command.env("FW_DATA_DIR", data);
+        }
+        processes.push(start(command, node, target, mode)?);
+    }
+    for process in &mut processes {
+        wait_until_ready(process)?;
+    }
+    Ok(Running {
+        base_url: format!("http://{}", nodes[0].public),
+        processes,
+        _data: temporary,
+    })
+}
+
+fn nodes(manifest: &Manifest, mode: &Mode) -> Result<Vec<Node>, EvolveError> {
     let list = processes(manifest);
     let mut ports = free_addresses(list.len() * 2)?.into_iter();
     let mut nodes = Vec::new();
@@ -85,51 +138,45 @@ pub fn launch(root: &Path, manifest: &Manifest, target: &Path) -> Result<Running
             });
         }
     }
+    if let (Mode::Development { address }, Some(application)) = (mode, nodes.first_mut()) {
+        application.public = *address;
+    }
+    Ok(nodes)
+}
+
+fn binary(root: &Path, target: &Path, process: &Process) -> Result<PathBuf, EvolveError> {
+    let name = match &process.service {
+        Some(module) => format!("{module}-service"),
+        None => application_name(root)?,
+    };
+    let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    Ok(target.join("debug").join(name))
+}
+
+fn start(
+    mut command: Command,
+    node: &Node,
+    target: &Path,
+    mode: &Mode,
+) -> Result<RunningProcess, EvolveError> {
+    let name = node.process.service.as_deref().unwrap_or("application");
     let logs = target.join("fw-logs");
     fs::create_dir_all(&logs).map_err(EvolveError::io("création des journaux"))?;
-    // Des bases neuves à chaque lancement : les tests ne touchent jamais aux données.
-    let data = tempfile::tempdir().map_err(EvolveError::io("création des bases de test"))?;
-    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-    let mut running = Running {
-        base_url: format!("http://{}", nodes[0].public),
-        processes: Vec::new(),
-        data,
+    let log = logs.join(format!("{name}.log"));
+    let output = File::create(&log).map_err(EvolveError::io("création d'un journal"))?;
+    match mode {
+        Mode::Test => command.stderr(output),
+        Mode::Development { .. } => command.stderr(Stdio::inherit()),
     };
-    for node in &nodes {
-        let (name, binary) = match &node.process.service {
-            Some(module) => (module.clone(), format!("{module}-service")),
-            None => ("application".to_owned(), application_name(root)?),
-        };
-        let log = logs.join(format!("{binary}.log"));
-        let output = File::create(&log).map_err(EvolveError::io("création d'un journal"))?;
-        let binary = target
-            .join("debug")
-            .join(format!("{binary}{}", std::env::consts::EXE_SUFFIX));
-        let child = Command::new(&binary)
-            .current_dir(root)
-            .envs(environment(node, &nodes, manifest))
-            .env("FW_INTERNAL_TOKEN", &token)
-            .env("FW_DATA_DIR", running.data.path())
-            .env("FW_AUTO_MIGRATE", "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(output)
-            .spawn()
-            .map_err(EvolveError::io(format!(
-                "lancement de {}",
-                binary.display()
-            )))?;
-        running.processes.push(RunningProcess {
-            name,
-            address: node.public,
-            log,
-            child,
-        });
-    }
-    for process in &mut running.processes {
-        wait_until_ready(process)?;
-    }
-    Ok(running)
+    let child = command
+        .spawn()
+        .map_err(EvolveError::io(format!("lancement de {name}")))?;
+    Ok(RunningProcess {
+        name: name.to_owned(),
+        address: node.public,
+        log,
+        child,
+    })
 }
 
 fn environment(node: &Node, nodes: &[Node], manifest: &Manifest) -> Vec<(String, String)> {
