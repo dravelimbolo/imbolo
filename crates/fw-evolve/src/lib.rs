@@ -13,7 +13,7 @@ mod verify;
 
 pub use apply::{Applied, apply};
 pub use error::EvolveError;
-pub use launch::{Mode, Running, launch};
+pub use launch::{Administrator, Mode, Running, launch};
 pub use plan::{Decision, Plan, PlanError, RemoteCall, Request};
 pub use rollback::{RolledBack, rollback};
 pub use verify::{build, target_directory, verify};

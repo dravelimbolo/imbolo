@@ -7,7 +7,7 @@ use std::process::Command;
 use fw_manifest::Manifest;
 
 use crate::git::require_success;
-use crate::{EvolveError, Mode, launch, plan};
+use crate::{EvolveError, Mode, Running, launch, plan};
 
 /// Dossier de compilation du projet.
 #[must_use]
@@ -25,7 +25,8 @@ pub(crate) fn evolution_target(root: &Path) -> PathBuf {
 
 /// Contrôle les règles, compile, lance tous les processus puis exécute les tests.
 ///
-/// Les tests reçoivent l'adresse de l'application dans `BASE_URL`.
+/// Les tests reçoivent l'adresse de l'application dans `BASE_URL` et un compte
+/// administrateur dans `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`.
 ///
 /// # Errors
 ///
@@ -34,12 +35,7 @@ pub fn verify(root: &Path, manifest: &Manifest, target: &Path) -> Result<(), Evo
     plan::ensure_healthy(root, manifest)?;
     build(root, target)?;
     let running = launch(root, manifest, target, &Mode::Test)?;
-    cargo(
-        root,
-        target,
-        &["test", "--workspace"],
-        Some(&running.base_url),
-    )
+    cargo(root, target, &["test", "--workspace"], Some(&running))
 }
 
 /// Compile tous les processus.
@@ -55,7 +51,7 @@ fn cargo(
     root: &Path,
     target: &Path,
     arguments: &[&str],
-    base_url: Option<&str>,
+    running: Option<&Running>,
 ) -> Result<(), EvolveError> {
     let mut command = Command::new("cargo");
     command
@@ -63,10 +59,12 @@ fn cargo(
         .args(arguments)
         .arg("--quiet")
         .env("CARGO_TARGET_DIR", target);
-    match base_url {
-        Some(url) => command.env("BASE_URL", url),
-        None => command.env_remove("BASE_URL"),
-    };
+    command.env_remove("BASE_URL");
+    if let Some(running) = running {
+        command.env("BASE_URL", &running.base_url);
+        let administrator = running.administrator.iter();
+        command.envs(administrator.flat_map(|account| account.environment()));
+    }
     let output = command.output().map_err(EvolveError::io("cargo"))?;
     require_success(&format!("cargo {}", arguments.join(" ")), &output)
 }

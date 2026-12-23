@@ -2,6 +2,19 @@
 
 use fw_manifest::{Execution, Manifest};
 
+/// Module qui vérifie l'identité, appelé par tous les processus.
+pub const IDENTITY_MODULE: &str = "auth";
+
+/// Modules dont `module` appelle le contrat, identité comprise.
+fn needs<'a>(module: &str, manifest: &'a Manifest) -> impl Iterator<Item = &'a String> {
+    let identity = manifest
+        .modules()
+        .keys()
+        .find(|name| *name == IDENTITY_MODULE);
+    let identity = identity.filter(|_| module != IDENTITY_MODULE);
+    manifest.modules()[module].depends_on.iter().chain(identity)
+}
+
 /// Processus déployé séparément.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Process {
@@ -19,10 +32,7 @@ impl Process {
     /// Modules exécutés ailleurs dont ce processus appelle le contrat.
     #[must_use]
     pub fn remote_dependencies(&self, manifest: &Manifest) -> Vec<String> {
-        let dependencies = self
-            .modules
-            .iter()
-            .flat_map(|m| &manifest.modules()[m].depends_on);
+        let dependencies = self.modules.iter().flat_map(|m| needs(m, manifest));
         let mut remote: Vec<_> = dependencies
             .filter(|name| !self.runs(name))
             .cloned()
@@ -36,8 +46,8 @@ impl Process {
     #[must_use]
     pub fn exposed(&self, manifest: &Manifest) -> Vec<String> {
         let used_elsewhere = |name: &&String| {
-            let mut modules = manifest.modules().iter();
-            modules.any(|(user, module)| !self.runs(user) && module.depends_on.contains(name))
+            let mut users = manifest.modules().keys().filter(|user| !self.runs(user));
+            users.any(|user| needs(user, manifest).any(|needed| needed == *name))
         };
         self.modules
             .iter()

@@ -17,10 +17,11 @@ pub async fn application() -> io::Result<App> {
     let transactions = Transactions::local();
     let catalogue = catalogue::build();
     let commandes = commandes::build(transactions.clone(), Arc::clone(&catalogue.contract));
+    let guard = Guard::closed();
     let public = Routes::new()
         .nest("/catalogue", catalogue.routes)
         .nest("/commandes", commandes.routes)
-        .into_router(Guard::closed());
+        .into_router(guard);
     Ok(App {
         public,
         internal: None,
