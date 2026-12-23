@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Construit et démarre un projet neuf avec Docker, puis vérifie qu'il fonctionne.
+# Tout est créé dans un dossier temporaire et retiré à la fin.
+# Usage : scripts/verifier-deploiement.sh [postgres|mysql|sqlite] [commande fw]
+set -euo pipefail
+
+database=${1:-postgres}
+fw=$(realpath "${2:-target/debug/fw}")
+work=$(mktemp -d)
+# Un nom fixe permet à Docker de réutiliser la compilation précédente.
+name="fw-essai"
+https_port=${FW_HTTPS_PORT:-18443}
+site="https://localhost:$https_port"
+compose() { docker compose --file "$work/$name/deploiement/compose.yaml" "$@"; }
+clean() {
+  local code=$?
+  if [[ $code -ne 0 ]]; then compose logs --tail 40 || true; fi
+  compose down --volumes --rmi local --timeout 5 >/dev/null 2>&1 || true
+  rm -rf "$work"
+  exit "$code"
+}
+trap clean EXIT
+
+expect() {
+  local wanted=$1 label=$2 found
+  shift 2
+  found=$(curl --silent --insecure --output "$work/reponse" --write-out '%{http_code}' \
+    --cookie "$work/cookies" --cookie-jar "$work/cookies" "$@")
+  if [[ $found != "$wanted" ]]; then
+    echo "échec : $label : $found au lieu de $wanted" >&2
+    cat "$work/reponse" >&2
+    return 1
+  fi
+  echo "réussi : $label"
+}
+
+cd "$work"
+"$fw" new "$name" --database "$database" >/dev/null
+cd "$name"
+"$fw" add auth >/dev/null
+"$fw" generate resource Produit nom:text --module catalogue >/dev/null
+cargo generate-lockfile --quiet
+
+password=$(openssl rand -hex 16)
+cat > deploiement/.env <<FIN
+FW_DOMAIN=localhost
+FW_INTERNAL_TOKEN=$(openssl rand -hex 32)
+FW_DATABASE_PASSWORD=$(openssl rand -hex 32)
+FW_HTTP_PORT=${FW_HTTP_PORT:-18080}
+FW_HTTPS_PORT=$https_port
+FIN
+cat > deploiement/.env.application <<FIN
+FW_ADMIN_EMAIL=admin@example.invalid
+FW_ADMIN_PASSWORD=$password
+FIN
+
+compose up --build --detach --wait --quiet-pull
+[[ $(compose exec -T application id -u) == 10001 ]]
+echo "réussi : aucun droit administrateur"
+if compose exec -T application touch /usr/local/bin/essai 2>/dev/null; then
+  echo "échec : le système de fichiers est modifiable" >&2
+  exit 1
+fi
+echo "réussi : système de fichiers en lecture seule"
+
+json=(--header 'content-type: application/json')
+product=("${json[@]}" --data '{"nom":"Chaise"}' "$site/catalogue/produits")
+account="{\"email\":\"admin@example.invalid\",\"password\":\"$password\"}"
+expect 200 "contrôle de santé par HTTPS" "$site/sante"
+expect 401 "création refusée sans session" "${product[@]}"
+expect 200 "connexion de l'administrateur" "${json[@]}" --data "$account" "$site/auth/connexion"
+expect 403 "création refusée depuis un autre site" --header 'origin: https://autre.example' "${product[@]}"
+expect 201 "création avec session" "${product[@]}"
+
+check_kept() {
+  expect 200 "$1 : données conservées" "$site/catalogue/produits"
+  grep --quiet Chaise "$work/reponse"
+  expect 200 "$1 : session toujours ouverte" "$site/auth/moi"
+}
+
+if [[ $database != sqlite ]]; then
+  # Une base redémarrée oublie les connexions déjà acceptées.
+  compose restart "$database"
+fi
+compose up --detach --wait --force-recreate application
+check_kept "après redémarrage"
+
+# Même module, exécuté dans son propre processus.
+sed --in-place 's/^deploiement = .*/deploiement = "microservices"/; /^\[modules.catalogue\]/a execution = "service"' fw.toml
+"$fw" generate wiring >/dev/null
+cargo generate-lockfile --quiet
+compose up --build --detach --wait --quiet-pull
+compose exec -T catalogue true
+echo "réussi : le module extrait est un service en bonne santé"
+check_kept "après extraction"
+expect 201 "après extraction : création avec session" "${product[@]}"
+rm "$work/cookies"
+expect 401 "après extraction : création refusée sans session" "${product[@]}"
+echo "déploiement vérifié avec $database"
