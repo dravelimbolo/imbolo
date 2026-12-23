@@ -1,18 +1,18 @@
-import { booleanAttribute, Directive, input } from "@angular/core";
+import { booleanAttribute, computed, Directive, input } from "@angular/core";
 
-/** Un seul bouton principal par page. */
-type Genre = "principal" | "secondaire" | "danger" | "discret";
+import { classes, type Genre } from "./classes";
 
 @Directive({
   selector: "button[appBouton]",
   host: {
-    "[class]": "'bouton bouton-' + genre()",
+    "[class]": "look()",
     "[disabled]": "enCours()",
     "[attr.aria-busy]": "enCours()",
   },
 })
 export class Bouton {
   readonly genre = input<Genre>("principal");
+  protected readonly look = computed(() => classes.bouton[this.genre()]);
   /** Empêche un second envoi pendant le premier. */
   readonly enCours = input(false, { transform: booleanAttribute });
 }
@@ -20,8 +20,9 @@ export class Bouton {
 /** Même apparence qu'un bouton, pour ouvrir une page avec routerLink. */
 @Directive({
   selector: "a[appLienBouton]",
-  host: { "[class]": "'bouton bouton-' + genre()" },
+  host: { "[class]": "look()" },
 })
 export class LienBouton {
   readonly genre = input<Genre>("principal");
+  protected readonly look = computed(() => classes.bouton[this.genre()]);
 }

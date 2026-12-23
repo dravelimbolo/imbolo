@@ -1,0 +1,83 @@
+{# Composants. Dans une page : {% import "composants.html" as ui %} puis {% call ui::bouton("Créer le produit") %}{% endcall %} #}
+
+{# genre : principal, secondaire, danger ou discret. Un seul bouton principal par page. #}
+{% macro bouton(libelle, genre="principal") %}
+<button class="btn {% if genre == "secondaire" %}btn-outline-secondary{% else if genre == "danger" %}btn-danger{% else if genre == "discret" %}btn-link{% else %}btn-primary{% endif %}" type="submit">{{ libelle }}</button>
+{% endmacro %}
+
+{# Même apparence qu'un bouton, pour ouvrir une page. #}
+{% macro lien_bouton(href, libelle, genre="principal") %}
+<a class="btn {% if genre == "secondaire" %}btn-outline-secondary{% else if genre == "danger" %}btn-danger{% else if genre == "discret" %}btn-link{% else %}btn-primary{% endif %}" href="{{ href }}">{{ libelle }}</a>
+{% endmacro %}
+
+{# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe ou un code n'est jamais réaffiché. #}
+{% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off") %}
+<div>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">(facultatif)</span>{% endif %}</label>
+  {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  <input class="form-control" id="{{ nom }}" name="{{ nom }}" type="{{ genre }}" autocomplete="{{ remplissage }}"
+    {%- if genre != "password" && remplissage != "one-time-code" %} value="{{ form.value(nom) }}"{% endif %}
+    {%- if requis %} required{% endif %}
+    {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
+    {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ form.error(nom) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Le gestionnaire de mots de passe sait ainsi quel compte est concerné. Rien n'est envoyé. #}
+{% macro identifiant(adresse) %}
+<input type="text" autocomplete="username" value="{{ adresse }}" aria-label="Compte" readonly hidden>
+{% endmacro %}
+
+{% macro case(form, nom, libelle) %}
+<div class="form-check ps-0">
+  <label class="form-check-label"><input class="form-check-input" name="{{ nom }}" type="checkbox"{% if form.is_checked(nom) %} checked{% endif %}> {{ libelle }}</label>
+</div>
+{% endmacro %}
+
+{# Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. #}
+{% macro oui_non(form, nom, libelle) %}
+<div>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }} <span class="form-text fw-normal">(facultatif)</span></label>
+  <select class="form-select" id="{{ nom }}" name="{{ nom }}">
+    <option value="">Non renseigné</option>
+    <option value="true"{% if form.value(nom) == "true" %} selected{% endif %}>Oui</option>
+    <option value="false"{% if form.value(nom) == "false" %} selected{% endif %}>Non</option>
+  </select>
+</div>
+{% endmacro %}
+
+{# Le contenu se place entre call et endcall. #}
+{% macro carte(titre) %}
+<section class="card card-body gap-3">
+  <h2 class="card-title">{{ titre }}</h2>
+  {{ caller() }}
+</section>
+{% endmacro %}
+
+{# Contenu : thead et tbody. #}
+{% macro tableau(legende) %}
+<div class="tableau table-responsive" role="region" aria-label="{{ legende }}" tabindex="0">
+  <table class="table align-middle caption-top mb-0">
+    <caption>{{ legende }}</caption>
+    {{ caller() }}
+  </table>
+</div>
+{% endmacro %}
+
+{# genre : erreur ou succes. #}
+{% macro alerte(genre, message) %}
+<div class="alert {% if genre == "erreur" %}alert-danger{% else %}alert-success{% endif %} mb-0" role="{% if genre == "erreur" %}alert{% else %}status{% endif %}">
+  <strong class="alert-heading">{% if genre == "erreur" %}À corriger{% else %}C'est fait{% endif %}</strong>
+  <p class="message">{{ message }}</p>
+</div>
+{% endmacro %}
+
+{# Contenu : l'action qui remplit la liste. #}
+{% macro etat_vide(titre, message) %}
+<div class="card card-body align-items-start gap-3">
+  <h2 class="card-title">{{ titre }}</h2>
+  <p>{{ message }}</p>
+  {{ caller() }}
+</div>
+{% endmacro %}

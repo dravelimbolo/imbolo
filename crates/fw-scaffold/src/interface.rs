@@ -16,10 +16,11 @@ macro_rules! files {
     };
 }
 
-pub(crate) const SERVER: [(&str, &str); 8] = files![
+pub(crate) const SERVER: [(&str, &str); 9] = files![
     "Cargo.toml" from "Cargo.toml.txt",
     "askama.toml" from "askama.toml",
     "src/lib.rs" from "src/lib.rs.txt",
+    "src/theme.rs" from "src/theme.rs.txt",
     "templates/composants.html" from "templates/composants.html",
     "templates/gabarits/page.html" from "templates/gabarits/page.html",
     "templates/accueil.html" from "templates/accueil.html",
@@ -55,7 +56,7 @@ pub(crate) fn add(
     reversible(root, |workspace| {
         match kind {
             InterfaceKind::Server => {
-                let files = theme::interface_files(kind).into_iter();
+                let files = theme::interface_files(kind, theme).into_iter();
                 for (path, content) in files.chain(theme::style_files(theme)) {
                     workspace.create(Path::new(path), &content.replace("{{name}}", name))?;
                 }

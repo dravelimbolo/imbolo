@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 
-import type { Genre } from "./genre";
+import { classes, type Genre } from "./classes";
 
 // Même apparence qu'un bouton, pour ouvrir une page.
 const { genre = "principal" } = defineProps<{
@@ -11,5 +11,5 @@ const { genre = "principal" } = defineProps<{
 </script>
 
 <template>
-  <RouterLink :class="`bouton bouton-${genre}`" :to="to"><slot /></RouterLink>
+  <RouterLink :class="classes.bouton[genre]" :to="to"><slot /></RouterLink>
 </template>

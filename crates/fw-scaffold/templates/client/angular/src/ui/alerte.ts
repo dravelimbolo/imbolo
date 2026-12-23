@@ -1,9 +1,11 @@
 import { Component, input } from "@angular/core";
 
+import { classes } from "./classes";
+
 @Component({
   selector: "app-alerte",
   host: {
-    "[class]": "'alerte alerte-' + genre()",
+    "[class]": "classes.alerte[genre()]",
     "[attr.role]": "genre() === 'erreur' ? 'alert' : 'status'",
   },
   template: `
@@ -12,5 +14,6 @@ import { Component, input } from "@angular/core";
   `,
 })
 export class Alerte {
+  protected readonly classes = classes;
   readonly genre = input.required<"erreur" | "succes">();
 }

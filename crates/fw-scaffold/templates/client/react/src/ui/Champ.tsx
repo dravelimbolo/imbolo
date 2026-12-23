@@ -1,5 +1,7 @@
 import type { ComponentProps } from "react";
 
+import { classes } from "./classes";
+
 interface Props extends Omit<ComponentProps<"input">, "name" | "required" | "defaultValue"> {
   nom: string;
   libelle: string;
@@ -24,14 +26,15 @@ export function Champ({
     erreur && `${nom}-erreur`,
   ].filter(Boolean);
   return (
-    <div className="champ">
+    <div className={classes.champ}>
       <Libelle nom={nom} libelle={libelle} facultatif={facultatif} />
       {aide && (
-        <p className="champ-aide" id={`${nom}-aide`}>
+        <p className={classes.aide} id={`${nom}-aide`}>
           {aide}
         </p>
       )}
       <input
+        className={classes.saisie}
         id={nom}
         name={nom}
         defaultValue={valeur ?? undefined}
@@ -42,7 +45,7 @@ export function Champ({
         {...others}
       />
       {erreur && (
-        <p className="champ-erreur message" id={`${nom}-erreur`}>
+        <p className={classes.erreur} id={`${nom}-erreur`}>
           {erreur}
         </p>
       )}
@@ -56,9 +59,9 @@ function Libelle({
   facultatif,
 }: Pick<Props, "nom" | "libelle" | "facultatif">) {
   return (
-    <label htmlFor={nom}>
+    <label className={classes.libelle} htmlFor={nom}>
       {libelle}
-      {facultatif && <span className="champ-option"> (facultatif)</span>}
+      {facultatif && <span className={classes.option}> (facultatif)</span>}
     </label>
   );
 }
@@ -71,9 +74,15 @@ interface CaseProps {
 
 export function Case({ nom, libelle, valeur = false }: CaseProps) {
   return (
-    <div className="champ case">
-      <label>
-        <input name={nom} type="checkbox" defaultChecked={valeur} /> {libelle}
+    <div className={classes.case.cadre}>
+      <label className={classes.case.libelle}>
+        <input
+          className={classes.case.saisie}
+          name={nom}
+          type="checkbox"
+          defaultChecked={valeur}
+        />{" "}
+        {libelle}
       </label>
     </div>
   );
@@ -88,9 +97,14 @@ interface OuiNonProps {
 /** Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. */
 export function OuiNon({ nom, libelle, valeur }: OuiNonProps) {
   return (
-    <div className="champ">
+    <div className={classes.champ}>
       <Libelle nom={nom} libelle={libelle} facultatif />
-      <select id={nom} name={nom} defaultValue={valeur?.toString() ?? ""}>
+      <select
+        className={classes.choix}
+        id={nom}
+        name={nom}
+        defaultValue={valeur?.toString() ?? ""}
+      >
         <option value="">Non renseigné</option>
         <option value="true">Oui</option>
         <option value="false">Non</option>

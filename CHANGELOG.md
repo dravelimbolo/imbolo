@@ -60,3 +60,4 @@ Ce projet suit le versionnement sémantique.
 52. Client Vue séparé avec les mêmes écrans, composants et tests que React.
 53. Client Angular séparé avec les mêmes écrans, composants et tests.
 54. Thèmes `registre` et `galet`, choisis avec `--theme` ou changés avec `fw theme` sans toucher aux écrans.
+55. Thème `bootstrap`, pour les pages du serveur et les trois clients.

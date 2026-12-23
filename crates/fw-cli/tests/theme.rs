@@ -33,14 +33,14 @@ fn change_le_theme_sans_toucher_aux_ecrans() {
         let tokens = root.join("interface/styles/tokens.css");
         assert!(fs::read_to_string(&tokens).unwrap().contains("Galet"));
 
-        for theme in ["registre", "neutre"] {
+        for theme in ["bootstrap", "registre", "neutre"] {
             succeeds(&fw(root, &["theme", theme]));
             assert_eq!(screens(root), before, "{kind} {theme}");
             let manifest = fs::read_to_string(root.join("fw.toml")).unwrap();
             assert!(manifest.contains(&format!("theme = \"{theme}\"")));
         }
         succeeds(&fw(root, &["theme", "galet"]));
-        assert_eq!(snapshot(root), all, "{kind}");
+        assert!(snapshot(root) == all, "{kind} : le projet a changé");
     }
 }
 

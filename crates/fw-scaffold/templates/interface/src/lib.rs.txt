@@ -1,5 +1,7 @@
 //! Pages communes : gabarit, composants, styles, accueil et erreurs.
 
+mod theme;
+
 use askama::Template;
 use fw_runtime::access::{Access, Routes};
 use fw_runtime::page::{ErrorView, Frame, Page};
@@ -29,10 +31,14 @@ struct Failure<'a> {
 
 /// Accueil et fichiers publics.
 pub fn routes() -> Routes {
-    Routes::new()
+    let routes = Routes::new()
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
-        .asset("/icone.svg", "image/svg+xml", ICON)
+        .asset("/icone.svg", "image/svg+xml", ICON);
+    let images = theme::IMAGES.iter();
+    images.fold(routes, |routes, (path, image)| {
+        routes.asset(path, "image/svg+xml", image)
+    })
 }
 
 async fn home(frame: Frame) -> Page<Home> {

@@ -1,11 +1,15 @@
 import { booleanAttribute, Component, computed, input } from "@angular/core";
 
+import { classes } from "./classes";
+
 @Component({
   selector: "label[appLibelle]",
+  host: { "[class]": "classes.libelle" },
   template: `{{ libelle()
-    }}@if (facultatif()) {<span class="champ-option"> (facultatif)</span>}`,
+    }}@if (facultatif()) {<span [class]="classes.option"> (facultatif)</span>}`,
 })
 export class Libelle {
+  protected readonly classes = classes;
   readonly libelle = input.required<string>();
   readonly facultatif = input(false, { transform: booleanAttribute });
 }
@@ -13,7 +17,7 @@ export class Libelle {
 @Component({
   selector: "app-champ",
   imports: [Libelle],
-  host: { class: "champ" },
+  host: { "[class]": "classes.champ" },
   template: `
     <label
       appLibelle
@@ -22,9 +26,10 @@ export class Libelle {
       [facultatif]="facultatif()"
     ></label>
     @if (aide()) {
-      <p class="champ-aide" [id]="nom() + '-aide'">{{ aide() }}</p>
+      <p [class]="classes.aide" [id]="nom() + '-aide'">{{ aide() }}</p>
     }
     <input
+      [class]="classes.saisie"
       [id]="nom()"
       [name]="nom()"
       [type]="type()"
@@ -35,13 +40,14 @@ export class Libelle {
       [attr.aria-describedby]="descriptions()"
     />
     @if (erreur()) {
-      <p class="champ-erreur message" [id]="nom() + '-erreur'">
+      <p [class]="classes.erreur" [id]="nom() + '-erreur'">
         {{ erreur() }}
       </p>
     }
   `,
 })
 export class Champ {
+  protected readonly classes = classes;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();
   /** Valeur de départ : une saisie commencée n'est jamais remplacée. */
@@ -64,10 +70,11 @@ export class Champ {
 
 @Component({
   selector: "app-case",
-  host: { class: "champ case" },
+  host: { "[class]": "classes.case.cadre" },
   template: `
-    <label>
+    <label [class]="classes.case.libelle">
       <input
+        [class]="classes.case.saisie"
         [name]="nom()"
         type="checkbox"
         [attr.checked]="valeur() ? '' : null"
@@ -77,6 +84,7 @@ export class Champ {
   `,
 })
 export class Case {
+  protected readonly classes = classes;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();
   /** Valeur de départ. */
@@ -87,10 +95,10 @@ export class Case {
 @Component({
   selector: "app-oui-non",
   imports: [Libelle],
-  host: { class: "champ" },
+  host: { "[class]": "classes.champ" },
   template: `
     <label appLibelle [for]="nom()" [libelle]="libelle()" facultatif></label>
-    <select [id]="nom()" [name]="nom()">
+    <select [class]="classes.choix" [id]="nom()" [name]="nom()">
       <option value="">Non renseigné</option>
       <option value="true" [attr.selected]="valeur() === true ? '' : null">
         Oui
@@ -102,6 +110,7 @@ export class Case {
   `,
 })
 export class OuiNon {
+  protected readonly classes = classes;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();
   /** Valeur de départ. */

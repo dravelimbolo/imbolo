@@ -10,10 +10,11 @@ use fw_manifest::Theme;
 use super::architecture::pick;
 use crate::project::Project;
 
-const CHOICES: [Choice; 3] = [
+const CHOICES: [Choice; 4] = [
     Choice(Theme::Neutral),
     Choice(Theme::Register),
     Choice(Theme::Pebble),
+    Choice(Theme::Bootstrap),
 ];
 
 #[derive(Debug, Args)]
@@ -35,6 +36,7 @@ impl Choice {
                 "grands textes et bandeau foncé, pour un service ou une administration"
             }
             Theme::Pebble => "pilules et coins arrondis, pour un service grand public",
+            Theme::Bootstrap => "Bootstrap 5, pour une équipe qui le connaît déjà",
         }
     }
 }

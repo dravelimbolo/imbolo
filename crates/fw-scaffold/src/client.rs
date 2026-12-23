@@ -65,7 +65,10 @@ pub(crate) fn write(
     kind: InterfaceKind,
     name: &str,
 ) -> Result<(), ScaffoldError> {
-    for (path, content) in theme::interface_files(kind) {
+    let theme = manifest
+        .interface()
+        .map_or_else(Theme::default, |found| found.theme);
+    for (path, content) in theme::interface_files(kind, theme) {
         workspace.create(Path::new(path), &content.replace("{{name}}", name))?;
     }
     if manifest.has_interface(InterfaceKind::Server) {

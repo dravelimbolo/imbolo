@@ -156,7 +156,7 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &["generate", "client"]));
     succeeds(&fw(root, &["check", "--only", "client"]));
     // Prettier vient de passer : les fichiers du thème sont pourtant toujours reconnus.
-    succeeds(&fw(root, &["theme", "galet"]));
+    succeeds(&fw(root, &["theme", "bootstrap"]));
     run("npm", &["run", "build", "--prefix", "client"]);
     run("npm", &["audit", "--prefix", "client"]);
 
