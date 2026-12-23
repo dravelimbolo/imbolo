@@ -20,7 +20,7 @@ Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un scrip
 
 | Option | Effet |
 |---|---|
-| `--interface <nom>` | `serveur` ou `aucun`, voir [Interface](interface.md), `aucun` par défaut |
+| `--interface <nom>` | `serveur`, `react` ou `aucun`, voir [Interface](interface.md), `aucun` par défaut |
 | `--database <base>` | `sqlite`, `postgres` ou `mysql`, proposée aux nouveaux modules, `sqlite` par défaut |
 | `--no-input` | Aucune question |
 | `--runtime <dossier>` | Dossier local contenant les crates du framework |
@@ -43,6 +43,7 @@ flowchart TB
 | `modules` | Métier, cas d'usage et adaptateurs | Le développeur |
 | `contracts` | Traits visibles entre modules | Le développeur |
 | `interface` | Gabarits, composants et styles, si le projet a des pages | Le développeur |
+| `client` | [Client séparé](clients.md), s'il est demandé | Le développeur |
 | `generated` | Branchement des modules | `fw` |
 | `.fw` | Empreintes des fichiers générés | `fw` |
 

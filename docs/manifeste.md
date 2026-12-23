@@ -24,7 +24,7 @@ execution = "local"
 | `architecture.code` | `n-tiers`, `hexagonal` | Obligatoire |
 | `architecture.deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel`, `microservices` | Obligatoire |
 | `defaults.database` | `postgres`, `mysql`, `sqlite` | Aucune base proposée |
-| `interface.clients` | Liste : `serveur` | Aucune interface |
+| `interface.clients` | Liste : `serveur`, `react` | Aucune interface |
 | `interface.theme` | `neutre` | `neutre` |
 | `limits` | Voir les [règles](regles-architecture.md) | 400 lignes, 60 lignes, complexité 12 |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |

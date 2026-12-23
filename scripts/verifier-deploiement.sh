@@ -39,7 +39,9 @@ cd "$work"
 cd "$name"
 "$fw" add auth >/dev/null
 "$fw" generate resource Produit nom:text --module catalogue >/dev/null
+"$fw" add react >/dev/null
 cargo generate-lockfile --quiet
+"$fw" generate client >/dev/null
 
 password=$(openssl rand -hex 16)
 cat > deploiement/.env <<FIN
@@ -68,6 +70,10 @@ product=("${json[@]}" --data '{"nom":"Chaise"}' "$site/catalogue/produits")
 account="{\"email\":\"admin@example.invalid\",\"password\":\"$password\"}"
 expect 200 "contrôle de santé par HTTPS" "$site/sante"
 expect 401 "création refusée sans session" "${product[@]}"
+expect 200 "client à une adresse profonde" "$site/app/catalogue/produits"
+grep --quiet 'id="application"' "$work/reponse"
+script=$(grep --only-matching '/app/assets/[^"]*\.js' "$work/reponse" | head -1)
+expect 200 "code du client" "$site$script"
 expect 200 "connexion de l'administrateur" "${json[@]}" --data "$account" "$site/auth/connexion"
 expect 403 "création refusée depuis un autre site" --header 'origin: https://autre.example' "${product[@]}"
 expect 201 "création avec session" "${product[@]}"

@@ -8,6 +8,7 @@
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
 | [API](api.md) | Documentation OpenAPI, formulaires et erreurs par champ |
 | [Interface](interface.md) | Écrans, composants et apparence |
+| [Client séparé](clients.md) | React relié à l'API par des types |
 | [Pages](pages.md) | Pages et formulaires HTML, sans JavaScript |
 | [Notifications](notifications.md) | Messages envoyés aux navigateurs avec `fw add websocket` |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |

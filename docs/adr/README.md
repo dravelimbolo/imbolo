@@ -16,3 +16,4 @@
 | [012](012-interface.md) | Choisir l'interface séparément de l'architecture | Acceptée |
 | [013](013-messages.md) | Confirmer l'adresse avant de créer le compte | Acceptée |
 | [014](014-websocket.md) | Vérifier les droits pendant toute une connexion WebSocket | Acceptée |
+| [015](015-clients.md) | Servir le client séparé depuis l'application | Acceptée |
