@@ -1,30 +1,30 @@
 {% extends "gabarits/page.html" %}
 {% import "composants.html" as ui %}
 
-{% block titre %}Mon compte{% endblock %}
+{% block titre %}{{ frame.t("Mon compte") }}{% endblock %}
 
 {% block contenu %}
-<h1>Mon compte</h1>
+<h1>{{ frame.t("Mon compte") }}</h1>
 <p>{{ profile.email }}</p>
 <div class="cartes">
-  {% call ui::carte("Mot de passe") %}
-  <p>Le changer ferme toutes les sessions ouvertes.</p>
-  <p><a href="/auth/pages/mot-de-passe">Changer le mot de passe</a></p>
+  {% call ui::carte(frame.t("Mot de passe")) %}
+  <p>{{ frame.t("Le changer ferme toutes les sessions ouvertes.") }}</p>
+  <p><a href="/auth/pages/mot-de-passe">{{ frame.t("Changer le mot de passe") }}</a></p>
   {% endcall %}
-  {% call ui::carte("Double authentification") %}
+  {% call ui::carte(frame.t("Double authentification")) %}
   {% if profile.has_second_factor %}
-  <p>Active : un code est demandé à chaque connexion.</p>
-  <p><a href="/auth/pages/double-authentification/retrait">Retirer la double authentification</a></p>
+  <p>{{ frame.t("Active : un code est demandé à chaque connexion.") }}</p>
+  <p><a href="/auth/pages/double-authentification/retrait">{{ frame.t("Retirer la double authentification") }}</a></p>
   {% else %}
-  <p>Inactive : le mot de passe suffit pour se connecter.</p>
-  <p><a href="/auth/pages/double-authentification">Activer la double authentification</a></p>
+  <p>{{ frame.t("Inactive : le mot de passe suffit pour se connecter.") }}</p>
+  <p><a href="/auth/pages/double-authentification">{{ frame.t("Activer la double authentification") }}</a></p>
   {% endif %}
   {% endcall %}
   {% if !providers.is_empty() %}
-  {% call ui::carte("Connexion externe") %}
-  <p>Relier un fournisseur permet ensuite de se connecter avec lui.</p>
+  {% call ui::carte(frame.t("Connexion externe")) %}
+  <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>
   {% for provider in providers %}
-  <form method="post" action="/auth/pages/liaison/{{ provider }}">{% call ui::bouton("Relier " ~ provider, "secondaire") %}{% endcall %}</form>
+  <form method="post" action="/auth/pages/liaison/{{ provider }}">{% call ui::bouton(frame.t("Relier " ~ provider), "secondaire") %}{% endcall %}</form>
   {% endfor %}
   {% endcall %}
   {% endif %}

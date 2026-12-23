@@ -1,26 +1,24 @@
 {% extends "gabarits/page.html" %}
 {% import "composants.html" as ui %}
 
-{% block titre %}Tableau de bord{% endblock %}
+{% block titre %}{{ frame.t("Tableau de bord") }}{% endblock %}
 
 {% block contenu %}
-<h1>Tableau de bord</h1>
+<h1>{{ frame.t("Tableau de bord") }}</h1>
 {% if resources.is_empty() %}
-{% call ui::etat_vide("Rien à afficher", "Les ressources que vous pouvez consulter apparaîtront ici.") %}{% endcall %}
+{% call ui::etat_vide(frame.t("Rien à afficher"), frame.t("Les ressources que vous pouvez consulter apparaîtront ici.")) %}{% endcall %}
 {% else %}
 <div class="cartes">
   {% for (resource, count) in resources %}
-  {% call ui::carte(resource.title) %}
+  {% call ui::carte(frame.t(resource.title)) %}
   {% match count %}
-  {% when Count::Known with (1) %}
-  <p><strong class="chiffre">1</strong> élément</p>
   {% when Count::Known with (total) %}
-  <p><strong class="chiffre">{{ total }}</strong> {% if *total == 0 %}élément{% else %}éléments{% endif %}</p>
+  <p><strong class="chiffre">{{ total }}</strong> {{ frame.count(total, "élément", "éléments") }}</p>
   {% when Count::Unknown %}
   {% when Count::Unavailable %}
-  <p>Indisponible pour le moment. Les autres ressources fonctionnent.</p>
+  <p>{{ frame.t("Indisponible pour le moment. Les autres ressources fonctionnent.") }}</p>
   {% endmatch %}
-  {% if !matches!(count, Count::Unavailable) %}<p><a href="{{ resource.page }}">Ouvrir {{ resource.title }}</a></p>{% endif %}
+  {% if !matches!(count, Count::Unavailable) %}<p><a href="{{ resource.page }}">{{ frame.t("Ouvrir") }} {{ frame.t(resource.title) }}</a></p>{% endif %}
   {% endcall %}
   {% endfor %}
 </div>

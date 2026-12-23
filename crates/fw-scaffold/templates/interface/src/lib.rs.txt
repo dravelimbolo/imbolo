@@ -49,7 +49,7 @@ async fn home(frame: Frame) -> Page<Home> {
 #[must_use]
 pub fn error(view: &ErrorView) -> String {
     let page = Failure {
-        frame: Frame::default(),
+        frame: Frame::of_error(view),
         error: view,
     };
     // Sans page, le message reste lisible.

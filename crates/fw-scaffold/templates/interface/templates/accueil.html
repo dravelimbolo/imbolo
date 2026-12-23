@@ -1,8 +1,8 @@
 {% extends "gabarits/page.html" %}
 
-{% block titre %}Accueil{% endblock %}
+{% block titre %}{{ frame.t("Accueil") }}{% endblock %}
 
 {% block contenu %}
-<h1>Accueil</h1>
-<p>L'application {{name}} fonctionne. Cette page se modifie dans interface/templates/accueil.html.</p>
+<h1>{{ frame.t("Accueil") }}</h1>
+<p>{{ frame.t("L'application {{name}} fonctionne. Cette page se modifie dans interface/templates/accueil.html.") }}</p>
 {% endblock %}

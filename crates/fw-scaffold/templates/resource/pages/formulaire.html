@@ -1,15 +1,15 @@
 {% extends "gabarits/page.html" %}
 {% import "composants.html" as ui %}
 
-{% block titre %}{{label}} : {% if id.is_some() %}modification{% else %}ajout{% endif %}{% endblock %}
+{% block titre %}{{ frame.t("{{label}}") }} : {% if id.is_some() %}{{ frame.t("modification") }}{% else %}{{ frame.t("ajout") }}{% endif %}{% endblock %}
 
 {% block contenu %}
-<h1>{{label}} : {% if id.is_some() %}modification{% else %}ajout{% endif %}</h1>
+<h1>{{ frame.t("{{label}}") }} : {% if id.is_some() %}{{ frame.t("modification") }}{% else %}{{ frame.t("ajout") }}{% endif %}</h1>
 <form class="formulaire" method="post" action="/{{module}}/pages/{{plural}}{% if let Some(id) = id %}/{{ id }}{% endif %}">
-  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
 {{inputs}}  <div class="actions">
-    {% call ui::bouton("Enregistrer l'élément") %}{% endcall %}
-    {% call ui::lien_bouton("/{{module}}/pages/{{plural}}", "Annuler", "secondaire") %}{% endcall %}
+    {% call ui::bouton(frame.t("Enregistrer l'élément")) %}{% endcall %}
+    {% call ui::lien_bouton("/{{module}}/pages/{{plural}}", frame.t("Annuler"), "secondaire") %}{% endcall %}
   </div>
 </form>
 {% endblock %}
