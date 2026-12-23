@@ -18,7 +18,7 @@ const SETTINGS: [&str; 5] = [
     "optional",
     "package",
 ];
-const FRAMEWORK: [&str; 4] = ["fw-auth", "fw-data", "fw-mail", "fw-runtime"];
+const FRAMEWORK: [&str; 5] = ["fw-auth", "fw-data", "fw-mail", "fw-runtime", "fw-template"];
 
 #[derive(Debug, Default)]
 pub(super) struct Crates {

@@ -6,7 +6,9 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use fw_manifest::{CodeStyle, Database, Deployment, InterfaceKind, Manifest, Theme};
+use fw_manifest::{
+    CodeStyle, Database, Deployment, InterfaceKind, Manifest, TemplateSyntax, Theme,
+};
 use fw_scaffold::{Options, RuntimeSource, ScaffoldError, create, validate_name};
 
 fn options(name: &str) -> Options {
@@ -18,6 +20,7 @@ fn options(name: &str) -> Options {
         database: Database::Postgres,
         interface: None,
         theme: Theme::default(),
+        syntax: TemplateSyntax::default(),
         runtime: RuntimeSource::Path(runtime.canonicalize().unwrap()),
     }
 }

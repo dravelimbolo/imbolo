@@ -2,8 +2,7 @@
 
 use std::sync::Arc;
 
-use askama::Template;
-use axum::extract::State;
+{{use_template}}use axum::extract::State;
 use axum::response::{IntoResponse, Redirect, Response};
 use fw_runtime::Result;
 use fw_runtime::access::Routes;
@@ -25,30 +24,31 @@ const PAGE_SIZE: u64 = 20;
 
 type Service = State<Arc<{{Name}}Service>>;
 
-#[derive(Template)]
-#[template(path = "{{name}}/liste.html")]
+{{template:liste}}
 struct ListPage {
     frame: Frame,
-    items: Vec<{{Name}}>,
+    items: Vec<{{Item}}>,
     page: u64,
     pages: u64,
     can_write: bool,
 }
 
 /// Sert à la création, sans identifiant, et à la modification.
-#[derive(Template)]
-#[template(path = "{{name}}/formulaire.html")]
+{{template:formulaire}}
 struct FormPage {
     frame: Frame,
     form: FormState,
-    id: Option<i64>,
+{{form_fields}}}
+
+impl FormPage {
+    fn new(frame: Frame, form: FormState, id: Option<i64>) -> Self {
+{{form_page}}    }
 }
 
-#[derive(Template)]
-#[template(path = "{{name}}/suppression.html")]
+{{template:suppression}}
 struct DeletePage {
     frame: Frame,
-    item: {{Name}},
+    item: {{Item}},
 }
 
 #[derive(Deserialize)]
@@ -74,7 +74,7 @@ async fn list(
     frame: Frame,
     Query(Position { page }): Query<Position>,
 ) -> Result<Page<ListPage>> {
-    let items = service.list(page, PAGE_SIZE).await?;
+    let items = service.list(page, PAGE_SIZE).await?{{into_items}};
     let pages = service.count().await?.div_ceil(PAGE_SIZE);
     let can_write = frame.allows(WRITE);
     Ok(Page(ListPage {
@@ -87,11 +87,7 @@ async fn list(
 }
 
 async fn create_page(frame: Frame) -> Page<FormPage> {
-    Page(FormPage {
-        frame,
-        form: FormState::default(),
-        id: None,
-    })
+    Page(FormPage::new(frame, FormState::default(), None))
 }
 
 async fn create(
@@ -105,11 +101,7 @@ async fn create(
     };
     match saved {
         Ok(_) => Ok(done(LIST, "cree")?.into_response()),
-        Err(error) => again(state, error, |form| FormPage {
-            frame,
-            form,
-            id: None,
-        }),
+        Err(error) => again(state, error, |form| FormPage::new(frame, form, None)),
     }
 }
 
@@ -119,8 +111,7 @@ async fn update_page(
     Path(id): Path<i64>,
 ) -> Result<Page<FormPage>> {
     let form = fill(service.find(id).await?.content);
-    let id = Some(id);
-    Ok(Page(FormPage { frame, form, id }))
+    Ok(Page(FormPage::new(frame, form, Some(id))))
 }
 
 async fn update(
@@ -135,10 +126,7 @@ async fn update(
     };
     match saved {
         Ok(_) => Ok(done(LIST, "modifie")?.into_response()),
-        Err(error) => {
-            let id = Some(id);
-            again(state, error, |form| FormPage { frame, form, id })
-        }
+        Err(error) => again(state, error, |form| FormPage::new(frame, form, Some(id))),
     }
 }
 
@@ -147,7 +135,7 @@ async fn delete_page(
     frame: Frame,
     Path(id): Path<i64>,
 ) -> Result<Page<DeletePage>> {
-    let item = service.find(id).await?;
+    let item = service.find(id).await?{{into_item}};
     Ok(Page(DeletePage { frame, item }))
 }
 
@@ -156,7 +144,7 @@ async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<Redirect
     done(LIST, "supprime")
 }
 
-/// Valeurs enregistrées, telles que le formulaire les affiche.
+{{row}}/// Valeurs enregistrées, telles que le formulaire les affiche.
 fn fill(content: {{Name}}Content) -> FormState {
     FormState::filled([
 {{form_values}}    ])

@@ -7,7 +7,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use anyhow::{Context, bail};
 use clap::{Args, ValueEnum};
-use fw_manifest::{Database, Theme};
+use fw_manifest::{Database, InterfaceKind, TemplateSyntax, Theme};
 use fw_scaffold::{Options, RuntimeSource, validate_name};
 use inquire::validator::Validation;
 use inquire::{Select, Text};
@@ -25,6 +25,9 @@ pub struct Arguments {
     /// Apparence des écrans [défaut : neutre]
     #[arg(long, value_enum, value_name = "NOM")]
     theme: Option<super::theme::Choice>,
+    /// Syntaxe des pages du serveur : askama, proche de Twig, ou vue [défaut : askama]
+    #[arg(long, value_enum)]
+    gabarits: Option<SyntaxChoice>,
     #[command(flatten)]
     architecture: super::architecture::Preferences,
     /// Ne pose aucune question : le nom est obligatoire, les autres réponses ont une valeur par défaut
@@ -36,6 +39,23 @@ pub struct Arguments {
     /// N'initialise pas de dépôt Git
     #[arg(long)]
     no_git: bool,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum SyntaxChoice {
+    /// Proche de Twig et de Jinja
+    Askama,
+    /// Balises et directives de Vue, sans JavaScript dans le navigateur
+    Vue,
+}
+
+impl From<SyntaxChoice> for TemplateSyntax {
+    fn from(choice: SyntaxChoice) -> Self {
+        match choice {
+            SyntaxChoice::Askama => Self::Askama,
+            SyntaxChoice::Vue => Self::Vue,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -81,6 +101,13 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         (None, Some(_)) if interactive => super::theme::ask()?,
         (None, _) => Theme::default(),
     };
+    let has_pages = interface == Some(InterfaceKind::Server);
+    let syntax = match arguments.gabarits {
+        Some(_) if !has_pages => bail!("--gabarits demande --interface serveur"),
+        Some(choice) => choice.into(),
+        None if has_pages && interactive => ask_syntax()?,
+        None => TemplateSyntax::default(),
+    };
     let runtime = runtime(arguments.runtime)?;
     let destination = PathBuf::from(&name);
     let options = Options {
@@ -90,6 +117,7 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         database,
         interface,
         theme,
+        syntax,
         runtime,
     };
     let has_client = options.interface.is_some_and(|kind| kind.is_client());
@@ -116,6 +144,16 @@ fn ask_name() -> anyhow::Result<String> {
     };
     let question = Text::new("Nom du projet").with_validator(check);
     question.prompt().context("création abandonnée")
+}
+
+fn ask_syntax() -> anyhow::Result<TemplateSyntax> {
+    let labels = vec![
+        "askama : proche de Twig et de Jinja",
+        "vue : balises et directives de Vue, sans JavaScript dans le navigateur",
+    ];
+    let question = Select::new("Syntaxe des pages", labels);
+    let index = question.raw_prompt().context("création abandonnée")?.index;
+    Ok(TemplateSyntax::ALL[index])
 }
 
 fn ask_database() -> anyhow::Result<Database> {

@@ -3,11 +3,12 @@
 use fw_manifest::CodeStyle;
 
 /// Bibliothèques techniques, réservées aux couches extérieures.
-pub(crate) const TECHNICAL: [&str; 11] = [
+pub(crate) const TECHNICAL: [&str; 12] = [
     "askama",
     "axum",
     "fw_data",
     "fw_mail",
+    "fw_template",
     "hyper",
     "lettre",
     "reqwest",

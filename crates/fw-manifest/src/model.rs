@@ -78,6 +78,34 @@ pub struct Interface {
     /// Apparence.
     #[serde(default)]
     pub theme: Theme,
+    /// Syntaxe des pages du serveur.
+    #[serde(default, rename = "gabarits")]
+    pub syntax: TemplateSyntax,
+}
+
+/// Syntaxe des pages rendues par le serveur.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TemplateSyntax {
+    /// Proche de Jinja et de Twig.
+    #[default]
+    Askama,
+    /// Balises et directives de Vue, traduites pendant la compilation.
+    Vue,
+}
+
+impl TemplateSyntax {
+    /// Toutes les syntaxes.
+    pub const ALL: [Self; 2] = [Self::Askama, Self::Vue];
+
+    /// Nom employé dans le manifeste.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Askama => "askama",
+            Self::Vue => "vue",
+        }
+    }
 }
 
 /// Façon de présenter les écrans.

@@ -9,7 +9,7 @@ publish.workspace = true
 axum.workspace = true
 fw-data.workspace = true
 fw-runtime.workspace = true
-serde.workspace = true
+{{translator}}serde.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true

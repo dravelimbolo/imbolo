@@ -1,11 +1,14 @@
 //! Pages d'une ressource, ajoutées si le projet a des écrans rendus par le serveur.
 
+mod vue;
+
 use std::path::Path;
 
-use fw_manifest::Layout;
+use fw_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
 
 use super::{Field, FieldType, Resource};
 use crate::ScaffoldError;
+use crate::interface::TRANSLATOR;
 use crate::workspace::Workspace;
 
 macro_rules! template {
@@ -20,6 +23,12 @@ const SCREENS: [(&str, &str); 3] = [
     ("liste", template!("liste.html")),
     ("formulaire", template!("formulaire.html")),
     ("suppression", template!("suppression.html")),
+];
+
+const VUE_SCREENS: [(&str, &str); 3] = [
+    ("liste", template!("vue/liste.vue.html")),
+    ("formulaire", template!("vue/formulaire.vue.html")),
+    ("suppression", template!("vue/suppression.vue.html")),
 ];
 
 const SIGN_IN: &str = "    app.login_as_administrator().await;\n";
@@ -43,14 +52,40 @@ async fn applique_les_droits_de_l_api() {
 "#;
 
 /// Remplit les lignes que l'API partage avec les pages, ou les retire.
-pub(super) fn share(text: &str, has_pages: bool) -> String {
+pub(super) fn share(text: &str, syntax: Option<TemplateSyntax>) -> String {
+    let has_pages = syntax.is_some();
+    let is_vue = syntax == Some(TemplateSyntax::Vue);
     let lines = [
-        ("{{askama}}", "askama.workspace = true\n"),
-        ("{{shared}}", "pub(super) "),
+        ("{{askama}}", "askama.workspace = true\n", has_pages),
+        ("{{translator}}", "fw-template.workspace = true\n", is_vue),
+        ("{{shared}}", "pub(super) ", has_pages),
     ];
-    lines.iter().fold(text.to_owned(), |text, (from, to)| {
-        text.replace(from, if has_pages { to } else { "" })
+    let lines = lines.iter();
+    lines.fold(text.to_owned(), |text, (from, to, is_kept)| {
+        text.replace(from, if *is_kept { to } else { "" })
     })
+}
+
+/// Syntaxe des pages d'une ressource, ou `None` sans pages du serveur.
+///
+/// Un module garde celle avec laquelle il a été créé, même venu d'un autre projet.
+pub(super) fn syntax(
+    workspace: &Workspace<'_>,
+    manifest: &Manifest,
+    module: &str,
+) -> Result<Option<TemplateSyntax>, ScaffoldError> {
+    if !manifest.has_interface(InterfaceKind::Server) {
+        return Ok(None);
+    }
+    if !manifest.modules().contains_key(module) {
+        return Ok(Some(manifest.template_syntax()));
+    }
+    let package = workspace.read(&Path::new("modules").join(module).join("Cargo.toml"))?;
+    Ok(Some(if package.contains(TRANSLATOR) {
+        TemplateSyntax::Vue
+    } else {
+        TemplateSyntax::Askama
+    }))
 }
 
 /// Écrit les pages, leurs gabarits et leur test.
@@ -58,38 +93,61 @@ pub(super) fn write(
     workspace: &mut Workspace<'_>,
     resource: &Resource,
     layout: Layout,
+    syntax: TemplateSyntax,
     fill: impl Fn(&str) -> String,
 ) -> Result<(), ScaffoldError> {
     let name = resource.snake_name();
+    let is_vue = syntax == TemplateSyntax::Vue;
+    // Remplies avant les noms communs, qu'elles contiennent.
+    let own = if is_vue {
+        vue::values(resource)
+    } else {
+        values(resource)
+    };
+    let fill = |template: &str| {
+        let text = own.iter().fold(template.to_owned(), |text, (from, to)| {
+            text.replace(from, to)
+        });
+        fill(&text)
+    };
+    let (screens, extension) = if is_vue {
+        (VUE_SCREENS, "vue.html")
+    } else {
+        (SCREENS, "html")
+    };
     let module = Path::new("modules").join(&resource.module);
     let directory = module.join("src").join(layout.http);
     let controller = format!("{name}_pages");
     let file = directory.join(format!("{controller}.rs"));
     workspace.create(&file, &fill(CONTROLLER))?;
     workspace.declare(&directory.join("mod.rs"), &controller, "URL publiques.")?;
-    for (screen, template) in SCREENS {
-        let path = module.join(format!("templates/{name}/{screen}.html"));
+    for (screen, template) in screens {
+        let path = module.join(format!("templates/{name}/{screen}.{extension}"));
         workspace.create(&path, &fill(template))?;
     }
     let test = format!("app/tests/{}_{}_pages.rs", resource.module, resource.plural);
     workspace.create(Path::new(&test), &fill(TEST))
 }
 
-/// Valeurs propres aux pages. Elles contiennent des noms à remplir ensuite.
-pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
-    let fields = &resource.fields;
-    let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
-    let sample: Vec<_> = fields
-        .iter()
-        .map(|field| format!("(\"{}\", \"{}\")", field.name, field.form_sample()))
-        .collect();
-    let access_test = if resource.is_public { "" } else { ACCESS_TEST };
-    let sign_in = if resource.is_public { "" } else { SIGN_IN };
+/// Gabarit de chaque page et valeurs qu'il affiche, avec Askama.
+fn values(resource: &Resource) -> Vec<(&'static str, String)> {
+    let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
+    let template =
+        |name| format!("#[derive(Template)]\n#[template(path = \"{{{{name}}}}/{name}.html\")]");
     vec![
-        ("{{title}}", label(&resource.plural)),
-        ("{{label}}", label(&resource.snake_name())),
-        ("{{form_sample}}", sample.join(", ")),
-        ("{{form_values}}", each(&form_value)),
+        ("{{use_template}}", "use askama::Template;\n".to_owned()),
+        ("{{template:liste}}", template("liste")),
+        ("{{template:formulaire}}", template("formulaire")),
+        ("{{template:suppression}}", template("suppression")),
+        ("{{Item}}", "{{Name}}".to_owned()),
+        ("{{into_items}}", String::new()),
+        ("{{into_item}}", String::new()),
+        ("{{row}}", String::new()),
+        ("{{form_fields}}", "    id: Option<i64>,\n".to_owned()),
+        (
+            "{{form_page}}",
+            "        Self { frame, form, id }\n".to_owned(),
+        ),
         (
             "{{headers}}",
             each(&|f| format!("      <th scope=\"col\">{}</th>\n", label(&f.name))),
@@ -106,6 +164,24 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             }),
         ),
         ("{{inputs}}", each(&input)),
+    ]
+}
+
+/// Valeurs communes aux deux syntaxes. Elles contiennent des noms à remplir ensuite.
+pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
+    let fields = &resource.fields;
+    let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
+    let sample: Vec<_> = fields
+        .iter()
+        .map(|field| format!("(\"{}\", \"{}\")", field.name, field.form_sample()))
+        .collect();
+    let access_test = if resource.is_public { "" } else { ACCESS_TEST };
+    let sign_in = if resource.is_public { "" } else { SIGN_IN };
+    vec![
+        ("{{title}}", label(&resource.plural)),
+        ("{{label}}", label(&resource.snake_name())),
+        ("{{form_sample}}", sample.join(", ")),
+        ("{{form_values}}", each(&form_value)),
         ("{{invalid_page}}", invalid_page(fields)),
         ("{{access_page_test}}", access_test.to_owned()),
         ("{{sign_in}}", sign_in.to_owned()),

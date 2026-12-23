@@ -1,0 +1,12 @@
+<template>
+  <Page titre="{{label}} : suppression">
+    <h1>Supprimer cet élément ?</h1>
+    <p>Cette action est définitive.</p>
+    <dl class="carte">
+{{details}}    </dl>
+    <form class="actions" method="post">
+      <Bouton genre="danger">Supprimer l'élément</Bouton>
+      <LienBouton to="/{{module}}/pages/{{plural}}" genre="secondaire">Garder l'élément</LienBouton>
+    </form>
+  </Page>
+</template>
