@@ -88,6 +88,12 @@ fn visit(name: &str, manifest: &Manifest, ordered: &mut Vec<String>) {
     ordered.push(name.to_owned());
 }
 
+/// Variable donnant l'adresse de la base d'un module.
+#[must_use]
+pub fn database_url_variable(module: &str) -> String {
+    format!("FW_{}_DATABASE_URL", module.to_uppercase())
+}
+
 /// Variable donnant l'adresse publique d'un service, lue par le relais.
 #[must_use]
 pub fn public_url_variable(module: &str) -> String {

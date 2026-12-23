@@ -81,6 +81,15 @@ Les tests HTTP reçoivent l'adresse de l'application dans `BASE_URL`. Après une
 fw check --only tests
 ```
 
+## Replacer un service dans l'application
+
+```bash
+fw evolve --to monolithe-modulaire --module commandes --plan
+fw evolve --to monolithe-modulaire --module commandes --apply
+```
+
+Le projet redevient modulaire quand le dernier service est replacé. Les données ne sont pas copiées : l'application reçoit l'adresse de la base du service, dans `FW_<MODULE>_DATABASE_URL`. Une base SQLite est un fichier à copier. Contrairement à `rollback`, cette évolution s'applique à n'importe quel service, même extrait il y a longtemps.
+
 ## Revenir en arrière
 
 ```bash

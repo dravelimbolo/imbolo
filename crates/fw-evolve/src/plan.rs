@@ -23,6 +23,11 @@ pub enum Request {
     },
     /// Séparer les contrats des modules d'un monolithe.
     Modularize,
+    /// Replacer un service dans l'application.
+    Regroup {
+        /// Module à replacer.
+        module: String,
+    },
     /// Passer l'organisation du code du N-tiers à l'hexagonal.
     Hexagonal,
 }
@@ -32,6 +37,7 @@ impl Request {
         match self {
             Self::Extract { module, .. } => format!("evolution/{module}-microservices"),
             Self::Modularize => "evolution/monolithe-modulaire".to_owned(),
+            Self::Regroup { module } => format!("evolution/{module}-regroupement"),
             Self::Hexagonal => "evolution/hexagonal".to_owned(),
         }
     }
@@ -40,6 +46,7 @@ impl Request {
         match self {
             Self::Extract { module, .. } => format!("extraire {module} en service séparé"),
             Self::Modularize => "séparer les contrats des modules".to_owned(),
+            Self::Regroup { module } => format!("replacer {module} dans l'application"),
             Self::Hexagonal => "passer le code en hexagonal".to_owned(),
         }
     }
@@ -77,6 +84,9 @@ pub enum PlanError {
     /// Le module est déjà un service.
     #[error("le module « {0} » est déjà un service séparé")]
     AlreadyService(String),
+    /// Le module n'a jamais quitté l'application.
+    #[error("le module « {0} » s'exécute déjà dans l'application")]
+    NotService(String),
     /// Un service a besoin de contrats séparés.
     #[error(
         "dans un monolithe, les modules se connaissent directement. Passer d'abord en monolithe-modulaire"
@@ -140,7 +150,7 @@ pub struct Plan {
     pub changes: Changes,
     /// Corrections du code écrit à la main.
     pub sources: Sources,
-    /// Appels locaux qui deviendront distants.
+    /// Appels locaux qui deviendront distants, ou l'inverse lors d'un regroupement.
     pub remote_calls: Vec<RemoteCall>,
     /// Transactions coupées.
     pub decisions: Vec<Decision>,
@@ -158,6 +168,7 @@ impl Plan {
                 Self::extract(root, manifest, module, decisions)
             }
             Request::Modularize => Self::modularize(root, manifest),
+            Request::Regroup { module } => Self::regroup(root, manifest, module),
             Request::Hexagonal => Self::hexagonal(root, manifest),
         }
     }
@@ -210,6 +221,32 @@ impl Plan {
         let sources = modularize::sources(root, &target)?;
         let generated = fw_codegen::generate(root, &target)?;
         Self::rewrite(root, Request::Modularize, target, sources, generated)
+    }
+
+    fn regroup(root: &Path, manifest: &Manifest, module: &str) -> Result<Self, PlanError> {
+        let mut target = manifest.clone();
+        target.set_execution(module, Execution::Local)?;
+        if manifest.modules()[module].execution == Execution::Local {
+            return Err(PlanError::NotService(module.to_owned()));
+        }
+        ensure_healthy(root, manifest)?;
+        let mut modules = target.modules().values();
+        if modules.all(|module| module.execution == Execution::Local) {
+            target.set_deployment(Deployment::ModularMonolith);
+        }
+        for transaction in fw_arch::shared_transactions(root, manifest)? {
+            if !crosses(&target, &transaction) {
+                target.clear_transaction(&transaction.owner, &transaction.name)?;
+            }
+        }
+        let request = Request::Regroup {
+            module: module.to_owned(),
+        };
+        let local_calls = remote_calls(root, &target, manifest)?;
+        let generated = fw_codegen::generate(root, &target)?;
+        let mut plan = Self::rewrite(root, request, target, Sources::new(root), generated)?;
+        plan.remote_calls = local_calls;
+        Ok(plan)
     }
 
     fn hexagonal(root: &Path, manifest: &Manifest) -> Result<Self, PlanError> {
@@ -287,18 +324,18 @@ fn separated(manifest: &Manifest, first: &str, second: &str) -> bool {
     find(first) != find(second)
 }
 
+/// Indique si une transaction touche plusieurs processus.
+fn crosses(manifest: &Manifest, transaction: &SharedTransaction) -> bool {
+    let mut modules = transaction.modules.iter();
+    modules.any(|module| separated(manifest, &transaction.owner, module))
+}
+
 fn decisions(
     root: &Path,
     before: &Manifest,
     after: &Manifest,
     choices: &BTreeMap<String, TransactionStrategy>,
 ) -> Result<Vec<Decision>, PlanError> {
-    let crosses = |manifest: &Manifest, transaction: &SharedTransaction| {
-        transaction
-            .modules
-            .iter()
-            .any(|m| separated(manifest, &transaction.owner, m))
-    };
     let mut found = Vec::new();
     for transaction in fw_arch::shared_transactions(root, before)? {
         if crosses(after, &transaction) && !crosses(before, &transaction) {

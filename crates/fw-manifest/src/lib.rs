@@ -74,7 +74,13 @@ impl Manifest {
     /// Renvoie une erreur si le module n'existe pas.
     pub fn set_execution(&mut self, name: &str, execution: Execution) -> Result<(), ManifestError> {
         self.module_mut(name)?.execution = execution;
-        self.document["modules"][name]["execution"] = value(execution.as_str());
+        if execution == Execution::default() {
+            if let Some(module) = self.document["modules"][name].as_table_like_mut() {
+                module.remove("execution");
+            }
+        } else {
+            self.document["modules"][name]["execution"] = value(execution.as_str());
+        }
         Ok(())
     }
 
@@ -166,6 +172,30 @@ impl Manifest {
             *decisions = Item::Table(Table::new());
         }
         decisions[transaction] = value(strategy.as_str());
+        Ok(())
+    }
+
+    /// Retire la stratégie d'une transaction redevenue locale.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le module n'existe pas.
+    pub fn clear_transaction(
+        &mut self,
+        module: &str,
+        transaction: &str,
+    ) -> Result<(), ManifestError> {
+        self.module_mut(module)?.transactions.remove(transaction);
+        let Some(table) = self.document["modules"][module].as_table_like_mut() else {
+            return Ok(());
+        };
+        let decisions = table.get_mut("transactions");
+        if let Some(decisions) = decisions.and_then(Item::as_table_like_mut) {
+            decisions.remove(transaction);
+            if decisions.is_empty() {
+                table.remove("transactions");
+            }
+        }
         Ok(())
     }
 

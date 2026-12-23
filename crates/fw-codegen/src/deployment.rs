@@ -264,7 +264,7 @@ impl Project<'_> {
                 Some(Database::Mysql) => "mysql://fw:${FW_DATABASE_PASSWORD}@mysql:3306/fw",
                 Some(Database::Sqlite) | None => continue,
             };
-            let variable = format!("FW_{}_DATABASE_URL", name.to_uppercase());
+            let variable = crate::database_url_variable(name);
             let _ = writeln!(text, "      {variable}: ${{{variable}:-{default}}}");
         }
         text

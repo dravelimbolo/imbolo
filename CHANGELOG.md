@@ -42,3 +42,4 @@ Ce projet suit le versionnement sémantique.
 34. Dans un monolithe, un module garde son contrat et les autres l'utilisent directement.
 35. `fw evolve --to monolithe-modulaire` sépare les contrats des modules sans toucher au corps du code.
 36. `fw evolve --to hexagonal` fait passer un code N-tiers en hexagonal, avec la même API.
+37. `fw evolve` replace un service dans l'application.
