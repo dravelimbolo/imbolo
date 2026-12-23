@@ -1,0 +1,10 @@
+schema = 1
+
+[architecture]
+code = "hexagonal"
+deploiement = "monolithe-modulaire"
+
+[modules.catalogue]
+
+[modules.commandes]
+depend_de = ["catalogue"]

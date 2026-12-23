@@ -5,4 +5,5 @@
 | [Vision](vision.md) | Objectifs, architectures et feuille de route |
 | [Manifeste](manifeste.md) | Champs de `fw.toml` et règles de validation |
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
+| [Application témoin](../examples/boutique/README.md) | Boutique à deux modules |
 | [Contribution](../CONTRIBUTING.md) | Branches, contrôles et conventions |
