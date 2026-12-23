@@ -9,6 +9,8 @@ use super::{Field, FieldType, Resource};
 
 const ERRORS_IMPORT: &str = "import { fieldsOf } from \"../../../api/call\";\n";
 
+const INPUT_IMPORT: &str = "import { instantInput } from \"../../../api/display\";\n";
+
 const ROLE_IMPORT: &str = "import { hasRole } from \"../../../api/session\";\nimport { useSession } from \"../../../app/session\";\n";
 const READER_TEST: &str = r#"
 test("ne montre aucune action sans le rôle nécessaire", async () => {
@@ -79,6 +81,8 @@ impl Resource {
             ("{{fill}}", each(&fill)),
             ("{{first_field}}", self.fields[0].name.clone()),
             ("{{errors_import}}", when(self.has_errors(), ERRORS_IMPORT)),
+            ("{{display_functions}}", self.displays().join(", ")),
+            ("{{input_import}}", when(self.has_instant(), INPUT_IMPORT)),
             ("{{field_error}}", self.field_error()),
             ("{{role_import}}", when(!self.is_public, ROLE_IMPORT)),
             ("{{reader_test}}", when(!self.is_public, READER_TEST)),
@@ -102,6 +106,19 @@ impl Resource {
         self.fields.iter().any(|field| component(field) == "Champ")
     }
 
+    fn has_instant(&self) -> bool {
+        let mut fields = self.fields.iter();
+        fields.any(|field| field.kind == FieldType::Instant)
+    }
+
+    /// Fonctions d'affichage employées, dans l'ordre alphabétique.
+    fn displays(&self) -> Vec<&'static str> {
+        let mut functions: Vec<_> = self.fields.iter().map(display).collect();
+        functions.sort_unstable();
+        functions.dedup();
+        functions
+    }
+
     fn components(&self) -> Vec<&'static str> {
         let mut components: Vec<_> = self.fields.iter().map(component).collect();
         components.sort_unstable();
@@ -117,12 +134,42 @@ fn pascal(name: &str) -> String {
 
 fn reader(field: &Field) -> &'static str {
     match (field.kind, field.optional) {
-        (FieldType::Text, false) => "text",
-        (FieldType::Text, true) => "optionalText",
+        (FieldType::Text | FieldType::Date, false) => "text",
+        (FieldType::Text | FieldType::Date, true) => "optionalText",
         (FieldType::Integer, false) => "integer",
         (FieldType::Integer, true) => "optionalInteger",
         (FieldType::Boolean, false) => "flag",
         (FieldType::Boolean, true) => "optionalFlag",
+        (FieldType::Instant, false) => "instant",
+        (FieldType::Instant, true) => "optionalInstant",
+    }
+}
+
+/// Fonction qui affiche une valeur.
+fn display(field: &Field) -> &'static str {
+    match field.kind {
+        FieldType::Date => "shownDate",
+        FieldType::Instant => "shownInstant",
+        _ => "shown",
+    }
+}
+
+/// Attributs propres au type d'un `Champ`.
+fn attributes(field: &Field) -> &'static [&'static str] {
+    match field.kind {
+        FieldType::Integer => &["type=\"number\"", "aide=\"Nombre entier\""],
+        FieldType::Date => &["type=\"date\""],
+        FieldType::Instant => &["type=\"datetime-local\""],
+        FieldType::Text | FieldType::Boolean => &[],
+    }
+}
+
+/// Valeur de départ d'une saisie, lue à `path`.
+fn start(field: &Field, path: &str) -> String {
+    if field.kind == FieldType::Instant {
+        format!("instantInput({path})")
+    } else {
+        path.to_owned()
     }
 }
 
@@ -140,6 +187,13 @@ fn fill(field: &Field) -> String {
     match (field.kind, field.optional) {
         (FieldType::Text, _) => format!("  await user.type({target}, \"Exemple\");\n"),
         (FieldType::Integer, _) => format!("  await user.type({target}, \"42\");\n"),
+        (FieldType::Date, _) => format!("  await user.type({target}, \"2026-07-14\");\n"),
+        (FieldType::Instant, _) => {
+            format!(
+                "  await user.type({target}, instantInput({}));\n",
+                field.json_sample()
+            )
+        }
         (FieldType::Boolean, false) => format!("  await user.click({target});\n"),
         (FieldType::Boolean, true) => {
             let select = target.replacen('(', "<HTMLSelectElement>(", 1);

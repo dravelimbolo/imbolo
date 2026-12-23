@@ -1,8 +1,8 @@
 //! Lignes des écrans React.
 
 use super::super::pages::label;
-use super::super::{Field, FieldType, Resource};
-use super::{component, when};
+use super::super::{Field, Resource};
+use super::{attributes, component, display, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -24,7 +24,11 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{cells}}",
-            each(&|f| format!("      <td>{{shown(item.{})}}</td>\n", f.name)),
+            each(&|f| format!("      <td>{{{}(item.{})}}</td>\n", display(f), f.name)),
+        ),
+        (
+            "{{react_display}}",
+            when(resource.has_instant(), "instantInput, "),
         ),
         ("{{details}}", each(&detail)),
         ("{{inputs}}", each(&input)),
@@ -43,9 +47,10 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 }
 
 fn detail(field: &Field) -> String {
+    let shown = display(field);
     let (name, label) = (&field.name, label(&field.name));
     format!(
-        "      <div>\n        <dt>{label}</dt>\n        <dd>{{shown(item.{name})}}</dd>\n      </div>\n"
+        "      <div>\n        <dt>{label}</dt>\n        <dd>{{{shown}(item.{name})}}</dd>\n      </div>\n"
     )
 }
 
@@ -57,13 +62,9 @@ fn input(field: &Field) -> String {
         );
     }
     let mut lines = vec![format!("nom=\"{name}\""), format!("libelle=\"{label}\"")];
-    if field.kind == FieldType::Integer {
-        lines.extend([
-            "type=\"number\"".to_owned(),
-            "aide=\"Nombre entier\"".to_owned(),
-        ]);
-    }
-    lines.push(format!("valeur={{item.{name}}}"));
+    lines.extend(attributes(field).iter().map(|&line| line.to_owned()));
+    let value = start(field, &format!("item.{name}"));
+    lines.push(format!("valeur={{{value}}}"));
     lines.push(format!("erreur={{errors.{name}}}"));
     if field.optional {
         lines.push("facultatif".to_owned());

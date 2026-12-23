@@ -64,7 +64,7 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let mut app = App::start();
     app.login_as_administrator().await;
     let name = "\"><script>alert(1)</script>{{ 1 }}";
-    let product = json!({ "nom": name, "prix": 3, "actif": true });
+    let product = json!({ "nom": name, "prix": 3, "actif": true, "sortie": "2026-07-14T07:30:07Z" });
     let (status, product) = app.post("/catalogue/produits", product).await;
     assert_eq!(status, 201);
     let pages = "/catalogue/pages/produits";
@@ -78,6 +78,19 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let list = app.page(pages).await.body;
     assert!(list.contains("Oui"), "{list}");
     assert!(list.contains("Non renseigné"), "{list}");
+
+    // L'heure suit le fuseau de fw.toml, et une modification sans rapport la conserve.
+    assert!(list.contains("14/07/2026 09:30"), "{list}");
+    let form = app.page(&page).await.body;
+    assert!(form.contains("value=\"2026-07-14T09:30:07\""), "{form}");
+    let fields = [("nom", "a"), ("prix", "3"), ("sortie", "2026-07-14T09:30:07")];
+    assert_eq!(app.submit(&page, &fields).await.status, 303);
+    let (_, kept) = app.get(&format!("/catalogue/produits/{}", product["id"])).await;
+    assert_eq!(kept["sortie"], product["sortie"]);
+    let fields = [("nom", "a"), ("prix", "3"), ("sortie", "2026-03-29T02:30")];
+    let refused = app.submit(&page, &fields).await;
+    assert_eq!(refused.status, 422);
+    assert!(refused.body.contains("changement d&#39;heure"), "{}", refused.body);
 }
 "##;
 
@@ -91,14 +104,23 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
     let root = parent.path().join("essai");
     runner.fw(&root, &["add", "auth"]);
     for resource in [
-        "Produit nom:text prix:int actif:bool note:text?",
-        "LigneTarif remise:int? --public",
+        "Produit nom:text prix:int actif:bool note:text? sortie:datetime?",
+        "LigneTarif remise:int? jour:date debut:datetime fin:date? --public",
     ] {
         let words = ["generate", "resource"]
             .into_iter()
             .chain(resource.split(' '));
         let words = words.chain(["--module", "catalogue"]);
         runner.fw(&root, &words.collect::<Vec<_>>());
+    }
+
+    if interface.contains(&"serveur") {
+        let path = root.join("fw.toml");
+        let manifest = fs::read_to_string(&path).unwrap();
+        let zoned = manifest.replacen("[interface]", "[interface]\nfuseau = \"Europe/Paris\"", 1);
+        assert_ne!(zoned, manifest);
+        fs::write(path, zoned).unwrap();
+        runner.fw(&root, &["generate", "wiring"]);
     }
 
     let api = runner.verify(&root);

@@ -145,14 +145,29 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
         ),
         (
             "{{private_fields}}",
-            each(&|f| format!("{}: {},\n", f.name, f.rust_type())),
+            each(&|f| {
+                // Écrit sur place dans la documentation, comme un texte.
+                let inline = if f.kind.is_time() {
+                    "#[schema(inline)]\n"
+                } else {
+                    ""
+                };
+                format!("{inline}{}: {},\n", f.name, f.rust_type())
+            }),
         ),
-        ("{{from_row}}", copy("row")),
+        (
+            "{{row_fields}}",
+            each(&|f| format!("pub {}: {},\n", f.name, f.row_type())),
+        ),
+        (
+            "{{from_row}}",
+            each(&|f| format!("{0}: row.{0}{1},\n", f.name, f.conversion())),
+        ),
         ("{{from_content}}", copy("content")),
         ("{{from_request}}", copy("request")),
         (
             "{{to_row}}",
-            each(&|f| format!("{0}: Set(content.{0}),\n", f.name)),
+            each(&|f| format!("{0}: Set(content.{0}{1}),\n", f.name, f.conversion())),
         ),
         ("{{columns}}", each(&|f| format!(".col({})\n", f.column()))),
         (

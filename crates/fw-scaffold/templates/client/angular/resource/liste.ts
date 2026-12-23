@@ -2,7 +2,7 @@ import { Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { injectQuery } from "@tanstack/angular-query";
 
-import { shown } from "../../../api/display";
+import { {{display_functions}} } from "../../../api/display";
 {{angular_role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
 import { PAGE_SIZE } from "./data";
 import { pageOf } from "./queries";
@@ -20,8 +20,7 @@ export class Liste {
   });
 
   protected readonly path = "/{{module}}/{{plural}}";
-  protected readonly shown = shown;
-  protected readonly list = injectQuery(() => pageOf(this.page()));
+{{angular_displays}}  protected readonly list = injectQuery(() => pageOf(this.page()));
 {{angular_can_write}}  protected readonly items = computed(() => this.list.data()?.items ?? []);
   protected readonly pages = computed(() =>
     Math.ceil((this.list.data()?.total ?? 0) / PAGE_SIZE),

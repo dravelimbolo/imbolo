@@ -177,7 +177,15 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
         .collect();
     let access_test = if resource.is_public { "" } else { ACCESS_TEST };
     let sign_in = if resource.is_public { "" } else { SIGN_IN };
+    let has_instant = fields.iter().any(|field| field.kind == FieldType::Instant);
+    let [argument, parameter] = if has_instant {
+        [", &frame.zone", ", zone: &fw_runtime::time::Zone"]
+    } else {
+        ["", ""]
+    };
     vec![
+        ("{{zone_argument}}", argument.to_owned()),
+        ("{{zone_parameter}}", parameter.to_owned()),
         ("{{title}}", label(&resource.plural)),
         ("{{label}}", label(&resource.snake_name())),
         ("{{form_sample}}", sample.join(", ")),
@@ -201,6 +209,10 @@ fn form_value(field: &Field) -> String {
     let value = match (field.kind, field.optional) {
         (FieldType::Text, false) => format!("content.{name}"),
         (FieldType::Text, true) => format!("content.{name}.unwrap_or_default()"),
+        (FieldType::Instant, false) => format!("zone.input(content.{name})"),
+        (FieldType::Instant, true) => {
+            format!("content.{name}.map(|value| zone.input(value)).unwrap_or_default()")
+        }
         (_, false) => format!("content.{name}.to_string()"),
         (_, true) => {
             format!("content.{name}.map(|value| value.to_string()).unwrap_or_default()")
@@ -209,10 +221,18 @@ fn form_value(field: &Field) -> String {
     format!("(\"{name}\", {value}),\n")
 }
 
+/// Date ou heure, dans le fuseau du projet. Convient aussi à une valeur absente.
+fn time(path: &str) -> String {
+    format!("{{{{ frame.zone.shown({path}) }}}}")
+}
+
 fn displayed(field: &Field) -> String {
+    if field.kind.is_time() {
+        return time(&format!("item.content.{}", field.name));
+    }
     let value = |name: &str| match field.kind {
         FieldType::Boolean => format!("{{% if *{name} %}}Oui{{% else %}}Non{{% endif %}}"),
-        FieldType::Text | FieldType::Integer => format!("{{{{ {name} }}}}"),
+        _ => format!("{{{{ {name} }}}}"),
     };
     let path = format!("item.content.{}", field.name);
     if field.optional {
@@ -234,6 +254,10 @@ fn input(field: &Field) -> String {
                 "champ(form, \"{name}\", \"{label}\", \"number\", aide=\"Nombre entier\"{suffix})"
             )
         }
+        (FieldType::Date, _) => format!("champ(form, \"{name}\", \"{label}\", \"date\"{suffix})"),
+        (FieldType::Instant, _) => format!(
+            "champ(form, \"{name}\", \"{label}\", \"datetime-local\", aide=frame.zone.help(){suffix})"
+        ),
         (FieldType::Boolean, false) => format!("case(form, \"{name}\", \"{label}\")"),
         (FieldType::Boolean, true) => format!("oui_non(form, \"{name}\", \"{label}\")"),
     };

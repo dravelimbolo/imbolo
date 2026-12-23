@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 
-import { shown } from "../../../api/display";
+import { {{display_functions}} } from "../../../api/display";
 import { announce } from "../../../app/notice";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
 import { remove } from "./data";

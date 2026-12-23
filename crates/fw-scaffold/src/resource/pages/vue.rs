@@ -3,7 +3,7 @@
 //! Le gabarit reçoit des textes prêts à afficher : les valeurs absentes et les oui ou non
 //! sont traités en Rust, que cette syntaxe ne remplace pas.
 
-use super::{Field, FieldType, Resource, label};
+use super::{Field, FieldType, Resource, label, time};
 
 const ROW: &str = "/// Élément prêt à afficher.
 struct Row {
@@ -35,7 +35,15 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each =
         |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect::<String>();
     let template = |name| format!("#[fw_template::vue(\"{{{{name}}}}/{name}.vue.html\")]");
-    let fields = each(&|field| format!("    {}: String,\n", field.name));
+    let fields = each(&|field| {
+        // Une date reste une valeur : la page seule connaît le fuseau.
+        let kind = if field.kind.is_time() {
+            field.rust_type()
+        } else {
+            "String".to_owned()
+        };
+        format!("    {}: {kind},\n", field.name)
+    });
     let row = ROW.replace("{{fields}}", &fields);
     vec![
         ("{{use_template}}", String::new()),
@@ -60,14 +68,14 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{cells}}",
-            each(&|f| format!("          <td>{{{{ item.{} }}}}</td>\n", f.name)),
+            each(&|f| format!("          <td>{}</td>\n", cell(f))),
         ),
         (
             "{{details}}",
             each(&|f| {
-                let (label, name) = (label(&f.name), &f.name);
+                let (label, value) = (label(&f.name), cell(f));
                 format!(
-                    "      <div>\n        <dt>{label}</dt>\n        <dd>{{{{ item.{name} }}}}</dd>\n      </div>\n"
+                    "      <div>\n        <dt>{label}</dt>\n        <dd>{value}</dd>\n      </div>\n"
                 )
             }),
         ),
@@ -75,13 +83,25 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// Texte affiché pour un champ.
+fn cell(field: &Field) -> String {
+    let path = format!("item.{}", field.name);
+    if field.kind.is_time() {
+        time(&path)
+    } else {
+        format!("{{{{ {path} }}}}")
+    }
+}
+
+/// Valeur d'un champ, déjà en texte sauf pour une date.
 fn value(field: &Field) -> String {
     let name = &field.name;
+    if field.kind.is_time() {
+        return format!("            {name}: content.{name},\n");
+    }
     let shown = |value: &str| match field.kind {
         FieldType::Boolean => format!("if {value} {{ \"Oui\" }} else {{ \"Non\" }}.to_owned()"),
         FieldType::Integer => format!("{value}.to_string()"),
-        FieldType::Text => value.to_owned(),
+        _ => value.to_owned(),
     };
     let path = format!("content.{name}");
     let value = match (field.kind, field.optional) {
@@ -107,6 +127,11 @@ fn input(field: &Field) -> String {
         (FieldType::Integer, _) => (
             "Champ",
             format!(" type=\"number\" aide=\"Nombre entier\"{suffix}"),
+        ),
+        (FieldType::Date, _) => ("Champ", format!(" type=\"date\"{suffix}")),
+        (FieldType::Instant, _) => (
+            "Champ",
+            format!(" type=\"datetime-local\" :aide=\"frame.zone.help()\"{suffix}"),
         ),
         (FieldType::Boolean, false) => ("Case", String::new()),
         (FieldType::Boolean, true) => ("OuiNon", String::new()),

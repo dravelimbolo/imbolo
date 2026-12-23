@@ -6,7 +6,7 @@ import {
   QueryClient,
 } from "@tanstack/angular-query";
 
-import { shown } from "../../../api/display";
+import { {{display_functions}} } from "../../../api/display";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
 import { remove } from "./data";
@@ -25,8 +25,7 @@ export class Suppression {
   readonly id = input.required<string>();
 
   protected readonly path = "/{{module}}/{{plural}}";
-  protected readonly shown = shown;
-  protected readonly found = injectQuery(() => itemOf(this.id()));
+{{angular_displays}}  protected readonly found = injectQuery(() => itemOf(this.id()));
   protected readonly send = injectMutation(() => ({
     mutationFn: () => remove(this.id()),
     onSuccess: async () => {
