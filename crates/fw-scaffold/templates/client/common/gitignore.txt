@@ -1,0 +1,4 @@
+node_modules
+dist
+# Produit par npm run api à partir de openapi.json.
+src/api/generated

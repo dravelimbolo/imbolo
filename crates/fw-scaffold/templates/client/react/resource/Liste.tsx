@@ -1,0 +1,113 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+
+import { shown } from "../../../api/display";
+{{role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
+import { type {{Name}}, PAGE_SIZE } from "./data";
+import { pageOf } from "./queries";
+
+const PATH = "/{{module}}/{{plural}}";
+
+export function Liste() {
+  const [search] = useSearchParams();
+  const page = Math.max(0, Math.trunc(Number(search.get("page"))) || 0);
+  const { data, error } = useQuery(pageOf(page));
+{{can_write}}  const items = data?.items ?? [];
+  const pages = Math.ceil((data?.total ?? 0) / PAGE_SIZE);
+  return (
+    <>
+      <title>{{title}} | {{project}}</title>
+      <div className="entete">
+        <h1>{{title}}</h1>
+        {canWrite && items.length > 0 && <Ajout />}
+      </div>
+      {error && <Alerte genre="erreur">{error.message}</Alerte>}
+      {!data && !error && <p role="status">Chargement…</p>}
+      {data && items.length === 0 && <Vide page={page} canWrite={canWrite} />}
+      {items.length > 0 && (
+        <Tableau legende={`{{title}}, page ${page + 1} sur ${pages}`}>
+          <thead>
+            <tr>
+{{headers}}              {canWrite && <th scope="col">Actions</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <Ligne key={item.id} item={item} canWrite={canWrite} />
+            ))}
+          </tbody>
+        </Tableau>
+      )}
+      <Pagination page={page} pages={pages} />
+    </>
+  );
+}
+
+function Ajout() {
+  return <LienBouton to={`${PATH}/ajout`}>Ajouter un élément</LienBouton>;
+}
+
+function Vide({ page, canWrite }: { page: number; canWrite: boolean }) {
+  return (
+    <EtatVide
+      titre="Aucun élément"
+      message="Les éléments ajoutés apparaîtront ici."
+    >
+      {page > 0 ? (
+        <LienBouton to={PATH} genre="secondaire">
+          Revenir au début de la liste
+        </LienBouton>
+      ) : (
+        canWrite && <Ajout />
+      )}
+    </EtatVide>
+  );
+}
+
+interface LigneProps {
+  item: {{Name}};
+  canWrite: boolean;
+}
+
+function Ligne({ item, canWrite }: LigneProps) {
+  return (
+    <tr>
+{{cells}}      {canWrite && (
+        <td>
+          <div className="actions">
+            <Link
+              to={`${PATH}/${item.id}`}
+              aria-label={`Modifier l'élément ${item.id}`}
+            >
+              Modifier
+            </Link>
+            <Link
+              to={`${PATH}/${item.id}/suppression`}
+              aria-label={`Supprimer l'élément ${item.id}`}
+            >
+              Supprimer
+            </Link>
+          </div>
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function Pagination({ page, pages }: { page: number; pages: number }) {
+  if (pages < 2 || page >= pages) return null;
+  return (
+    <nav className="actions" aria-label="Pages de la liste">
+      {page > 0 && (
+        <LienBouton to={`${PATH}?page=${page - 1}`} genre="secondaire">
+          Page précédente
+        </LienBouton>
+      )}
+      {page + 1 < pages && (
+        <LienBouton to={`${PATH}?page=${page + 1}`} genre="secondaire">
+          Page suivante
+        </LienBouton>
+      )}
+    </nav>
+  );
+}

@@ -1,0 +1,27 @@
+import type { Screen } from "../../../app/screen";
+
+const form = async () => ({
+  Component: (await import("./Formulaire")).Formulaire,
+});
+
+const screen: Screen = {
+  title: "{{title}}",
+  path: "{{module}}/{{plural}}",
+  isPublic: {{is_public}},
+  routes: [
+    {
+      index: true,
+      lazy: async () => ({ Component: (await import("./Liste")).Liste }),
+    },
+    { path: "ajout", lazy: form },
+    { path: ":id", lazy: form },
+    {
+      path: ":id/suppression",
+      lazy: async () => ({
+        Component: (await import("./Suppression")).Suppression,
+      }),
+    },
+  ],
+};
+
+export default screen;

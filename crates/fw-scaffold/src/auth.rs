@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use fw_manifest::{Database, InterfaceKind, Manifest};
 
 use crate::workspace::{Workspace, reversible};
-use crate::{ScaffoldError, mail};
+use crate::{ScaffoldError, client, mail};
 
 const FILES: [(&str, &str); 5] = [
     (
@@ -94,6 +94,12 @@ const API_LINES: [(&str, &str); 1] = [(
     "        // Page de votre client, qui envoie le jeton à POST /auth/mot-de-passe/choix.\n        password_page: \"/mot-de-passe\",\n",
 )];
 
+/// Même ligne si un client fourni par `fw` a cette page.
+const CLIENT_LINES: [(&str, &str); 1] = [(
+    "{{password_page}}",
+    "        // Page du client, qui envoie le jeton à POST /auth/mot-de-passe/choix.\n        password_page: \"/app/auth/mot-de-passe\",\n",
+)];
+
 /// Lignes propres à l'envoi de messages.
 const MAIL_LINES: [(&str, &str); 4] = [
     ("{{mailer}}", ", mailer: Mailer"),
@@ -120,9 +126,14 @@ pub fn add(
 fn write(workspace: &mut Workspace<'_>, manifest: &Manifest) -> Result<(), ScaffoldError> {
     let has_pages = manifest.has_interface(InterfaceKind::Server);
     let sends_messages = workspace.has_dependency(mail::CRATE)?;
+    let password_page = match (has_pages, manifest.client()) {
+        (true, _) => &[][..],
+        (false, Some(_)) => &CLIENT_LINES[..],
+        (false, None) => &API_LINES[..],
+    };
     let lines = [
         (&PAGE_LINES[..], has_pages),
-        (&API_LINES[..], !has_pages),
+        (password_page, true),
         (&MAIL_LINES[..], sends_messages),
     ];
     let fill = |content: &str| {
@@ -132,11 +143,15 @@ fn write(workspace: &mut Workspace<'_>, manifest: &Manifest) -> Result<(), Scaff
                 text = text.replace(from, if is_kept { to } else { "" });
             }
         }
-        text
+        text.replace("{{password_page}}", "")
     };
     let pages = PAGES.iter().filter(|_| has_pages);
     for (path, content) in FILES.iter().chain(pages) {
         workspace.create(Path::new(path), &fill(content))?;
+    }
+    if manifest.client().is_some() {
+        let project = fw_codegen::application_name(workspace.root())?;
+        client::write_accounts(workspace, manifest, &project)?;
     }
     workspace.add_dependency("auth", "modules/auth")?;
     workspace.add_dependency("auth-contract", "contracts/auth")?;

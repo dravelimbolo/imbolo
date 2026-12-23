@@ -1,6 +1,7 @@
 //! Création d'un projet complet, écrit en une seule opération.
 
 pub mod auth;
+pub mod client;
 pub mod dashboard;
 mod interface;
 pub mod mail;

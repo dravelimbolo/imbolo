@@ -1,0 +1,58 @@
+import { screen, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import { open } from "../../../test/app";
+
+const PATH = "/{{module}}/{{plural}}";
+const ITEM = { id: 3, {{json_sample}} };
+const ADMIN = { id: 1, roles: ["admin"] };
+
+test("liste les éléments et leurs actions", async () => {
+  open(PATH, {
+    "GET /auth/moi": [200, ADMIN],
+    [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "21" }],
+  });
+  await screen.findByRole("link", { name: "Modifier l'élément 3" });
+  screen.getByRole("link", { name: "Ajouter un élément" });
+  screen.getByText("{{title}}, page 1 sur 2");
+  screen.getByRole("link", { name: "Page suivante" });
+});
+{{reader_test}}
+test("montre l'erreur de chaque champ, puis enregistre", async () => {
+  const { replies, sent, user } = open(`${PATH}/ajout`, {
+    "GET /auth/moi": [200, ADMIN],
+    [`POST ${PATH}`]: [
+      422,
+      {
+        kind: "invalid",
+        message: "certains champs sont incorrects",
+        fields: { {{first_field}}: "valeur refusée" },
+      },
+    ],
+    [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "1" }],
+  });
+  const submit = { name: "Enregistrer l'élément" };
+  await screen.findByRole("button", submit);
+{{fill}}  await user.click(screen.getByRole("button", submit));
+  await screen.findByRole("alert");
+{{field_error}}
+  replies[`POST ${PATH}`] = [201, ITEM];
+  await user.click(screen.getByRole("button", submit));
+  await screen.findByText("L'élément est créé.");
+  const creation = sent.filter(({ route }) => route === `POST ${PATH}`).at(-1);
+  expect(creation?.body).toEqual({ {{json_sample}} });
+});
+
+test("supprime après confirmation", async () => {
+  const { sent, user } = open(`${PATH}/3/suppression`, {
+    "GET /auth/moi": [200, ADMIN],
+    [`GET ${PATH}/3`]: [200, ITEM],
+    [`GET ${PATH}`]: [200, []],
+    [`DELETE ${PATH}/3`]: [204],
+  });
+  const button = { name: "Supprimer l'élément" };
+  await user.click(await screen.findByRole("button", button));
+  await screen.findByText("L'élément est supprimé.");
+  await waitFor(() => screen.getByRole("heading", { name: "Aucun élément" }));
+  expect(sent.some(({ route }) => route === `DELETE ${PATH}/3`)).toBe(true);
+});

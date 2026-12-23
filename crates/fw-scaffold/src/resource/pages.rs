@@ -113,7 +113,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 }
 
 /// `ligne_tarif` devient `Ligne tarif`.
-fn label(name: &str) -> String {
+pub(super) fn label(name: &str) -> String {
     let text = name.replace('_', " ");
     let mut letters = text.chars();
     let first = letters.next().map(|letter| letter.to_ascii_uppercase());
