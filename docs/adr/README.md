@@ -24,3 +24,4 @@
 | [020](020-dates.md) | Enregistrer les heures en UTC et refuser une heure ambiguë | Acceptée |
 | [021](021-langues.md) | Traduire à la sortie, avec la phrase comme clé | Acceptée |
 | [022](022-preferences.md) | Garder la langue et le fuseau dans le compte, les porter par cookie | Acceptée |
+| [023](023-relations.md) | Relier les ressources à l'intérieur d'un module | Acceptée |
