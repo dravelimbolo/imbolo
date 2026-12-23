@@ -9,6 +9,7 @@
 //! assert!(routes.operations().is_empty());
 //! ```
 
+pub mod client;
 mod errors;
 mod site;
 mod total;

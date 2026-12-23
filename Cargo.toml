@@ -62,7 +62,7 @@ toml_edit = { version = "0.25", features = ["serde"] }
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 totp-rs = { version = "6", features = ["otpauth"] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["catch-panic", "limit"] }
+tower-http = { version = "0.6", features = ["catch-panic", "fs", "limit"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
 utoipa = "6"
