@@ -136,3 +136,60 @@ async fn une_page_n_accepte_pas_de_json() {
         Some(StatusCode::UNPROCESSABLE_ENTITY)
     );
 }
+
+#[derive(Debug, Deserialize)]
+struct Meeting {
+    day: crate::time::Date,
+    start: crate::time::Instant,
+    end: Option<crate::time::Instant>,
+    title: String,
+}
+
+async fn meeting(content_type: &str, body: &str) -> std::result::Result<Meeting, Value> {
+    let request = Request::post("/").header("content-type", content_type);
+    let mut request = request.body(Body::from(body.to_owned())).unwrap();
+    let zone = Zone::named("Europe/Paris").unwrap();
+    request.extensions_mut().insert(zone);
+    match Input::<Meeting>::from_request(request, &()).await {
+        Ok(Input(meeting)) => Ok(meeting),
+        Err(response) => {
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await;
+            let error: Value = serde_json::from_slice(&bytes.unwrap()).unwrap();
+            Err(error["fields"].clone())
+        }
+    }
+}
+
+#[tokio::test]
+async fn lit_une_heure_dans_le_fuseau_des_pages() {
+    // Un titre qui ressemble à une heure reste un texte.
+    let form = "day=2026-07-14&start=2026-07-14T09%3A30&end=&title=2026-07-14T09%3A30";
+    let read = meeting(FORM, form).await.unwrap();
+    assert_eq!(read.day.to_string(), "2026-07-14");
+    assert_eq!(read.start.to_string(), "2026-07-14T07:30:00Z");
+    assert_eq!((read.end, &*read.title), (None, "2026-07-14T09:30"));
+
+    let offset = "day=2026-07-14&start=2026-07-14T09%3A30Z&end=2026-12-23T09%3A30&title=a";
+    let read = meeting(FORM, offset).await.unwrap();
+    assert_eq!(read.start.to_string(), "2026-07-14T09:30:00Z");
+    assert_eq!(read.end.unwrap().to_string(), "2026-12-23T08:30:00Z");
+}
+
+#[tokio::test]
+async fn explique_une_date_refusee() {
+    let instant = "heure sans fuseau, ou supprimée ou répétée par un changement d'heure ; écrire par exemple 2026-07-14T09:30:00+02:00";
+    // L'API ne devine jamais le fuseau, et toutes les erreurs sont rendues.
+    let json = r#"{"day":"14/07/2026","start":"2026-07-14T09:30","end":5,"title":2}"#;
+    let expected = serde_json::json!({
+        "day": "écrire une date comme 2026-07-14",
+        "start": instant,
+        "end": "valeur incorrecte",
+        "title": "valeur incorrecte",
+    });
+    assert_eq!(meeting(JSON, json).await.unwrap_err(), expected);
+
+    let form = "day=&start=2026-03-29T02%3A30&end=2026-10-25T02%3A30&title=a";
+    let change = "cette heure est supprimée ou répétée par un changement d'heure";
+    let expected = serde_json::json!({ "day": "est obligatoire", "start": change, "end": change });
+    assert_eq!(meeting(FORM, form).await.unwrap_err(), expected);
+}

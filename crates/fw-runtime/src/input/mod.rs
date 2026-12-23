@@ -6,11 +6,12 @@ mod form;
 use axum::body::Bytes;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{FromRequest, FromRequestParts, Request};
-use axum::http::{HeaderMap, header};
+use axum::http::{Extensions, HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+use crate::time::Zone;
 use crate::{Error, ErrorKind, Result};
 use fields::Source;
 pub use form::{Form, FormState};
@@ -25,34 +26,37 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Input<T> {
     type Rejection = Response;
 
     async fn from_request(request: Request, state: &S) -> std::result::Result<Self, Response> {
-        let source = source(request.headers());
+        let source = source(request.headers(), request.extensions());
         let bytes = Bytes::from_request(request, state).await;
         // Un corps trop grand garde sa réponse 413.
         let bytes = bytes.map_err(IntoResponse::into_response)?;
-        let parsed = source.and_then(|source| parse(source, &bytes));
+        let parsed = source.and_then(|source| parse(&source, &bytes));
         parsed.map(Self).map_err(IntoResponse::into_response)
     }
 }
 
-fn source(headers: &HeaderMap) -> Result<Source> {
+fn source(headers: &HeaderMap, extensions: &Extensions) -> Result<Source> {
     let content_type = headers.get(header::CONTENT_TYPE);
     let content_type = content_type.and_then(|value| value.to_str().ok());
     let essence = content_type.unwrap_or_default().split(';').next();
     match essence.unwrap_or_default().trim().to_lowercase().as_str() {
         "application/json" => Ok(Source::Json),
-        "application/x-www-form-urlencoded" => Ok(Source::Form),
+        "application/x-www-form-urlencoded" => {
+            let zone = extensions.get::<Zone>().cloned();
+            Ok(Source::Form(zone.unwrap_or_default()))
+        }
         _ => Err(invalid("envoyer du JSON ou un formulaire")),
     }
 }
 
-fn parse<T: DeserializeOwned>(source: Source, bytes: &[u8]) -> Result<T> {
+fn parse<T: DeserializeOwned>(source: &Source, bytes: &[u8]) -> Result<T> {
     let object = match source {
         Source::Json => match serde_json::from_slice(bytes) {
             Ok(Value::Object(object)) => object,
             Ok(_) => return Err(invalid("un objet JSON est attendu")),
             Err(_) => return Err(invalid("JSON incorrect")),
         },
-        Source::Form => {
+        Source::Form(_) => {
             let pairs = pairs(bytes)?.into_iter();
             pairs
                 .map(|(name, text)| (name, Value::String(text)))

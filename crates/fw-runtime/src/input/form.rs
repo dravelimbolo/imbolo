@@ -84,8 +84,9 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Form<T> {
     type Rejection = Response;
 
     async fn from_request(request: Request, state: &S) -> std::result::Result<Self, Response> {
-        let source = super::source(request.headers()).map_err(IntoResponse::into_response)?;
-        if source != Source::Form {
+        let source = super::source(request.headers(), request.extensions());
+        let source = source.map_err(IntoResponse::into_response)?;
+        if source == Source::Json {
             return Err(super::invalid("envoyer un formulaire").into_response());
         }
         let bytes = Bytes::from_request(request, state).await;
@@ -96,7 +97,7 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Form<T> {
             .collect();
         let object = values.iter();
         let object = object.map(|(name, text)| (name.clone(), Value::String(text.clone())));
-        let content = fields::read(object.collect(), source);
+        let content = fields::read(object.collect(), &source);
         let error = content.as_ref().err().cloned();
         Ok(Self {
             state: FormState { values, error },

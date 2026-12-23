@@ -23,6 +23,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 
 use crate::access::{Access, Guard, Identity};
 use crate::input::FormState;
+use crate::time::Zone;
 use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
@@ -56,6 +57,8 @@ impl<T: Display> IntoResponse for Page<T> {
 pub struct Frame {
     /// Personne connectée.
     pub visitor: Option<Identity>,
+    /// Fuseau des heures affichées.
+    pub zone: Zone,
     path: String,
     notice: String,
 }
@@ -151,6 +154,7 @@ impl<S: Sync> FromRequestParts<S> for Frame {
         let notice = pairs.into_iter().find(|(name, _)| name == NOTICE);
         Ok(Self {
             visitor,
+            zone: parts.extensions.get::<Zone>().cloned().unwrap_or_default(),
             path: uri.path().to_owned(),
             notice: notice.map(|(_, value)| value).unwrap_or_default(),
         })
