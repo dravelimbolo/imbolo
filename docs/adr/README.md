@@ -22,3 +22,4 @@
 | [018](018-gabarits-vue-inertia.md) | Ne pas fournir de gabarits Vue ni Inertia côté serveur | Complétée par 019 |
 | [019](019-syntaxe-vue.md) | Traduire la syntaxe de Vue pour Askama | Acceptée |
 | [020](020-dates.md) | Enregistrer les heures en UTC et refuser une heure ambiguë | Acceptée |
+| [021](021-langues.md) | Traduire à la sortie, avec la phrase comme clé | Acceptée |
