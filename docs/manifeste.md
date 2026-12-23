@@ -1,0 +1,30 @@
+# Manifeste fw.toml
+
+Le manifeste décrit l'architecture du projet. Il se place à la racine.
+
+```toml
+schema = 1
+
+[architecture]
+code = "hexagonal"
+deploiement = "monolithe-modulaire"
+
+[modules.catalogue]
+database = "postgres"
+
+[modules.commandes]
+database = "postgres"
+depend_de = ["catalogue"]
+execution = "local"
+```
+
+| Champ | Valeurs | Défaut |
+|---|---|---|
+| `schema` | `1` | `1` |
+| `architecture.code` | `n-tiers`, `hexagonal` | Obligatoire |
+| `architecture.deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel`, `microservices` | Obligatoire |
+| `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
+| `modules.<nom>.depend_de` | Noms de modules | Liste vide |
+| `modules.<nom>.execution` | `local`, `service` | `local` |
+
+Un champ inconnu, une dépendance absente ou un cycle entre modules est refusé. `fw` modifie le manifeste en conservant les commentaires et la mise en forme.

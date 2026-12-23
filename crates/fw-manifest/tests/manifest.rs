@@ -1,0 +1,122 @@
+//! Comportement public du manifeste.
+
+use fw_manifest::{CodeStyle, Database, Deployment, Execution, Manifest, ManifestError};
+
+const VALID: &str = r#"# Projet de démonstration
+[architecture]
+code = "hexagonal"
+deploiement = "monolithe-modulaire" # un seul processus
+
+[modules.catalogue]
+database = "postgres"
+
+[modules.commandes]
+database = "postgres"
+depend_de = ["catalogue"]
+"#;
+
+fn with_modules(modules: &str) -> String {
+    format!("[architecture]\ncode = \"hexagonal\"\ndeploiement = \"monolithe\"\n{modules}")
+}
+
+fn error(text: &str) -> ManifestError {
+    Manifest::parse(text).expect_err("le manifeste doit être refusé")
+}
+
+#[test]
+fn lit_l_exemple_du_document_de_vision() {
+    let manifest = Manifest::parse(VALID).unwrap();
+    assert_eq!(manifest.architecture().code, CodeStyle::Hexagonal);
+    assert_eq!(
+        manifest.architecture().deployment,
+        Deployment::ModularMonolith
+    );
+    let orders = &manifest.modules()["commandes"];
+    assert_eq!(orders.database, Some(Database::Postgres));
+    assert_eq!(orders.depends_on, ["catalogue"]);
+    assert_eq!(orders.execution, Execution::Local);
+}
+
+#[test]
+fn conserve_le_texte_a_l_identique() {
+    assert_eq!(Manifest::parse(VALID).unwrap().to_string(), VALID);
+}
+
+#[test]
+fn modifie_seulement_l_execution() {
+    let mut manifest = Manifest::parse(VALID).unwrap();
+    manifest
+        .set_execution("commandes", Execution::Service)
+        .unwrap();
+    assert_eq!(
+        manifest.to_string(),
+        format!("{VALID}execution = \"service\"\n")
+    );
+    let reread = Manifest::parse(&manifest.to_string()).unwrap();
+    assert_eq!(reread.modules()["commandes"].execution, Execution::Service);
+}
+
+#[test]
+fn refuse_de_modifier_un_module_absent() {
+    let mut manifest = Manifest::parse(VALID).unwrap();
+    let result = manifest.set_execution("absent", Execution::Service);
+    assert!(matches!(result, Err(ManifestError::UnknownModule(name)) if name == "absent"));
+    assert_eq!(manifest.to_string(), VALID);
+}
+
+#[test]
+fn indique_la_ligne_d_une_valeur_inconnue() {
+    let message = error(&VALID.replace("hexagonal", "spirale")).to_string();
+    assert!(message.contains("line 3"), "{message}");
+    assert!(message.contains("spirale"), "{message}");
+}
+
+#[test]
+fn refuse_un_champ_inconnu() {
+    let message = error(&VALID.replace("depend_de", "depends")).to_string();
+    assert!(message.contains("depends"), "{message}");
+}
+
+#[test]
+fn refuse_une_dependance_inconnue() {
+    let message = error(&with_modules("[modules.a]\ndepend_de = [\"b\"]\n")).to_string();
+    assert_eq!(
+        message,
+        "modules.a.depend_de : le module « b » n'existe pas"
+    );
+}
+
+#[test]
+fn refuse_les_cycles_en_montrant_le_chemin() {
+    let modules = "[modules.a]\ndepend_de = [\"b\"]\n[modules.b]\ndepend_de = [\"c\"]\n[modules.c]\ndepend_de = [\"b\"]\n";
+    assert!(
+        matches!(error(&with_modules(modules)), ManifestError::Cycle(path) if path == ["b", "c", "b"])
+    );
+    let own = with_modules("[modules.a]\ndepend_de = [\"a\"]\n");
+    assert!(matches!(error(&own), ManifestError::Cycle(path) if path == ["a", "a"]));
+}
+
+#[test]
+fn accepte_une_dependance_partagee() {
+    let modules = "[modules.a]\ndepend_de = [\"b\", \"c\"]\n[modules.b]\ndepend_de = [\"d\"]\n[modules.c]\ndepend_de = [\"d\"]\n[modules.d]\n";
+    assert_eq!(
+        Manifest::parse(&with_modules(modules))
+            .unwrap()
+            .modules()
+            .len(),
+        4
+    );
+}
+
+#[test]
+fn refuse_un_nom_ou_un_schema_invalide() {
+    for name in ["Commandes", "\"../x\"", "1a", "\"\""] {
+        let text = with_modules(&format!("[modules.{name}]\n"));
+        assert!(
+            matches!(error(&text), ManifestError::InvalidName(_)),
+            "{name}"
+        );
+    }
+    let text = format!("schema = 2\n{}", with_modules(""));
+    assert!(matches!(error(&text), ManifestError::UnsupportedSchema(2)));
+}

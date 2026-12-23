@@ -9,3 +9,4 @@ Ce projet suit le versionnement sémantique.
 1. Workspace Rust et commande `fw` minimale.
 2. Contrôles automatiques : format, lint, tests et audit des dépendances.
 3. Décisions d'architecture et guide de contribution.
+4. Lecture et validation du manifeste `fw.toml`.
