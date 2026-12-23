@@ -30,10 +30,13 @@ const COMMON: Files = files![
     "src/api/display.ts" from "src/api/display.ts",
     "src/api/form.ts" from "src/api/form.ts",
     "src/api/session.ts" from "src/api/session.ts",
+    "src/app/app.test.ts" from "src/app/app.test.ts",
+    "src/test/api.ts" from "src/test/api.ts",
 ];
 const COMMON_ACCOUNTS: Files = files![
     "common":
     "src/api/accounts.ts" from "auth/accounts.ts",
+    "src/pages/auth/auth.test.ts" from "auth/auth.test.ts",
 ];
 
 const REACT: Files = files![
@@ -49,7 +52,6 @@ const REACT: Files = files![
     "src/app/Cadre.tsx" from "src/app/Cadre.tsx",
     "src/app/Menu.tsx" from "src/app/Menu.tsx",
     "src/app/Reserve.tsx" from "src/app/Reserve.tsx",
-    "src/app/app.test.tsx" from "src/app/app.test.tsx",
     "src/app/routes.tsx" from "src/app/routes.tsx",
     "src/app/screen.ts" from "src/app/screen.ts",
     "src/app/session.ts" from "src/app/session.ts",
@@ -74,9 +76,8 @@ const REACT_ACCOUNTS: Files = files![
     "src/pages/auth/MessageEnvoye.tsx" from "auth/MessageEnvoye.tsx",
     "src/pages/auth/MotDePasseChoix.tsx" from "auth/MotDePasseChoix.tsx",
     "src/pages/auth/MotDePasseOublie.tsx" from "auth/MotDePasseOublie.tsx",
-    "src/pages/auth/auth.test.tsx" from "auth/auth.test.tsx",
 ];
-/// Écrans d'une ressource. Le dernier nom sépare le modèle de son emplacement.
+/// Écrans d'une ressource, placés dans son dossier.
 const REACT_RESOURCE: Files = files![
     "react":
     "Champs.tsx" from "resource/Champs.tsx",
@@ -85,11 +86,11 @@ const REACT_RESOURCE: Files = files![
     "Suppression.tsx" from "resource/Suppression.tsx",
     "queries.ts" from "resource/queries.ts",
     "routes.ts" from "resource/routes.ts",
-    "ecrans.test.tsx" from "resource/test.tsx",
 ];
 const COMMON_RESOURCE: Files = files![
     "common":
     "data.ts" from "resource/data.ts",
+    "ecrans.test.ts" from "resource/test.ts",
 ];
 
 /// Page du client qui reçoit le lien d'un message.
@@ -211,7 +212,7 @@ pub(crate) fn write_resource(
     let directory = Path::new("client/src/pages").join(&resource.module);
     let directory = directory.join(&resource.plural);
     for (path, content) in COMMON_RESOURCE.iter().chain(kit.resource) {
-        let file = Path::new(path).file_name().unwrap_or_default();
+        let file = path.trim_start_matches("client/");
         let content = resource.fill_client(content).replace("{{project}}", name);
         workspace.create(&directory.join(file), &content)?;
     }

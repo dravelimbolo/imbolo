@@ -1,7 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { open } from "../../../test/app";
+import { open, screen, waitFor } from "../../../test/app";
 
 const PATH = "/{{module}}/{{plural}}";
 const ITEM = { id: 3, {{json_sample}} };

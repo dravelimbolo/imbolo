@@ -59,6 +59,11 @@ function describe({ error, response }: Answer<unknown>): ApiError {
   return new ApiError(response.status, message, body?.fields);
 }
 
+/** Vrai pour un refus de l'API, qui ne change pas en recommençant. */
+export function isRefusal(error: Error): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
+}
+
 /** Messages des champs incorrects d'une erreur. */
 export function fieldsOf(error: Error | null): Record<string, string> {
   return error instanceof ApiError ? error.fields : {};
