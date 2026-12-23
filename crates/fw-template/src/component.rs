@@ -54,7 +54,7 @@ const FIELD: [(&str, &str); 6] = [
     ("autocomplete", "remplissage"),
 ];
 
-const KNOWN: [Known; 11] = [
+const KNOWN: [Known; 13] = [
     known("Bouton", &[GENRE], false, Content::Text("libelle")),
     known(
         "LienBouton",
@@ -79,6 +79,13 @@ const KNOWN: [Known; 11] = [
         Content::None,
     ),
     known("Recherche", &[LIBELLE], true, Content::None),
+    known("Fichier", &[NOM, LIBELLE], false, Content::None),
+    known(
+        "Apercu",
+        &[("adresse", "adresse"), LIBELLE],
+        false,
+        Content::None,
+    ),
     known("Carte", &[TITRE], false, Content::Elements),
     known(
         "Tableau",
