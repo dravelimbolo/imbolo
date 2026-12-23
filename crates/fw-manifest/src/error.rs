@@ -30,6 +30,9 @@ pub enum ManifestError {
     /// Modules qui dépendent les uns des autres en boucle.
     #[error("modules : dépendance circulaire {}", .0.join(" -> "))]
     Cycle(Vec<String>),
+    /// Ressource déjà déclarée.
+    #[error("la ressource « {0} » existe déjà dans ce module")]
+    DuplicateResource(String),
     /// Module demandé mais absent.
     #[error("le module « {0} » n'existe pas dans fw.toml")]
     UnknownModule(String),

@@ -34,6 +34,12 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         }
     }
     let mut files = Files::new();
+    for (name, module) in manifest.modules() {
+        if !module.resources.is_empty() {
+            let path = PathBuf::from(format!("modules/{name}/src/resources.rs"));
+            files.insert(path, resources(&module.resources));
+        }
+    }
     for process in processes(manifest) {
         let generator = Generator {
             root,
@@ -50,6 +56,22 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         }
     }
     Ok(files)
+}
+
+/// Liste des ressources d'un module, créées par `fw generate resource`.
+fn resources(names: &[String]) -> String {
+    let mut routes = String::new();
+    let mut migrations = String::new();
+    for name in names {
+        let _ = write!(
+            routes,
+            ".nest(http::{name}::PATH, http::{name}::router(database.clone()))"
+        );
+        let _ = write!(migrations, ".chain(persistence::{name}::migrations())");
+    }
+    format!(
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\nuse axum::Router;\nuse fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\n\nuse crate::adapters::{{http, persistence}};\n\npub fn router(database: &DatabaseConnection) -> Router {{ Router::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+    )
 }
 
 /// Programme qui applique les migrations de tous les modules, lancé par `fw migrate`.
@@ -364,7 +386,11 @@ fn tuple<'a>(items: impl Iterator<Item = &'a String>) -> String {
 }
 
 /// Applique la mise en forme du projet, pour que `cargo fmt` n'y change rien.
-fn format_rust(root: &Path, source: &str) -> Result<String, CodegenError> {
+///
+/// # Errors
+///
+/// Renvoie une erreur si `rustfmt` est absent ou si le code est invalide.
+pub fn format_rust(root: &Path, source: &str) -> Result<String, CodegenError> {
     let failed = |error: std::io::Error| CodegenError::Format(error.to_string());
     let mut process = Command::new("rustfmt")
         .args(["--edition", "2024", "--emit", "stdout"])

@@ -127,7 +127,7 @@ impl Execution {
 }
 
 /// Description d'un module.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Module {
     /// Base de données du module, s'il en utilise une.
@@ -135,6 +135,9 @@ pub struct Module {
     /// Modules dont il utilise les contrats.
     #[serde(default, rename = "depend_de")]
     pub depends_on: Vec<String>,
+    /// Ressources créées par l'outil, dans leur ordre d'ajout.
+    #[serde(default)]
+    pub resources: Vec<String>,
     /// Lieu d'exécution.
     #[serde(default)]
     pub execution: Execution,
