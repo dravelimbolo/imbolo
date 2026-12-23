@@ -34,6 +34,11 @@ impl {{Name}}Service {
         self.repository.list(page, size).await
     }
 
+    /// Rend le nombre total d'éléments.
+    pub async fn count(&self) -> Result<u64> {
+        self.repository.count().await
+    }
+
     pub async fn find(&self, id: i64) -> Result<{{Name}}> {
         self.repository.find(id).await?.ok_or_else(|| missing(id))
     }
@@ -93,6 +98,10 @@ mod tests {
             Ok(Vec::new())
         }
 
+        async fn count(&self) -> Result<u64> {
+            Ok(self.rows.lock().unwrap().len() as u64)
+        }
+
         async fn find(&self, id: i64) -> Result<Option<{{Name}}>> {
             let content = self.rows.lock().unwrap().get(&id).cloned();
             Ok(content.map(|content| {{Name}} { id, content }))
@@ -128,6 +137,7 @@ mod tests {
         let service = {{Name}}Service::new(Arc::new(Mock{{Name}}Repository::default()));
         let created = service.create(content()).await.unwrap();
         assert_eq!(service.find(created.id).await, Ok(created.clone()));
+        assert_eq!(service.count().await, Ok(1));
         assert_eq!(service.update(created.id, content()).await, Ok(created.clone()));
         assert_eq!(service.delete(created.id).await, Ok(()));
         let absent = Err(ErrorKind::NotFound);

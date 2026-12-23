@@ -36,6 +36,8 @@ flowchart LR
 
 La lecture demande une session et l'écriture le rôle `admin`. Ces deux règles, `READ` et `WRITE`, se changent en tête du fichier `adapters/http`.
 
+L'en-tête `x-total-count` de la liste donne le nombre total d'éléments.
+
 Un élément absent donne 404 et un contenu refusé 422. Les tests du service utilisent un stockage simulé, ceux de `app/tests` une vraie base.
 
 ## Écrans

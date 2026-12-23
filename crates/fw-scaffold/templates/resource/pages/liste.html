@@ -14,7 +14,7 @@
   {% elif can_write %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", "Ajouter un élément") %}{% endcall %}{% endif %}
 {% endcall %}
 {% else %}
-{% call ui::tableau(TITLE ~ ", page " ~ (page + 1)) %}
+{% call ui::tableau(TITLE ~ ", page " ~ (page + 1) ~ " sur " ~ pages) %}
   <thead>
     <tr>
 {{headers}}      {% if can_write %}<th scope="col">Actions</th>{% endif %}
@@ -36,10 +36,10 @@
   </tbody>
 {% endcall %}
 {% endif %}
-{% if !items.is_empty() && (page > 0 || has_next) %}
+{% if !items.is_empty() && pages > 1 %}
 <nav class="actions" aria-label="Pages de la liste">
   {% if page > 0 %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page - 1), "Page précédente", "secondaire") %}{% endcall %}{% endif %}
-  {% if has_next %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page + 1), "Page suivante", "secondaire") %}{% endcall %}{% endif %}
+  {% if page + 1 < pages %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page + 1), "Page suivante", "secondaire") %}{% endcall %}{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

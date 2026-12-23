@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fw_data::migration::{Migrations, prelude::*, schema};
-use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, QueryOrder, QuerySelect, entity::prelude::*};
+use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QueryOrder, QuerySelect, entity::prelude::*};
 
 {{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 
@@ -53,6 +53,11 @@ impl {{Name}}Repository for Database{{Name}}Repository {
         let query = Entity::find().order_by_asc(Column::Id).offset(page * size).limit(size);
         let rows = query.all(&self.database).await.map_err(|e| fw_data::error(&e))?;
         Ok(rows.into_iter().map(Into::into).collect())
+    }
+
+    async fn count(&self) -> fw_runtime::Result<u64> {
+        let total = Entity::find().count(&self.database).await;
+        total.map_err(|e| fw_data::error(&e))
     }
 
     async fn find(&self, id: i64) -> fw_runtime::Result<Option<{{Name}}>> {

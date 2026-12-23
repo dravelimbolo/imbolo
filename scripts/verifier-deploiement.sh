@@ -35,7 +35,7 @@ expect() {
 }
 
 cd "$work"
-"$fw" new "$name" --database "$database" >/dev/null
+"$fw" new "$name" --database "$database" --interface serveur >/dev/null
 cd "$name"
 "$fw" add auth >/dev/null
 "$fw" generate resource Produit nom:text --module catalogue >/dev/null
@@ -75,6 +75,8 @@ expect 201 "création avec session" "${product[@]}"
 check_kept() {
   expect 200 "$1 : données conservées" "$site/catalogue/produits"
   grep --quiet Chaise "$work/reponse"
+  expect 200 "$1 : page affichée" "$site/catalogue/pages/produits"
+  grep --quiet Chaise "$work/reponse"
   expect 200 "$1 : session toujours ouverte" "$site/auth/moi"
 }
 
@@ -108,6 +110,7 @@ fi
 echo "réussi : le service refuse un échange en clair"
 check_kept "après extraction"
 expect 201 "après extraction : création avec session" "${product[@]}"
+expect 303 "après extraction : formulaire envoyé" --data nom=Table "$site/catalogue/pages/produits"
 
 # Un second service rejoint la même autorité, sans remplacer les certificats en place.
 certificate() { compose exec -T catalogue sha256sum /tls/catalogue/certificat.pem; }

@@ -10,6 +10,7 @@
 //! ```
 
 mod errors;
+mod total;
 
 use std::fmt::{Display, Write as _};
 
@@ -24,6 +25,7 @@ use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
+pub use total::Total;
 
 /// Une page peut montrer des données personnelles : aucun cache ne la garde.
 pub const NO_STORE: [(HeaderName, HeaderValue); 1] =
