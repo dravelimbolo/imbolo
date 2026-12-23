@@ -68,7 +68,7 @@
 "{MAXIMUM_TEXT_LENGTH} caractères au maximum" = "{MAXIMUM_TEXT_LENGTH} characters at most"
 "{nom} {id} introuvable" = "{nom} {id} not found"
 
-# Textes des pages du serveur. Les deux derniers donnent l'ordre du jour et du mois.
+# Textes des pages du serveur. Les deux derniers, aussi lus par les clients, donnent l'ordre du jour et du mois.
 "Retirer la double authentification" = "Remove two-factor authentication"
 "Le mot de passe suffira ensuite pour se connecter. Les codes de secours ne serviront plus." = "The password alone will then be enough to sign in. The recovery codes will stop working."
 "Mot de passe" = "Password"
@@ -179,3 +179,24 @@
 "Fuseau : {nom}" = "Time zone: {nom}"
 "%d/%m/%Y" = "%Y-%m-%d"
 "%d/%m/%Y %H:%M" = "%Y-%m-%d %H:%M"
+
+# Textes propres aux clients Angular, React et Vue.
+"Si cette adresse peut être utilisée, un lien valable une heure vient d'être envoyé." = "If this address can be used, a link valid for one hour has just been sent."
+"Rien reçu ? Regardez dans les courriers indésirables." = "Nothing received? Look in your spam folder."
+"Revenir à la connexion" = "Back to sign-in"
+"Le compte est créé. Connectez-vous." = "The account has been created. Sign in."
+"Réessayer de se déconnecter" = "Try signing out again"
+"Chargement…" = "Loading…"
+"Bienvenue" = "Welcome"
+"Cette page se modifie dans {fichier}." = "Edit this page in {fichier}."
+"Cette page n'a pas pu s'afficher" = "This page could not be displayed"
+"Recharger la page suffit souvent, par exemple après une mise à jour." = "Reloading the page is often enough, for example after an update."
+"Recharger la page" = "Reload the page"
+"Cette adresse ne correspond à aucune page." = "This address does not match any page."
+"connexion impossible, réessayer plus tard" = "cannot connect, try again later"
+"une erreur est survenue" = "an error occurred"
+"la session n'a pas pu être vérifiée" = "the session could not be checked"
+"la déconnexion a échoué" = "signing out failed"
+"Message envoyé" = "Message sent"
+"Celle de votre compte" = "The one for your account"
+"Recevoir un lien" = "Send me a link"
