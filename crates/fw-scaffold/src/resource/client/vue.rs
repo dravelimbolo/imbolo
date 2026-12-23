@@ -24,7 +24,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         ("{{vue_details}}", each(&detail)),
         ("{{vue_inputs}}", each(&input)),
-        ("{{vue_fields_import}}", components.collect()),
+        ("{{components_import}}", components.collect()),
         (
             "{{vue_errors}}",
             when(

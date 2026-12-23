@@ -1,0 +1,23 @@
+<h1>Supprimer cet élément ?</h1>
+@if (problem(); as error) {
+  <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+}
+@if (found.data(); as item) {
+  <p>Cette action est définitive.</p>
+  <dl class="carte">
+{{angular_details}}  </dl>
+  <div class="actions">
+    <button
+      appBouton
+      genre="danger"
+      type="button"
+      [enCours]="send.isPending()"
+      (click)="send.mutate()"
+    >
+      Supprimer l'élément
+    </button>
+    <a appLienBouton [routerLink]="path" genre="secondaire">Garder l'élément</a>
+  </div>
+} @else if (!found.error()) {
+  <p role="status">Chargement…</p>
+}

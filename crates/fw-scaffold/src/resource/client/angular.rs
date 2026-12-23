@@ -1,0 +1,68 @@
+//! Lignes des écrans Angular.
+
+use super::super::pages::label;
+use super::super::{Field, FieldType, Resource};
+use super::{component, when};
+
+pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
+    let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
+    let [role_import, can_write] = if resource.is_public {
+        ["", "  protected readonly canWrite = () => true;\n"]
+    } else {
+        [
+            "import { hasRole } from \"../../../api/session\";\nimport { injectSession } from \"../../../app/session\";\n",
+            "  private readonly session = injectSession();\n  protected readonly canWrite = computed(() =>\n    hasRole(this.session.data(), \"admin\"),\n  );\n",
+        ]
+    };
+    vec![
+        ("{{module_kebab}}", resource.module.replace('_', "-")),
+        ("{{plural_kebab}}", resource.plural.replace('_', "-")),
+        (
+            "{{angular_headers}}",
+            each(&|f| format!("        <th scope=\"col\">{}</th>\n", label(&f.name))),
+        ),
+        (
+            "{{angular_cells}}",
+            each(&|f| format!("          <td>{{{{ shown(item.{}) }}}}</td>\n", f.name)),
+        ),
+        ("{{angular_details}}", each(&detail)),
+        ("{{angular_inputs}}", each(&input)),
+        (
+            "{{angular_errors}}",
+            when(
+                resource.has_errors(),
+                "  protected readonly errors = computed(() => fieldsOf(this.send.error()));\n",
+            ),
+        ),
+        ("{{angular_role_import}}", role_import.to_owned()),
+        ("{{angular_can_write}}", can_write.to_owned()),
+    ]
+}
+
+fn detail(field: &Field) -> String {
+    let (name, label) = (&field.name, label(&field.name));
+    format!(
+        "    <div>\n      <dt>{label}</dt>\n      <dd>{{{{ shown(item.{name}) }}}}</dd>\n    </div>\n"
+    )
+}
+
+fn input(field: &Field) -> String {
+    let (name, label) = (&field.name, label(&field.name));
+    let common = format!("nom=\"{name}\" libelle=\"{label}\" [valeur]=\"item?.{name}\"");
+    let element = match component(field) {
+        "Case" => "app-case",
+        "OuiNon" => "app-oui-non",
+        _ => {
+            let number = if field.kind == FieldType::Integer {
+                " type=\"number\" aide=\"Nombre entier\""
+            } else {
+                ""
+            };
+            let optional = if field.optional { " facultatif" } else { "" };
+            return format!(
+                "    <app-champ {common}{number} [erreur]=\"errors().{name}\"{optional} />\n"
+            );
+        }
+    };
+    format!("    <{element} {common} />\n")
+}

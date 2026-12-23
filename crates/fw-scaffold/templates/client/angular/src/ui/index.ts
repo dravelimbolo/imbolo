@@ -1,0 +1,7 @@
+/** Composants. Leurs noms et leur apparence sont les mêmes que côté serveur. */
+export { Alerte } from "./alerte";
+export { Bouton, LienBouton } from "./bouton";
+export { Carte } from "./carte";
+export { Case, Champ, OuiNon } from "./champ";
+export { EtatVide } from "./etat-vide";
+export { Tableau } from "./tableau";

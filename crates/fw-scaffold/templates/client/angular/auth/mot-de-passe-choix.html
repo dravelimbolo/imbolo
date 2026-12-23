@@ -1,0 +1,27 @@
+<h1>Choisir un mot de passe</h1>
+<form class="formulaire" (submit)="submit($event)">
+  @if (choose.error(); as error) {
+    <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+  }
+  <app-champ
+    nom="password"
+    libelle="Mot de passe"
+    type="password"
+    aide="12 caractères au moins. Une phrase convient bien."
+    autocomplete="new-password"
+    [erreur]="fieldError()"
+  />
+  <button appBouton [enCours]="choose.isPending()">
+    Enregistrer le mot de passe
+  </button>
+</form>
+@if (choose.isError() && !fieldError()) {
+  <div class="actions">
+    <a appLienBouton routerLink="/auth/inscription" genre="secondaire">
+      Créer un compte
+    </a>
+    <a appLienBouton routerLink="/auth/mot-de-passe/oubli" genre="secondaire">
+      Mot de passe oublié
+    </a>
+  </div>
+}

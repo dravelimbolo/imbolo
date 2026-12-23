@@ -155,6 +155,7 @@ dt {
 
 /* Tableau : il défile dans son cadre, la page reste à la largeur de l'écran. */
 .tableau {
+  display: block;
   overflow-x: auto;
   background: var(--couleur-surface);
   border: 1px solid var(--couleur-separateur);

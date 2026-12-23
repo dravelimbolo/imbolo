@@ -31,7 +31,7 @@ const errors = computed(() => fieldsOf(error.value));
   <MessageEnvoye v-if="isSuccess && sendsMessages" />
   <template v-else>
     <h1>Créer un compte</h1>
-    <form class="formulaire" @submit.prevent="mutate(sent($event))">
+    <form class="formulaire" @submit="mutate(sent($event))">
       <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
       <Champ
         nom="email"

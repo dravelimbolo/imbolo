@@ -1,0 +1,53 @@
+import { Component, computed, inject, input } from "@angular/core";
+import { Router, RouterLink } from "@angular/router";
+import {
+  injectMutation,
+  injectQuery,
+  QueryClient,
+} from "@tanstack/angular-query";
+
+{{errors_import}}import { sent } from "../../../api/form";
+import type { Notice } from "../../../app/screen";
+import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
+import { read, save } from "./data";
+import { itemOf, KEY } from "./queries";
+
+/** Ajout ou modification, selon la présence d'un identifiant dans l'adresse. */
+@Component({
+  selector: "app-{{module_kebab}}-{{plural_kebab}}-formulaire",
+  imports: [Alerte, Bouton, {{components_import}}LienBouton, RouterLink],
+  templateUrl: "./formulaire.html",
+})
+export class Formulaire {
+  private readonly queries = inject(QueryClient);
+  private readonly router = inject(Router);
+
+  /** Lu dans l'adresse. */
+  readonly id = input<string>();
+
+  protected readonly path = "/{{module}}/{{plural}}";
+  protected readonly isNew = computed(() => this.id() === undefined);
+  protected readonly found = injectQuery(() => ({
+    ...itemOf(this.id() ?? ""),
+    enabled: !this.isNew(),
+  }));
+  // Modifier une valeur gardée en mémoire effacerait les changements d'une autre personne.
+  protected readonly isLoading = computed(
+    () => !this.isNew() && !this.found.isFetchedAfterMount(),
+  );
+  protected readonly send = injectMutation(() => ({
+    mutationFn: (form: FormData) => save(this.id(), read(form)),
+    onSuccess: async () => {
+      await this.queries.invalidateQueries({ queryKey: KEY });
+      const notice = this.isNew()
+        ? "L'élément est créé."
+        : "Les modifications sont enregistrées.";
+      const state: Notice = { notice };
+      await this.router.navigateByUrl(this.path, { state });
+    },
+  }));
+{{angular_errors}}
+  protected submit(event: Event): void {
+    this.send.mutate(sent(event));
+  }
+}
