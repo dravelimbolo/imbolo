@@ -1,5 +1,6 @@
 //! Droits d'accès : chaque URL porte une règle, et tout est refusé par défaut.
 
+pub mod cookie;
 mod guard;
 mod routes;
 

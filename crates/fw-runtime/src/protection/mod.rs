@@ -3,6 +3,7 @@
 mod client;
 mod headers;
 mod limits;
+mod origin;
 
 use std::io;
 use std::time::{Duration, Instant};
@@ -21,6 +22,7 @@ use client::Origins;
 pub(crate) use client::{CLIENT_HEADER, RELAY_HEADER};
 pub use limits::Limits;
 use limits::Rate;
+use origin::TrustedOrigins;
 
 use crate::{Error, ErrorKind};
 
@@ -36,7 +38,9 @@ pub fn is_development() -> bool {
 /// Protège les routes ouvertes aux utilisateurs.
 pub(crate) fn public(router: Router, limits: &Limits) -> io::Result<Router> {
     let origins = Origins::from_env()?;
-    let mut router = bounded(router, limits);
+    let trusted = TrustedOrigins::from_env()?;
+    let mut router =
+        bounded(router, limits).layer(middleware::from_fn_with_state(trusted, origin::check));
     if let Some(rate) = Rate::new(limits.requests_per_second) {
         rate.forget_idle_clients();
         router = router.layer(middleware::from_fn_with_state(rate, limits::check_rate));

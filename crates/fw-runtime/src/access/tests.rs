@@ -46,7 +46,7 @@ fn guard() -> Guard {
 async fn status(router: &Router, method: Method, path: &str, token: &str) -> StatusCode {
     let mut request = Request::builder().method(method).uri(path);
     if !token.is_empty() {
-        request = request.header("authorization", format!("Bearer {token}"));
+        request = request.header("cookie", format!("__Host-session={token}"));
     }
     let request = request.body(Body::empty()).unwrap();
     router.clone().oneshot(request).await.unwrap().status()
