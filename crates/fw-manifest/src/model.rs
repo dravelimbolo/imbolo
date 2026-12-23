@@ -70,6 +70,17 @@ pub enum Database {
     Sqlite,
 }
 
+impl Deployment {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Monolith => "monolithe",
+            Self::ModularMonolith => "monolithe-modulaire",
+            Self::EventDriven => "evenementiel",
+            Self::Microservices => "microservices",
+        }
+    }
+}
+
 /// Lieu d'exécution d'un module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -102,4 +113,23 @@ pub struct Module {
     /// Lieu d'exécution.
     #[serde(default)]
     pub execution: Execution,
+    /// Décisions prises pour les transactions qui traversent des services.
+    #[serde(default)]
+    pub transactions: BTreeMap<String, TransactionStrategy>,
+}
+
+/// Remplacement d'une transaction que plusieurs services se partagent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TransactionStrategy {
+    /// Étapes idempotentes, annulées par compensation.
+    Saga,
+}
+
+impl TransactionStrategy {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Saga => "saga",
+        }
+    }
 }

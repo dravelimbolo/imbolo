@@ -8,12 +8,14 @@ mod model;
 mod validation;
 
 pub use error::ManifestError;
-pub use model::{Architecture, CodeStyle, Database, Deployment, Execution, Module};
+pub use model::{
+    Architecture, CodeStyle, Database, Deployment, Execution, Module, TransactionStrategy,
+};
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use toml_edit::{DocumentMut, value};
+use toml_edit::{DocumentMut, Item, Table, value};
 
 /// Nom du fichier à la racine d'un projet.
 pub const FILE_NAME: &str = "fw.toml";
@@ -58,14 +60,47 @@ impl Manifest {
     ///
     /// Renvoie une erreur si le module n'existe pas.
     pub fn set_execution(&mut self, name: &str, execution: Execution) -> Result<(), ManifestError> {
-        let module = self
-            .content
-            .modules
-            .get_mut(name)
-            .ok_or_else(|| ManifestError::UnknownModule(name.to_owned()))?;
-        module.execution = execution;
+        self.module_mut(name)?.execution = execution;
         self.document["modules"][name]["execution"] = value(execution.as_str());
         Ok(())
+    }
+
+    /// Change le mode de déploiement du projet.
+    pub fn set_deployment(&mut self, deployment: Deployment) {
+        self.content.architecture.deployment = deployment;
+        let item = &mut self.document["architecture"]["deploiement"];
+        let mut new = toml_edit::Value::from(deployment.as_str());
+        if let Some(old) = item.as_value() {
+            *new.decor_mut() = old.decor().clone();
+        }
+        *item = Item::Value(new);
+    }
+
+    /// Enregistre la décision prise pour une transaction partagée.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le module n'existe pas.
+    pub fn set_transaction(
+        &mut self,
+        module: &str,
+        transaction: &str,
+        strategy: TransactionStrategy,
+    ) -> Result<(), ManifestError> {
+        self.module_mut(module)?
+            .transactions
+            .insert(transaction.to_owned(), strategy);
+        let decisions = &mut self.document["modules"][module]["transactions"];
+        if decisions.is_none() {
+            *decisions = Item::Table(Table::new());
+        }
+        decisions[transaction] = value(strategy.as_str());
+        Ok(())
+    }
+
+    fn module_mut(&mut self, name: &str) -> Result<&mut Module, ManifestError> {
+        let module = self.content.modules.get_mut(name);
+        module.ok_or_else(|| ManifestError::UnknownModule(name.to_owned()))
     }
 }
 

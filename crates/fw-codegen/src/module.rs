@@ -1,0 +1,48 @@
+//! Lecture de la fonction `build` d'un module.
+
+use std::path::{Path, PathBuf};
+
+use quote::ToTokens;
+use syn::{FnArg, Item, Visibility};
+
+use crate::{CodegenError, contract};
+
+/// Valeur attendue par `build`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Input {
+    Transactions,
+    /// Trait du contrat d'un autre module.
+    Contract(String),
+}
+
+/// Lit les paramètres de `build` dans `modules/<module>/src/lib.rs`.
+pub(crate) fn inputs(root: &Path, module: &str) -> Result<Vec<Input>, CodegenError> {
+    let path = PathBuf::from(format!("modules/{module}/src/lib.rs"));
+    let syntax = contract::parse(root, &path)?;
+    let unsupported = |message: &str| CodegenError::Unsupported {
+        path: path.clone(),
+        message: message.to_owned(),
+    };
+    let build = syntax.items.iter().find_map(|item| match item {
+        Item::Fn(function) if function.sig.ident == "build" => Some(function),
+        _ => None,
+    });
+    let build = build
+        .filter(|f| matches!(f.vis, Visibility::Public(_)) && f.sig.asyncness.is_none())
+        .ok_or_else(|| unsupported("une fonction publique et synchrone build est attendue"))?;
+    let inputs = build.sig.inputs.iter().map(input).collect::<Option<_>>();
+    inputs.ok_or_else(|| unsupported("build accepte seulement Transactions et Arc<dyn Contrat>"))
+}
+
+fn input(argument: &FnArg) -> Option<Input> {
+    let FnArg::Typed(argument) = argument else {
+        return None;
+    };
+    let text: String = argument.ty.to_token_stream().to_string();
+    let words: Vec<_> = text.split_whitespace().collect();
+    match words.as_slice() {
+        [.., "Transactions"] => Some(Input::Transactions),
+        [.., name, ">"] if text.contains("Arc < dyn ") => Some(Input::Contract((*name).to_owned())),
+        _ => None,
+    }
+}

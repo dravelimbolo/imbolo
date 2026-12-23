@@ -4,10 +4,17 @@
 //! fichier absent du registre appartient au développeur et n'est jamais écrit.
 
 mod changes;
+mod contract;
 mod ledger;
+mod module;
+mod topology;
+mod wiring;
 
 pub use changes::{Action, Changes, Conflict, ConflictReason};
+pub use contract::{Contract, Operation};
 pub use ledger::{LEDGER_PATH, Ledger};
+pub use topology::{Process, internal_url_variable, processes, public_url_variable};
+pub use wiring::generate;
 
 use std::path::PathBuf;
 
@@ -20,6 +27,17 @@ pub enum CodegenError {
     /// Chemin qui sort du projet.
     #[error("chemin généré interdit : {}", .0.display())]
     UnsafePath(PathBuf),
+    /// Code du projet que le générateur ne sait pas relier.
+    #[error("{} : {message}", path.display())]
+    Unsupported {
+        /// Fichier concerné.
+        path: PathBuf,
+        /// Explication et correction attendue.
+        message: String,
+    },
+    /// Mise en forme impossible.
+    #[error("rustfmt : {0}")]
+    Format(String),
     /// Registre illisible.
     #[error("{LEDGER_PATH} est invalide : {0}")]
     Ledger(String),
