@@ -39,7 +39,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .chain(search::values(resource))
         .chain(pages::common(resource))
         .chain(links::values(resource))
-        .chain(access(resource.is_public))
+        .chain(access(resource))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {
         text.replace(from, &to)
@@ -113,13 +113,21 @@ async fn protege_les_donnees() {
     app.register(&email, password).await;
     assert_eq!(app.login(&email, password).await, 200);
     assert_eq!(app.get(PATH).await.0, 200);
-    assert_eq!(app.post(PATH, json!({})).await.0, 403);
+{{choices_access}}    assert_eq!(app.post(PATH, json!({})).await.0, 403);
 }
 "#;
 
 /// Règles d'accès et tests correspondants.
-fn access(is_public: bool) -> [(&'static str, String); 4] {
-    let [read, write, start, test] = if is_public {
+fn access(resource: &Resource) -> [(&'static str, String); 4] {
+    let link = resource.fields.iter().find(|field| field.target.is_some());
+    let choices = link.map(|field| {
+        format!(
+            "    // Les choix servent aussi à filtrer la liste.\n    assert_eq!(app.get(&format!(\"{{PATH}}/choix/{}\")).await.0, 200);\n",
+            field.name
+        )
+    });
+    let choices = choices.unwrap_or_default();
+    let [read, write, start, test] = if resource.is_public {
         ["Access::Public", "Access::Public", PUBLIC_START, ""]
     } else {
         [
@@ -133,7 +141,10 @@ fn access(is_public: bool) -> [(&'static str, String); 4] {
         ("{{read}}", read.to_owned()),
         ("{{write}}", write.to_owned()),
         ("{{start}}", start.to_owned()),
-        ("{{access_test}}", test.to_owned()),
+        (
+            "{{access_test}}",
+            test.replace("{{choices_access}}", &choices),
+        ),
     ]
 }
 
