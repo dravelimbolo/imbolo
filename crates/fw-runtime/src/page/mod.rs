@@ -26,7 +26,7 @@ use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
-pub use site::{Count, Entry, Site};
+pub use site::{Count, Entry, Overview, Site};
 pub use total::Total;
 
 /// Une page peut montrer des données personnelles : aucun cache ne la garde.

@@ -22,8 +22,10 @@ const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
 
 /// Écran d'une ressource.
 pub(crate) struct Screen {
-    /// Chemin dans le module.
+    /// Chemin des pages dans le module.
     path: String,
+    /// Chemin de l'API dans le module.
+    api: String,
     title: String,
     /// Vrai si la lecture ne demande pas de connexion.
     is_public: bool,
@@ -33,6 +35,41 @@ pub(crate) struct Screen {
 pub(crate) fn has_accounts(root: &Path) -> bool {
     let pages = format!("modules/{IDENTITY_MODULE}/src/pages.rs");
     root.join(pages).is_file()
+}
+
+/// Indique si `fw add dashboard` a été utilisé.
+pub(crate) fn has_dashboard(root: &Path) -> bool {
+    root.join("interface/src/dashboard.rs").is_file()
+}
+
+/// Ressources du tableau de bord, y compris celles des modules extraits.
+pub(crate) fn entries(root: &Path, manifest: &Manifest) -> Result<String, CodegenError> {
+    let mut entries = String::new();
+    for (module, screen) in screens(root, manifest)? {
+        let page = format!("/{module}{}", screen.path);
+        let api = format!("/{module}{}", screen.api);
+        let title = &screen.title;
+        let _ = write!(
+            entries,
+            "Entry {{ title: {title:?}, page: {page:?}, api: {api:?} }},"
+        );
+    }
+    Ok(entries)
+}
+
+fn screens<'a>(
+    root: &Path,
+    manifest: &'a Manifest,
+) -> Result<Vec<(&'a str, Screen)>, CodegenError> {
+    let style = manifest.architecture().code;
+    let mut screens = Vec::new();
+    for (module, content) in manifest.modules() {
+        for resource in &content.resources {
+            let screen = screen(root, module, style, resource)?;
+            screens.extend(screen.map(|screen| (module.as_str(), screen)));
+        }
+    }
+    Ok(screens)
 }
 
 /// Lit les pages d'une ressource, ou `None` si elle n'a que son API.
@@ -54,9 +91,14 @@ pub(crate) fn screen(
             message: format!("la constante {name} doit être un texte"),
         })
     };
-    let api = contract::parse(root, &api)?;
+    let api_path = api;
+    let api = contract::parse(root, &api_path)?;
     Ok(Some(Screen {
         path: text("PATH")?,
+        api: constant(&api, "PATH").ok_or_else(|| CodegenError::Unsupported {
+            path: api_path,
+            message: "la constante PATH doit être un texte".to_owned(),
+        })?,
         title: text("TITLE")?,
         is_public: is_public(&api),
     }))
@@ -85,14 +127,12 @@ fn is_public(api: &syn::File) -> bool {
 }
 
 pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, CodegenError> {
-    let style = manifest.architecture().code;
     let mut links = String::new();
-    for (module, content) in manifest.modules() {
-        for resource in &content.resources {
-            if let Some(screen) = screen(root, module, style, resource)? {
-                links += &link(module, &screen);
-            }
-        }
+    if has_dashboard(root) {
+        links += &anchor("/tableau-de-bord", "Tableau de bord");
+    }
+    for (module, screen) in screens(root, manifest)? {
+        links += &link(module, &screen);
     }
     let accounts = if has_accounts(root) { ACCOUNTS } else { "" };
     if links.is_empty() && accounts.is_empty() {
@@ -103,19 +143,20 @@ pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, Codegen
     ))
 }
 
+fn anchor(path: &str, title: &str) -> String {
+    let (path, title) = (escape(path), escape(title));
+    format!(
+        "  <a href=\"{path}\"{{% if frame.is_current(\"{path}\") %}} aria-current=\"page\"{{% endif %}}>{title}</a>\n"
+    )
+}
+
 /// Un écran réservé n'apparaît qu'aux personnes connectées.
 fn link(module: &str, screen: &Screen) -> String {
-    let path = escape(&format!("/{module}{}", screen.path));
-    let title = escape(&screen.title);
-    let link = format!(
-        "  <a href=\"{path}\"{{% if frame.is_current(\"{path}\") %}} aria-current=\"page\"{{% endif %}}>{title}</a>\n"
-    );
+    let link = anchor(&format!("/{module}{}", screen.path), &screen.title);
     if screen.is_public {
         return link;
     }
-    let mut text = String::from("  {% if frame.is_signed_in() %}\n");
-    let _ = writeln!(text, "{link}  {{% endif %}}");
-    text
+    format!("  {{% if frame.is_signed_in() %}}\n{link}  {{% endif %}}\n")
 }
 
 /// Le titre est écrit par le développeur : il ne doit former ni balise ni instruction.

@@ -18,6 +18,19 @@ fn ajoute_des_comptes_et_leurs_pages() {
     adds_accounts("serveur");
 }
 
+#[test]
+fn refuse_un_tableau_de_bord_sans_pages() {
+    let parent = tempfile::tempdir().unwrap();
+    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    let root = parent.path().join("essai");
+    let before = snapshot(&root);
+    let refused = fw(&root, &["add", "dashboard"]);
+    assert_eq!(refused.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(message.contains("--interface serveur"), "{message}");
+    assert_eq!(snapshot(&root), before);
+}
+
 fn adds_accounts(interface: &str) {
     let parent = tempfile::tempdir().unwrap();
     let create = ["new", "essai", "--no-git", "--interface", interface];

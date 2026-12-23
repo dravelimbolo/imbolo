@@ -11,21 +11,32 @@ use crate::project::Project;
 pub enum Addition {
     /// Comptes, sessions et rôles
     Auth,
+    /// Page qui réunit les ressources du projet
+    Dashboard,
 }
 
+const AUTH: &str = "Comptes disponibles sur /auth/inscription et /auth/connexion\n\
+    Préparer la base : fw migrate\n\
+    Premier administrateur : définir FW_ADMIN_EMAIL et FW_ADMIN_PASSWORD, puis se connecter";
+const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
+    Les ressources qui ont des pages s'y ajoutent seules";
+
 pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
-    let database = project.manifest.defaults().database;
-    let database = database.unwrap_or(Database::Sqlite);
-    let files = match addition {
-        Addition::Auth => fw_scaffold::auth::add(&project.root, &project.manifest, database)?,
+    let (files, next) = match addition {
+        Addition::Auth => {
+            let database = project.manifest.defaults().database;
+            let database = database.unwrap_or(Database::Sqlite);
+            let files = fw_scaffold::auth::add(&project.root, &project.manifest, database)?;
+            (files, AUTH)
+        }
+        Addition::Dashboard => {
+            let files = fw_scaffold::dashboard::add(&project.root, &project.manifest)?;
+            (files, DASHBOARD)
+        }
     };
     for file in files {
         println!("{}", file.display());
     }
-    println!(
-        "\nComptes disponibles sur /auth/inscription et /auth/connexion\n\
-         Préparer la base : fw migrate\n\
-         Premier administrateur : définir FW_ADMIN_EMAIL et FW_ADMIN_PASSWORD, puis se connecter"
-    );
+    println!("\n{next}");
     Ok(ExitCode::SUCCESS)
 }

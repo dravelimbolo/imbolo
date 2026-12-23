@@ -1,12 +1,14 @@
 //! Vue d'ensemble des ressources, où qu'elles s'exécutent.
 
+use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
-use axum::extract::Request;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::extract::{FromRequestParts, Request};
+use axum::http::request::Parts;
+use axum::http::{StatusCode, header};
 use tower::ServiceExt;
 
 use super::Total;
@@ -31,6 +33,8 @@ pub struct Entry {
 pub enum Count {
     /// Nombre d'éléments.
     Known(u64),
+    /// Réponse sans nombre total, par exemple d'une liste écrite à la main.
+    Unknown,
     /// Service arrêté, en panne ou trop lent.
     Unavailable,
 }
@@ -55,17 +59,13 @@ impl Site {
         }
     }
 
-    /// Compte les éléments de chaque ressource que la personne peut lire, sans changer l'ordre.
-    pub async fn counts(&self, client: Client, headers: &HeaderMap) -> Vec<(Entry, Count)> {
+    async fn counts(&self, parts: &Parts) -> Vec<(Entry, Count)> {
         let tasks: Vec<_> = self
             .entries
             .iter()
             .map(|entry| {
-                tokio::spawn(count(
-                    self.router.clone(),
-                    *entry,
-                    request(entry, client, headers),
-                ))
+                let request = request(entry, parts);
+                tokio::spawn(count(self.router.clone(), *entry, request))
             })
             .collect();
         let mut counts = Vec::new();
@@ -77,16 +77,33 @@ impl Site {
     }
 }
 
+/// Ressources que la personne peut lire, dans l'ordre de `fw.toml`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Overview(pub Vec<(Entry, Count)>);
+
+impl FromRequestParts<Site> for Overview {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        site: &Site,
+    ) -> std::result::Result<Self, Self::Rejection> {
+        Ok(Self(site.counts(parts).await))
+    }
+}
+
 /// Seule la session est transmise.
-fn request(entry: &Entry, client: Client, headers: &HeaderMap) -> Request {
+fn request(entry: &Entry, visit: &Parts) -> Request {
     let mut request = Request::new(Body::empty());
     if let Ok(uri) = format!("{}?size=1", entry.api).parse() {
         *request.uri_mut() = uri;
     }
-    for cookie in headers.get_all(header::COOKIE) {
+    for cookie in visit.headers.get_all(header::COOKIE) {
         request.headers_mut().append(header::COOKIE, cookie.clone());
     }
-    request.extensions_mut().insert(client);
+    if let Some(client) = visit.extensions.get::<Client>() {
+        request.extensions_mut().insert(*client);
+    }
     request
 }
 
@@ -97,13 +114,14 @@ async fn count(router: Router, entry: Entry, request: Request) -> Option<Count> 
         tracing::warn!(api = entry.api, "ressource trop lente");
         return Some(Count::Unavailable);
     };
-    if matches!(
-        response.status(),
-        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
-    ) {
+    let status = response.status();
+    if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
         return None;
+    }
+    if !status.is_success() {
+        return Some(Count::Unavailable);
     }
     let total = response.headers().get(Total::HEADER);
     let total = total.and_then(|total| total.to_str().ok()?.parse().ok());
-    Some(total.map_or(Count::Unavailable, Count::Known))
+    Some(total.map_or(Count::Unknown, Count::Known))
 }

@@ -1,0 +1,28 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Tableau de bord{% endblock %}
+
+{% block contenu %}
+<h1>Tableau de bord</h1>
+{% if resources.is_empty() %}
+{% call ui::etat_vide("Rien à afficher", "Les ressources que vous pouvez consulter apparaîtront ici.") %}{% endcall %}
+{% else %}
+<div class="cartes">
+  {% for (resource, count) in resources %}
+  {% call ui::carte(resource.title) %}
+  {% match count %}
+  {% when Count::Known with (1) %}
+  <p><strong class="chiffre">1</strong> élément</p>
+  {% when Count::Known with (total) %}
+  <p><strong class="chiffre">{{ total }}</strong> {% if *total == 0 %}élément{% else %}éléments{% endif %}</p>
+  {% when Count::Unknown %}
+  {% when Count::Unavailable %}
+  <p>Indisponible pour le moment. Les autres ressources fonctionnent.</p>
+  {% endmatch %}
+  {% if !matches!(count, Count::Unavailable) %}<p><a href="{{ resource.page }}">Ouvrir {{ resource.title }}</a></p>{% endif %}
+  {% endcall %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
