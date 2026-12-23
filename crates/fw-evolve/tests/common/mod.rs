@@ -26,10 +26,57 @@ impl Project {
         let runtime = repository.join("crates/fw-runtime").display().to_string();
         project.edit("Cargo.toml", "../../crates/fw-runtime", &runtime);
         // L'image contient les sources du framework : son fichier suit ce chemin.
-        let files = fw_codegen::generate(project.root(), &project.manifest()).unwrap();
-        let changes = fw_codegen::Changes::compute(project.root(), files).unwrap();
-        changes.apply(project.root()).unwrap();
+        project.wire();
         project
+    }
+
+    /// Même application en monolithe : le contrat reste dans son module.
+    pub fn monolith() -> Self {
+        let project = Self::new();
+        let inside = project.root().join("modules/catalogue/src/contract.rs");
+        fs::rename(
+            project.root().join("contracts/catalogue/src/lib.rs"),
+            inside,
+        )
+        .unwrap();
+        fs::remove_dir_all(project.root().join("contracts/catalogue")).unwrap();
+        fs::write(project.root().join("contracts/.gitkeep"), "").unwrap();
+        let line = "catalogue-contract = { path = \"contracts/catalogue\" }\n";
+        project.edit("Cargo.toml", line, "");
+        project.edit("fw.toml", "monolithe-modulaire", "monolithe");
+        let dependency = "catalogue-contract.workspace = true\n";
+        project.edit("modules/catalogue/Cargo.toml", dependency, "");
+        let direct = "catalogue.workspace = true\n";
+        project.edit("modules/commandes/Cargo.toml", dependency, direct);
+        for (module, path) in [
+            ("catalogue", "crate::contract"),
+            ("commandes", "catalogue::contract"),
+        ] {
+            visit(&project.root().join("modules").join(module), &mut |file| {
+                let text = fs::read_to_string(file).unwrap();
+                fs::write(file, text.replace("catalogue_contract", path)).unwrap();
+            });
+        }
+        let modules = "mod application;\npub mod contract;\n";
+        project.edit(
+            "modules/catalogue/src/lib.rs",
+            "mod application;\n",
+            modules,
+        );
+        project.wire();
+        // Cargo met lui-même le fichier de verrouillage à jour.
+        let mut cargo = std::process::Command::new("cargo");
+        cargo.args(["metadata", "--offline", "--format-version", "1"]);
+        let output = cargo.current_dir(project.root()).output().unwrap();
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{error}");
+        project
+    }
+
+    fn wire(&self) {
+        let files = fw_codegen::generate(self.root(), &self.manifest()).unwrap();
+        let changes = fw_codegen::Changes::compute(self.root(), files).unwrap();
+        changes.apply(self.root()).unwrap();
     }
 
     pub fn root(&self) -> &Path {
@@ -133,7 +180,11 @@ impl Build {
 impl Project {
     /// Projet dans son propre dépôt, avec une identité locale de test.
     pub fn with_git() -> Self {
-        let project = Self::new();
+        Self::new().versioned()
+    }
+
+    pub fn versioned(self) -> Self {
+        let project = self;
         project.git(&["init", "--quiet", "--initial-branch", "main"]);
         for (key, value) in [
             ("user.name", "Test"),

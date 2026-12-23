@@ -116,11 +116,19 @@ fn refuse_un_cablage_modifie_ou_perime() {
 /// Le code produit doit compiler sans avertissement, dans les deux sens.
 #[test]
 fn produit_un_cablage_qui_compile() {
-    for module in ["commandes", "catalogue"] {
+    let extracted = |module: &str| {
         let project = Project::new();
         let plan = plan(&project, module, &["passer_commande"]).unwrap();
         fs::write(project.root().join("fw.toml"), plan.manifest.to_string()).unwrap();
         plan.changes.apply(project.root()).unwrap();
+        project
+    };
+    let projects = [
+        extracted("commandes"),
+        extracted("catalogue"),
+        Project::monolith(),
+    ];
+    for project in projects {
         let output = Command::new("cargo")
             .args(["clippy", "--quiet", "--workspace", "--", "-D", "warnings"])
             .current_dir(project.root())
@@ -136,4 +144,11 @@ fn produit_un_cablage_qui_compile() {
             String::from_utf8_lossy(&output.stderr)
         );
     }
+}
+
+#[test]
+fn n_extrait_pas_un_service_d_un_monolithe() {
+    let project = Project::monolith();
+    let refused = plan(&project, "commandes", &["passer_commande"]);
+    assert!(matches!(refused, Err(PlanError::NeedsContracts)));
 }

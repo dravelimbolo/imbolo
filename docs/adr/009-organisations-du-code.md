@@ -38,11 +38,11 @@ En N-tiers, le trait du repository est déclaré avec le stockage, et le service
 
 | Déploiement | Appel d'un autre module |
 |---|---|
-| `monolithe` | Directement, par sa façade publique |
-| `monolithe-modulaire` | Seulement par son contrat |
+| `monolithe` | Directement. Le contrat est un fichier du module appelé, `src/contract.rs` |
+| `monolithe-modulaire` | Seulement par la crate de son contrat, `contracts/<module>` |
 
 ## Conséquences
 
 1. Changer d'organisation revient à déplacer des fichiers et à corriger des chemins.
-2. Passer du monolithe au modulaire revient à créer les contrats des modules appelés directement.
-3. L'appel direct arrive avec le jalon J4. En attendant, un monolithe suit la règle du modulaire, plus stricte.
+2. Passer du monolithe au modulaire revient à sortir ces fichiers et à corriger des chemins. L'usage direct d'un autre élément doit d'abord être retiré.
+3. Le module `auth` garde sa crate de contrat dans tous les cas, car chaque processus en a besoin.

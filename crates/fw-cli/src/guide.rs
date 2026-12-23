@@ -68,9 +68,7 @@ pub const GUIDES: [Guide; 6] = [
         advantages: &["Un seul déploiement", "Le plus simple à démarrer"],
         constraints: &["Les modules se mélangent vite sans discipline"],
         evolutions: "monolithe-modulaire",
-        notice: Some(
-            "Les modules suivent pour l'instant la règle du modulaire : ils s'appellent par contrat",
-        ),
+        notice: None,
     },
     Guide {
         name: "monolithe-modulaire",

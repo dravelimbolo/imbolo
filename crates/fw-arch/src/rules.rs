@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use fw_manifest::Manifest;
+use fw_manifest::{Deployment, Manifest};
 
 use crate::layers::{self, TECHNICAL};
 
@@ -44,6 +44,10 @@ impl<'a> Scope<'a> {
         let used = used.replace('-', "_");
         let modules = self.manifest.modules();
         if modules.contains_key(&used) && used != self.name {
+            let is_monolith = self.manifest.architecture().deployment == Deployment::Monolith;
+            if is_monolith && !self.is_contract {
+                return self.refuse_undeclared(&used);
+            }
             return Some(format!(
                 "« {} » utilise directement le module « {used} » ; passer par son contrat {used}-contract",
                 self.name
@@ -60,7 +64,12 @@ impl<'a> Scope<'a> {
         let target = used
             .strip_suffix("_contract")
             .filter(|m| modules.contains_key(*m))?;
-        let declared = &modules[self.name].depends_on;
+        self.refuse_undeclared(target)
+    }
+
+    /// Un module appelé doit être déclaré, quel que soit le déploiement.
+    fn refuse_undeclared(&self, target: &str) -> Option<String> {
+        let declared = &self.manifest.modules()[self.name].depends_on;
         (target != self.name && !declared.iter().any(|d| d == target)).then(|| {
             format!(
                 "ajouter « {target} » à modules.{}.depend_de dans fw.toml",

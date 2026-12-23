@@ -49,6 +49,11 @@ pub enum PlanError {
     /// Le module est déjà un service.
     #[error("le module « {0} » est déjà un service séparé")]
     AlreadyService(String),
+    /// Un service a besoin de contrats séparés.
+    #[error(
+        "dans un monolithe, les modules se connaissent directement. Passer d'abord en monolithe-modulaire"
+    )]
+    NeedsContracts,
     /// Décision sans objet.
     #[error("la transaction « {0} » n'est pas coupée par cette évolution")]
     UselessDecision(String),
@@ -97,6 +102,9 @@ impl Plan {
         target.set_execution(&request.module, Execution::Service)?;
         if manifest.modules()[&request.module].execution == Execution::Service {
             return Err(PlanError::AlreadyService(request.module.clone()));
+        }
+        if manifest.architecture().deployment == Deployment::Monolith {
+            return Err(PlanError::NeedsContracts);
         }
         ensure_healthy(root, manifest)?;
         target.set_deployment(Deployment::Microservices);

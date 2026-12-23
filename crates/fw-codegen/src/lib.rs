@@ -12,7 +12,7 @@ mod topology;
 mod wiring;
 
 pub use changes::{Action, Changes, Conflict, ConflictReason};
-pub use contract::{Contract, Operation};
+pub use contract::{Contract, Operation, internal_path as internal_contract_path};
 pub use deployment::application_name;
 pub use ledger::{LEDGER_PATH, Ledger};
 pub use topology::{

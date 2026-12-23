@@ -31,13 +31,19 @@ pub struct Operation {
 }
 
 impl Contract {
-    /// Lit `contracts/<module>/src/lib.rs`.
+    /// Lit `contracts/<module>/src/lib.rs`, ou le contrat gardé dans le module d'un monolithe.
     ///
     /// # Errors
     ///
     /// Renvoie une erreur si le contrat est absent, ambigu ou impossible à transporter.
     pub fn load(root: &Path, module: &str) -> Result<Self, CodegenError> {
-        let path = PathBuf::from(format!("contracts/{module}/src/lib.rs"));
+        let separate = PathBuf::from(format!("contracts/{module}/src/lib.rs"));
+        let inside = internal_path(module);
+        let path = if !root.join(&separate).is_file() && root.join(&inside).is_file() {
+            inside
+        } else {
+            separate
+        };
         let syntax = parse(root, &path)?;
         let mut traits = syntax.items.iter().filter_map(|item| match item {
             Item::Trait(item) if matches!(item.vis, Visibility::Public(_)) => Some(item),
@@ -54,6 +60,12 @@ impl Contract {
         };
         read_trait(item).map_err(unsupported)
     }
+}
+
+/// Contrat gardé dans son module, permis dans un monolithe.
+#[must_use]
+pub fn internal_path(module: &str) -> PathBuf {
+    PathBuf::from(format!("modules/{module}/src/contract.rs"))
 }
 
 pub(crate) fn parse(root: &Path, path: &Path) -> Result<syn::File, CodegenError> {

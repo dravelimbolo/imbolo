@@ -234,3 +234,16 @@ fn refuse_un_dossier_de_l_autre_organisation() {
     n_tiers("modules/a/src/domain/x.rs", "fn f() {}", false);
     accepted("modules/a/src/outils/x.rs", "fn f() {}");
 }
+
+#[test]
+fn un_monolithe_utilise_directement_un_module_declare() {
+    let found = |text: &str, deployment: &str| {
+        let (directory, _) = project(&[("modules/a/src/adapters/x.rs", text)]);
+        let manifest = MANIFEST.replace("monolithe-modulaire", deployment);
+        let manifest = Manifest::parse(&manifest).unwrap();
+        check(directory.path(), &manifest).unwrap().len()
+    };
+    assert_eq!(found("use b::contract::B;", "monolithe"), 0);
+    assert_eq!(found("use c::contract::C;", "monolithe"), 1);
+    assert_eq!(found("use b::contract::B;", "monolithe-modulaire"), 1);
+}
