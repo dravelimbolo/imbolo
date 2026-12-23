@@ -1,11 +1,15 @@
 //! Démarrage d'un processus HTTP.
 
 use std::io;
+use std::net::SocketAddr;
 
 use axum::Router;
 use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::signal;
+use tracing::Level;
+
+use crate::protection::{self, Limits};
 
 /// Variable qui fixe l'adresse d'écoute.
 pub const ADDRESS_VARIABLE: &str = "FW_ADDRESS";
@@ -23,29 +27,53 @@ pub struct App {
     pub internal: Option<Router>,
 }
 
+/// Niveau du journal : `error`, `warn`, `info`, `debug` ou `trace`.
+pub const LOG_VARIABLE: &str = "FW_LOG";
+
 /// Sert l'application jusqu'à une demande d'arrêt.
 ///
 /// Les adresses par défaut sont locales : une exposition publique est un choix explicite.
 ///
 /// # Errors
 ///
-/// Renvoie une erreur si une adresse est indisponible ou si un serveur s'interrompt.
+/// Renvoie une erreur si un réglage est invalide, si une adresse est indisponible ou si un serveur s'interrompt.
 pub async fn serve(app: App) -> io::Result<()> {
+    start_log()?;
+    let limits = Limits::from_env()?;
     let internal = match app.internal {
         Some(router) => Some((
             bind(INTERNAL_ADDRESS_VARIABLE, "127.0.0.1:3100").await?,
-            router,
+            protection::internal(router, &limits),
         )),
         None => None,
     };
     let listener = bind(ADDRESS_VARIABLE, "127.0.0.1:3000").await?;
     println!("{READY_PREFIX}{}", listener.local_addr()?);
-    let public = app.public.route("/sante", get(|| async { "ok" }));
+    // La sonde reste disponible quand un client atteint sa limite.
+    let public = protection::public(app.public, &limits)?;
+    let public = Router::new()
+        .route("/sante", get(|| async { "ok" }))
+        .fallback_service(public);
     let public = run(listener, public);
     match internal {
         Some((listener, router)) => tokio::try_join!(public, run(listener, router)).map(|_| ()),
         None => public.await,
     }
+}
+
+/// Le journal va sur la sortie d'erreur. Un journal déjà installé est conservé.
+fn start_log() -> io::Result<()> {
+    let level = match std::env::var(LOG_VARIABLE) {
+        Ok(text) => text
+            .parse()
+            .map_err(|_| io::Error::other(format!("{LOG_VARIABLE} : niveau inconnu")))?,
+        Err(_) => Level::INFO,
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(io::stderr)
+        .try_init();
+    Ok(())
 }
 
 async fn bind(variable: &str, default: &str) -> io::Result<TcpListener> {
@@ -59,7 +87,8 @@ async fn bind(variable: &str, default: &str) -> io::Result<TcpListener> {
 }
 
 async fn run(listener: TcpListener, router: Router) -> io::Result<()> {
-    axum::serve(listener, router)
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
         .with_graceful_shutdown(stop_requested())
         .await
 }

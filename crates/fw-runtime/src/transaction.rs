@@ -95,9 +95,10 @@ impl SharedTransaction {
         if outcome.is_err() {
             for compensation in self.compensations.iter().rev() {
                 if let Err(error) = retry(compensation).await {
-                    eprintln!(
+                    tracing::error!(
                         "transaction {} {} : annulation incomplète : {error}",
-                        self.name, self.id
+                        self.name,
+                        self.id
                     );
                 }
             }

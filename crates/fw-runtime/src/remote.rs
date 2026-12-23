@@ -3,26 +3,22 @@
 //! Deux usages : appeler le contrat d'un module distant, et relayer les URL
 //! publiques d'un module extrait. Les contrats exigent un jeton partagé.
 
-use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
-use axum::Router;
+use crate::protection::{CLIENT_HEADER, Client, RELAY_HEADER};
+pub use crate::token::Token;
+use crate::{Error, ErrorKind, Result};
 use axum::body::Bytes;
 use axum::extract::{OriginalUri, Request, State};
 use axum::http::{HeaderMap, HeaderName, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Router};
 use reqwest::redirect::Policy;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use subtle::ConstantTimeEq;
 
-use crate::{Error, ErrorKind, Result};
-
-/// Variable contenant le jeton partagé par les services.
-pub const TOKEN_VARIABLE: &str = "FW_INTERNAL_TOKEN";
-const MINIMUM_TOKEN_LENGTH: usize = 32;
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// En-têtes propres à une connexion, à ne pas relayer.
 const CONNECTION_HEADERS: [HeaderName; 7] = [
@@ -34,38 +30,6 @@ const CONNECTION_HEADERS: [HeaderName; 7] = [
     header::PROXY_AUTHENTICATE,
     header::PROXY_AUTHORIZATION,
 ];
-
-/// Jeton partagé. Sa valeur n'est jamais affichée.
-#[derive(Clone)]
-pub struct Token(Arc<str>);
-
-impl Token {
-    /// Lit le jeton dans l'environnement.
-    ///
-    /// # Errors
-    ///
-    /// Renvoie une erreur si le jeton est absent ou trop court.
-    pub fn from_env() -> io::Result<Self> {
-        Self::new(&required(TOKEN_VARIABLE)?)
-    }
-
-    fn new(value: &str) -> io::Result<Self> {
-        if value.len() < MINIMUM_TOKEN_LENGTH {
-            return Err(io::Error::other(format!(
-                "{TOKEN_VARIABLE} doit contenir au moins {MINIMUM_TOKEN_LENGTH} caractères"
-            )));
-        }
-        Ok(Self(value.into()))
-    }
-
-    fn accepts(&self, headers: &HeaderMap) -> bool {
-        let received = headers
-            .get(header::AUTHORIZATION)
-            .map(|value| value.as_bytes());
-        let received = received.and_then(|value| value.strip_prefix(b"Bearer "));
-        received.is_some_and(|value| value.ct_eq(self.0.as_bytes()).into())
-    }
-}
 
 fn required(variable: &str) -> io::Result<String> {
     env::var(variable)
@@ -86,7 +50,9 @@ pub fn protect(router: Router, token: Token) -> Router {
 }
 
 async fn check_token(State(token): State<Token>, request: Request, next: Next) -> Response {
-    if token.accepts(request.headers()) {
+    let received = request.headers().get(header::AUTHORIZATION);
+    let received = received.and_then(|value| value.as_bytes().strip_prefix(b"Bearer "));
+    if received.is_some_and(|value| token.matches(value)) {
         next.run(request).await
     } else {
         StatusCode::UNAUTHORIZED.into_response()
@@ -130,7 +96,7 @@ impl ContractClient {
             .post(format!("{}/{operation}", self.url))
             .json(arguments);
         let response = request
-            .bearer_auth(&self.token.0)
+            .bearer_auth(self.token.expose())
             .send()
             .await
             .map_err(unavailable)?;
@@ -143,7 +109,7 @@ impl ContractClient {
 
 /// La cause va au journal ; l'appelant ne voit aucun détail interne.
 fn unavailable(error: impl std::fmt::Display) -> Error {
-    eprintln!("service distant : {error}");
+    tracing::error!("service distant : {error}");
     Error::new(
         ErrorKind::Unavailable,
         "un service nécessaire est momentanément indisponible",
@@ -154,17 +120,19 @@ fn unavailable(error: impl std::fmt::Display) -> Error {
 struct Target {
     http: reqwest::Client,
     url: String,
+    token: Token,
 }
 
 /// Relaie toutes les requêtes vers un service, chemin public compris.
 ///
 /// # Errors
 ///
-/// Renvoie une erreur si la variable contenant l'adresse est absente.
+/// Renvoie une erreur si l'adresse ou le jeton manque.
 pub fn proxy(variable: &str) -> io::Result<Router> {
     let target = Target {
         http: http_client()?,
         url: required(variable)?,
+        token: Token::from_env()?,
     };
     Ok(Router::new().fallback(forward).with_state(target))
 }
@@ -172,6 +140,7 @@ pub fn proxy(variable: &str) -> io::Result<Router> {
 async fn forward(
     State(target): State<Target>,
     OriginalUri(uri): OriginalUri,
+    client: Option<Extension<Client>>,
     method: Method,
     mut headers: HeaderMap,
     body: Bytes,
@@ -180,7 +149,12 @@ async fn forward(
     remove_connection_headers(&mut headers);
     headers.remove(header::HOST);
     headers.remove(header::CONTENT_LENGTH);
-    let request = target.http.request(method, format!("{}{path}", target.url));
+    let mut request = target.http.request(method, format!("{}{path}", target.url));
+    // Le service limite le débit du vrai client, pas celui de l'application.
+    if let Some(Extension(Client(address))) = client {
+        request = request.header(CLIENT_HEADER, address.to_string());
+        request = request.header(RELAY_HEADER, target.token.expose());
+    }
     let response = request
         .headers(headers)
         .body(body)
@@ -294,6 +268,7 @@ mod tests {
         let target = Target {
             http: http_client().unwrap(),
             url,
+            token: Token::new(SECRET).unwrap(),
         };
         let front = Router::new().nest("/m", Router::new().fallback(forward).with_state(target));
         let url = start(front).await;
@@ -311,5 +286,24 @@ mod tests {
                 format!("PUT {path} corps true")
             );
         }
+    }
+
+    #[tokio::test]
+    async fn transmet_le_client_avec_une_preuve() {
+        let echo = |headers: HeaderMap| async move {
+            let text = |name| headers.get(name).map_or("", |v| v.to_str().unwrap());
+            format!("{} {}", text(CLIENT_HEADER), text(RELAY_HEADER) == SECRET)
+        };
+        let url = start(Router::new().fallback(any(echo))).await;
+        let target = Target {
+            http: http_client().unwrap(),
+            url,
+            token: Token::new(SECRET).unwrap(),
+        };
+        let client = Client([1, 2, 3, 4].into());
+        let front = Router::new().fallback(forward).with_state(target);
+        let url = start(front.layer(Extension(client))).await;
+        let response = http_client().unwrap().get(url).send().await.unwrap();
+        assert_eq!(response.text().await.unwrap(), "1.2.3.4 true");
     }
 }

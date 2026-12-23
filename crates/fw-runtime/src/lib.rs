@@ -1,9 +1,12 @@
 //! Briques communes aux applications : erreurs, transactions et serveur.
 
 mod error;
+pub mod protection;
 #[cfg(feature = "remote")]
 pub mod remote;
 pub mod server;
+mod token;
 pub mod transaction;
 
 pub use error::{Error, ErrorKind, Result};
+pub use token::{TOKEN_VARIABLE, Token};
