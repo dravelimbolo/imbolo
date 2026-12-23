@@ -18,7 +18,7 @@ fw add module ../autre-projet --module catalogue
 ```mermaid
 flowchart TD
     A["Lire le module, sans exécuter de code"] --> B["Vérifier qu'il convient au projet"]
-    B --> C["Montrer les fichiers, les crates et le commit"]
+    B --> C["Montrer les fichiers, les crates, la base et le commit"]
     C --> D{"Accord ?"}
     D -- Non --> E["Rien ne change"]
     D -- Oui --> F["Copier, contrôler les règles, compiler"]
@@ -37,6 +37,8 @@ Le code copié appartient ensuite au projet : il se modifie comme les autres mod
 | Organisation du code différente | Un projet n'en suit qu'une |
 | Module appelé ou écouté absent | L'installer d'abord |
 | Pages, dans un projet sans pages serveur | Elles emploient les composants du serveur |
+| Contrat gardé dans un module de monolithe, pour un projet qui les sépare | Faire d'abord évoluer le projet d'origine |
+| Nom de ressource qui n'est pas un simple nom | Il sert à construire des chemins |
 | Lien ou fichier binaire | Son contenu ne peut pas être montré |
 | Crate prise dans un dossier ou un dépôt Git | L'audit ne contrôle que le registre de Cargo |
 

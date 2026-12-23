@@ -109,6 +109,25 @@ fn use_password_page(
     workspace.replace(module, OLD_PASSWORD_PAGE, &new)
 }
 
+/// Écrans d'une ressource, si le projet a un client.
+pub(crate) fn resource_files(
+    manifest: &Manifest,
+    resource: &Resource,
+) -> Vec<(PathBuf, &'static str)> {
+    let Some(kit) = manifest.client().and_then(kit) else {
+        return Vec::new();
+    };
+    let directory = Path::new("client/src/pages").join(&resource.module);
+    let directory = directory.join(&resource.plural);
+    let files = COMMON_RESOURCE.iter().chain(kit.resource);
+    files
+        .map(|(path, content)| {
+            let file = path.trim_start_matches("client/");
+            (directory.join(file), *content)
+        })
+        .collect()
+}
+
 /// Écrit les écrans d'une ressource si le projet a un client.
 pub(crate) fn write_resource(
     workspace: &mut Workspace<'_>,
@@ -116,15 +135,9 @@ pub(crate) fn write_resource(
     resource: &Resource,
     name: &str,
 ) -> Result<(), ScaffoldError> {
-    let Some(kit) = manifest.client().and_then(kit) else {
-        return Ok(());
-    };
-    let directory = Path::new("client/src/pages").join(&resource.module);
-    let directory = directory.join(&resource.plural);
-    for (path, content) in COMMON_RESOURCE.iter().chain(kit.resource) {
-        let file = path.trim_start_matches("client/");
+    for (path, content) in resource_files(manifest, resource) {
         let content = resource.fill_client(content).replace("{{project}}", name);
-        workspace.create(&directory.join(file), &content)?;
+        workspace.create(&path, &content)?;
     }
     Ok(())
 }

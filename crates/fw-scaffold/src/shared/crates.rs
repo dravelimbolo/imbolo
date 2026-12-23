@@ -24,6 +24,10 @@ const FRAMEWORK: [&str; 4] = ["fw-auth", "fw-data", "fw-mail", "fw-runtime"];
 pub(super) struct Crates {
     /// Crates internes au projet, avec leur dossier.
     own: BTreeMap<String, String>,
+    /// Contrats d'autres modules, en crates séparées.
+    contracts: BTreeSet<String>,
+    /// Modules appelés par leur propre crate, comme le permet un monolithe.
+    direct: BTreeSet<String>,
     framework: BTreeSet<String>,
     /// Version de chaque crate publiée.
     published: BTreeMap<String, String>,
@@ -42,6 +46,7 @@ fn parse(text: &str, path: &Path) -> Result<DocumentMut, ScaffoldError> {
 impl Crates {
     pub(super) fn read(
         module: &str,
+        others: &[&String],
         files: &BTreeMap<PathBuf, String>,
         workspace: &str,
     ) -> Result<Self, ScaffoldError> {
@@ -75,7 +80,7 @@ impl Crates {
             crates.own.insert(name, directory);
             for table in tables(&document) {
                 for (name, item) in table.iter() {
-                    crates.add(name, item, common)?;
+                    crates.add(name, item, common, others)?;
                 }
             }
         }
@@ -90,6 +95,7 @@ impl Crates {
         name: &str,
         item: &Item,
         common: &dyn TableLike,
+        others: &[&String],
     ) -> Result<(), ScaffoldError> {
         let is_common = item.get("workspace").and_then(Item::as_bool) == Some(true);
         if is_common {
@@ -101,8 +107,12 @@ impl Crates {
                 self.framework.insert(name.to_owned());
                 return Ok(());
             }
-            // Le contrat d'un autre module : sa présence est vérifiée avec le manifeste.
-            if name.ends_with("-contract") {
+            if let Some(module) = name.strip_suffix("-contract") {
+                self.contracts.insert(module.to_owned());
+                return Ok(());
+            }
+            if others.iter().any(|other| *other == name) {
+                self.direct.insert(name.to_owned());
                 return Ok(());
             }
         }
@@ -117,6 +127,38 @@ impl Crates {
         self.published.insert(package, version);
         if is_common {
             self.shared.insert(name.to_owned(), item.clone());
+        }
+        Ok(())
+    }
+
+    pub(super) fn framework(&self) -> impl Iterator<Item = &str> {
+        self.framework.iter().map(String::as_str)
+    }
+
+    /// Vérifie que le projet range ses contrats là où le module les cherche.
+    pub(super) fn check_layout(
+        &self,
+        root: &Path,
+        module: &str,
+        has_inner_contract: bool,
+        is_monolith: bool,
+    ) -> Result<(), ScaffoldError> {
+        if !is_monolith && (has_inner_contract || !self.direct.is_empty()) {
+            return Err(refused(
+                "ce module vient d'un monolithe et garde un contrat dans un module : \
+                 faire d'abord évoluer son projet avec fw evolve --to monolithe-modulaire",
+            ));
+        }
+        let others = self.contracts.iter().filter(|name| *name != module);
+        let separate = others.map(|name| (name, format!("contracts/{name}/src/lib.rs")));
+        let direct = self.direct.iter();
+        let direct = direct.map(|name| (name, format!("modules/{name}/src/contract.rs")));
+        for (name, path) in separate.chain(direct) {
+            if !root.join(&path).is_file() {
+                return Err(refused(format!(
+                    "ce module cherche le contrat de {name} dans {path}, absent de ce projet"
+                )));
+            }
         }
         Ok(())
     }

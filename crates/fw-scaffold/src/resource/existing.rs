@@ -27,18 +27,21 @@ impl Resource {
             path: path.clone(),
             source,
         })?;
-        let Ok(syntax) = syn::parse_file(&text) else {
-            return Ok(None);
-        };
         let database = manifest.modules()[module].database;
-        Ok(find(&syntax).map(|(name, plural, is_public, fields)| Self {
+        Ok(Self::parse(&text, module, database))
+    }
+
+    /// Comme `read`, pour un texte déjà lu.
+    pub(crate) fn parse(text: &str, module: &str, database: Option<Database>) -> Option<Self> {
+        let syntax = syn::parse_file(text).ok()?;
+        find(&syntax).map(|(name, plural, is_public, fields)| Self {
             name,
             plural,
             module: module.to_owned(),
             database: database.unwrap_or(Database::Sqlite),
             is_public,
             fields,
-        }))
+        })
     }
 }
 
@@ -61,6 +64,11 @@ fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {
         return None;
     };
     let plural = path.value().trim_start_matches('/').to_owned();
+    // Il devient un nom de dossier dans le client.
+    let is_plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-".contains(c);
+    if plural.is_empty() || !plural.chars().all(is_plain) {
+        return None;
+    }
     let write = constant(syntax, "WRITE")?.to_token_stream().to_string();
     Some((name, plural, write.ends_with("Public"), fields))
 }
