@@ -44,6 +44,7 @@ impl Resource {
             database: database.unwrap_or(Database::Sqlite),
             is_public,
             fields,
+            files: Vec::new(),
         })
     }
 }

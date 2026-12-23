@@ -28,7 +28,7 @@ type Service = State<Arc<{{Name}}Service>>;
 #[derive(Serialize, ToSchema)]
 struct {{Name}}Response {
     id: i64,
-{{private_fields}}{{links_response}}}
+{{private_fields}}{{links_response}}{{files_response}}}
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -63,10 +63,10 @@ impl {{Name}}Query {
 }
 
 impl From<{{Name}}> for {{Name}}Response {
-    fn from({{Name}} { id, content{{links_name}} }: {{Name}}) -> Self {
+    fn from({{Name}} { id, content{{links_name}}{{files_name}} }: {{Name}}) -> Self {
         Self {
             id,
-{{from_content}}{{from_links}}        }
+{{from_content}}{{from_links}}{{from_files}}        }
     }
 }
 
@@ -93,7 +93,7 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
         .returns::<{{Name}}Response>(StatusCode::OK)
         .delete("/{id}", WRITE, delete)
         .answers(StatusCode::NO_CONTENT)
-{{choice_routes}}        .with_state(service)
+{{choice_routes}}{{file_routes}}        .with_state(service)
 }
 
 async fn list(

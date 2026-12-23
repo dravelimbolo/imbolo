@@ -7,7 +7,7 @@
 {% block navigation %}{% endblock %}
 
 {% block contenu %}
-<h1>{% match error.status %}{% when 403 %}{{ frame.t("Accès refusé") }}{% when 404 %}{{ frame.t("Page introuvable") }}{% when 429 %}{{ frame.t("Trop de demandes") }}{% when _ %}{{ frame.t("La page n'a pas pu être affichée") }}{% endmatch %}</h1>
+<h1>{% match error.status %}{% when 403 %}{{ frame.t("Accès refusé") }}{% when 404 %}{{ frame.t("Page introuvable") }}{% when 413 %}{{ frame.t("Envoi trop volumineux") }}{% when 429 %}{{ frame.t("Trop de demandes") }}{% when _ %}{{ frame.t("La page n'a pas pu être affichée") }}{% endmatch %}</h1>
 <p class="message">{{ error.message }}</p>
 <p>{% call ui::lien_bouton("/", frame.t("Revenir à l'accueil")) %}{% endcall %}</p>
 {% endblock %}

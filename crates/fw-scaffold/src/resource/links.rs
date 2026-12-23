@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::target::Target;
-use super::{Field, Resource, sample};
+use super::{Field, Resource, files, sample};
 
 /// Un index PostgreSQL a un nom de 63 caractères au plus, unique dans la base.
 const MAXIMUM_INDEX_NAME: usize = 60;
@@ -202,7 +202,7 @@ fn refused_link(link: &Link<'_>) -> String {
 }
 
 fn storage(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
-    let mut values = stored(links);
+    let mut values = stored(resource, links);
     // Deux champs peuvent viser la même ressource.
     let targets: BTreeMap<_, _> = links.iter().map(|link| (link.row_name(), link)).collect();
     let names = targets.into_iter().map(|(function, link)| {
@@ -242,7 +242,7 @@ fn storage(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String
 }
 
 /// Lecture des noms d'une page, une fois par lien et non par ligne.
-fn completed(links: &[Link<'_>]) -> (&'static str, String) {
+fn completed(resource: &Resource, links: &[Link<'_>]) -> (&'static str, String) {
     let read = each(links, |link| {
         let field = &link.field.name;
         let ids = if link.field.optional {
@@ -265,14 +265,23 @@ fn completed(links: &[Link<'_>]) -> (&'static str, String) {
             format!("{name}: {name}_names.get(&row.{field}).cloned(),\n")
         }
     });
+    let (link_names, member) = if links.is_empty() {
+        (String::new(), "")
+    } else {
+        let names =
+            format!("            let links = {{{{Name}}}}Links {{\n{placed}            }};\n");
+        (names, "links, ")
+    };
+    let read = read + &files::described(resource);
+    let placed = link_names + &files::placed(resource);
+    let members = format!("{member}{}", files::completed(resource));
+    let text = format!(
+        "\nimpl Database{{{{Name}}}}Repository {{\n    /// Ajoute ce qui est lu dans d'autres tables, en une requête par champ.\n    async fn complete(&self, rows: Vec<Model>) -> fw_runtime::Result<Vec<{{{{Name}}}}>> {{\n{read}        Ok(rows.into_iter().map(|row| {{\n{placed}            {{{{Name}}}} {{ {members}..row.into() }}\n        }}).collect())\n    }}\n}}\n"
+    );
+    let is_simple = links.is_empty() && resource.files.is_empty();
     (
         "{{links_complete}}",
-        when(
-            links,
-            &format!(
-                "\nimpl Database{{{{Name}}}}Repository {{\n    /// Ajoute les noms des éléments liés, en une requête par lien.\n    async fn complete(&self, rows: Vec<Model>) -> fw_runtime::Result<Vec<{{{{Name}}}}>> {{\n{read}        Ok(rows.into_iter().map(|row| {{\n            let links = {{{{Name}}}}Links {{\n{placed}            }};\n            {{{{Name}}}} {{ links, ..row.into() }}\n        }}).collect())\n    }}\n}}\n"
-            ),
-        ),
+        if is_simple { String::new() } else { text },
     )
 }
 
@@ -311,22 +320,29 @@ fn reading(links: &[Link<'_>]) -> (&'static str, String) {
 }
 
 /// Lignes différentes quand il faut joindre les noms.
-fn stored(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
+fn stored(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     let pick =
         |simple: &str, linked: &str| if links.is_empty() { simple } else { linked }.to_owned();
+    let is_simple = links.is_empty() && resource.files.is_empty();
+    let read = |simple: &str, complete: &str| if is_simple { simple } else { complete }.to_owned();
+    let member = if links.is_empty() { "" } else { "links, " };
+    let updated = format!(
+        "{{{{Name}}}} {{ {member}{}..saved.into() }}",
+        files::kept(resource)
+    );
     vec![
-        completed(links),
+        completed(resource, links),
         reading(links),
         (
             "{{stored_list}}",
-            pick(
+            read(
                 "        Ok(rows.into_iter().map(Into::into).collect())\n",
                 "        self.complete(rows).await\n",
             ),
         ),
         (
             "{{stored_found}}",
-            pick(
+            read(
                 "        Ok(found.map_err(|e| fw_data::error(&e))?.map(Into::into))\n",
                 "        let found = found.map_err(|e| fw_data::error(&e))?;\n        Ok(self.complete(found.into_iter().collect()).await?.pop())\n",
             ),
@@ -342,10 +358,7 @@ fn stored(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
             "{{links_before}}",
             when(links, "        let links = self.links(&content).await?;\n"),
         ),
-        (
-            "{{stored_update}}",
-            pick("saved.into()", "{{Name}} { links, ..saved.into() }"),
-        ),
+        ("{{stored_update}}", read("saved.into()", &updated)),
     ]
 }
 

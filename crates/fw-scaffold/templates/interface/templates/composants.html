@@ -71,6 +71,18 @@
 </div>
 {% endmacro %}
 
+{# Le formulaire qui l'entoure a l'attribut enctype="multipart/form-data". #}
+{% macro fichier(nom, libelle) %}
+<div class="champ">
+  <label for="{{ nom }}">{{ libelle }}</label>
+  <input id="{{ nom }}" name="{{ nom }}" type="file" required>
+</div>
+{% endmacro %}
+
+{% macro apercu(adresse, libelle) %}
+<img class="apercu" src="{{ adresse }}" alt="{{ libelle }}">
+{% endmacro %}
+
 {# Le contenu se place entre call et endcall. #}
 {% macro carte(titre) %}
 <section class="carte">

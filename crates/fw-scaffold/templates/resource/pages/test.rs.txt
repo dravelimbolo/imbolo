@@ -29,4 +29,4 @@ async fn ajoute_modifie_puis_supprime() {
     assert_eq!(absent.status, 404);
     assert!(absent.body.contains("Page introuvable"));
 }
-{{invalid_page}}{{search_page_test}}{{access_page_test}}
+{{invalid_page}}{{file_page_test}}{{search_page_test}}{{access_page_test}}

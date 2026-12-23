@@ -61,7 +61,7 @@ impl {{Name}}Service {
             Err(missing(id))
         }
     }
-{{links_service}}}
+{{links_service}}{{files_service}}}
 
 fn check(content: &{{Name}}Content) -> Result<()> {
     let errors = content.errors();
@@ -104,28 +104,28 @@ mod tests {
 
         async fn find(&self, id: i64) -> Result<Option<{{Name}}>> {
             let content = self.rows.lock().unwrap().get(&id).cloned();
-            Ok(content.map(|content| {{Name}} { id, content{{links_default}} }))
+            Ok(content.map(|content| {{Name}} { id, content{{links_default}}{{files_default}} }))
         }
 
         async fn insert(&self, content: {{Name}}Content) -> Result<{{Name}}> {
             let mut rows = self.rows.lock().unwrap();
             let id = rows.keys().last().map_or(1, |last| last + 1);
             rows.insert(id, content.clone());
-            Ok({{Name}} { id, content{{links_default}} })
+            Ok({{Name}} { id, content{{links_default}}{{files_default}} })
         }
 
         async fn update(&self, id: i64, content: {{Name}}Content) -> Result<Option<{{Name}}>> {
             let mut rows = self.rows.lock().unwrap();
             Ok(rows.get_mut(&id).map(|row| {
                 row.clone_from(&content);
-                {{Name}} { id, content{{links_default}} }
+                {{Name}} { id, content{{links_default}}{{files_default}} }
             }))
         }
 
         async fn delete(&self, id: i64) -> Result<bool> {
             Ok(self.rows.lock().unwrap().remove(&id).is_some())
         }
-{{links_mock}}    }
+{{links_mock}}{{files_mock}}    }
 
     fn content() -> {{Name}}Content {
         {{Name}}Content {

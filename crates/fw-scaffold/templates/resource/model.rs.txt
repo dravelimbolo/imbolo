@@ -5,7 +5,7 @@
 pub struct {{Name}} {
     pub id: i64,
     pub content: {{Name}}Content,
-{{links_member}}}
+{{links_member}}{{files_member}}}
 {{links_struct}}
 
 /// Informations choisies par l'utilisateur.

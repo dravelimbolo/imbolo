@@ -5,6 +5,7 @@
 mod client;
 mod existing;
 mod field;
+mod files;
 mod links;
 mod pages;
 mod render;
@@ -17,11 +18,31 @@ use std::path::{Path, PathBuf};
 use fw_manifest::{Database, Manifest};
 
 pub use field::{Field, FieldType};
+pub use files::{Attachment, Part};
 pub use target::Target;
 
 use crate::ScaffoldError;
 use crate::workspace::{Workspace, reversible};
 use render::render;
+
+const RESERVED_FILE_NAMES: [&str; 16] = [
+    "check_links",
+    "complete",
+    "content",
+    "count",
+    "create",
+    "database",
+    "delete",
+    "find",
+    "insert",
+    "links",
+    "list",
+    "new",
+    "row",
+    "rows",
+    "suppression",
+    "update",
+];
 
 /// Ressource à créer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,8 +57,10 @@ pub struct Resource {
     pub database: Database,
     /// Ouvre toutes les URL, même en écriture, à des personnes non connectées.
     pub is_public: bool,
-    /// Champs, sans l'identifiant.
+    /// Champs, sans l'identifiant ni les fichiers.
     pub fields: Vec<Field>,
+    /// Fichiers joints.
+    pub files: Vec<Attachment>,
 }
 
 impl Resource {
@@ -83,6 +106,28 @@ impl Resource {
                     "le champ « {} » porte déjà le nom du lien {}",
                     field.base(),
                     field.name
+                ));
+            }
+        }
+        self.validate_files()
+    }
+
+    fn validate_files(&self) -> Result<(), ScaffoldError> {
+        let refuse = |message: String| Err(ScaffoldError::InvalidResource(message));
+        for (index, file) in self.files.iter().enumerate() {
+            let name = &file.name;
+            let is_field = |field: &Field| field.name == *name || field.base() == name;
+            if self.files[..index].contains(file) || self.fields.iter().any(is_field) {
+                return refuse(format!("le champ « {name} » est répété"));
+            }
+            // Ces mots sont déjà des adresses, des valeurs ou des méthodes du code produit.
+            if RESERVED_FILE_NAMES.contains(&name.as_str()) {
+                return refuse(format!("nom de fichier « {name} » réservé"));
+            }
+            let table = files::table(self, file);
+            if table.len() > files::MAXIMUM_TABLE_NAME {
+                return refuse(format!(
+                    "le nom de table « {table} » est trop long : raccourcir le champ ou la ressource"
                 ));
             }
         }

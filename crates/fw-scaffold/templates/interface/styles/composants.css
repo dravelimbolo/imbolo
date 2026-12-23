@@ -73,6 +73,12 @@
 }
 
 /* Recherche dans une liste */
+.apercu {
+  display: block;
+  max-width: min(100%, 30rem);
+  height: auto;
+}
+
 .filtres {
   display: flex;
   flex-wrap: wrap;
