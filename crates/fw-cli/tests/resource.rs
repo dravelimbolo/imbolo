@@ -140,7 +140,7 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         "Produit nom:text prix:int actif:bool note:text? sortie:datetime?",
         "LigneTarif remise:int? jour:date debut:datetime fin:date? --public",
         // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
-        "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif?",
+        "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif? photo:file?",
         "Avis note:int article:Article --plural avis",
     ] {
         let words = ["generate", "resource"]
@@ -258,6 +258,9 @@ fn un_refus_ne_laisse_aucune_trace() {
     ));
     // Un lien reste dans un module, et n'ajoute pas un nom déjà pris.
     refused(&["Avis", "produit:Produit", "--module", "retours"]);
+    refused(&["Avis", "note:int", "photo:file"]);
+    refused(&["Avis", "note:int", "photo:text", "photo:file?"]);
+    refused(&["Avis", "photo:file?"]);
     let same = ["--module", "produits"];
     refused(&[&["Avis", "produit:Produit", "produit:text"], &same[..]].concat());
     let domain = root.join("modules/produits/src/domain/produit.rs");
