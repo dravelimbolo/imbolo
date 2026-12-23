@@ -9,11 +9,12 @@ use std::process::{Command, Stdio};
 use fw_manifest::{Database, FILE_NAME, Layout, Manifest, TransactionStrategy};
 
 use crate::contract::{Contract, Operation};
+use crate::imports::imports;
 use crate::module::{self, Input};
 use crate::topology::{
     IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, deployment};
+use crate::{CodegenError, deployment, events};
 
 const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -41,12 +42,13 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
             contracts.insert(name.clone(), Contract::load(root, name)?);
         }
     }
+    events::check(root, manifest)?;
     let mut files = Files::new();
     for (name, module) in manifest.modules() {
         if !module.resources.is_empty() {
             let path = PathBuf::from(format!("modules/{name}/src/resources.rs"));
             let layout = manifest.architecture().code.layout();
-            files.insert(path, resources(&module.resources, layout));
+            files.insert(path, resources(root, name, &module.resources, layout)?);
         }
     }
     for process in processes(manifest) {
@@ -69,7 +71,12 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
 }
 
 /// Assemble les ressources d'un module, créées par `fw generate resource`.
-fn resources(names: &[String], layout: Layout) -> String {
+fn resources(
+    root: &Path,
+    module: &str,
+    names: &[String],
+    layout: Layout,
+) -> Result<String, CodegenError> {
     let path = |directory: &str| format!("crate::{}", directory.replace('/', "::"));
     let (http, service, storage) = (
         path(layout.http),
@@ -78,16 +85,29 @@ fn resources(names: &[String], layout: Layout) -> String {
     );
     let mut routes = String::new();
     let mut migrations = String::new();
+    let mut emits = false;
     for name in names {
+        let file = format!("modules/{module}/src/{}/{name}.rs", layout.storage);
+        let events = if module::repository_emits(root, Path::new(&file))? {
+            emits = true;
+            ", events.clone()"
+        } else {
+            ""
+        };
         let _ = write!(
             routes,
-            ".nest({http}::{name}::PATH, {http}::{name}::routes({service}::{name}::service({storage}::{name}::repository(database.clone()))))"
+            ".nest({http}::{name}::PATH, {http}::{name}::routes({service}::{name}::service({storage}::{name}::repository(database.clone(){events}))))"
         );
         let _ = write!(migrations, ".chain({storage}::{name}::migrations())");
     }
-    format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\nuse fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection) -> Routes {{ Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
-    )
+    let (import, parameter) = if emits {
+        ("use fw_data::events::Events;\n", ", events: &Events")
+    } else {
+        ("", "")
+    };
+    Ok(format!(
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+    ))
 }
 
 /// Programme qui applique les migrations de tous les modules, lancé par `fw migrate`.
@@ -100,7 +120,7 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
     let mut list = String::new();
     for name in &modules {
         let _ = writeln!(cargo, "{name}.workspace = true");
-        let _ = writeln!(list, "{},", migrator(manifest, name)?);
+        let _ = writeln!(list, "{},", migrator(root, manifest, name)?);
     }
     cargo += "fw-data.workspace = true\ntokio.workspace = true\n\n[lints]\nworkspace = true\n";
     let main = format!(
@@ -112,7 +132,7 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
 }
 
 /// Expression qui décrit la base et les migrations d'un module.
-fn migrator(manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
+fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
     let database = manifest.modules()[module].database;
     let kind = match database {
         Some(Database::Sqlite) => "Sqlite",
@@ -125,8 +145,18 @@ fn migrator(manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
             });
         }
     };
+    let migrations = if module::has_migrations(root, module)? {
+        format!("{module}::migrations")
+    } else {
+        "Vec::new".to_owned()
+    };
+    let events = if events::uses_events(manifest, module) {
+        ".with_events()"
+    } else {
+        ""
+    };
     Ok(format!(
-        "Migrator::new(\"{module}\", Kind::{kind}, {module}::migrations)"
+        "Migrator::new(\"{module}\", Kind::{kind}, {migrations}){events}"
     ))
 }
 
@@ -174,7 +204,7 @@ impl Generator<'_> {
             "lib.rs"
         };
         let modules = self.modules()?;
-        files.insert(source.join(main), self.application(&modules));
+        files.insert(source.join(main), self.application(&modules)?);
         let cargo = self.cargo(&package, modules.uses_database);
         files.insert(directory.join("Cargo.toml"), cargo);
         Ok(())
@@ -229,7 +259,7 @@ impl Generator<'_> {
         text + runtime + "\n[lints]\nworkspace = true\n"
     }
 
-    fn application(&self, modules: &Modules) -> String {
+    fn application(&self, modules: &Modules) -> Result<String, CodegenError> {
         let remote = self.process.remote_dependencies(self.manifest);
         let exposed = self.process.exposed(self.manifest);
         let mut body = String::new();
@@ -244,6 +274,9 @@ impl Generator<'_> {
         }
         body += &modules.text;
         body += &self.guard(&remote);
+        let relays = events::relays(self.manifest, self.process)?;
+        body += &relays.subscribers;
+        let _ = writeln!(body, "let background: Vec<Task> = vec![{}];", relays.tasks);
         body += &self.routers(&exposed);
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
@@ -253,35 +286,15 @@ impl Generator<'_> {
         for name in &exposed {
             let _ = writeln!(text, "mod {name}_server;");
         }
-        text += "\nuse std::io;\n";
-        if body.contains("Arc::") {
-            text += "use std::sync::Arc;\n";
-        }
-        text += "\nuse fw_runtime::access::{Guard, Routes};\nuse fw_runtime::documentation::Documentation;\n";
-        if !exposed.is_empty() {
-            text += "use axum::Router;\n";
-        }
-        if body.contains("remote::") {
-            text += "use fw_runtime::remote;\n";
-        }
-        if self.process.service.is_some() {
-            text += "use fw_runtime::server::{self, App};\n";
+        let entry = if self.process.service.is_some() {
+            "#[tokio::main]\nasync fn main() -> io::Result<()> { server::serve(application().await?).await }\n\nasync fn"
         } else {
-            text += "use fw_runtime::server::App;\n";
-        }
-        if modules.uses_database {
-            text += "use fw_data::Kind;\nuse fw_data::migration::Migrator;\n";
-        }
-        if modules.uses_transactions {
-            text += "use fw_runtime::transaction::Transactions;\n";
-        }
-        if self.process.service.is_some() {
-            text += "\n#[tokio::main]\nasync fn main() -> io::Result<()> { server::serve(application().await?).await }\n\nasync fn";
-        } else {
-            text += "\n/// Assemble l'application.\n///\n/// # Errors\n///\n/// Renvoie une erreur si la configuration des services est incomplète.\n#[allow(clippy::unused_async)]\npub async fn";
-        }
-        let _ = write!(text, " application() -> io::Result<App> {{\n{body}}}\n");
-        text
+            "/// Assemble l'application.\n///\n/// # Errors\n///\n/// Renvoie une erreur si la configuration des services est incomplète.\n#[allow(clippy::unused_async)]\npub async fn"
+        };
+        let code = format!("\n{entry} application() -> io::Result<App> {{\n{body}}}\n");
+        text += &imports(&code);
+        text += &code;
+        Ok(text)
     }
 
     /// Construction des modules, dans l'ordre de leurs dépendances.
@@ -290,15 +303,30 @@ impl Generator<'_> {
         let mut modules = Modules::default();
         for name in &self.process.modules {
             let mut arguments = Vec::new();
+            let is_heard = events::is_heard(self.manifest, name);
+            if is_heard {
+                let migrator = migrator(self.root, self.manifest, name)?;
+                modules.uses_database = true;
+                let _ = writeln!(
+                    modules.text,
+                    "let {name}_database = fw_data::open(&{migrator}).await?;"
+                );
+            }
             for input in module::inputs(self.root, name)? {
                 arguments.push(match input {
                     Input::Transactions => {
                         modules.uses_transactions = true;
                         self.transactions(name)
                     }
+                    Input::Database if is_heard => format!("{name}_database.clone()"),
                     Input::Database => {
                         modules.uses_database = true;
-                        format!("fw_data::open(&{}).await?", migrator(self.manifest, name)?)
+                        let migrator = migrator(self.root, self.manifest, name)?;
+                        format!("fw_data::open(&{migrator}).await?")
+                    }
+                    Input::Events => {
+                        modules.uses_database = true;
+                        events::emitter(self.manifest, name)
                     }
                     Input::Contract(contract) => {
                         let dependency = self.provider(name, &contract)?;
@@ -378,13 +406,13 @@ impl Generator<'_> {
         }
         text += ";\n";
         if exposed.is_empty() {
-            return text + "Ok(App { public, internal: None, documentation })\n";
+            return text + "Ok(App { public, internal: None, background, documentation })\n";
         }
         text += "let internal = Router::new()";
         for name in exposed {
             let _ = write!(text, ".merge({name}_server::router({name}.contract))");
         }
-        text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal), documentation })\n"
+        text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal), background, documentation })\n"
     }
 }
 

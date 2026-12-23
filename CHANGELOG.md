@@ -44,3 +44,4 @@ Ce projet suit le versionnement sémantique.
 36. `fw evolve --to hexagonal` fait passer un code N-tiers en hexagonal, avec la même API.
 37. `fw evolve` replace un service dans l'application.
 38. Les transactions restées locales gardent leur isolation après une extraction.
+39. Un module réagit aux événements d'un autre, livrés depuis la base sans perte ni double effet.

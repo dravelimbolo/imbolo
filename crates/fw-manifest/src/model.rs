@@ -116,6 +116,12 @@ impl Deployment {
         Self::Microservices,
     ];
 
+    /// Indique si les modules peuvent s'écouter.
+    #[must_use]
+    pub const fn allows_events(self) -> bool {
+        matches!(self, Self::EventDriven | Self::Microservices)
+    }
+
     /// Nom employé dans le manifeste.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -172,6 +178,9 @@ pub struct Module {
     /// Modules dont il utilise les contrats.
     #[serde(default, rename = "depend_de")]
     pub depends_on: Vec<String>,
+    /// Modules dont il reçoit les événements.
+    #[serde(default, rename = "ecoute")]
+    pub listens_to: Vec<String>,
     /// Ressources créées par l'outil, dans leur ordre d'ajout.
     #[serde(default)]
     pub resources: Vec<String>,

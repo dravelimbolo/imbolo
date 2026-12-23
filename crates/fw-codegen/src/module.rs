@@ -6,12 +6,14 @@ use fw_manifest::Manifest;
 use quote::ToTokens;
 use syn::{FnArg, Item, Visibility};
 
-use crate::{CodegenError, contract};
+use crate::{CodegenError, contract, events};
 
 /// Valeur attendue par `build`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Input {
     Transactions,
+    /// Émission d'événements.
+    Events,
     /// Connexion à la base du module.
     Database,
     /// Trait du contrat d'un autre module.
@@ -35,7 +37,9 @@ pub(crate) fn inputs(root: &Path, module: &str) -> Result<Vec<Input>, CodegenErr
         .ok_or_else(|| unsupported("une fonction publique et synchrone build est attendue"))?;
     let inputs = build.sig.inputs.iter().map(input).collect::<Option<_>>();
     inputs.ok_or_else(|| {
-        unsupported("build accepte seulement Transactions, DatabaseConnection et Arc<dyn Contrat>")
+        unsupported(
+            "build accepte seulement Transactions, Events, DatabaseConnection et Arc<dyn Contrat>",
+        )
     })
 }
 
@@ -46,11 +50,29 @@ fn input(argument: &FnArg) -> Option<Input> {
     let text: String = argument.ty.to_token_stream().to_string();
     let words: Vec<_> = text.split_whitespace().collect();
     match words.as_slice() {
+        [.., "Events"] => Some(Input::Events),
         [.., "Transactions"] => Some(Input::Transactions),
         [.., "DatabaseConnection"] => Some(Input::Database),
         [.., name, ">"] if text.contains("Arc < dyn ") => Some(Input::Contract((*name).to_owned())),
         _ => None,
     }
+}
+
+/// Indique si le stockage d'une ressource émet des événements.
+///
+/// Un fichier absent, pas encore créé, n'en émet pas.
+pub(crate) fn repository_emits(root: &Path, path: &Path) -> Result<bool, CodegenError> {
+    if !root.join(path).is_file() {
+        return Ok(false);
+    }
+    let syntax = contract::parse(root, path)?;
+    Ok(syntax.items.iter().any(|item| match item {
+        Item::Fn(function) if function.sig.ident == "repository" => {
+            let mut inputs = function.sig.inputs.iter();
+            inputs.any(|argument| input(argument) == Some(Input::Events))
+        }
+        _ => false,
+    }))
 }
 
 /// Modules qui déclarent des migrations.
@@ -60,7 +82,7 @@ pub(crate) fn with_migrations(
 ) -> Result<Vec<String>, CodegenError> {
     let mut modules = Vec::new();
     for name in manifest.modules().keys() {
-        if has_migrations(root, name)? {
+        if has_migrations(root, name)? || events::uses_events(manifest, name) {
             modules.push(name.clone());
         }
     }
@@ -68,7 +90,7 @@ pub(crate) fn with_migrations(
 }
 
 /// Indique si le module déclare une fonction publique `migrations`.
-fn has_migrations(root: &Path, module: &str) -> Result<bool, CodegenError> {
+pub(crate) fn has_migrations(root: &Path, module: &str) -> Result<bool, CodegenError> {
     let path = PathBuf::from(format!("modules/{module}/src/lib.rs"));
     let syntax = contract::parse(root, &path)?;
     Ok(syntax.items.iter().any(|item| match item {

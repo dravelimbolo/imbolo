@@ -1,0 +1,27 @@
+//! Imports du câblage, déduits de ce que le code emploie.
+
+/// Texte recherché dans le code, et l'import qu'il demande.
+const IMPORTS: [(&str, &str); 9] = [
+    ("Router::new", "axum::Router"),
+    ("Events::", "fw_data::events::Events"),
+    ("Relay::", "fw_data::events::Relay"),
+    ("Kind::", "fw_data::Kind"),
+    ("Migrator::", "fw_data::migration::Migrator"),
+    ("dyn Subscriber", "fw_runtime::event::Subscriber"),
+    ("remote::", "fw_runtime::remote"),
+    ("Transactions::", "fw_runtime::transaction::Transactions"),
+    ("server::serve", "fw_runtime::server"),
+];
+
+pub(crate) fn imports(body: &str) -> String {
+    let standard = if body.contains("Arc") {
+        "use std::io;\nuse std::sync::Arc;\n"
+    } else {
+        "use std::io;\n"
+    };
+    let needed = IMPORTS.iter().filter(|(text, _)| body.contains(text));
+    let needed: String = needed.map(|(_, path)| format!("use {path};\n")).collect();
+    format!(
+        "\n{standard}\nuse fw_runtime::access::{{Guard, Routes}};\nuse fw_runtime::documentation::Documentation;\nuse fw_runtime::server::{{App, Task}};\n{needed}"
+    )
+}

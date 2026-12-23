@@ -6,4 +6,4 @@
 "deploiement/Dockerfile.dockerignore" = "97df75e1d6f02f5ca92a1470283f4c488f74e89c5266bfdd80fd30f503e48bc8"
 "deploiement/compose.yaml" = "64fba7f7411c09ef8387cd2e8332c037a1fba37c436b68802ace294ba34e9ff6"
 "generated/wiring/Cargo.toml" = "965d7dae4ea78cd2933cbfb1ec62d423403dc787dbf539ab40e5b44743afa001"
-"generated/wiring/src/lib.rs" = "e917257fdcc716b4aa73c728da04d9e40ded64b990ddb09c1e0befb2596fe72c"
+"generated/wiring/src/lib.rs" = "54b8808ecd7c1f0920c690dc8e62e7fe3cb053c8c0a4004f1c9f52dc1c73e2f7"

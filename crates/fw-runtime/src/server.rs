@@ -1,12 +1,15 @@
 //! Démarrage d'un processus HTTP.
 
+use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
+use std::pin::Pin;
 
 use axum::Router;
 use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::signal;
+use tokio::task::JoinSet;
 use tracing::Level;
 
 use crate::documentation::{self, Documentation};
@@ -20,12 +23,17 @@ pub const READY_PREFIX: &str = "écoute sur http://";
 /// Variable qui fixe l'adresse réservée aux autres services.
 pub const INTERNAL_ADDRESS_VARIABLE: &str = "FW_INTERNAL_ADDRESS";
 
-/// Routes d'un processus.
+/// Tâche sans fin, que l'arrêt du processus peut interrompre à tout moment.
+pub type Task = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// Routes et tâches d'un processus.
 pub struct App {
     /// Routes ouvertes aux utilisateurs.
     pub public: Router,
     /// Routes réservées aux autres services, sur une adresse distincte.
     pub internal: Option<Router>,
+    /// Tâches de fond, comme la livraison des événements. Elles s'arrêtent avec le serveur.
+    pub background: Vec<Task>,
     /// Description des URL, publiée en développement ou sur demande.
     pub documentation: Documentation,
 }
@@ -62,6 +70,8 @@ pub async fn serve(app: App) -> io::Result<()> {
     let public = Router::new()
         .route("/sante", get(|| async { "ok" }))
         .fallback_service(public);
+    // Abandonner cet ensemble, à la fin de la fonction, arrête les tâches.
+    let _background: JoinSet<()> = app.background.into_iter().collect();
     let public = run(listener, public);
     match internal {
         Some((listener, router)) => tokio::try_join!(public, run(listener, router)).map(|_| ()),

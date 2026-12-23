@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use fw_runtime::access::{Guard, Routes};
 use fw_runtime::documentation::Documentation;
-use fw_runtime::server::App;
+use fw_runtime::server::{App, Task};
 use fw_runtime::transaction::Transactions;
 
 /// Assemble l'application.
@@ -19,6 +19,7 @@ pub async fn application() -> io::Result<App> {
     let catalogue = catalogue::build();
     let commandes = commandes::build(transactions.clone(), Arc::clone(&catalogue.contract));
     let guard = Guard::closed();
+    let background: Vec<Task> = vec![];
     let routes = Routes::new()
         .nest("/catalogue", catalogue.routes)
         .nest("/commandes", commandes.routes);
@@ -27,6 +28,7 @@ pub async fn application() -> io::Result<App> {
     Ok(App {
         public,
         internal: None,
+        background,
         documentation,
     })
 }

@@ -6,6 +6,8 @@
 mod changes;
 mod contract;
 mod deployment;
+mod events;
+mod imports;
 mod ledger;
 mod module;
 mod topology;
