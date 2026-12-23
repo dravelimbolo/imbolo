@@ -69,3 +69,4 @@ Ce projet suit le versionnement sémantique.
 61. Tests fournis avec une ressource : ils réussissent aussi avec le thème Bootstrap.
 62. Pages du serveur à la syntaxe de Vue avec `fw new --gabarits vue`, traduites et vérifiées pendant la compilation.
 63. Gabarits à la syntaxe de Vue : `===`, `.length` et `a ? b : c` acceptés, et ligne du gabarit donnée pour un nom inconnu.
+64. Champs `date` et `datetime` dans les ressources, enregistrés en UTC et affichés dans le fuseau `interface.fuseau`.
