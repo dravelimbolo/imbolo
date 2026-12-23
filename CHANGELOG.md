@@ -46,3 +46,4 @@ Ce projet suit le versionnement sémantique.
 38. Les transactions restées locales gardent leur isolation après une extraction.
 39. Un module réagit aux événements d'un autre, livrés depuis la base sans perte ni double effet.
 40. Le déploiement `evenementiel` est disponible dans `fw new` et `fw evolve`.
+41. Les événements sont livrés entre deux services, avec les mêmes garanties que dans un seul processus.

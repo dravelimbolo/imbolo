@@ -4,10 +4,16 @@
 
 mod common;
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use common::{command, succeeds};
+use fw_evolve::{Mode, Plan, Request, Running, build, launch, verify};
+use fw_manifest::Manifest;
 
 const CONTRACT: &str = r#"//! Événements des commandes.
 
@@ -226,6 +232,65 @@ impl Project {
         );
     }
 
+    fn manifest(&self) -> Manifest {
+        let text = fs::read_to_string(self.root.join("fw.toml")).unwrap();
+        Manifest::parse(&text).unwrap()
+    }
+
+    /// Transforme sur place. L'espace de travail séparé est testé dans fw-evolve.
+    fn extract(&self, module: &str, expected: &str) {
+        let request = Request::Extract {
+            module: module.to_owned(),
+            decisions: BTreeMap::new(),
+        };
+        let plan = Plan::compute(&self.root, &self.manifest(), &request).unwrap();
+        assert!(plan.to_string().contains(expected), "{plan}");
+        fs::write(self.root.join("fw.toml"), plan.manifest.to_string()).unwrap();
+        plan.changes.apply(&self.root).unwrap();
+        // Les mêmes tests HTTP, sur les processus séparés.
+        verify(&self.root, &self.manifest(), &target()).unwrap();
+        run(
+            "cargo",
+            &self.root,
+            "clippy --quiet --workspace --all-targets -- -D warnings",
+        );
+    }
+
+    /// Lance les processus sur les bases du projet, conservées d'un lancement à l'autre.
+    fn launch(&self) -> Running {
+        let free = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = free.local_addr().unwrap();
+        drop(free);
+        let mode = Mode::Development { address };
+        launch(&self.root, &self.manifest(), &target(), &mode).unwrap()
+    }
+
+    /// L'abonné est arrêté, puis l'émetteur est tué avant d'avoir pu livrer.
+    fn survives_a_crash(&self) {
+        build(&self.root, &target()).unwrap();
+        let mut running = self.launch();
+        running.stop("stock").unwrap();
+        let order = r#"{"reference":"panne","quantite":3}"#;
+        assert_eq!(
+            post(&format!("{}/commandes/commandes", running.base_url), order),
+            201
+        );
+        // Rien n'a pu être livré : l'application ne joint plus l'abonné.
+        assert!(running.get("/stock/mouvements").is_err());
+        drop(running);
+        let running = self.launch();
+        let count = || {
+            let page = running.get("/stock/mouvements?size=100").unwrap();
+            page.matches("\"panne\"").count()
+        };
+        // Le premier essai manqué repousse la livraison de quelques secondes.
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while count() == 0 && Instant::now() < deadline {
+            sleep(Duration::from_millis(100));
+        }
+        assert_eq!(count(), 1);
+    }
+
     fn verify(&self) {
         run(
             "cargo",
@@ -235,6 +300,18 @@ impl Project {
         self.fw("check --only architecture");
         self.fw("check --only tests");
     }
+}
+
+fn target() -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join("evenements")
+}
+
+fn post(url: &str, body: &'static str) -> u16 {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let request = reqwest::Client::new().post(url).body(body);
+    let request = request.header("content-type", "application/json");
+    let response = runtime.block_on(async { request.send().await });
+    response.unwrap().status().as_u16()
 }
 
 fn run(program: &str, directory: &Path, arguments: &str) {
@@ -247,4 +324,8 @@ fn un_module_reagit_a_un_autre() {
     let project = Project::new();
     project.connect();
     project.verify();
+    project.extract("stock", "commandes -> stock : les événements");
+    project.survives_a_crash();
+    // L'abonné reçoit aussi quand c'est l'émetteur qui part.
+    project.extract("commandes", "commandes -> stock : les événements");
 }

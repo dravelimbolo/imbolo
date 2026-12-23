@@ -3,9 +3,11 @@
 //! Deux usages : appeler le contrat d'un module distant, et relayer les URL
 //! publiques d'un module extrait. Les contrats exigent un jeton partagé.
 
+use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
+use crate::event::{Envelope, Receipt, Subscriber};
 use crate::protection::{CLIENT_HEADER, Client, RELAY_HEADER};
 pub use crate::token::Token;
 use crate::{Error, ErrorKind, Result};
@@ -14,7 +16,8 @@ use axum::extract::{OriginalUri, Request, State};
 use axum::http::{HeaderMap, HeaderName, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::{Extension, Router};
+use axum::routing::post;
+use axum::{Extension, Json, Router};
 use reqwest::redirect::Policy;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -105,6 +108,49 @@ impl ContractClient {
         }
         Err(response.json::<Error>().await.unwrap_or_else(unavailable))
     }
+}
+
+/// Module abonné exécuté dans un autre processus.
+struct RemoteSubscriber {
+    client: ContractClient,
+    operation: String,
+}
+
+impl Subscriber for RemoteSubscriber {
+    fn receive<'a>(&'a self, envelope: &'a Envelope) -> Receipt<'a> {
+        Box::pin(self.client.call(&self.operation, envelope))
+    }
+}
+
+/// Chemin de réception. Aucun module ne peut porter ce nom : il commence par `_`.
+fn events_path(module: &str) -> String {
+    format!("_evenements/{module}")
+}
+
+/// Livre les événements à un module distant.
+///
+/// # Errors
+///
+/// Renvoie une erreur si l'adresse ou le jeton manque.
+pub fn subscriber(module: &str, variable: &str) -> io::Result<Arc<dyn Subscriber>> {
+    Ok(Arc::new(RemoteSubscriber {
+        client: ContractClient::from_env(variable)?,
+        operation: events_path(module),
+    }))
+}
+
+/// Reçoit les événements destinés à un module. La route doit être protégée par [`protect`].
+pub fn events(module: &str, subscriber: Arc<dyn Subscriber>) -> Router {
+    Router::new()
+        .route(&format!("/{}", events_path(module)), post(receive))
+        .with_state(subscriber)
+}
+
+async fn receive(
+    State(subscriber): State<Arc<dyn Subscriber>>,
+    Json(envelope): Json<Envelope>,
+) -> Result<Json<()>> {
+    subscriber.receive(&envelope).await.map(Json)
 }
 
 /// La cause va au journal ; l'appelant ne voit aucun détail interne.
@@ -209,9 +255,8 @@ fn remove_connection_headers(headers: &mut HeaderMap) {
 
 #[cfg(test)]
 mod tests {
-    use axum::Json;
     use axum::response::AppendHeaders;
-    use axum::routing::{any, post};
+    use axum::routing::any;
     use tokio::net::TcpListener;
 
     use super::*;
@@ -275,6 +320,52 @@ mod tests {
         assert_eq!(
             client.call::<u32>("x", &()).await.unwrap_err().kind,
             ErrorKind::Unavailable
+        );
+    }
+
+    /// Refuse l'événement « refus », accepte les autres.
+    struct Picky;
+
+    impl Subscriber for Picky {
+        fn receive<'a>(&'a self, envelope: &'a Envelope) -> Receipt<'a> {
+            Box::pin(async move {
+                if envelope.name == "refus" {
+                    return Err(Error::new(ErrorKind::Conflict, "refus métier"));
+                }
+                assert_eq!((&*envelope.id, &*envelope.payload), ("1", "{\"a\":\"é\"}"));
+                Ok(())
+            })
+        }
+    }
+
+    /// Un refus reste un refus et une panne reste une panne : la reprise en dépend.
+    #[tokio::test]
+    async fn livre_les_evenements_a_un_module_distant() {
+        let router = protect(
+            events("stock", Arc::new(Picky)),
+            Token::new(SECRET).unwrap(),
+        );
+        let url = start(router).await;
+        let send = async |url: &str, secret: &str, name: &str| {
+            let remote = RemoteSubscriber {
+                client: client(url.to_owned(), secret),
+                operation: events_path("stock"),
+            };
+            let envelope = Envelope {
+                id: "1".to_owned(),
+                name: name.to_owned(),
+                payload: "{\"a\":\"é\"}".to_owned(),
+            };
+            remote.receive(&envelope).await.map_err(|error| error.kind)
+        };
+        assert_eq!(send(&url, SECRET, "accepté").await, Ok(()));
+        assert_eq!(send(&url, SECRET, "refus").await, Err(ErrorKind::Conflict));
+        let wrong = SECRET.replace('0', "1");
+        let expected = Err(ErrorKind::Unavailable);
+        assert_eq!(send(&url, &wrong, "accepté").await, expected);
+        assert_eq!(
+            send("http://127.0.0.1:1", SECRET, "accepté").await,
+            expected
         );
     }
 

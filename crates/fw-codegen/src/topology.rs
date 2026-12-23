@@ -1,5 +1,7 @@
 //! Répartition des modules entre les processus.
 
+use std::collections::BTreeSet;
+
 use fw_manifest::{Execution, Manifest};
 
 /// Module qui vérifie l'identité, appelé par tous les processus.
@@ -40,6 +42,36 @@ impl Process {
         remote.sort();
         remote.dedup();
         remote
+    }
+
+    /// Modules exécutés ailleurs qui écoutent un module de ce processus.
+    #[must_use]
+    pub fn remote_subscribers(&self, manifest: &Manifest) -> Vec<String> {
+        let modules = manifest.modules().iter();
+        modules
+            .filter(|(name, _)| !self.runs(name))
+            .filter(|(_, module)| module.listens_to.iter().any(|emitter| self.runs(emitter)))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    /// Modules de ce processus qui écoutent un module exécuté ailleurs.
+    #[must_use]
+    pub fn receivers(&self, manifest: &Manifest) -> Vec<String> {
+        let listens_elsewhere = |name: &&String| {
+            let mut emitters = manifest.modules()[*name].listens_to.iter();
+            emitters.any(|emitter| !self.runs(emitter))
+        };
+        let modules = self.modules.iter();
+        modules.filter(listens_elsewhere).cloned().collect()
+    }
+
+    /// Modules dont ce processus doit connaître l'adresse interne.
+    #[must_use]
+    pub fn reached(&self, manifest: &Manifest) -> BTreeSet<String> {
+        let mut modules = self.remote_dependencies(manifest);
+        modules.extend(self.remote_subscribers(manifest));
+        modules.into_iter().collect()
     }
 
     /// Modules de ce processus dont un autre processus appelle le contrat.

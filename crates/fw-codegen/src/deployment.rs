@@ -243,7 +243,7 @@ impl Project<'_> {
                 let variable = public_url_variable(module);
                 let _ = writeln!(text, "      {variable}: http://{host}:3000");
             }
-            for module in process.remote_dependencies(self.manifest) {
+            for module in process.reached(self.manifest) {
                 if other.modules.contains(&module) {
                     let variable = internal_url_variable(&module);
                     let _ = writeln!(text, "      {variable}: http://{host}:3100");
