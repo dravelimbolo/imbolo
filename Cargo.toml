@@ -16,10 +16,12 @@ publish = false
 anyhow = "1"
 axum = "0.8"
 fw-arch = { path = "crates/fw-arch" }
+fw-codegen = { path = "crates/fw-codegen" }
 fw-manifest = { path = "crates/fw-manifest" }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
 syn = { version = "2", features = ["full", "visit"] }
 tempfile = "3"
 thiserror = "2"
