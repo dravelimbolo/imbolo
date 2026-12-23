@@ -15,7 +15,7 @@ Certaines équipes connaissent Vue ou Inertia et aimeraient garder leurs habitud
 | Une page de 20 lignes | 1,4 µs | 118 µs | 1,8 ms |
 | Une expression est évaluée par | Rust | Un moteur JavaScript embarqué | Un moteur propre |
 
-Avec Van, une donnée placée dans une boucle n'est plus neutralisée si elle contient elle-même `{{ }}`. Une personne pourrait donc faire exécuter un script chez les autres visiteurs.
+Avec Van, une donnée n'est plus neutralisée dès qu'elle contient `{{`, dans une boucle ou non. Une personne pourrait donc faire exécuter un script chez les autres visiteurs.
 
 La page produite par axum-inertia 0.10.0 neutralise bien les données et fonctionne avec Axum 0.8. Elle place cependant ses données dans un attribut, alors que le client Inertia 3.12 les cherche dans une balise `script`. Les deux ne se comprennent donc pas sans adaptation. Aucun client officiel n'existe pour Angular.
 
