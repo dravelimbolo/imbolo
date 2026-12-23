@@ -24,6 +24,7 @@ use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 
 use crate::access::{Access, Guard, Identity};
+use crate::file::FileInfo;
 use crate::input::FormState;
 use crate::language::Language;
 use crate::time::Zone;
@@ -110,6 +111,13 @@ impl Frame {
         value.shown(self)
     }
 
+    /// Nom d'un fichier joint, ou son absence.
+    #[must_use]
+    pub fn file(&self, file: &Option<FileInfo>) -> String {
+        let file = file.as_ref();
+        file.map_or_else(|| self.t("Aucun fichier"), |file| file.name.clone())
+    }
+
     /// Indique si la personne est connectée.
     #[must_use]
     pub fn is_signed_in(&self) -> bool {
@@ -169,6 +177,7 @@ pub fn again<T: Display>(
         }
         ErrorKind::NotFound
         | ErrorKind::Forbidden
+        | ErrorKind::TooLarge
         | ErrorKind::Internal
         | ErrorKind::Unavailable => Err(error),
     }

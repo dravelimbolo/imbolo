@@ -24,6 +24,8 @@ pub enum ErrorKind {
     Unauthenticated,
     /// Droit insuffisant.
     Forbidden,
+    /// Contenu plus grand que la limite.
+    TooLarge,
     /// Limite de débit atteinte.
     TooManyRequests,
     /// Panne imprévue, détaillée seulement dans le journal.
@@ -42,6 +44,7 @@ impl ErrorKind {
             Self::Invalid => StatusCode::UNPROCESSABLE_ENTITY,
             Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
@@ -70,6 +73,10 @@ impl Error {
             message: message.into(),
             fields: BTreeMap::new(),
         }
+    }
+
+    pub(crate) fn too_large() -> Self {
+        Self::new(ErrorKind::TooLarge, "le contenu envoyé est trop volumineux")
     }
 
     /// Réunit les erreurs de plusieurs champs.

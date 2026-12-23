@@ -15,7 +15,6 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Router};
 use tower_http::catch_panic::CatchPanicLayer;
-use tower_http::limit::RequestBodyLimitLayer;
 
 pub use client::Client;
 use client::Origins;
@@ -87,7 +86,7 @@ pub(crate) fn internal(router: Router, limits: &Limits) -> Router {
 fn bounded(router: Router, limits: &Limits) -> Router {
     router
         .layer(DefaultBodyLimit::disable())
-        .layer(RequestBodyLimitLayer::new(limits.body))
+        .layer(middleware::from_fn_with_state(*limits, limits::check_size))
         .layer(CatchPanicLayer::custom(|_| {
             // Le message de la panne est déjà dans le journal du processus.
             Error::new(ErrorKind::Internal, "erreur interne").into_response()

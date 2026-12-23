@@ -87,6 +87,30 @@ async fn borne_la_taille_et_la_duree() {
 }
 
 #[tokio::test]
+async fn un_fichier_a_sa_propre_limite() {
+    let limits = Limits {
+        file: 20,
+        ..limits()
+    };
+    let router = application(&limits);
+    let send = async |media_type: &str, size: usize| {
+        let request = Request::post("/corps").header(header::CONTENT_TYPE, media_type);
+        call(&router, 1, request, &"x".repeat(size))
+            .await
+            .0
+            .as_u16()
+    };
+    assert_eq!(send("application/octet-stream", 20).await, 200);
+    assert_eq!(send("Multipart/Form-Data; boundary=a", 21).await, 413);
+    let router = application(&limits);
+    let request = Request::post("/corps").header(header::CONTENT_TYPE, "application/json");
+    let request = request.header(header::CONTENT_LENGTH, 11);
+    let (status, _, body) = call(&router, 2, request, &"x".repeat(11)).await;
+    assert_eq!(status.as_u16(), 413);
+    assert!(body.contains("le contenu envoyé est trop volumineux"));
+}
+
+#[tokio::test]
 async fn une_panne_ne_revele_rien() {
     let (status, _, body) = call(&application(&limits()), 1, Request::get("/panne"), "").await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);

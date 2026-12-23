@@ -15,8 +15,9 @@ remote = ["dep:hyper", "dep:hyper-util", "dep:reqwest", "dep:tokio-rustls"]
 
 [dependencies]
 async-trait.workspace = true
-axum.workspace = true
+axum = { workspace = true, features = ["multipart"] }
 governor.workspace = true
+http-body-util.workspace = true
 hyper = { workspace = true, optional = true }
 hyper-util = { workspace = true, optional = true }
 jiff.workspace = true

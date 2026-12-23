@@ -32,6 +32,7 @@ governor = "0.10"
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+http-body-util = "0.1"
 hyper = "1"
 hyper-util = { version = "0.1", features = ["tokio"] }
 inquire = "0.9"
