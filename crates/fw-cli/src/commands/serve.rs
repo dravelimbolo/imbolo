@@ -1,6 +1,6 @@
 //! Commande `fw serve`.
 
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -36,9 +36,13 @@ pub fn run(mut project: Project, arguments: &Arguments) -> anyhow::Result<ExitCo
     let stop = sender.clone();
     ctrlc::set_handler(move || drop(stop.send(Event::Stopped))).context("gestion de Ctrl+C")?;
     let _watcher = watch(&project.root, sender)?;
-    let mode = Mode::Development {
-        address: SocketAddr::from((Ipv4Addr::LOCALHOST, arguments.port)),
-    };
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, arguments.port));
+    // L'application qui l'occupe répondrait à la place de celle-ci.
+    drop(TcpListener::bind(address).with_context(|| {
+        let port = arguments.port;
+        format!("le port {port} est indisponible : arrêter l'autre application, ou en choisir un avec --port")
+    })?);
+    let mode = Mode::Development { address };
     if project.manifest.client().is_some() {
         println!(
             "Client : lancer FW_API_URL=http://127.0.0.1:{} npm run dev --prefix client, puis ouvrir http://localhost:5173/app/",
