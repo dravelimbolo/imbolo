@@ -130,6 +130,18 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
         self.attach(path, Access::Public, asset(content_type, content))
     }
 
+    /// Ajoute une connexion WebSocket, absente de la documentation de l'API.
+    ///
+    /// L'origine et la règle sont vérifiées avant l'ouverture.
+    pub fn socket<H: Handler<T, S>, T: 'static>(
+        self,
+        path: &str,
+        access: Access,
+        handler: H,
+    ) -> Self {
+        self.attach(path, access, on(MethodFilter::GET, handler))
+    }
+
     fn attach(mut self, path: &str, access: Access, route: MethodRouter<S>) -> Self {
         let route = route.route_layer(middleware::from_fn_with_state(access, enforce));
         self.router = self.router.route(path, route);

@@ -4,15 +4,16 @@ mod client;
 mod headers;
 mod limits;
 mod origin;
+mod sockets;
 
 use std::io;
 use std::time::{Duration, Instant};
 
-use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Router};
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 
@@ -36,12 +37,17 @@ pub fn is_development() -> bool {
     std::env::var(DEVELOPMENT_VARIABLE).is_ok_and(|value| value == "1")
 }
 
+#[cfg(feature = "remote")]
+pub(crate) use sockets::is_socket;
+pub(crate) use sockets::{Connections, Permit};
+
 /// Protège les routes ouvertes aux utilisateurs.
 pub(crate) fn public(router: Router, limits: &Limits, pages: Option<Pages>) -> io::Result<Router> {
     let origins = Origins::from_env()?;
     let trusted = TrustedOrigins::from_env()?;
-    let mut router =
-        bounded(router, limits).layer(middleware::from_fn_with_state(trusted, origin::check));
+    let mut router = bounded(router, limits)
+        .layer(Extension(Connections::new(limits)))
+        .layer(middleware::from_fn_with_state(trusted, origin::check));
     if let Some(rate) = Rate::new(limits.requests_per_second) {
         rate.forget_idle_clients();
         router = router.layer(middleware::from_fn_with_state(rate, limits::check_rate));
