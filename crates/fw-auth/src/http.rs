@@ -9,6 +9,7 @@ use axum::{Extension, Json};
 use fw_runtime::access::{Access, Identity, Routes, cookie};
 use fw_runtime::input::{Input, Path, Query};
 use fw_runtime::protection::Client;
+use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
@@ -19,33 +20,33 @@ const MAXIMUM_PAGE_SIZE: u64 = 100;
 type Service = State<Arc<Accounts>>;
 
 /// Une requête contient un mot de passe : ce type n'est pas affichable.
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct Credentials {
     email: String,
     password: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct NewPassword {
     current: String,
     new: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct Roles {
     roles: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 struct Page {
     #[serde(default)]
     page: u64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct AccountResponse {
     email: String,
     #[serde(flatten)]
@@ -57,12 +58,24 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
     let administrator = Access::Role(ADMINISTRATOR);
     Routes::new()
         .post("/inscription", Access::Public, register)
+        .accepts::<Credentials>()
+        .returns::<Identity>(StatusCode::CREATED)
         .post("/connexion", Access::Public, login)
+        .accepts::<Credentials>()
+        .returns::<Identity>(StatusCode::OK)
         .post("/deconnexion", Access::Public, logout)
+        .answers(StatusCode::NO_CONTENT)
         .get("/moi", Access::Authenticated, me)
+        .returns::<Identity>(StatusCode::OK)
         .put("/mot-de-passe", Access::Authenticated, change_password)
+        .accepts::<NewPassword>()
+        .answers(StatusCode::NO_CONTENT)
         .get("/comptes", administrator, list)
+        .parameters::<Page>()
+        .returns_list::<AccountResponse>(StatusCode::OK)
         .put("/comptes/{id}/roles", administrator, set_roles)
+        .accepts::<Roles>()
+        .returns::<Identity>(StatusCode::OK)
         .with_state(accounts)
 }
 

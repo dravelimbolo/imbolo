@@ -50,6 +50,8 @@ tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["catch-panic", "limit"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
+utoipa = "6"
+utoipa-swagger-ui = { version = "10", default-features = false, features = ["vendored"] }
 uuid = { version = "1", features = ["v4"] }
 
 [workspace.lints.rust]

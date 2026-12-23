@@ -9,7 +9,12 @@ const SECURE_NAME: &str = "__Host-session";
 /// Sans HTTPS, les navigateurs refusent le préfixe.
 const DEVELOPMENT_NAME: &str = "session";
 
-fn name(development: bool) -> &'static str {
+/// Nom du cookie dans l'environnement actuel.
+pub(crate) fn name() -> &'static str {
+    name_for(is_development())
+}
+
+fn name_for(development: bool) -> &'static str {
     if development {
         DEVELOPMENT_NAME
     } else {
@@ -20,7 +25,7 @@ fn name(development: bool) -> &'static str {
 /// Lit le jeton de session d'une requête.
 #[must_use]
 pub fn read(headers: &HeaderMap) -> Option<String> {
-    find(headers, name(is_development()))
+    find(headers, name())
 }
 
 /// Cookie qui ouvre une session, inaccessible au JavaScript.
@@ -39,7 +44,7 @@ pub fn close() -> Option<HeaderValue> {
 
 fn text(token: &str, seconds: u64, development: bool) -> String {
     let secure = if development { "" } else { "; Secure" };
-    let name = name(development);
+    let name = name_for(development);
     format!("{name}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={seconds}{secure}")
 }
 
