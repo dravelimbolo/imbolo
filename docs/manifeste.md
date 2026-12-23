@@ -23,6 +23,7 @@ execution = "local"
 | `schema` | `1` | `1` |
 | `architecture.code` | `n-tiers`, `hexagonal` | Obligatoire |
 | `architecture.deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel`, `microservices` | Obligatoire |
+| `defaults.database` | `postgres`, `mysql`, `sqlite` | Aucune base proposée |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |
 | `modules.<nom>.execution` | `local`, `service` | `local` |

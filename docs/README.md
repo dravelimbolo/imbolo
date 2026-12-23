@@ -3,6 +3,7 @@
 | Document | Contenu |
 |---|---|
 | [Vision](vision.md) | Objectifs, architectures et feuille de route |
+| [Créer un projet](creer-un-projet.md) | Commande `fw new` et rôle de chaque dossier |
 | [Manifeste](manifeste.md) | Champs de `fw.toml` et règles de validation |
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
 | [Règles](regles-architecture.md) | Contrôles effectués par `fw check` |
