@@ -28,6 +28,7 @@ execution = "local"
 | `interface.theme` | `neutre`, `registre`, `galet`, `bootstrap`, `material`, `tailwind` | `neutre` |
 | `interface.gabarits` | `askama`, `vue` : syntaxe des nouvelles pages du serveur | `askama` |
 | `interface.fuseau` | Nom comme `Europe/Paris` : heures des pages du serveur. Lancer ensuite `fw generate wiring` | `UTC` |
+| `langues` | Codes comme `["fr", "en"]`, au début du fichier. Voir [les langues](langues.md) | Une seule langue |
 | `limits` | Voir les [règles](regles-architecture.md) | 400 lignes, 60 lignes, complexité 12 |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |

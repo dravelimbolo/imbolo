@@ -70,3 +70,4 @@ Ce projet suit le versionnement sémantique.
 62. Pages du serveur à la syntaxe de Vue avec `fw new --gabarits vue`, traduites et vérifiées pendant la compilation.
 63. Gabarits à la syntaxe de Vue : `===`, `.length` et `a ? b : c` acceptés, et ligne du gabarit donnée pour un nom inconnu.
 64. Champs `date` et `datetime` dans les ressources, enregistrés en UTC et affichés dans le fuseau `interface.fuseau`.
+65. Erreurs traduites dans les langues du réglage `langues`, avec les messages d'Imbolo fournis en anglais.
