@@ -7,6 +7,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use fw_data::sea_orm::DatabaseConnection;
 use fw_runtime::Result;
+use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::access::{Access, Routes};
 use fw_runtime::input::{Input, Path, Query};
 use serde::{Deserialize, Serialize};
@@ -25,17 +26,17 @@ const WRITE: Access = {{write}};
 
 type Service = State<Arc<{{Name}}Service>>;
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 struct {{Name}}Response {
     id: i64,
 {{private_fields}}}
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct {{Name}}Request {
 {{private_fields}}}
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 struct Page {
     #[serde(default)]
     page: u64,
@@ -66,10 +67,18 @@ pub fn routes(database: DatabaseConnection) -> Routes {
     let repository = Arc::new(Database{{Name}}Repository::new(database));
     Routes::new()
         .get("/", READ, list)
+        .parameters::<Page>()
+        .returns_list::<{{Name}}Response>(StatusCode::OK)
         .post("/", WRITE, create)
+        .accepts::<{{Name}}Request>()
+        .returns::<{{Name}}Response>(StatusCode::CREATED)
         .get("/{id}", READ, find)
+        .returns::<{{Name}}Response>(StatusCode::OK)
         .put("/{id}", WRITE, update)
+        .accepts::<{{Name}}Request>()
+        .returns::<{{Name}}Response>(StatusCode::OK)
         .delete("/{id}", WRITE, delete)
+        .answers(StatusCode::NO_CONTENT)
         .with_state(Arc::new({{Name}}Service::new(repository)))
 }
 

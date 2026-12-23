@@ -39,6 +39,8 @@ enum Command {
     Add(commands::add::Addition),
     /// Lance l'application et la recharge après chaque modification
     Serve(commands::serve::Arguments),
+    /// Écrit la documentation OpenAPI de l'application et de ses services
+    Openapi(commands::openapi::Arguments),
     /// Cherche les problèmes du projet et de l'environnement, sans rien modifier
     Doctor,
     /// Fait évoluer l'architecture du projet
@@ -67,6 +69,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),
         Command::Add(addition) => commands::add::run(&project()?, &addition),
         Command::Serve(arguments) => commands::serve::run(project()?, &arguments),
+        Command::Openapi(arguments) => commands::openapi::run(&project()?, &arguments),
         Command::Doctor => Ok(commands::doctor::run(cli.project.as_deref())),
         Command::Evolve(arguments) => commands::evolve::run(&project()?, arguments),
     }

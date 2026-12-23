@@ -7,7 +7,7 @@ mod common;
 use std::path::Path;
 
 use common::{command, fw, succeeds};
-use fw_evolve::{Mode, launch};
+use fw_evolve::{Mode, Running, launch};
 use fw_manifest::Manifest;
 use reqwest::{Client, StatusCode, header};
 use serde_json::json;
@@ -59,6 +59,27 @@ fn extract_catalogue(root: &Path) {
     ];
     succeeds(&fw(root, &evolve));
     git(&["switch", "--quiet", "evolution/catalogue-microservices"]);
+}
+
+/// La documentation réunit l'application et le service.
+fn describes_every_process(running: &Running) {
+    let document = running.get("/openapi.json").unwrap();
+    let document: serde_json::Value = serde_json::from_str(&document).unwrap();
+    for path in [
+        "/auth/connexion",
+        "/catalogue/produits",
+        "/catalogue/produits/{id}",
+    ] {
+        assert!(document["paths"].get(path).is_some(), "{path}");
+    }
+    let schemas = document["components"]["schemas"].as_object().unwrap();
+    assert!(schemas.contains_key("ProduitRequest") && schemas.contains_key("Identity"));
+    assert!(
+        running
+            .get("/documentation/")
+            .unwrap()
+            .contains("swagger-ui")
+    );
 }
 
 #[tokio::test]
@@ -117,6 +138,8 @@ async fn chaque_processus_verifie_les_droits() {
         assert_eq!(write(url, &admin, "cross-site").await, 403, "{url}");
         assert_eq!(write(url, &admin, "same-origin").await, 201, "{url}");
     }
+
+    describes_every_process(&running);
 
     // Une déconnexion vaut aussitôt partout.
     let request = client.post(format!("{application}/auth/deconnexion"));

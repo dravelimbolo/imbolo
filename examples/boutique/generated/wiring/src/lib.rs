@@ -4,6 +4,7 @@ use std::io;
 use std::sync::Arc;
 
 use fw_runtime::access::{Guard, Routes};
+use fw_runtime::documentation::Documentation;
 use fw_runtime::server::App;
 use fw_runtime::transaction::Transactions;
 
@@ -18,12 +19,14 @@ pub async fn application() -> io::Result<App> {
     let catalogue = catalogue::build();
     let commandes = commandes::build(transactions.clone(), Arc::clone(&catalogue.contract));
     let guard = Guard::closed();
-    let public = Routes::new()
+    let routes = Routes::new()
         .nest("/catalogue", catalogue.routes)
-        .nest("/commandes", commandes.routes)
-        .into_router(guard);
+        .nest("/commandes", commandes.routes);
+    let documentation = Documentation::new(routes.document());
+    let public = routes.into_router(guard);
     Ok(App {
         public,
         internal: None,
+        documentation,
     })
 }

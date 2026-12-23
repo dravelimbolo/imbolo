@@ -81,6 +81,16 @@ struct Node {
 }
 
 impl Running {
+    /// Lit une page de l'application principale.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si la réponse n'est pas 200.
+    pub fn get(&self, path: &str) -> Result<String, EvolveError> {
+        let address = self.processes[0].address;
+        get(address, path, START_TIMEOUT).map_err(EvolveError::io("application"))
+    }
+
     /// Adresse publique du service d'un module, sans passer par l'application.
     #[must_use]
     pub fn service_url(&self, module: &str) -> Option<String> {
@@ -286,13 +296,23 @@ fn wait_until_ready(process: &mut RunningProcess) -> Result<(), EvolveError> {
 }
 
 fn is_healthy(address: SocketAddr) -> bool {
-    let request = || -> std::io::Result<String> {
-        let mut stream = TcpStream::connect_timeout(&address, POLL * 10)?;
-        stream.set_read_timeout(Some(POLL * 40))?;
-        stream.write_all(b"GET /sante HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
-        let mut response = String::new();
-        stream.read_to_string(&mut response)?;
-        Ok(response)
-    };
-    request().is_ok_and(|response| response.starts_with("HTTP/1.1 200"))
+    get(address, "/sante", POLL * 40).is_ok()
+}
+
+/// Lit une page. HTTP/1.0 garantit une réponse d'un seul tenant.
+fn get(address: SocketAddr, path: &str, timeout: Duration) -> std::io::Result<String> {
+    let mut stream = TcpStream::connect_timeout(&address, POLL * 10)?;
+    stream.set_read_timeout(Some(timeout))?;
+    write!(stream, "GET {path} HTTP/1.0\r\nHost: localhost\r\n\r\n")?;
+    let mut response = String::new();
+    stream.read_to_string(&mut response)?;
+    let (head, body) = response.split_once("\r\n\r\n").unwrap_or_default();
+    let status = head.split_whitespace().nth(1);
+    if status == Some("200") {
+        return Ok(body.to_owned());
+    }
+    let status = status.unwrap_or("absente");
+    Err(std::io::Error::other(format!(
+        "réponse {status} pour {path}"
+    )))
 }

@@ -7,4 +7,5 @@ pub mod evolve;
 pub mod generate;
 pub mod migrate;
 pub mod new;
+pub mod openapi;
 pub mod serve;

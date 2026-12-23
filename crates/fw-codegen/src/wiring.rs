@@ -255,7 +255,7 @@ impl Generator<'_> {
         if body.contains("Arc::") {
             text += "use std::sync::Arc;\n";
         }
-        text += "\nuse fw_runtime::access::{Guard, Routes};\n";
+        text += "\nuse fw_runtime::access::{Guard, Routes};\nuse fw_runtime::documentation::Documentation;\n";
         if !exposed.is_empty() {
             text += "use axum::Router;\n";
         }
@@ -347,24 +347,28 @@ impl Generator<'_> {
     }
 
     fn routers(&self, exposed: &[String]) -> String {
-        let mut text = "let public = Routes::new()".to_owned();
+        let mut text = "let routes = Routes::new()".to_owned();
         for name in &self.process.modules {
             let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
-        text += ".into_router(guard)";
+        text += ";\nlet documentation = Documentation::new(routes.document())";
+        for name in self.relayed() {
+            let _ = write!(text, ".with_service(\"{}\")?", public_url_variable(&name));
+        }
+        text += ";\nlet public = routes.into_router(guard)";
         for name in self.relayed() {
             let variable = public_url_variable(&name);
             let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");
         }
         text += ";\n";
         if exposed.is_empty() {
-            return text + "Ok(App { public, internal: None })\n";
+            return text + "Ok(App { public, internal: None, documentation })\n";
         }
         text += "let internal = Router::new()";
         for name in exposed {
             let _ = write!(text, ".merge({name}_server::router({name}.contract))");
         }
-        text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal) })\n"
+        text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal), documentation })\n"
     }
 }
 
