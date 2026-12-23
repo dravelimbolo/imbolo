@@ -1,51 +1,57 @@
-//! Cookie de session.
+//! Cookies liés à l'identité, inaccessibles au JavaScript.
 
 use axum::http::{HeaderMap, HeaderValue, header};
 
 use crate::protection::is_development;
 
-/// Le préfixe `__Host-` interdit à un sous-domaine de poser ce cookie.
-const SECURE_NAME: &str = "__Host-session";
-/// Sans HTTPS, les navigateurs refusent le préfixe.
-const DEVELOPMENT_NAME: &str = "session";
+/// Cookie qui porte la session ouverte.
+pub const SESSION: Cookie = Cookie("session");
+/// Cookie qui relie un navigateur à une connexion externe en cours.
+pub const SIGN_IN: Cookie = Cookie("connexion");
 
-/// Nom du cookie dans l'environnement actuel.
-pub(crate) fn name() -> &'static str {
-    name_for(is_development())
-}
+/// Cookie protégé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cookie(&'static str);
 
-fn name_for(development: bool) -> &'static str {
-    if development {
-        DEVELOPMENT_NAME
-    } else {
-        SECURE_NAME
+impl Cookie {
+    /// Nom dans l'environnement actuel.
+    #[must_use]
+    pub fn name(self) -> String {
+        self.name_for(is_development())
     }
-}
 
-/// Lit le jeton de session d'une requête.
-#[must_use]
-pub fn read(headers: &HeaderMap) -> Option<String> {
-    find(headers, name())
-}
+    /// Le préfixe `__Host-` interdit à un sous-domaine de poser ce cookie. Sans HTTPS,
+    /// les navigateurs le refusent.
+    fn name_for(self, development: bool) -> String {
+        let prefix = if development { "" } else { "__Host-" };
+        format!("{prefix}{}", self.0)
+    }
 
-/// Cookie qui ouvre une session, inaccessible au JavaScript.
-///
-/// Rend `None` si le jeton contient un caractère interdit dans un en-tête.
-#[must_use]
-pub fn open(token: &str, seconds: u64) -> Option<HeaderValue> {
-    HeaderValue::from_str(&text(token, seconds, is_development())).ok()
-}
+    /// Lit la valeur envoyée par le navigateur.
+    #[must_use]
+    pub fn read(self, headers: &HeaderMap) -> Option<String> {
+        find(headers, &self.name())
+    }
 
-/// Cookie qui efface la session du navigateur.
-#[must_use]
-pub fn close() -> Option<HeaderValue> {
-    open("", 0)
-}
+    /// En-tête qui pose le cookie.
+    ///
+    /// Rend `None` si la valeur contient un caractère interdit dans un en-tête.
+    #[must_use]
+    pub fn open(self, value: &str, seconds: u64) -> Option<HeaderValue> {
+        HeaderValue::from_str(&self.text(value, seconds, is_development())).ok()
+    }
 
-fn text(token: &str, seconds: u64, development: bool) -> String {
-    let secure = if development { "" } else { "; Secure" };
-    let name = name_for(development);
-    format!("{name}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={seconds}{secure}")
+    /// En-tête qui efface le cookie.
+    #[must_use]
+    pub fn close(self) -> Option<HeaderValue> {
+        self.open("", 0)
+    }
+
+    fn text(self, value: &str, seconds: u64, development: bool) -> String {
+        let secure = if development { "" } else { "; Secure" };
+        let name = self.name_for(development);
+        format!("{name}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={seconds}{secure}")
+    }
 }
 
 fn find(headers: &HeaderMap, name: &str) -> Option<String> {
@@ -64,12 +70,12 @@ mod tests {
 
     #[test]
     fn protege_le_cookie_hors_developpement() {
-        let cookie = text("abc", 60, false);
+        let cookie = SESSION.text("abc", 60, false);
         assert_eq!(
             cookie,
             "__Host-session=abc; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure"
         );
-        assert!(!text("abc", 60, true).contains("Secure"));
+        assert!(!SESSION.text("abc", 60, true).contains("Secure"));
     }
 
     #[test]

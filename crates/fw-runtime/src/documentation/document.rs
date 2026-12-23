@@ -197,7 +197,7 @@ impl Document {
             "components": {
                 "schemas": schemas,
                 "securitySchemes": {
-                    "session": { "type": "apiKey", "in": "cookie", "name": crate::access::cookie::name() },
+                    "session": { "type": "apiKey", "in": "cookie", "name": crate::access::cookie::SESSION.name() },
                 },
             },
         })
