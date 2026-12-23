@@ -50,8 +50,11 @@ cd "$work"
 "$fw" new "$name" --database "$database" --interface serveur >/dev/null
 cd "$name"
 "$fw" add auth >/dev/null
-"$fw" generate resource Produit nom:text --module catalogue >/dev/null
+"$fw" generate resource Produit nom:text sortie:datetime --module catalogue >/dev/null
 "$fw" add react >/dev/null
+# L'image ne contient aucun fichier de fuseau : le programme fournit les siens.
+sed --in-place 's|^\[interface\]|&\nfuseau = "Europe/Paris"|' fw.toml
+"$fw" generate wiring >/dev/null
 cargo generate-lockfile --quiet
 "$fw" generate client >/dev/null
 
@@ -79,7 +82,7 @@ fi
 echo "réussi : système de fichiers en lecture seule"
 
 json=(--header 'content-type: application/json')
-product=("${json[@]}" --data '{"nom":"Chaise"}' "$site/catalogue/produits")
+product=("${json[@]}" --data '{"nom":"Chaise","sortie":"2026-07-14T07:30:00Z"}' "$site/catalogue/produits")
 account="{\"email\":\"admin@example.invalid\",\"password\":\"$password\"}"
 expect 200 "contrôle de santé par HTTPS" "$site/sante"
 expect 401 "création refusée sans session" "${product[@]}"
@@ -96,6 +99,8 @@ check_kept() {
   grep --quiet Chaise "$work/reponse"
   expect 200 "$1 : page affichée" "$site/catalogue/pages/produits"
   grep --quiet Chaise "$work/reponse"
+  grep --quiet '14/07/2026 09:30' "$work/reponse"
+  echo "réussi : $1 : heure du fuseau choisi"
   expect 200 "$1 : session toujours ouverte" "$site/auth/moi"
 }
 
@@ -130,7 +135,7 @@ fi
 echo "réussi : le service refuse un échange en clair"
 check_kept "après extraction"
 expect 201 "après extraction : création avec session" "${product[@]}"
-expect 303 "après extraction : formulaire envoyé" --data nom=Table "$site/catalogue/pages/produits"
+expect 303 "après extraction : formulaire envoyé" --data 'nom=Table&sortie=2026-07-14T09:30' "$site/catalogue/pages/produits"
 
 # Un second service rejoint la même autorité, sans remplacer les certificats en place.
 certificate() { compose exec -T catalogue sha256sum /tls/catalogue/certificat.pem; }
