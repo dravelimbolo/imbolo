@@ -67,3 +67,4 @@ Ce projet suit le versionnement sémantique.
 59. Images du thème Bootstrap rétablies si `fw theme` échoue.
 60. `fw serve` refuse un port occupé, au lieu d'annoncer comme prête l'application d'un autre projet.
 61. Tests fournis avec une ressource : ils réussissent aussi avec le thème Bootstrap.
+62. Pages du serveur à la syntaxe de Vue avec `fw new --gabarits vue`, traduites et vérifiées pendant la compilation.

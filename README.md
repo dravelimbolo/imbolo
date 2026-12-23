@@ -16,6 +16,7 @@ L'organisation du code, le déploiement et l'interface se choisissent séparéme
 | Déploiement | Monolithe, monolithe modulaire, événementiel ou microservices |
 | Interface | Pages du serveur, React, Vue, Angular ou API seule |
 | Apparence | `neutre`, `registre`, `galet`, `bootstrap`, `material` ou `tailwind` |
+| Écriture des pages du serveur | Askama, proche de Twig, ou [syntaxe de Vue](docs/gabarits-vue.md) |
 | Base de données | SQLite, PostgreSQL ou MySQL |
 
 ```mermaid
