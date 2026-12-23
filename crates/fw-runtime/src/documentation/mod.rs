@@ -2,6 +2,7 @@
 
 mod document;
 mod pages;
+mod schemas;
 
 pub use document::{Document, Operation};
 pub use pages::Documentation;
