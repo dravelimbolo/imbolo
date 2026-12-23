@@ -9,7 +9,9 @@ const START: &str = "{% import \"composants.html\" as ui %}";
 #[track_caller]
 fn gives(template: &str, expected: &str) {
     let text = format!("<template>{template}</template>");
-    let found = translate(&text).map_err(|problem| problem.message).unwrap();
+    let found = translate(&text, None)
+        .map_err(|problem| problem.message)
+        .unwrap();
     assert_eq!(found, format!("{START}{expected}"));
 }
 
@@ -18,7 +20,7 @@ fn gives(template: &str, expected: &str) {
 fn refuses(template: &str, reason: &str) {
     let text = format!("<template>\n{template}\n</template>");
     let offset = text.find('^').unwrap();
-    let problem = translate(&text.replacen('^', "", 1)).unwrap_err();
+    let problem = translate(&text.replacen('^', "", 1), None).unwrap_err();
     assert_eq!(problem.offset, offset, "{}", problem.message);
     assert!(problem.message.contains(reason), "{}", problem.message);
 }
@@ -107,7 +109,7 @@ fn place_la_page_dans_le_gabarit_commun() {
             "a{{ b }}",
         ),
     ] {
-        let found = translate(&format!("<template>{page}</template>")).unwrap();
+        let found = translate(&format!("<template>{page}</template>"), None).unwrap();
         assert_eq!(
             found,
             format!("{start}{{% block titre %}}{title}{{% endblock %}}{end}")
@@ -119,7 +121,7 @@ fn place_la_page_dans_le_gabarit_commun() {
 #[test]
 fn garde_le_numero_des_lignes() {
     let text = "<!-- a\n -->\n<template>\n<Page\n titre='a'>\n<Bouton\n genre='a'>\n a\n</Bouton>\n<i\n title='a'\n/>\n{{\n a\n}}<!--\n--><p v-if='a'\n></p>\n<b v-else/>repère</Page></template>";
-    let found = translate(text).unwrap();
+    let found = translate(text, None).unwrap();
     let line = |text: &str| text[..text.find("repère").unwrap()].matches('\n').count();
     assert_eq!(line(&found), line(text), "{found}");
 }
@@ -157,9 +159,14 @@ fn refuse_ce_qui_demande_un_navigateur() {
 
 #[test]
 fn refuse_les_expressions_de_javascript() {
-    refuses("{{ a ^=== b }}", "écrire ==");
-    refuses("{{ a ^!== b }}", "écrire !=");
-    refuses("{{ a ^? 1 : 2 }}", "v-if et v-else");
+    refuses("<p v-if='a ^? b : c'></p>", "v-if et v-else");
+    refuses("<input :disabled='a ^? b : c'>", "v-if et v-else");
+    refuses("{{ a ^? b : c ? d : e }}", "v-if et v-else");
+    refuses(
+        "<Carte :titre=\"a ^? b : 'c'\"></Carte>",
+        "deux textes fixes",
+    );
+    refuses("{{ note ^?? 'a' }}", "préparer la valeur");
     refuses("{{ ^`a` }}", "assembler un texte");
     refuses("{{ a.map(x ^=> x) }}", "une fonction");
     refuses("<p :class=\"^{ a: b }\"></p>", "une liste ou un objet");
@@ -202,7 +209,75 @@ fn refuse_une_propriete_inconnue() {
 #[test]
 fn donne_la_ligne_et_la_colonne() {
     let text = "<template>\n  <p>é</p><p v-html=\"a\"></p>\n</template>";
-    assert_eq!(translate(text).unwrap_err().position(text), (2, 14));
-    assert!(translate("<p></p>").is_err());
-    assert!(translate("<template></template><script></script>").is_err());
+    assert_eq!(translate(text, None).unwrap_err().position(text), (2, 14));
+    assert!(translate("<p></p>", None).is_err());
+    assert!(translate("<template></template><script></script>", None).is_err());
+}
+
+#[test]
+fn traduit_les_formes_courantes_de_javascript() {
+    gives(
+        "<p v-if='a === 1 || b !== 2'></p>",
+        "{% if a == 1 || b != 2 %}<p></p>{% endif %}",
+    );
+    gives(
+        "{{ a.length }}{{ a.length === 0 }}",
+        "{{ a.iter().len() }}{{ a.iter().len() == 0 }}",
+    );
+    gives(
+        "{{ a.length_max }}{{ '.length ?' }}",
+        "{{ a.length_max }}{{ \".length ?\" }}",
+    );
+    let choice = "{% if a > b(1) %}{{ \"x : ?\" }}{% else %}{{ T::C }}{% endif %}";
+    gives("{{ a > b(1) ? 'x : ?' : T::C }}", choice);
+    gives(
+        "<p class='x' :class=\"a ? 'b' : c\" :title='a ? b : c'></p>",
+        "<p class=\"x {% if a %}{{ \"b\" }}{% else %}{{ c }}{% endif %}\" title=\"{% if a %}{{ b }}{% else %}{{ c }}{% endif %}\"></p>",
+    );
+    gives(
+        "<Bouton :genre=\"a ? 'danger' : 'discret'\">{{ a ? 'x' : 'y' }}</Bouton>",
+        "{% call ui::bouton(genre=((a).then_some(\"danger\").unwrap_or(\"discret\")), libelle=((a).then_some(\"x\").unwrap_or(\"y\"))) %}{% endcall %}",
+    );
+}
+
+#[test]
+fn donne_la_position_d_une_variable_inconnue() {
+    let fields = ["form", "items", "nom"].map(str::to_owned);
+    let check = |template: &str| {
+        let text = format!("<template>\n{template}\n</template>");
+        let offset = text.find('^');
+        let result = translate(&text.replacen('^', "", 1), Some(&fields));
+        assert_eq!(
+            result.as_ref().err().map(|problem| problem.offset),
+            offset,
+            "{template} : {result:?}"
+        );
+        result.err().map(|problem| problem.message)
+    };
+    let message = check("<p>{{ ^nam }}</p>").unwrap();
+    assert_eq!(
+        message,
+        "variable inconnue : nam. Variables disponibles : form, items, nom"
+    );
+    for template in [
+        "<p :title=\"'é' ~ ^nam\"></p>",
+        "<p :title='&quot;nam&quot; ~ nom &amp;&amp; ^nam'></p>",
+        "<p v-if='nom == ^nam'></p>",
+        "<li v-for='a in ^item'></li>",
+        "<li v-for='item in items'></li>{{ ^item }}",
+        "<Bouton>{{ ^nam }}</Bouton>",
+        "{{ nom ? ^nam : 1 }}",
+        // Acceptés : boucles, motifs, champs, fonctions, types et textes.
+        "<li v-for='(item, rang) in items' :title='item.autre' :key='x'>{{ rang + item.a(nom) }}</li>",
+        "<p v-if='let Some(prix) = nom.prix'>{{ prix }}</p>",
+        "{{ TITRE ~ module::fonction(nom) ~ 'l\\'autre' ~ \"autre\" ~ true }}",
+        "<Champ nom='a' libelle='b' />",
+    ] {
+        check(template);
+    }
+    let missing = translate(
+        "<template><Champ nom='a' libelle='b' /></template>",
+        Some(&[]),
+    );
+    assert!(missing.unwrap_err().message.contains("un champ form"));
 }

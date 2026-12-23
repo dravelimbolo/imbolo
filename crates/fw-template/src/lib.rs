@@ -6,6 +6,8 @@
 mod component;
 mod error;
 mod expression;
+mod fields;
+mod names;
 mod parse;
 mod render;
 
@@ -25,7 +27,7 @@ use crate::error::Problem;
 /// ```
 #[proc_macro_attribute]
 pub fn vue(arguments: TokenStream, item: TokenStream) -> TokenStream {
-    let mut output = expand(&arguments).unwrap_or_else(|message| {
+    let mut output = expand(&arguments, &item).unwrap_or_else(|message| {
         let message = Literal::string(&message);
         (
             parsed(&format!("::core::compile_error!({message});")),
@@ -38,7 +40,10 @@ pub fn vue(arguments: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Rend ce qui se place avant la structure, puis après elle.
-fn expand(arguments: &TokenStream) -> Result<(TokenStream, TokenStream), String> {
+fn expand(
+    arguments: &TokenStream,
+    item: &TokenStream,
+) -> Result<(TokenStream, TokenStream), String> {
     let name = file_name(arguments)
         .ok_or("indiquer le gabarit : #[fw_template::vue(\"dossier/page.vue.html\")]")?;
     let root = std::env::var("CARGO_MANIFEST_DIR").map_err(|error| error.to_string())?;
@@ -46,7 +51,7 @@ fn expand(arguments: &TokenStream) -> Result<(TokenStream, TokenStream), String>
     let path = Path::new(&root).join(&relative);
     let relative = relative.display();
     let text = std::fs::read_to_string(&path).map_err(|error| format!("{relative} : {error}"))?;
-    let source = translate(&text).map_err(|problem| {
+    let source = translate(&text, fields::names(item).as_deref()).map_err(|problem| {
         let (line, column) = problem.position(&text);
         format!("{relative}:{line}:{column} : {}", problem.message)
     })?;
@@ -63,8 +68,14 @@ fn expand(arguments: &TokenStream) -> Result<(TokenStream, TokenStream), String>
     ))
 }
 
-fn translate(text: &str) -> Result<String, Problem> {
-    render::document(&parse::parse(text)?)
+/// Sans `fields`, les noms sont laissés au compilateur.
+fn translate(text: &str, fields: Option<&[String]>) -> Result<String, Problem> {
+    let nodes = parse::parse(text)?;
+    let source = render::document(&nodes)?;
+    if let Some(fields) = fields {
+        names::check(&nodes, fields)?;
+    }
+    Ok(source)
 }
 
 fn file_name(arguments: &TokenStream) -> Option<String> {

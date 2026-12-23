@@ -159,7 +159,7 @@ fn property<'a>(attribute: &Attribute<'a>) -> Result<(&'a str, String)> {
         .strip_prefix("v-bind:")
         .or_else(|| name.strip_prefix(':'));
     match (dynamic, attribute.value) {
-        (Some(name), Some(value)) => Ok((name, format!("({})", expression::attribute(value)?))),
+        (Some(name), Some(value)) => Ok((name, format!("({})", expression::argument(value)?))),
         (Some(name), None) => refuse(attribute.name.offset, format!("la valeur de {name} manque")),
         (None, None) => Ok((name, "true".to_owned())),
         (None, Some(value)) => {
@@ -183,7 +183,7 @@ fn text(element: &Element<'_>) -> Result<String> {
     for node in &element.children {
         match node {
             Node::Comment(_) => {}
-            Node::Value(value) => parts.push(format!("({})", expression::translate(*value)?)),
+            Node::Value(value) => parts.push(format!("({})", expression::argument(*value)?)),
             Node::Text(text) => {
                 let text = Source {
                     text: &spaced(text),
