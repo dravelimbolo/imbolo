@@ -1,0 +1,315 @@
+//! Appels entre services.
+//!
+//! Deux usages : appeler le contrat d'un module distant, et relayer les URL
+//! publiques d'un module extrait. Les contrats exigent un jeton partagé.
+
+use std::sync::Arc;
+use std::time::Duration;
+use std::{env, io};
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::{OriginalUri, Request, State};
+use axum::http::{HeaderMap, HeaderName, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use reqwest::redirect::Policy;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use subtle::ConstantTimeEq;
+
+use crate::{Error, ErrorKind, Result};
+
+/// Variable contenant le jeton partagé par les services.
+pub const TOKEN_VARIABLE: &str = "FW_INTERNAL_TOKEN";
+const MINIMUM_TOKEN_LENGTH: usize = 32;
+const TIMEOUT: Duration = Duration::from_secs(10);
+/// En-têtes propres à une connexion, à ne pas relayer.
+const CONNECTION_HEADERS: [HeaderName; 7] = [
+    header::CONNECTION,
+    header::TE,
+    header::TRAILER,
+    header::TRANSFER_ENCODING,
+    header::UPGRADE,
+    header::PROXY_AUTHENTICATE,
+    header::PROXY_AUTHORIZATION,
+];
+
+/// Jeton partagé. Sa valeur n'est jamais affichée.
+#[derive(Clone)]
+pub struct Token(Arc<str>);
+
+impl Token {
+    /// Lit le jeton dans l'environnement.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le jeton est absent ou trop court.
+    pub fn from_env() -> io::Result<Self> {
+        Self::new(&required(TOKEN_VARIABLE)?)
+    }
+
+    fn new(value: &str) -> io::Result<Self> {
+        if value.len() < MINIMUM_TOKEN_LENGTH {
+            return Err(io::Error::other(format!(
+                "{TOKEN_VARIABLE} doit contenir au moins {MINIMUM_TOKEN_LENGTH} caractères"
+            )));
+        }
+        Ok(Self(value.into()))
+    }
+
+    fn accepts(&self, headers: &HeaderMap) -> bool {
+        let received = headers
+            .get(header::AUTHORIZATION)
+            .map(|value| value.as_bytes());
+        let received = received.and_then(|value| value.strip_prefix(b"Bearer "));
+        received.is_some_and(|value| value.ct_eq(self.0.as_bytes()).into())
+    }
+}
+
+fn required(variable: &str) -> io::Result<String> {
+    env::var(variable)
+        .map_err(|_| io::Error::other(format!("la variable {variable} est obligatoire")))
+}
+
+fn http_client() -> io::Result<reqwest::Client> {
+    let builder = reqwest::Client::builder()
+        .timeout(TIMEOUT)
+        .redirect(Policy::none())
+        .no_proxy();
+    builder.build().map_err(io::Error::other)
+}
+
+/// Protège les routes internes par le jeton.
+pub fn protect(router: Router, token: Token) -> Router {
+    router.layer(middleware::from_fn_with_state(token, check_token))
+}
+
+async fn check_token(State(token): State<Token>, request: Request, next: Next) -> Response {
+    if token.accepts(request.headers()) {
+        next.run(request).await
+    } else {
+        StatusCode::UNAUTHORIZED.into_response()
+    }
+}
+
+/// Client du contrat d'un module distant.
+#[derive(Clone)]
+pub struct ContractClient {
+    http: reqwest::Client,
+    url: String,
+    token: Token,
+}
+
+impl ContractClient {
+    /// Lit l'adresse du service dans la variable indiquée.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si l'adresse ou le jeton manque.
+    pub fn from_env(variable: &str) -> io::Result<Self> {
+        Ok(Self {
+            http: http_client()?,
+            url: required(variable)?,
+            token: Token::from_env()?,
+        })
+    }
+
+    /// Appelle une opération et rend son résultat ou son erreur métier.
+    ///
+    /// # Errors
+    ///
+    /// Une panne de transport devient [`ErrorKind::Unavailable`].
+    pub async fn call<T: DeserializeOwned>(
+        &self,
+        operation: &str,
+        arguments: &(impl Serialize + Sync),
+    ) -> Result<T> {
+        let request = self
+            .http
+            .post(format!("{}/{operation}", self.url))
+            .json(arguments);
+        let response = request
+            .bearer_auth(&self.token.0)
+            .send()
+            .await
+            .map_err(unavailable)?;
+        if response.status().is_success() {
+            return response.json().await.map_err(unavailable);
+        }
+        Err(response.json::<Error>().await.unwrap_or_else(unavailable))
+    }
+}
+
+/// La cause va au journal ; l'appelant ne voit aucun détail interne.
+fn unavailable(error: impl std::fmt::Display) -> Error {
+    eprintln!("service distant : {error}");
+    Error::new(
+        ErrorKind::Unavailable,
+        "un service nécessaire est momentanément indisponible",
+    )
+}
+
+#[derive(Clone)]
+struct Target {
+    http: reqwest::Client,
+    url: String,
+}
+
+/// Relaie toutes les requêtes vers un service, chemin public compris.
+///
+/// # Errors
+///
+/// Renvoie une erreur si la variable contenant l'adresse est absente.
+pub fn proxy(variable: &str) -> io::Result<Router> {
+    let target = Target {
+        http: http_client()?,
+        url: required(variable)?,
+    };
+    Ok(Router::new().fallback(forward).with_state(target))
+}
+
+async fn forward(
+    State(target): State<Target>,
+    OriginalUri(uri): OriginalUri,
+    method: Method,
+    mut headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response> {
+    let path = uri.path_and_query().map_or("/", |value| value.as_str());
+    remove_connection_headers(&mut headers);
+    headers.remove(header::HOST);
+    headers.remove(header::CONTENT_LENGTH);
+    let request = target.http.request(method, format!("{}{path}", target.url));
+    let response = request
+        .headers(headers)
+        .body(body)
+        .send()
+        .await
+        .map_err(unavailable)?;
+    let status = response.status();
+    let mut headers = response.headers().clone();
+    remove_connection_headers(&mut headers);
+    let body = response.bytes().await.map_err(unavailable)?;
+    Ok((status, headers, body).into_response())
+}
+
+fn remove_connection_headers(headers: &mut HeaderMap) {
+    let listed: Vec<HeaderName> = headers
+        .get_all(header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|name| name.trim().parse().ok())
+        .collect();
+    for name in listed.iter().chain(&CONNECTION_HEADERS) {
+        headers.remove(name);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::Json;
+    use axum::routing::{any, post};
+    use tokio::net::TcpListener;
+
+    use super::*;
+
+    const SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    async fn start(router: Router) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        url
+    }
+
+    fn client(url: String, secret: &str) -> ContractClient {
+        ContractClient {
+            http: http_client().unwrap(),
+            url,
+            token: Token::new(secret).unwrap(),
+        }
+    }
+
+    fn operations() -> Router {
+        let double = |Json((value,)): Json<(u32,)>| async move { Json(value * 2) };
+        let refuse = || async { Error::new(ErrorKind::Conflict, "refus métier") };
+        let router = Router::new()
+            .route("/double", post(double))
+            .route("/refus", post(refuse));
+        protect(router, Token::new(SECRET).unwrap())
+    }
+
+    #[tokio::test]
+    async fn transporte_les_resultats_et_les_erreurs_metier() {
+        let client = client(start(operations()).await, SECRET);
+        assert_eq!(client.call::<u32>("double", &(21,)).await, Ok(42));
+        let refused = client.call::<u32>("refus", &()).await;
+        assert_eq!(
+            refused,
+            Err(Error::new(ErrorKind::Conflict, "refus métier"))
+        );
+    }
+
+    #[tokio::test]
+    async fn refuse_un_jeton_absent_ou_faux() {
+        let url = start(operations()).await;
+        let wrong = client(url.clone(), &SECRET.replace('0', "1"));
+        let refused = wrong.call::<u32>("double", &(1,)).await.unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Unavailable);
+        let response = http_client()
+            .unwrap()
+            .post(format!("{url}/double"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(Token::new("court").is_err());
+    }
+
+    #[tokio::test]
+    async fn signale_un_service_arrete() {
+        let client = client("http://127.0.0.1:1".to_owned(), SECRET);
+        assert_eq!(
+            client.call::<u32>("x", &()).await.unwrap_err().kind,
+            ErrorKind::Unavailable
+        );
+    }
+
+    #[tokio::test]
+    async fn relaie_la_requete_sans_la_modifier() {
+        let echo = |method: Method,
+                    OriginalUri(uri): OriginalUri,
+                    headers: HeaderMap,
+                    body: String| async move {
+            let kept = headers.contains_key("x-client") && !headers.contains_key("x-saut");
+            (
+                StatusCode::IM_A_TEAPOT,
+                [("x-service", "oui")],
+                format!("{method} {uri} {body} {kept}"),
+            )
+        };
+        let url = start(Router::new().fallback(any(echo))).await;
+        let target = Target {
+            http: http_client().unwrap(),
+            url,
+        };
+        let front = Router::new().nest("/m", Router::new().fallback(forward).with_state(target));
+        let url = start(front).await;
+        for path in ["/m", "/m/a%2Fb?x=1&y=%20"] {
+            let request = http_client()
+                .unwrap()
+                .put(format!("{url}{path}"))
+                .body("corps");
+            let request = request.header("x-client", "1").header("x-saut", "1");
+            let response = request.header("connection", "x-saut").send().await.unwrap();
+            assert_eq!(response.status(), StatusCode::IM_A_TEAPOT);
+            assert_eq!(response.headers()["x-service"], "oui");
+            assert_eq!(
+                response.text().await.unwrap(),
+                format!("PUT {path} corps true")
+            );
+        }
+    }
+}
