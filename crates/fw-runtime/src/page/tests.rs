@@ -6,6 +6,7 @@ use tower::ServiceExt;
 
 use super::*;
 use crate::access::{Access, Routes};
+use crate::protection::Client;
 
 const BROWSER: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
 const PAGES: Pages = Pages {
@@ -163,4 +164,47 @@ async fn revient_seulement_dans_l_application() {
         assert_eq!(local(path), None, "{path}");
         assert!(go_to(path).is_err(), "{path}");
     }
+}
+
+#[tokio::test]
+async fn compte_les_ressources_lisibles_et_supporte_une_panne() {
+    let guard = Guard::new(|_| async {
+        let roles = Vec::new();
+        Ok(Identity { id: 7, roles })
+    });
+    let routes = Routes::new()
+        .get("/stock", Access::Authenticated, async || (Total(42), "[]"))
+        .get("/paie", Access::Role("admin"), async || (Total(1), "[]"))
+        .get("/lent", Access::Public, async || {
+            std::future::pending::<()>().await;
+        })
+        .get("/panne", Access::Public, async || {
+            Error::new(ErrorKind::Unavailable, "service arrêté")
+        });
+    let entry = |title, api| Entry {
+        title,
+        page: "/",
+        api,
+    };
+    let entries = [
+        entry("Stock", "/stock"),
+        entry("Paie", "/paie"),
+        entry("Lent", "/lent"),
+        entry("Panne", "/panne"),
+    ];
+    let site = Site::new(routes.into_router(guard), &entries);
+    let mut headers = HeaderMap::new();
+    headers.insert(header::COOKIE, SESSION.1.parse().unwrap());
+    let client = Client(std::net::Ipv4Addr::LOCALHOST.into());
+    let counts = site.counts(client, &headers).await;
+    let counts: Vec<_> = counts
+        .iter()
+        .map(|(entry, count)| (entry.title, *count))
+        .collect();
+    let expected = [
+        ("Stock", Count::Known(42)),
+        ("Lent", Count::Unavailable),
+        ("Panne", Count::Unavailable),
+    ];
+    assert_eq!(counts, expected);
 }
