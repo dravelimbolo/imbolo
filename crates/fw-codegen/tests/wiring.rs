@@ -7,7 +7,8 @@ use std::path::Path;
 
 use fw_manifest::Manifest;
 
-const FILES: [(&str, &str); 6] = [
+const FILES: [(&str, &str); 7] = [
+    ("interface/src/dashboard.rs", "//! Tableau de bord.\n"),
     (
         "Cargo.toml",
         "[workspace.dependencies]\nfw-runtime = \"1\"\n",
@@ -23,7 +24,7 @@ const FILES: [(&str, &str); 6] = [
     ),
     (
         "modules/stock/src/controllers/article.rs",
-        "const READ: Access = Access::Public;\n",
+        "pub const PATH: &str = \"/articles\";\nconst READ: Access = Access::Public;\n",
     ),
     (
         "modules/stock/src/controllers/article_pages.rs",
@@ -54,6 +55,8 @@ fn garde_les_evenements_et_les_pages_d_un_code_a_deplacer() {
         assert!(compact.contains(&repository), "{code} : {resources}");
         let pages = format!("{http}::article_pages::routes(article)");
         assert!(compact.contains(&pages), "{code} : {resources}");
+        let wiring = &files[Path::new("generated/wiring/src/lib.rs")];
+        assert!(wiring.contains("api: \"/stock/articles\""), "{wiring}");
         let menu = &files[Path::new("interface/templates/generated/navigation.html")];
         assert!(menu.contains("href=\"/stock/pages/articles\""), "{menu}");
     }

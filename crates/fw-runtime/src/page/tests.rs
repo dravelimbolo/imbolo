@@ -6,7 +6,6 @@ use tower::ServiceExt;
 
 use super::*;
 use crate::access::{Access, Routes};
-use crate::protection::Client;
 
 const BROWSER: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
 const PAGES: Pages = Pages {
@@ -175,6 +174,7 @@ async fn compte_les_ressources_lisibles_et_supporte_une_panne() {
     let routes = Routes::new()
         .get("/stock", Access::Authenticated, async || (Total(42), "[]"))
         .get("/paie", Access::Role("admin"), async || (Total(1), "[]"))
+        .get("/ecrit", Access::Public, async || "[]")
         .get("/lent", Access::Public, async || {
             std::future::pending::<()>().await;
         })
@@ -189,20 +189,21 @@ async fn compte_les_ressources_lisibles_et_supporte_une_panne() {
     let entries = [
         entry("Stock", "/stock"),
         entry("Paie", "/paie"),
+        entry("Écrit", "/ecrit"),
         entry("Lent", "/lent"),
         entry("Panne", "/panne"),
     ];
     let site = Site::new(routes.into_router(guard), &entries);
-    let mut headers = HeaderMap::new();
-    headers.insert(header::COOKIE, SESSION.1.parse().unwrap());
-    let client = Client(std::net::Ipv4Addr::LOCALHOST.into());
-    let counts = site.counts(client, &headers).await;
+    let request = Request::builder().header(header::COOKIE, SESSION.1);
+    let (mut parts, _) = request.body(Body::empty()).unwrap().into_parts();
+    let Ok(Overview(counts)) = Overview::from_request_parts(&mut parts, &site).await;
     let counts: Vec<_> = counts
         .iter()
         .map(|(entry, count)| (entry.title, *count))
         .collect();
     let expected = [
         ("Stock", Count::Known(42)),
+        ("Écrit", Count::Unknown),
         ("Lent", Count::Unavailable),
         ("Panne", Count::Unavailable),
     ];

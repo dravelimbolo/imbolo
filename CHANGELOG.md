@@ -53,3 +53,4 @@ Ce projet suit le versionnement sémantique.
 45. Thème neutre clair et sombre, composants et contrastes contrôlés par un test.
 46. `fw add auth` ajoute les pages d'inscription, de connexion et de compte aux projets qui ont une interface.
 47. `fw generate resource` crée les écrans d'une ressource : liste, formulaires et suppression.
+48. `fw add dashboard` réunit les ressources dans une page, qui reste disponible quand un service est arrêté.

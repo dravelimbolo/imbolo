@@ -37,6 +37,8 @@ fn extract_catalogue(parent: &Path) -> PathBuf {
     succeeds(&fw(parent, &create));
     let root = &parent.join("essai");
     succeeds(&fw(root, &["add", "auth"]));
+    // Une ressource créée ensuite rejoint le tableau de bord sans autre geste.
+    succeeds(&fw(root, &["add", "dashboard"]));
     let resource = [
         "generate",
         "resource",
@@ -112,16 +114,53 @@ fn client_as_application(running: &Running) -> Client {
         .unwrap()
 }
 
+fn target() -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join("migrate")
+}
+
+/// Lance l'application et ses services avec des bases vides.
+fn start(root: &Path) -> Running {
+    let text = std::fs::read_to_string(root.join("fw.toml")).unwrap();
+    let manifest = Manifest::parse(&text).unwrap();
+    launch(root, &manifest, &target(), &Mode::Test).unwrap()
+}
+
+async fn dashboard(client: &Client, application: &str, cookie: &str) -> String {
+    let request = client.get(format!("{application}/tableau-de-bord"));
+    let request = request.header(header::COOKIE, cookie);
+    let response = request.send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    response.text().await.unwrap()
+}
+
+async fn counts_what_each_person_can_read(client: &Client, application: &str, reader: &str) {
+    let page = dashboard(client, application, reader).await;
+    assert!(page.contains("<h2>Produits</h2>"), "{page}");
+    // Une création par l'application, une par le service.
+    assert!(
+        page.contains(r#"<strong class="chiffre">2</strong>"#),
+        "{page}"
+    );
+    let page = dashboard(client, application, "").await;
+    assert!(!page.contains("Produits"), "{page}");
+}
+
+async fn dashboard_survives_a_stopped_service(client: &Client, mut running: Running) {
+    let application = running.base_url.clone();
+    let reader = register(client, &application, "ada@exemple.fr").await;
+    running.stop("catalogue").unwrap();
+    let page = dashboard(client, &application, &reader).await;
+    assert!(page.contains("<h2>Produits</h2>"), "{page}");
+    assert!(page.contains("Indisponible pour le moment"), "{page}");
+}
+
 #[tokio::test]
 async fn chaque_processus_verifie_les_droits() {
     let parent = tempfile::tempdir().unwrap();
     let root = extract_catalogue(parent.path());
 
-    let text = std::fs::read_to_string(root.join("fw.toml")).unwrap();
-    let manifest = Manifest::parse(&text).unwrap();
-    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("migrate");
-    fw_evolve::build(&root, &target).unwrap();
-    let mut running = launch(&root, &manifest, &target, &Mode::Test).unwrap();
+    fw_evolve::build(&root, &target()).unwrap();
+    let mut running = start(&root);
     let administrator = running.administrator.clone().unwrap();
     let application = running.base_url.clone();
     let service = running.service_url("catalogue").unwrap();
@@ -167,6 +206,7 @@ async fn chaque_processus_verifie_les_droits() {
     }
 
     describes_every_process(&running);
+    counts_what_each_person_can_read(&client, &application, &reader).await;
 
     // Une déconnexion vaut aussitôt partout.
     let request = client.post(format!("{application}/auth/deconnexion"));
@@ -180,4 +220,6 @@ async fn chaque_processus_verifie_les_droits() {
     // Identité injoignable : le service refuse au lieu d'ouvrir l'accès.
     running.stop("application").unwrap();
     assert_eq!(read(&service, &admin).await, 503);
+    drop(running);
+    dashboard_survives_a_stopped_service(&client, start(&root)).await;
 }

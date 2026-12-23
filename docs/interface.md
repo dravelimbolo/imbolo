@@ -57,6 +57,26 @@ Une page a un seul bouton principal. Le genre `danger` est réservé à ce qui d
 
 Le code qui affiche la page est décrit dans [Pages et formulaires](pages.md).
 
+## Tableau de bord
+
+```bash
+fw add dashboard
+```
+
+La page `/tableau-de-bord` montre une carte par ressource, avec son nombre d'éléments. Une ressource créée plus tard s'y ajoute seule.
+
+| Situation | Affichage |
+|---|---|
+| Ressource que la personne ne peut pas lire | Absente, titre compris |
+| Service arrêté, en panne ou sans réponse après 2 secondes | « Indisponible pour le moment », les autres cartes restent |
+| Liste écrite à la main sans `x-total-count` | Lien, sans nombre |
+
+Les nombres viennent des listes de l'API, avec la session de la personne : les droits ne sont écrits qu'une fois.
+
+Le module `auth` vérifie les sessions. S'il est lui-même un service arrêté, personne n'est reconnu et seules les ressources publiques s'affichent.
+
+La page se modifie dans `interface/templates/tableau_de_bord.html`.
+
 ## Limite
 
 L'interface se choisit à la création. L'ajouter à un projet existant n'est pas encore automatique.

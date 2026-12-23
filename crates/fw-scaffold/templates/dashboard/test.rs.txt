@@ -1,0 +1,14 @@
+//! Tableau de bord, ouvert sans connexion.
+
+mod support;
+
+use support::App;
+
+#[tokio::test]
+async fn reste_accessible_depuis_le_menu() {
+    let app = App::start();
+    let page = app.page("/tableau-de-bord").await;
+    assert_eq!(page.status, 200);
+    assert!(page.body.contains("<h1>Tableau de bord</h1>"));
+    assert!(app.page("/").await.body.contains("href=\"/tableau-de-bord\""));
+}

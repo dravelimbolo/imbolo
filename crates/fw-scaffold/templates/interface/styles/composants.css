@@ -211,6 +211,11 @@ dt {
 }
 
 /* État vide */
+.chiffre {
+  font-size: var(--texte-titre);
+  font-variant-numeric: tabular-nums;
+}
+
 .etat-vide {
   display: grid;
   justify-items: start;

@@ -297,7 +297,7 @@ impl Generator<'_> {
         let relays = events::relays(self.manifest, self.process);
         body += &relays.subscribers;
         let _ = writeln!(body, "let background: Vec<Task> = vec![{}];", relays.tasks);
-        body += &self.routers(&exposed);
+        body += &self.routers(&exposed)?;
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
         for name in &remote {
@@ -425,7 +425,21 @@ impl Generator<'_> {
         }
     }
 
-    fn routers(&self, exposed: &[String]) -> String {
+    /// Le tableau de bord interroge les routes déjà assemblées, services relayés compris.
+    fn dashboard(&self) -> Result<Option<String>, CodegenError> {
+        if self.process.service.is_some()
+            || !self.has_pages()
+            || !navigation::has_dashboard(self.root)
+        {
+            return Ok(None);
+        }
+        let entries = navigation::entries(self.root, self.manifest)?;
+        Ok(Some(format!(
+            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router(guard));\n"
+        )))
+    }
+
+    fn routers(&self, exposed: &[String]) -> Result<String, CodegenError> {
         let mut text = "let routes = Routes::new()".to_owned();
         let pages = self.pages();
         if self.has_pages() && self.process.service.is_none() {
@@ -438,22 +452,29 @@ impl Generator<'_> {
         for name in self.relayed() {
             let _ = write!(text, ".with_service(\"{}\")?", public_url_variable(&name));
         }
-        text += ";\nlet public = routes.into_router(guard)";
+        let dashboard = self.dashboard()?;
+        let guard = if dashboard.is_some() {
+            "guard.clone()"
+        } else {
+            "guard"
+        };
+        let _ = write!(text, ";\nlet public = routes.into_router({guard})");
         for name in self.relayed() {
             let variable = public_url_variable(&name);
             let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");
         }
         text += ";\n";
+        text += &dashboard.unwrap_or_default();
         let receivers = self.process.receivers(self.manifest);
         let relay = match self.process.service {
             Some(_) => format!("Some({APPLICATION:?})"),
             None => "None".to_owned(),
         };
         if exposed.is_empty() && receivers.is_empty() {
-            return text
+            return Ok(text
                 + &format!(
                     "Ok(App {{ public, relay: {relay}, internal: None, background, documentation, pages: {pages} }})\n"
-                );
+                ));
         }
         text += "let internal = Router::new()";
         for name in exposed {
@@ -466,9 +487,10 @@ impl Generator<'_> {
             );
         }
         let callers = self.process.callers(self.manifest);
-        text + &format!(
-            ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: {pages} }})\n"
-        )
+        Ok(text
+            + &format!(
+                ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: {pages} }})\n"
+            ))
     }
 }
 

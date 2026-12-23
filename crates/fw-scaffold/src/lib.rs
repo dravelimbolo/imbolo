@@ -1,6 +1,7 @@
 //! Création d'un projet complet, écrit en une seule opération.
 
 pub mod auth;
+pub mod dashboard;
 mod interface;
 mod name;
 pub mod resource;
@@ -60,6 +61,9 @@ pub enum ScaffoldError {
     /// Ressource impossible à créer telle quelle.
     #[error("{0}")]
     InvalidResource(String),
+    /// Le projet ne fournit que des API.
+    #[error("le tableau de bord est une page : il demande un projet créé avec --interface serveur")]
+    MissingInterface,
     /// Fichier du développeur déjà présent.
     #[error("{} existe déjà, rien n'a été modifié", .0.display())]
     FileExists(PathBuf),
