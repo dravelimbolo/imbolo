@@ -168,6 +168,12 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
         self
     }
 
+    /// Indique que la dernière route annonce le [nombre total](crate::page::Total) d'éléments.
+    pub fn counted(mut self) -> Self {
+        self.document.counted();
+        self
+    }
+
     /// Décrit une réponse sans contenu.
     pub fn answers(mut self, status: StatusCode) -> Self {
         self.document.answers(status, None);

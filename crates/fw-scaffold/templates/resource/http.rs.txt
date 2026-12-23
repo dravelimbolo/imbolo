@@ -67,6 +67,7 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
         .get("/", READ, list)
         .parameters::<Page>()
         .returns_list::<{{Name}}Response>(StatusCode::OK)
+        .counted()
         .post("/", WRITE, create)
         .accepts::<{{Name}}Request>()
         .returns::<{{Name}}Response>(StatusCode::CREATED)

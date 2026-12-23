@@ -8,7 +8,7 @@ use axum::response::{IntoResponseParts, ResponseParts};
 pub struct Total(pub u64);
 
 impl Total {
-    pub(super) const HEADER: HeaderName = HeaderName::from_static("x-total-count");
+    pub(crate) const HEADER: HeaderName = HeaderName::from_static("x-total-count");
 }
 
 impl IntoResponseParts for Total {
