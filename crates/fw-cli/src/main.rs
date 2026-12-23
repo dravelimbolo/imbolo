@@ -4,6 +4,7 @@ mod brand;
 mod commands;
 mod guide;
 mod project;
+mod recommendation;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
