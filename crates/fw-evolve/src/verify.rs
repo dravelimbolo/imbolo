@@ -7,7 +7,7 @@ use std::process::Command;
 use fw_manifest::Manifest;
 
 use crate::git::require_success;
-use crate::{EvolveError, launch, plan};
+use crate::{EvolveError, Mode, launch, plan};
 
 /// Dossier de compilation du projet.
 #[must_use]
@@ -32,14 +32,23 @@ pub(crate) fn evolution_target(root: &Path) -> PathBuf {
 /// Renvoie la première étape en échec avec la fin de sa sortie.
 pub fn verify(root: &Path, manifest: &Manifest, target: &Path) -> Result<(), EvolveError> {
     plan::ensure_healthy(root, manifest)?;
-    cargo(root, target, &["build", "--workspace"], None)?;
-    let running = launch(root, manifest, target)?;
+    build(root, target)?;
+    let running = launch(root, manifest, target, &Mode::Test)?;
     cargo(
         root,
         target,
         &["test", "--workspace"],
         Some(&running.base_url),
     )
+}
+
+/// Compile tous les processus.
+///
+/// # Errors
+///
+/// Renvoie la fin de la sortie du compilateur.
+pub fn build(root: &Path, target: &Path) -> Result<(), EvolveError> {
+    cargo(root, target, &["build", "--workspace"], None)
 }
 
 fn cargo(
