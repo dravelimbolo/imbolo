@@ -12,6 +12,7 @@ use sea_orm::{
 };
 
 use super::tables::inbox::{ActiveModel, Entity};
+use crate::retry::now;
 
 /// Réaction d'un module à un événement.
 #[async_trait]
@@ -61,7 +62,7 @@ impl Subscriptions {
         let receipt = ActiveModel {
             subscriber: Set(self.subscriber.to_owned()),
             event_id: Set(envelope.id.clone()),
-            received_at: Set(super::now()),
+            received_at: Set(now()),
         };
         let written = Entity::insert(receipt)
             .exec_without_returning(&transaction)

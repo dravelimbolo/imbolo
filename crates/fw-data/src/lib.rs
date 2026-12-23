@@ -4,6 +4,7 @@ mod connection;
 pub mod events;
 pub mod links;
 pub mod migration;
+mod retry;
 pub mod search;
 pub mod time;
 

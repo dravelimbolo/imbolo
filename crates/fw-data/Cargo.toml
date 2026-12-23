@@ -14,6 +14,7 @@ async-trait.workspace = true
 fw-runtime.workspace = true
 sea-orm.workspace = true
 sea-orm-migration.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
@@ -22,7 +23,6 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-serde.workspace = true
 tempfile.workspace = true
 
 [lints]
