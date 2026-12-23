@@ -3,6 +3,7 @@
 mod connection;
 pub mod events;
 pub mod migration;
+pub mod time;
 
 pub use connection::{
     AUTO_MIGRATE_VARIABLE, DIRECTORY_VARIABLE, DataError, Kind, connect, open, url_variable,
