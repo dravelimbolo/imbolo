@@ -6,7 +6,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { nextPage, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, sent, text } from "../../api/form";
-import { t } from "../../api/language";
+import { refreshLanguage, t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
 import { Alerte, Bouton, Champ } from "../../ui";
@@ -29,6 +29,7 @@ const { mutate, error, isPending } = useMutation({
     queries.setQueryData(SESSION, session);
     const { searchParams } = new URL(route.fullPath, window.location.origin);
     await router.replace(nextPage(searchParams));
+    refreshLanguage();
   },
 });
 const errors = computed(() => fieldsOf(error.value));

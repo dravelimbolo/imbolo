@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NavLink, useNavigate } from "react-router";
 
-import { t } from "../api/language";
+import { refreshLanguage, t } from "../api/language";
 import { signOut } from "../api/session";
 import { accounts, screens } from "../generated/screens";
 import { Bouton } from "../ui";
@@ -37,6 +37,7 @@ function Deconnexion() {
       await navigate("/");
       // Rien de ce que cette personne a lu ne doit rester en mémoire.
       await queries.resetQueries();
+      refreshLanguage();
     },
   });
   return (

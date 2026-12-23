@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { useRouter } from "vue-router";
 
-import { t } from "../api/language";
+import { refreshLanguage, t } from "../api/language";
 import { signOut } from "../api/session";
 import { Bouton } from "../ui";
 
@@ -14,6 +14,7 @@ const { mutate, isError, isPending } = useMutation({
     await router.push("/");
     // Rien de ce que cette personne a lu ne doit rester en mémoire.
     await queries.resetQueries();
+    refreshLanguage();
   },
 });
 </script>
