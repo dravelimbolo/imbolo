@@ -75,6 +75,8 @@ La ressource visée se crée en premier. Le lien `categorie` est enregistré dan
 
 Le nom affiché est le premier texte obligatoire de la ressource visée, sinon son identifiant. Il se change dans le fichier de stockage, fonction `categorie_name`. Une page de la liste demande une seule requête par lien.
 
+Les choix suivent la règle `READ` de la ressource, car ils servent aussi à filtrer sa liste. Si la ressource visée est réservée à moins de personnes, changer la règle de cette route.
+
 Pour un lien vers un autre module, enregistrer l'identifiant dans un champ `int` et lire l'élément par le [contrat](regles-architecture.md) de ce module : chacun peut ainsi devenir un service. Voir la [décision](adr/023-relations.md).
 
 ## Dates et heures
