@@ -14,6 +14,7 @@ use tokio::task::JoinSet;
 use tracing::Level;
 
 use crate::documentation::{self, Documentation};
+use crate::language::Languages;
 use crate::page::Pages;
 use crate::protection::{self, Limits};
 
@@ -44,6 +45,8 @@ pub struct App {
     pub documentation: Documentation,
     /// Présentation des erreurs dans un navigateur. `None` les laisse en JSON.
     pub pages: Option<Pages>,
+    /// Langues du projet. `None` garde les phrases écrites dans le code.
+    pub languages: Option<Languages>,
 }
 
 /// Routes qu'appellent les autres processus.
@@ -83,7 +86,7 @@ pub async fn serve(app: App) -> io::Result<()> {
     } else {
         app.public
     };
-    let public = protection::public(public, &limits, app.pages)?;
+    let public = protection::public(public, &limits, app.pages, app.languages)?;
     // La sonde reste disponible quand un client atteint sa limite.
     let health = Router::new().route("/sante", get(|| async { "ok" }));
     let public = health.clone().fallback_service(public);

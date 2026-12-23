@@ -3,7 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use axum::Extension;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
-use axum::http::header;
+use axum::http::{HeaderValue, header};
 use axum::routing::{get, post};
 use tower::ServiceExt;
 
@@ -35,7 +35,7 @@ fn application(limits: &Limits) -> Router {
             "/panne",
             get(|| async { panic!("mot de passe secret") as () }),
         );
-    public(router, limits, None).unwrap()
+    public(router, limits, None, None).unwrap()
 }
 
 async fn call(
@@ -144,4 +144,54 @@ async fn refuse_une_ecriture_venue_d_un_autre_site() {
     assert_eq!(call(&router, 1, forged, "a").await.0, StatusCode::FORBIDDEN);
     let reading = Request::get("/").header("sec-fetch-site", "cross-site");
     assert_eq!(call(&router, 1, reading, "").await.0, StatusCode::OK);
+}
+
+/// Même refus en français, en anglais et dans une langue que le projet n'a pas.
+#[tokio::test]
+async fn traduit_les_refus_a_la_sortie() {
+    async fn missing() -> Response {
+        let error = Error::new(ErrorKind::NotFound, "produit <b> introuvable");
+        let mut response = error.into_response();
+        let delay = HeaderValue::from_static("5");
+        response.headers_mut().insert(header::RETRY_AFTER, delay);
+        response
+    }
+    let pages = Pages {
+        error: |view| format!("<p>{}</p>", view.message),
+        sign_in: None,
+    };
+    let languages = Languages::new(&["fr", "en"]).unwrap();
+    let router = Router::new().route("/a", get(missing));
+    let limits = Limits::default();
+    let app = super::public(router, &limits, Some(pages), Some(languages)).unwrap();
+    let ask = async |path: &str, accept: &str, language: &str, origin: Option<&str>| {
+        let mut request = Request::get(path)
+            .header(header::ACCEPT, accept)
+            .header(header::ACCEPT_LANGUAGE, language);
+        if let Some(origin) = origin {
+            request = request.method("POST").header(header::ORIGIN, origin);
+        }
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
+        let request = request.extension(ConnectInfo(address));
+        let request = request.body(Body::empty()).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let headers = response.headers().clone();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX).await;
+        (headers, String::from_utf8(body.unwrap().to_vec()).unwrap())
+    };
+    let (headers, body) = ask("/a", "application/json", "en-US", None).await;
+    let expected = r#"{"kind":"not_found","message":"produit <b> not found"}"#;
+    assert_eq!(body, expected);
+    assert_eq!(headers[header::RETRY_AFTER], "5");
+    assert_eq!(headers[header::CONTENT_LANGUAGE], "en");
+    assert_eq!(headers.get_all(header::CONTENT_TYPE).iter().count(), 1);
+    for language in ["fr", "de"] {
+        let (_, body) = ask("/a", "application/json", language, None).await;
+        assert!(body.contains("introuvable"), "{language} : {body}");
+    }
+    let (_, body) = ask("/b", "text/html", "en", None).await;
+    assert_eq!(body, "<p>this address does not exist</p>");
+    // Un refus décidé avant les routes est traduit aussi.
+    let (_, body) = ask("/a", "*/*", "en", Some("https://autre.example")).await;
+    assert!(body.contains("request sent by another site"), "{body}");
 }

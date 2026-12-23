@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 
 use super::NO_STORE;
 use crate::Error;
+use crate::language::Language;
 
 /// Longueur au-delà de laquelle l'adresse demandée n'est pas retenue.
 const MAXIMUM_RETURN_LENGTH: usize = 1000;
@@ -39,6 +40,7 @@ pub(crate) async fn present(State(pages): State<Pages>, request: Request, next: 
     }
     let is_reading = request.method() == Method::GET;
     let target = request.uri().path_and_query().map(ToString::to_string);
+    let language = request.extensions().get::<Language>().cloned();
     let response = next.run(request).await;
     let status = response.status();
     let is_error = status.is_client_error() || status.is_server_error();
@@ -49,7 +51,7 @@ pub(crate) async fn present(State(pages): State<Pages>, request: Request, next: 
         let target = target.filter(|_| is_reading);
         return (NO_STORE, Redirect::to(&sign_in_url(sign_in, target))).into_response();
     }
-    render(pages, response)
+    render(pages, response, language.as_ref())
 }
 
 fn accepts_html(headers: &HeaderMap) -> bool {
@@ -72,10 +74,16 @@ fn sign_in_url(sign_in: &str, target: Option<String>) -> String {
 }
 
 /// Garde les autres en-têtes, comme le délai avant un nouvel essai.
-fn render(pages: Pages, response: Response) -> Response {
+fn render(pages: Pages, response: Response, language: Option<&Language>) -> Response {
     let (mut parts, _) = response.into_parts();
     let message = parts.extensions.get::<Error>().map_or_else(
-        || usual_message(parts.status).to_owned(),
+        || {
+            let message = usual_message(parts.status);
+            language.map_or_else(
+                || message.to_owned(),
+                |language| language.translate(message).into_owned(),
+            )
+        },
         |error| error.message.clone(),
     );
     let view = ErrorView {

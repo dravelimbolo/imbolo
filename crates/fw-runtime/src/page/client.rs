@@ -195,9 +195,13 @@ mod tests {
             let mut request = Request::get("/app/").body(Body::empty()).unwrap();
             let client = SocketAddr::from(([127, 0, 0, 1], 4000));
             request.extensions_mut().insert(ConnectInfo(client));
-            let router =
-                crate::protection::public(routes(parent.path(), true), &Limits::default(), None)
-                    .unwrap();
+            let router = crate::protection::public(
+                routes(parent.path(), true),
+                &Limits::default(),
+                None,
+                None,
+            )
+            .unwrap();
             let response = router.oneshot(request).await.unwrap();
             assert_eq!(response.status(), StatusCode::OK);
             let policy = response.headers()[header::CONTENT_SECURITY_POLICY].clone();
