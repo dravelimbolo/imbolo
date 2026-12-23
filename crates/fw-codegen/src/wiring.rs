@@ -415,7 +415,7 @@ impl Generator<'_> {
         if exposed.is_empty() && receivers.is_empty() {
             return text
                 + &format!(
-                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation }})\n"
+                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation, pages: None }})\n"
                 );
         }
         text += "let internal = Router::new()";
@@ -430,7 +430,7 @@ impl Generator<'_> {
         }
         let callers = self.process.callers(self.manifest);
         text + &format!(
-            ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation }})\n"
+            ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: None }})\n"
         )
     }
 }

@@ -81,6 +81,9 @@ impl IntoResponse for Error {
             ErrorKind::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         };
-        (status, Json(self)).into_response()
+        let mut response = (status, Json(&self)).into_response();
+        // Permet de présenter la même erreur dans une page.
+        response.extensions_mut().insert(self);
+        response
     }
 }

@@ -1,0 +1,106 @@
+//! Formulaire d'une page, réaffiché avec sa saisie et ses erreurs.
+
+use std::collections::BTreeMap;
+
+use axum::body::Bytes;
+use axum::extract::{FromRequest, Request};
+use axum::response::{IntoResponse, Response};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use super::fields::{self, Source};
+use super::pairs;
+use crate::{Error, Result};
+
+/// Saisie d'un formulaire et ses erreurs, à donner au gabarit.
+///
+/// Une valeur peut être un mot de passe : ce type n'est pas affichable, et un champ
+/// secret ne doit jamais être réaffiché.
+#[derive(Clone, Default)]
+pub struct FormState {
+    values: BTreeMap<String, String>,
+    error: Option<Error>,
+}
+
+impl FormState {
+    /// Formulaire déjà rempli, pour une modification.
+    pub fn filled<N: Into<String>, V: Into<String>>(
+        values: impl IntoIterator<Item = (N, V)>,
+    ) -> Self {
+        let values = values.into_iter();
+        Self {
+            values: values
+                .map(|(name, value)| (name.into(), value.into()))
+                .collect(),
+            error: None,
+        }
+    }
+
+    /// Même saisie, avec la raison du refus.
+    #[must_use]
+    pub fn refused(mut self, error: Error) -> Self {
+        self.error = Some(error);
+        self
+    }
+
+    /// Texte saisi, vide si le champ est absent.
+    #[must_use]
+    pub fn value(&self, name: &str) -> &str {
+        self.values.get(name).map_or("", String::as_str)
+    }
+
+    /// Indique si une case est cochée.
+    #[must_use]
+    pub fn is_checked(&self, name: &str) -> bool {
+        matches!(self.value(name), "on" | "true")
+    }
+
+    /// Erreur d'un champ, vide si la valeur est correcte.
+    #[must_use]
+    pub fn error(&self, name: &str) -> &str {
+        let error = self.error.as_ref().and_then(|error| error.fields.get(name));
+        error.map_or("", String::as_str)
+    }
+
+    /// Explication générale du refus, vide si le formulaire est accepté.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        self.error
+            .as_ref()
+            .map_or("", |error| error.message.as_str())
+    }
+}
+
+/// Formulaire envoyé par une page. Un contenu refusé reste disponible pour être corrigé.
+#[derive(Clone)]
+pub struct Form<T> {
+    /// Saisie, telle que la personne l'a écrite.
+    pub state: FormState,
+    /// Valeurs lues, ou les erreurs de tous les champs.
+    pub content: Result<T>,
+}
+
+impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Form<T> {
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &S) -> std::result::Result<Self, Response> {
+        let source = super::source(request.headers()).map_err(IntoResponse::into_response)?;
+        if source != Source::Form {
+            return Err(super::invalid("envoyer un formulaire").into_response());
+        }
+        let bytes = Bytes::from_request(request, state).await;
+        let bytes = bytes.map_err(IntoResponse::into_response)?;
+        let values: BTreeMap<_, _> = pairs(&bytes)
+            .map_err(IntoResponse::into_response)?
+            .into_iter()
+            .collect();
+        let object = values.iter();
+        let object = object.map(|(name, text)| (name.clone(), Value::String(text.clone())));
+        let content = fields::read(object.collect(), source);
+        let error = content.as_ref().err().cloned();
+        Ok(Self {
+            state: FormState { values, error },
+            content,
+        })
+    }
+}

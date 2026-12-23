@@ -5,6 +5,7 @@ pub mod documentation;
 mod error;
 pub mod event;
 pub mod input;
+pub mod page;
 pub mod protection;
 #[cfg(feature = "remote")]
 pub mod remote;

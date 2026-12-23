@@ -14,6 +14,7 @@ use tokio::task::JoinSet;
 use tracing::Level;
 
 use crate::documentation::{self, Documentation};
+use crate::page::Pages;
 use crate::protection::{self, Limits};
 
 /// Variable qui fixe l'adresse d'écoute.
@@ -41,6 +42,8 @@ pub struct App {
     pub background: Vec<Task>,
     /// Description des URL, publiée en développement ou sur demande.
     pub documentation: Documentation,
+    /// Présentation des erreurs dans un navigateur. `None` les laisse en JSON.
+    pub pages: Option<Pages>,
 }
 
 /// Routes qu'appellent les autres processus.
@@ -80,7 +83,7 @@ pub async fn serve(app: App) -> io::Result<()> {
     } else {
         app.public
     };
-    let public = protection::public(public, &limits)?;
+    let public = protection::public(public, &limits, app.pages)?;
     // La sonde reste disponible quand un client atteint sa limite.
     let health = Router::new().route("/sante", get(|| async { "ok" }));
     let public = health.clone().fallback_service(public);

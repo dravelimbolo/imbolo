@@ -1,6 +1,7 @@
 //! Lecture des requêtes, avec des erreurs rattachées à leur champ.
 
 mod fields;
+mod form;
 
 use axum::body::Bytes;
 use axum::extract::rejection::{PathRejection, QueryRejection};
@@ -12,6 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::{Error, ErrorKind, Result};
 use fields::Source;
+pub use form::{Form, FormState};
 
 /// Corps d'une requête, en JSON ou envoyé par un formulaire HTML.
 ///
@@ -51,15 +53,17 @@ fn parse<T: DeserializeOwned>(source: Source, bytes: &[u8]) -> Result<T> {
             Err(_) => return Err(invalid("JSON incorrect")),
         },
         Source::Form => {
-            let pairs: Vec<(String, String)> =
-                serde_urlencoded::from_bytes(bytes).map_err(|_| invalid("formulaire incorrect"))?;
-            let pairs = pairs.into_iter();
+            let pairs = pairs(bytes)?.into_iter();
             pairs
                 .map(|(name, text)| (name, Value::String(text)))
                 .collect::<Map<_, _>>()
         }
     };
     fields::read(object, source)
+}
+
+fn pairs(bytes: &[u8]) -> Result<Vec<(String, String)>> {
+    serde_urlencoded::from_bytes(bytes).map_err(|_| invalid("formulaire incorrect"))
 }
 
 fn invalid(message: &str) -> Error {
