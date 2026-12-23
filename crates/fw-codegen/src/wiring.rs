@@ -65,12 +65,12 @@ fn resources(names: &[String]) -> String {
     for name in names {
         let _ = write!(
             routes,
-            ".nest(http::{name}::PATH, http::{name}::router(database.clone()))"
+            ".nest(http::{name}::PATH, http::{name}::routes(database.clone()))"
         );
         let _ = write!(migrations, ".chain(persistence::{name}::migrations())");
     }
     format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\nuse axum::Router;\nuse fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\n\nuse crate::adapters::{{http, persistence}};\n\npub fn router(database: &DatabaseConnection) -> Router {{ Router::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\nuse fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\nuse crate::adapters::{{http, persistence}};\n\npub fn routes(database: &DatabaseConnection) -> Routes {{ Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
     )
 }
 
@@ -184,7 +184,9 @@ impl Generator<'_> {
         let remote = self.process.remote_dependencies(self.manifest);
         let exposed = self.process.exposed(self.manifest);
         let mut dependencies: BTreeSet<String> = self.process.modules.iter().cloned().collect();
-        dependencies.insert("axum".to_owned());
+        if !exposed.is_empty() {
+            dependencies.insert("axum".to_owned());
+        }
         dependencies.extend(
             remote
                 .iter()
@@ -241,7 +243,10 @@ impl Generator<'_> {
         if body.contains("Arc::") {
             text += "use std::sync::Arc;\n";
         }
-        text += "\nuse axum::Router;\n";
+        text += "\nuse fw_runtime::access::{Guard, Routes};\n";
+        if !exposed.is_empty() {
+            text += "use axum::Router;\n";
+        }
         if body.contains("remote::") {
             text += "use fw_runtime::remote;\n";
         }
@@ -307,10 +312,11 @@ impl Generator<'_> {
     }
 
     fn routers(&self, exposed: &[String]) -> String {
-        let mut text = "let public = Router::new()".to_owned();
+        let mut text = "let public = Routes::new()".to_owned();
         for name in &self.process.modules {
-            let _ = write!(text, ".nest(\"/{name}\", {name}.router)");
+            let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
+        text += ".into_router(Guard::closed())";
         for name in self.relayed() {
             let variable = public_url_variable(&name);
             let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");

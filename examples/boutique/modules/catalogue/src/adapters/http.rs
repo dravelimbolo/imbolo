@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::get;
-use axum::{Json, Router};
 use catalogue_contract::{Catalogue, Product};
 use fw_runtime::Result;
+use fw_runtime::access::{Access, Routes};
 use serde::Deserialize;
 
 use crate::application::CatalogueService;
@@ -21,10 +21,11 @@ struct NewProduct {
     stock: u32,
 }
 
-pub fn router(service: Arc<CatalogueService>) -> Router {
-    Router::new()
-        .route("/produits", get(list).post(create))
-        .route("/produits/{id}", get(find))
+pub fn routes(service: Arc<CatalogueService>) -> Routes {
+    Routes::new()
+        .get("/produits", Access::Public, list)
+        .post("/produits", Access::Public, create)
+        .get("/produits/{id}", Access::Public, find)
         .with_state(service)
 }
 

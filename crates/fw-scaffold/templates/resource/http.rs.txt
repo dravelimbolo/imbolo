@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::get;
-use axum::{Json, Router};
+use axum::Json;
 use fw_data::sea_orm::DatabaseConnection;
 use fw_runtime::Result;
+use fw_runtime::access::{Access, Routes};
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::persistence::{{name}}::Database{{Name}}Repository;
@@ -56,11 +56,14 @@ impl From<{{Name}}Request> for {{Name}}Content {
     }
 }
 
-pub fn router(database: DatabaseConnection) -> Router {
+pub fn routes(database: DatabaseConnection) -> Routes {
     let repository = Arc::new(Database{{Name}}Repository::new(database));
-    Router::new()
-        .route("/", get(list).post(create))
-        .route("/{id}", get(find).put(update).delete(delete))
+    Routes::new()
+        .get("/", Access::Public, list)
+        .post("/", Access::Public, create)
+        .get("/{id}", Access::Public, find)
+        .put("/{id}", Access::Public, update)
+        .delete("/{id}", Access::Public, delete)
         .with_state(Arc::new({{Name}}Service::new(repository)))
 }
 

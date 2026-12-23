@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
-use axum::{Json, Router};
 use fw_runtime::Result;
+use fw_runtime::access::{Access, Routes};
 use serde::Deserialize;
 
 use crate::application::OrderService;
@@ -21,10 +21,10 @@ struct NewOrder {
     quantity: u32,
 }
 
-pub fn router(service: Arc<OrderService>) -> Router {
-    Router::new()
-        .route("/", post(place))
-        .route("/{reference}", get(find))
+pub fn routes(service: Arc<OrderService>) -> Routes {
+    Routes::new()
+        .post("/", Access::Public, place)
+        .get("/{reference}", Access::Public, find)
         .with_state(service)
 }
 

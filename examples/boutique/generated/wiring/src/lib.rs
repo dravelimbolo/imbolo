@@ -3,7 +3,7 @@
 use std::io;
 use std::sync::Arc;
 
-use axum::Router;
+use fw_runtime::access::{Guard, Routes};
 use fw_runtime::server::App;
 use fw_runtime::transaction::Transactions;
 
@@ -17,9 +17,10 @@ pub async fn application() -> io::Result<App> {
     let transactions = Transactions::local();
     let catalogue = catalogue::build();
     let commandes = commandes::build(transactions.clone(), Arc::clone(&catalogue.contract));
-    let public = Router::new()
-        .nest("/catalogue", catalogue.router)
-        .nest("/commandes", commandes.router);
+    let public = Routes::new()
+        .nest("/catalogue", catalogue.routes)
+        .nest("/commandes", commandes.routes)
+        .into_router(Guard::closed());
     Ok(App {
         public,
         internal: None,

@@ -1360,7 +1360,6 @@ dependencies = [
 name = "wiring"
 version = "0.0.0"
 dependencies = [
- "axum",
  "catalogue",
  "commandes",
  "fw-runtime",

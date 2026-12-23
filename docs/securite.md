@@ -13,6 +13,25 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 
 `/sante` n'est pas soumise à ces limites.
 
+## Droits d'accès
+
+Chaque URL porte une règle. L'oublier est une erreur de compilation.
+
+```rust
+Routes::new()
+    .get("/articles", Access::Public, list)
+    .post("/articles", Access::Role("redacteur"), create)
+    .delete("/articles/{id}", Access::Authenticated, delete)
+```
+
+| Règle | Qui passe | Réponse sinon |
+|---|---|---|
+| `Access::Public` | Tout le monde | |
+| `Access::Authenticated` | Les personnes connectées | 401 |
+| `Access::Role("nom")` | Les personnes ayant ce rôle | 401 ou 403 |
+
+La règle est vérifiée avant l'exécution de la fonction. Sans module d'identité, seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
+
 ## Adresse du client
 
 ```mermaid
