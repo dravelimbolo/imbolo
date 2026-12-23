@@ -1,5 +1,19 @@
 //! Évolution de l'architecture d'un projet.
+//!
+//! Toute transformation se déroule dans un espace de travail Git séparé. Le
+//! dossier du développeur ne change qu'après une vérification réussie.
 
+mod apply;
+mod error;
+mod git;
+mod launch;
 mod plan;
+mod rollback;
+mod verify;
 
+pub use apply::{Applied, apply};
+pub use error::EvolveError;
+pub use launch::{Running, launch};
 pub use plan::{Decision, Plan, PlanError, RemoteCall, Request};
+pub use rollback::{RolledBack, rollback};
+pub use verify::{target_directory, verify};

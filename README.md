@@ -6,7 +6,31 @@ Le développeur choisit son architecture à la création du projet, comprend ses
 
 ## État du projet
 
-Le projet démarre. Aucune version n'est encore publiée. Le premier jalon est un prototype à deux modules, dont un est extrait en service séparé pour valider `fw evolve`.
+Le projet est au stade du prototype et aucune version n'est publiée. L'idée centrale fonctionne sur une application à deux modules : extraire un module en service séparé, avec les mêmes tests avant et après, puis revenir en arrière.
+
+```mermaid
+flowchart LR
+    M["Monolithe modulaire"] -- "fw evolve --apply" --> S["Application et service séparé"]
+    S -- "fw evolve rollback" --> M
+```
+
+| Commande | Rôle |
+|---|---|
+| `fw check` | Contrôler les règles d'architecture, et les tests avec `--tests` |
+| `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
+| `fw evolve --plan` | Simuler l'extraction d'un module |
+| `fw evolve --apply` | L'appliquer sur une branche dédiée |
+| `fw evolve rollback` | L'annuler |
+
+## Essayer
+
+Rust 1.100 ou plus récent est nécessaire, avec rustfmt.
+
+```bash
+cargo install --path crates/fw-cli
+cd examples/boutique
+fw evolve --to microservices --module commandes --plan
+```
 
 ## Documentation
 

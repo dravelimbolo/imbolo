@@ -2,14 +2,31 @@
 
 use std::process::ExitCode;
 
-use clap::{Args, ValueEnum};
+use anyhow::bail;
+use clap::{ArgGroup, Args, Subcommand, ValueEnum};
 use fw_evolve::{Plan, Request};
 use fw_manifest::TransactionStrategy;
 
 use crate::project::Project;
 
 #[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
 pub struct Arguments {
+    #[command(subcommand)]
+    action: Option<Action>,
+    #[command(flatten)]
+    change: Option<Change>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Action {
+    /// Annule la dernière évolution par un nouveau commit
+    Rollback,
+}
+
+#[derive(Debug, Args)]
+#[command(group = ArgGroup::new("mode").required(true).args(["plan", "apply"]))]
+struct Change {
     /// Architecture visée
     #[arg(long, value_enum)]
     to: Target,
@@ -17,8 +34,11 @@ pub struct Arguments {
     #[arg(long, value_name = "NOM")]
     module: String,
     /// Affiche les effets sans rien écrire
-    #[arg(long, required = true)]
+    #[arg(long)]
     plan: bool,
+    /// Transforme sur une branche dédiée, si les mêmes tests passent avant et après
+    #[arg(long)]
+    apply: bool,
     /// Stratégie d'une transaction coupée, par exemple passer_commande=saga
     #[arg(long = "decision", value_name = "TRANSACTION=STRATÉGIE", value_parser = decision)]
     decisions: Vec<(String, TransactionStrategy)>,
@@ -42,13 +62,52 @@ fn decision(text: &str) -> Result<(String, TransactionStrategy), String> {
 }
 
 pub fn run(project: &Project, arguments: Arguments) -> anyhow::Result<ExitCode> {
-    let Target::Microservices = arguments.to;
-    let decisions = arguments.decisions.into_iter().collect();
+    match (arguments.action, arguments.change) {
+        (Some(Action::Rollback), _) => rollback(project)?,
+        (None, Some(change)) => evolve(project, change)?,
+        (None, None) => bail!("préciser --plan, --apply ou rollback"),
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn evolve(project: &Project, change: Change) -> anyhow::Result<()> {
+    let Target::Microservices = change.to;
+    let decisions = change.decisions.into_iter().collect();
     let request = Request {
-        module: arguments.module,
+        module: change.module,
         decisions,
     };
-    let plan = Plan::compute(&project.root, &project.manifest, &request)?;
-    print!("{plan}\nSimulation terminée, aucun fichier modifié.\n");
-    Ok(ExitCode::SUCCESS)
+    if !change.apply {
+        let plan = Plan::compute(&project.root, &project.manifest, &request)?;
+        print!("{plan}\nSimulation terminée, aucun fichier modifié.\n");
+        return Ok(());
+    }
+    let applied = fw_evolve::apply(&project.root, &project.manifest, &request, &mut step)?;
+    println!("\nÉvolution vérifiée sur la branche {}", applied.branch);
+    println!("Relire   : git diff HEAD...{}", applied.branch);
+    println!("Adopter  : git merge --ff-only {}", applied.branch);
+    println!("Renoncer : git branch -D {}", applied.branch);
+    Ok(())
+}
+
+fn rollback(project: &Project) -> anyhow::Result<()> {
+    let result = fw_evolve::rollback(&project.root, &mut step)?;
+    println!(
+        "\nÉvolution {} annulée par {}",
+        short(&result.evolution),
+        short(&result.commit)
+    );
+    println!("Le travail ajouté depuis est conservé.");
+    println!(
+        "Les données ne sont pas concernées : celles écrites par le service restent à reprendre."
+    );
+    Ok(())
+}
+
+fn step(message: &str) {
+    println!("{message}...");
+}
+
+fn short(commit: &str) -> &str {
+    commit.get(..8).unwrap_or(commit)
 }

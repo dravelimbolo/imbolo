@@ -15,3 +15,6 @@ Ce projet suit le versionnement sémantique.
 7. Suivi des fichiers générés, sans écrasement du code manuel.
 8. Commande `fw generate wiring` : câblage produit à partir du manifeste et des contrats.
 9. Simulation d'une extraction avec `fw evolve --plan`.
+10. Extraction d'un module avec `fw evolve --apply`, validée par les mêmes tests avant et après.
+11. Retour arrière avec `fw evolve rollback`, sans perte du travail ajouté.
+12. Option `fw check --tests`, qui lance tous les processus puis les tests.

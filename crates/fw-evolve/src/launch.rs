@@ -1,0 +1,200 @@
+//! Lancement local de tous les processus d'un projet compilé.
+
+use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use fw_codegen::{Process, internal_url_variable, processes, public_url_variable};
+use fw_manifest::Manifest;
+use uuid::Uuid;
+
+use crate::EvolveError;
+use crate::error::tail;
+
+const START_TIMEOUT: Duration = Duration::from_secs(20);
+const POLL: Duration = Duration::from_millis(25);
+
+/// Processus en marche, arrêtés à la fin.
+pub struct Running {
+    /// Adresse de l'application principale.
+    pub base_url: String,
+    processes: Vec<RunningProcess>,
+}
+
+struct RunningProcess {
+    name: String,
+    address: SocketAddr,
+    log: PathBuf,
+    child: Child,
+}
+
+struct Node {
+    process: Process,
+    public: SocketAddr,
+    internal: SocketAddr,
+}
+
+impl Running {
+    /// Arrête le service d'un module, pour observer une panne.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le processus ne peut pas être arrêté.
+    pub fn stop(&mut self, service: &str) -> Result<(), EvolveError> {
+        for process in self
+            .processes
+            .iter_mut()
+            .filter(|process| process.name == service)
+        {
+            process.child.kill().map_err(EvolveError::io(service))?;
+            process.child.wait().map_err(EvolveError::io(service))?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for RunningProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Démarre les processus sur des ports locaux libres et attend qu'ils répondent.
+///
+/// # Errors
+///
+/// Renvoie une erreur si un binaire est absent ou si un processus ne répond pas.
+pub fn launch(root: &Path, manifest: &Manifest, target: &Path) -> Result<Running, EvolveError> {
+    let list = processes(manifest);
+    let mut ports = free_addresses(list.len() * 2)?.into_iter();
+    let mut nodes = Vec::new();
+    for process in list {
+        if let (Some(public), Some(internal)) = (ports.next(), ports.next()) {
+            nodes.push(Node {
+                process,
+                public,
+                internal,
+            });
+        }
+    }
+    let logs = target.join("fw-logs");
+    fs::create_dir_all(&logs).map_err(EvolveError::io("création des journaux"))?;
+    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let mut running = Running {
+        base_url: format!("http://{}", nodes[0].public),
+        processes: Vec::new(),
+    };
+    for node in &nodes {
+        let (name, binary) = match &node.process.service {
+            Some(module) => (module.clone(), format!("{module}-service")),
+            None => ("application".to_owned(), application_name(root)?),
+        };
+        let log = logs.join(format!("{binary}.log"));
+        let output = File::create(&log).map_err(EvolveError::io("création d'un journal"))?;
+        let binary = target
+            .join("debug")
+            .join(format!("{binary}{}", std::env::consts::EXE_SUFFIX));
+        let child = Command::new(&binary)
+            .current_dir(root)
+            .envs(environment(node, &nodes, manifest))
+            .env("FW_INTERNAL_TOKEN", &token)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(output)
+            .spawn()
+            .map_err(EvolveError::io(format!(
+                "lancement de {}",
+                binary.display()
+            )))?;
+        running.processes.push(RunningProcess {
+            name,
+            address: node.public,
+            log,
+            child,
+        });
+    }
+    for process in &mut running.processes {
+        wait_until_ready(process)?;
+    }
+    Ok(running)
+}
+
+fn environment(node: &Node, nodes: &[Node], manifest: &Manifest) -> Vec<(String, String)> {
+    let mut variables = vec![
+        ("FW_ADDRESS".to_owned(), node.public.to_string()),
+        ("FW_INTERNAL_ADDRESS".to_owned(), node.internal.to_string()),
+    ];
+    for other in nodes {
+        if let (None, Some(module)) = (&node.process.service, &other.process.service) {
+            variables.push((
+                public_url_variable(module),
+                format!("http://{}", other.public),
+            ));
+        }
+        for module in node.process.remote_dependencies(manifest) {
+            if other.process.modules.contains(&module) {
+                let url = format!("http://{}", other.internal);
+                variables.push((internal_url_variable(&module), url));
+            }
+        }
+    }
+    variables
+}
+
+/// Réserve des ports ensemble pour qu'ils soient distincts, puis les libère.
+fn free_addresses(count: usize) -> Result<Vec<SocketAddr>, EvolveError> {
+    let listeners: std::io::Result<Vec<_>> = (0..count)
+        .map(|_| TcpListener::bind("127.0.0.1:0"))
+        .collect();
+    let listeners = listeners.map_err(EvolveError::io("recherche d'un port libre"))?;
+    let addresses = listeners
+        .iter()
+        .map(TcpListener::local_addr)
+        .collect::<std::io::Result<_>>();
+    addresses.map_err(EvolveError::io("recherche d'un port libre"))
+}
+
+fn application_name(root: &Path) -> Result<String, EvolveError> {
+    let path = root.join("app/Cargo.toml");
+    let text = fs::read_to_string(&path).map_err(EvolveError::io(path.display().to_string()))?;
+    let document = text.parse::<toml_edit::DocumentMut>().ok();
+    let name = document
+        .as_ref()
+        .and_then(|d| d.get("package")?.get("name")?.as_str());
+    name.map(ToOwned::to_owned).ok_or_else(|| {
+        let source = std::io::Error::other("package.name est absent");
+        EvolveError::io(path.display().to_string())(source)
+    })
+}
+
+fn wait_until_ready(process: &mut RunningProcess) -> Result<(), EvolveError> {
+    let deadline = Instant::now() + START_TIMEOUT;
+    while Instant::now() < deadline && matches!(process.child.try_wait(), Ok(None)) {
+        if is_healthy(process.address) {
+            return Ok(());
+        }
+        sleep(POLL);
+    }
+    let log = tail(&fs::read_to_string(&process.log).unwrap_or_default());
+    Err(EvolveError::NotReady {
+        name: process.name.clone(),
+        log,
+    })
+}
+
+fn is_healthy(address: SocketAddr) -> bool {
+    let request = || -> std::io::Result<String> {
+        let mut stream = TcpStream::connect_timeout(&address, POLL * 10)?;
+        stream.set_read_timeout(Some(POLL * 40))?;
+        stream.write_all(b"GET /sante HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+        let mut response = String::new();
+        stream.read_to_string(&mut response)?;
+        Ok(response)
+    };
+    request().is_ok_and(|response| response.starts_with("HTTP/1.1 200"))
+}

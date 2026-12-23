@@ -20,6 +20,41 @@ fw evolve --to microservices --module commandes --plan
 
 Le plan liste les fichiers, les données, les appels qui deviennent distants et les transactions coupées. Il n'écrit rien.
 
+## Appliquer
+
+```bash
+fw evolve --to microservices --module commandes --decision passer_commande=saga --apply
+```
+
+```mermaid
+flowchart TD
+    A["Arbre Git propre, décisions prises"] --> B["Espace de travail séparé"]
+    B --> C["Tests avant"]
+    C -- "succès" --> D["Transformation du câblage"]
+    D --> E["Règles, puis mêmes tests"]
+    E -- "succès" --> F["Branche evolution/commandes-microservices"]
+    C -- "échec" --> Z["Aucun changement"]
+    E -- "échec" --> Z
+```
+
+Le dossier courant ne change pas. La branche se relit puis se fusionne. L'outil refuse toute modification d'un fichier absent du plan, donc du code métier.
+
+Les tests HTTP reçoivent l'adresse de l'application dans `BASE_URL`. Après une extraction, ils ont besoin de tous les processus. Cette commande les lance puis exécute les tests :
+
+```bash
+fw check --tests
+```
+
+## Revenir en arrière
+
+```bash
+fw evolve rollback
+```
+
+La dernière évolution fusionnée est annulée par un nouveau commit, vérifié par les mêmes tests. Le travail ajouté depuis est conservé. S'il touche les mêmes lignes, l'outil s'arrête et indique les fichiers.
+
+Le retour concerne le code. Les données écrites par le service extrait restent à reprendre à la main.
+
 ## Transactions coupées
 
 Une transaction locale annule tout en une fois et reste isolée. Entre deux services, ces garanties disparaissent.
@@ -53,3 +88,7 @@ flowchart LR
 1. Les échanges entre services ne sont pas chiffrés. Ils restent sur une adresse locale ou un réseau privé jusqu'à l'ajout de mTLS au jalon J5.
 2. Une compensation interrompue par l'arrêt du processus n'est pas reprise.
 3. Un appel entre modules suivi d'une écriture, sans `begin_shared`, n'est pas reconnu comme une transaction. Les appels devenus distants sont tous listés pour permettre cette vérification.
+4. Le projet doit être à la racine de son dépôt Git. Les dépendances locales situées hors du dépôt ne sont pas trouvées depuis l'espace de travail séparé, sauf avec un chemin absolu.
+5. Les fichiers ignorés par Git, comme `.env`, sont absents pendant la vérification.
+6. Une interruption brutale laisse l'espace de travail en place. L'outil indique alors la commande pour le retirer.
+7. Seule l'extraction d'un module d'un monolithe modulaire est disponible.
