@@ -1,0 +1,21 @@
+//! Comptes, sessions et rôles.
+//!
+//! Le code sensible reste ici : une correction profite à toutes les applications.
+
+mod accounts;
+mod http;
+mod password;
+mod store;
+mod throttle;
+mod token;
+
+pub use accounts::{Accounts, Settings};
+pub use http::routes;
+pub use store::migrations;
+
+/// Rôle qui gère les comptes.
+pub const ADMINISTRATOR: &str = "admin";
+/// Adresse du premier administrateur, créé à la première connexion.
+pub const ADMIN_EMAIL_VARIABLE: &str = "FW_ADMIN_EMAIL";
+/// Mot de passe du premier administrateur.
+pub const ADMIN_PASSWORD_VARIABLE: &str = "FW_ADMIN_PASSWORD";
