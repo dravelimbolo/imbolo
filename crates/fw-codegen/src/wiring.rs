@@ -1,0 +1,321 @@
+//! Production du câblage à partir du manifeste.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use fw_manifest::Manifest;
+
+use crate::CodegenError;
+use crate::contract::{Contract, Operation};
+use crate::module::{self, Input};
+use crate::topology::{Process, internal_url_variable, processes, public_url_variable};
+
+const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
+
+type Files = BTreeMap<PathBuf, String>;
+
+/// Produit tous les fichiers de câblage, sans rien écrire.
+///
+/// # Errors
+///
+/// Renvoie une erreur si un module ou un contrat ne suit pas les conventions.
+pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError> {
+    let mut contracts = BTreeMap::new();
+    for name in manifest
+        .modules()
+        .values()
+        .flat_map(|module| &module.depends_on)
+    {
+        if !contracts.contains_key(name) {
+            contracts.insert(name.clone(), Contract::load(root, name)?);
+        }
+    }
+    let mut files = Files::new();
+    for process in processes(manifest) {
+        let generator = Generator {
+            root,
+            manifest,
+            contracts: &contracts,
+            process: &process,
+        };
+        generator.write(&mut files)?;
+    }
+    for (path, content) in &mut files {
+        if path.extension().is_some_and(|extension| extension == "rs") {
+            *content = format_rust(root, content)?;
+        }
+    }
+    Ok(files)
+}
+
+struct Generator<'a> {
+    root: &'a Path,
+    manifest: &'a Manifest,
+    contracts: &'a BTreeMap<String, Contract>,
+    process: &'a Process,
+}
+
+impl Generator<'_> {
+    fn write(&self, files: &mut Files) -> Result<(), CodegenError> {
+        let package = match &self.process.service {
+            Some(name) => format!("{name}-service"),
+            None => "wiring".to_owned(),
+        };
+        let directory = Path::new("generated").join(&package);
+        let source = directory.join("src");
+        for name in self.process.remote_dependencies(self.manifest) {
+            let content = client(&name, &self.contracts[&name]);
+            files.insert(source.join(format!("{name}_client.rs")), content);
+        }
+        for name in self.process.exposed(self.manifest) {
+            let content = server(&name, &self.contracts[&name]);
+            files.insert(source.join(format!("{name}_server.rs")), content);
+        }
+        let main = if self.process.service.is_some() {
+            "main.rs"
+        } else {
+            "lib.rs"
+        };
+        files.insert(source.join(main), self.application()?);
+        files.insert(directory.join("Cargo.toml"), self.cargo(&package));
+        Ok(())
+    }
+
+    /// Modules extraits que l'application principale relaie.
+    fn relayed(&self) -> Vec<String> {
+        if self.process.service.is_some() {
+            return Vec::new();
+        }
+        processes(self.manifest)
+            .into_iter()
+            .filter_map(|process| process.service)
+            .collect()
+    }
+
+    fn cargo(&self, package: &str) -> String {
+        let remote = self.process.remote_dependencies(self.manifest);
+        let exposed = self.process.exposed(self.manifest);
+        let mut dependencies: BTreeSet<String> = self.process.modules.iter().cloned().collect();
+        dependencies.insert("axum".to_owned());
+        dependencies.extend(
+            remote
+                .iter()
+                .chain(&exposed)
+                .map(|name| format!("{name}-contract")),
+        );
+        if !remote.is_empty() {
+            dependencies.insert("async-trait".to_owned());
+        }
+        if self.process.service.is_some() {
+            dependencies.insert("tokio".to_owned());
+        }
+        let needs_remote = !(remote.is_empty() && exposed.is_empty() && self.relayed().is_empty());
+        let runtime = if needs_remote {
+            "fw-runtime = { workspace = true, features = [\"remote\"] }\n"
+        } else {
+            "fw-runtime.workspace = true\n"
+        };
+        let mut text = format!(
+            "# {HEADER}\n[package]\nname = \"{package}\"\nversion.workspace = true\nedition.workspace = true\nlicense.workspace = true\npublish.workspace = true\n\n[dependencies]\n"
+        );
+        for name in dependencies {
+            let _ = writeln!(text, "{name}.workspace = true");
+        }
+        text + runtime + "\n[lints]\nworkspace = true\n"
+    }
+
+    fn application(&self) -> Result<String, CodegenError> {
+        let remote = self.process.remote_dependencies(self.manifest);
+        let exposed = self.process.exposed(self.manifest);
+        let mut body = String::new();
+        for name in &remote {
+            let _ = writeln!(
+                body,
+                "let {name}_remote = Arc::new({name}_client::Client::from_env()?);"
+            );
+        }
+        let (modules, uses_transactions) = self.modules(&remote)?;
+        if uses_transactions {
+            let mode = if remote.is_empty() { "local" } else { "saga" };
+            let _ = writeln!(body, "let transactions = Transactions::{mode}();");
+        }
+        body += &modules;
+        body += &self.routers(&exposed);
+
+        let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
+        for name in &remote {
+            let _ = writeln!(text, "mod {name}_client;");
+        }
+        for name in &exposed {
+            let _ = writeln!(text, "mod {name}_server;");
+        }
+        text += "\nuse std::io;\n";
+        if body.contains("Arc::") {
+            text += "use std::sync::Arc;\n";
+        }
+        text += "\nuse axum::Router;\n";
+        if body.contains("remote::") {
+            text += "use fw_runtime::remote;\n";
+        }
+        if self.process.service.is_some() {
+            text += "use fw_runtime::server::{self, App};\n";
+        } else {
+            text += "use fw_runtime::server::App;\n";
+        }
+        if uses_transactions {
+            text += "use fw_runtime::transaction::Transactions;\n";
+        }
+        if self.process.service.is_some() {
+            text += "\n#[tokio::main]\nasync fn main() -> io::Result<()> { server::serve(application()?).await }\n\nfn";
+        } else {
+            text += "\n/// Assemble l'application.\n///\n/// # Errors\n///\n/// Renvoie une erreur si la configuration des services est incomplète.\npub fn";
+        }
+        let _ = write!(text, " application() -> io::Result<App> {{\n{body}}}\n");
+        Ok(text)
+    }
+
+    /// Construction des modules, et présence d'une transaction partagée.
+    fn modules(&self, remote: &[String]) -> Result<(String, bool), CodegenError> {
+        let mut text = String::new();
+        let mut uses_transactions = false;
+        for name in &self.process.modules {
+            let mut arguments = Vec::new();
+            for input in module::inputs(self.root, name)? {
+                arguments.push(match input {
+                    Input::Transactions => {
+                        uses_transactions = true;
+                        "transactions.clone()".to_owned()
+                    }
+                    Input::Contract(contract) => {
+                        let dependency = self.provider(name, &contract)?;
+                        if remote.contains(dependency) {
+                            format!("{dependency}_remote.clone()")
+                        } else {
+                            format!("Arc::clone(&{dependency}.contract)")
+                        }
+                    }
+                });
+            }
+            let _ = writeln!(
+                text,
+                "let {name} = {name}::build({});",
+                arguments.join(", ")
+            );
+        }
+        Ok((text, uses_transactions))
+    }
+
+    fn provider(&self, module: &str, contract: &str) -> Result<&String, CodegenError> {
+        let mut dependencies = self.manifest.modules()[module].depends_on.iter();
+        let provider = dependencies.find(|name| self.contracts[*name].name == contract);
+        provider.ok_or_else(|| CodegenError::Unsupported {
+            path: PathBuf::from(format!("modules/{module}/src/lib.rs")),
+            message: format!("aucun module de depend_de ne fournit le contrat {contract}"),
+        })
+    }
+
+    fn routers(&self, exposed: &[String]) -> String {
+        let mut text = "let public = Router::new()".to_owned();
+        for name in &self.process.modules {
+            let _ = write!(text, ".nest(\"/{name}\", {name}.router)");
+        }
+        for name in self.relayed() {
+            let variable = public_url_variable(&name);
+            let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");
+        }
+        text += ";\n";
+        if exposed.is_empty() {
+            return text + "Ok(App { public, internal: None })\n";
+        }
+        text += "let internal = Router::new()";
+        for name in exposed {
+            let _ = write!(text, ".merge({name}_server::router({name}.contract))");
+        }
+        text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal) })\n"
+    }
+}
+
+fn client(module: &str, contract: &Contract) -> String {
+    let trait_name = &contract.name;
+    let variable = internal_url_variable(module);
+    let mut text = format!(
+        "//! Client du contrat `{module}`. {HEADER}\n\n#[allow(clippy::wildcard_imports)]\nuse {module}_contract::*;\nuse fw_runtime::remote::ContractClient;\n\n/// Appelle le module `{module}` exécuté dans un autre processus.\npub struct Client(ContractClient);\n\nimpl Client {{\npub fn from_env() -> std::io::Result<Self> {{ ContractClient::from_env(\"{variable}\").map(Self) }}\n}}\n\n#[async_trait::async_trait]\nimpl {trait_name} for Client {{\n"
+    );
+    for Operation {
+        name,
+        parameters,
+        output,
+    } in &contract.operations
+    {
+        let signature: String = parameters
+            .iter()
+            .map(|(p, ty)| format!(", {p}: {ty}"))
+            .collect();
+        let _ = writeln!(
+            text,
+            "async fn {name}(&self{signature}) -> fw_runtime::Result<{output}> {{ self.0.call(\"{module}/{name}\", &{}).await }}\n",
+            tuple(parameters.iter().map(|(parameter, _)| parameter))
+        );
+    }
+    text + "}\n"
+}
+
+fn server(module: &str, contract: &Contract) -> String {
+    let trait_name = &contract.name;
+    let mut routes = String::new();
+    let mut handlers = String::new();
+    for Operation {
+        name,
+        parameters,
+        output,
+    } in &contract.operations
+    {
+        let _ = write!(routes, ".route(\"/{module}/{name}\", post({name}))");
+        let names = tuple(parameters.iter().map(|(parameter, _)| parameter));
+        let types = tuple(parameters.iter().map(|(_, ty)| ty));
+        let call: Vec<_> = parameters
+            .iter()
+            .map(|(parameter, _)| parameter.as_str())
+            .collect();
+        let _ = writeln!(
+            handlers,
+            "\nasync fn {name}(State(contract): Contract, Json({names}): Json<{types}>) -> fw_runtime::Result<Json<{output}>> {{ contract.{name}({}).await.map(Json) }}",
+            call.join(", ")
+        );
+    }
+    format!(
+        "//! Exposition du contrat `{module}` aux autres services. {HEADER}\n\nuse std::sync::Arc;\n\nuse axum::extract::State;\nuse axum::routing::post;\nuse axum::{{Json, Router}};\n#[allow(clippy::wildcard_imports)]\nuse {module}_contract::*;\n\ntype Contract = State<Arc<dyn {trait_name}>>;\n\npub fn router(contract: Arc<dyn {trait_name}>) -> Router {{ Router::new(){routes}.with_state(contract) }}\n{handlers}"
+    )
+}
+
+fn tuple<'a>(items: impl Iterator<Item = &'a String>) -> String {
+    let items: String = items.map(|item| format!("{item},")).collect();
+    format!("({items})")
+}
+
+/// Applique la mise en forme du projet, pour que `cargo fmt` n'y change rien.
+fn format_rust(root: &Path, source: &str) -> Result<String, CodegenError> {
+    let failed = |error: std::io::Error| CodegenError::Format(error.to_string());
+    let mut process = Command::new("rustfmt")
+        .args(["--edition", "2024", "--emit", "stdout"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(failed)?;
+    if let Some(mut input) = process.stdin.take() {
+        input.write_all(source.as_bytes()).map_err(failed)?;
+    }
+    let output = process.wait_with_output().map_err(failed)?;
+    if output.status.success() {
+        String::from_utf8(output.stdout).map_err(|error| CodegenError::Format(error.to_string()))
+    } else {
+        Err(CodegenError::Format(
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ))
+    }
+}

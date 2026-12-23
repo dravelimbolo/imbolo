@@ -1,6 +1,8 @@
 //! Comportement public du manifeste.
 
-use fw_manifest::{CodeStyle, Database, Deployment, Execution, Manifest, ManifestError};
+use fw_manifest::{
+    CodeStyle, Database, Deployment, Execution, Manifest, ManifestError, TransactionStrategy,
+};
 
 const VALID: &str = r#"# Projet de démonstration
 [architecture]
@@ -119,4 +121,24 @@ fn refuse_un_nom_ou_un_schema_invalide() {
     }
     let text = format!("schema = 2\n{}", with_modules(""));
     assert!(matches!(error(&text), ManifestError::UnsupportedSchema(2)));
+}
+
+#[test]
+fn enregistre_une_evolution_en_gardant_les_commentaires() {
+    let mut manifest = Manifest::parse(VALID).unwrap();
+    manifest.set_deployment(Deployment::Microservices);
+    manifest
+        .set_transaction("commandes", "passer", TransactionStrategy::Saga)
+        .unwrap();
+    let text = manifest.to_string();
+    assert!(
+        text.contains("deploiement = \"microservices\" # un seul processus"),
+        "{text}"
+    );
+    let reread = Manifest::parse(&text).unwrap();
+    assert_eq!(reread.architecture().deployment, Deployment::Microservices);
+    assert_eq!(
+        reread.modules()["commandes"].transactions["passer"],
+        TransactionStrategy::Saga
+    );
 }
