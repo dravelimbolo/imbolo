@@ -27,6 +27,11 @@ struct Cli {
 enum Command {
     /// Contrôle les règles d'architecture du projet
     Check,
+    /// Génère du code sans jamais remplacer un fichier écrit à la main
+    #[command(subcommand)]
+    Generate(commands::generate::Target),
+    /// Fait évoluer l'architecture du projet
+    Evolve(commands::evolve::Arguments),
 }
 
 fn main() -> ExitCode {
@@ -36,15 +41,17 @@ fn main() -> ExitCode {
     );
     let matches = Cli::command().about(about).get_matches();
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
-    run(&cli).unwrap_or_else(|error| {
+    run(cli).unwrap_or_else(|error| {
         eprintln!("Erreur : {error:#}");
         ExitCode::from(EXECUTION_FAILURE)
     })
 }
 
-fn run(cli: &Cli) -> anyhow::Result<ExitCode> {
+fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let project = project::Project::open(cli.project.as_deref())?;
     match cli.command {
         Command::Check => commands::check::run(&project),
+        Command::Generate(target) => commands::generate::run(&project, &target),
+        Command::Evolve(arguments) => commands::evolve::run(&project, arguments),
     }
 }

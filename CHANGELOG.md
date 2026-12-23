@@ -13,3 +13,5 @@ Ce projet suit le versionnement sémantique.
 5. Briques communes `fw-runtime` et application témoin à deux modules.
 6. Commande `fw check` pour les règles d'architecture.
 7. Suivi des fichiers générés, sans écrasement du code manuel.
+8. Commande `fw generate wiring` : câblage produit à partir du manifeste et des contrats.
+9. Simulation d'une extraction avec `fw evolve --plan`.

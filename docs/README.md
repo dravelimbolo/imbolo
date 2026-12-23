@@ -7,5 +7,6 @@
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
 | [Règles](regles-architecture.md) | Contrôles effectués par `fw check` |
 | [Fichiers générés](fichiers-generes.md) | Protection du code écrit à la main |
+| [Évolution](evolution.md) | Extraction d'un module avec `fw evolve` |
 | [Application témoin](../examples/boutique/README.md) | Boutique à deux modules |
 | [Contribution](../CONTRIBUTING.md) | Branches, contrôles et conventions |
