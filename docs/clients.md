@@ -5,6 +5,13 @@ fw new ma-boutique --interface react
 fw add react
 ```
 
+| Client | Outils |
+|---|---|
+| `react` | React, React Router, TanStack Query |
+| `vue` | Vue, Vue Router, TanStack Query pour Vue |
+
+Les écrans, les noms des composants et les tests sont les mêmes. Chaque client s'écrit avec les conventions de son framework.
+
 La première commande crée un projet avec un client. La seconde l'ajoute à un projet existant, avec les écrans des comptes et des ressources déjà présents. Les pages du serveur ne changent pas.
 
 Node 22.23, 24.15, 26 ou plus récent est nécessaire. `fw doctor` le vérifie.
@@ -63,13 +70,13 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | Fichier | Rôle |
 |---|---|
 | `data.ts` | Appels à l'API et lecture du formulaire |
-| `Champs` | Saisies, colonnes et détails |
+| `Champs` | Saisies, colonnes et détails, en React. En Vue, ils sont dans chaque écran |
 | `queries` | Cache des données |
 | `Liste`, `Formulaire`, `Suppression` | Écrans |
 | `routes.ts` | Titre du menu et adresses |
 | `ecrans.test` | Tests, sans serveur |
 
-Un champ ajouté plus tard se reporte dans `data.ts` et `Champs`, après `fw generate client`.
+Un champ ajouté plus tard se reporte dans `data.ts` et dans les écrans, après `fw generate client`.
 
 Pour ajouter un écran à la main, créer un dossier avec un fichier `routes.ts`, puis lancer `fw generate wiring`.
 

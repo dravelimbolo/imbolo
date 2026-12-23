@@ -57,3 +57,4 @@ Ce projet suit le versionnement sémantique.
 49. `fw add mail` envoie des messages, confirme les adresses et permet de remplacer un mot de passe oublié.
 50. `fw add websocket` prévient les personnes connectées. Les droits sont vérifiés avant l'ouverture et pendant toute la connexion.
 51. Client React séparé avec `--interface react` ou `fw add react`, relié à l'API par des types produits depuis OpenAPI.
+52. Client Vue séparé avec les mêmes écrans, composants et tests que React.

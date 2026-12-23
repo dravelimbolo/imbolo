@@ -7,7 +7,7 @@ fw new ma-boutique --interface serveur
 | Interface | Convient à |
 |---|---|
 | `serveur` | Gestion, formulaires, équipe Rust sans client séparé |
-| `react` | Équipe React, écrans riches, voir [Client séparé](clients.md) |
+| `react`, `vue` | Équipe React ou Vue, écrans riches, voir [Client séparé](clients.md) |
 | `aucun` | Application mobile, client existant, services |
 
 `fw explain serveur` détaille les avantages et les contraintes. Voir la [décision](adr/012-interface.md).
@@ -80,4 +80,4 @@ La page se modifie dans `interface/templates/tableau_de_bord.html`.
 
 ## Limite
 
-`fw add react` ajoute un client à un projet existant. Ajouter les pages du serveur à un projet créé sans elles n'est pas encore automatique.
+`fw add react` ou `fw add vue` ajoute un client à un projet existant. Ajouter les pages du serveur à un projet créé sans elles n'est pas encore automatique.

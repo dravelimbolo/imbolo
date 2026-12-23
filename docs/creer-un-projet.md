@@ -20,7 +20,7 @@ Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un scrip
 
 | Option | Effet |
 |---|---|
-| `--interface <nom>` | `serveur`, `react` ou `aucun`, voir [Interface](interface.md), `aucun` par défaut |
+| `--interface <nom>` | `serveur`, `react`, `vue` ou `aucun`, voir [Interface](interface.md), `aucun` par défaut |
 | `--database <base>` | `sqlite`, `postgres` ou `mysql`, proposée aux nouveaux modules, `sqlite` par défaut |
 | `--no-input` | Aucune question |
 | `--runtime <dossier>` | Dossier local contenant les crates du framework |
