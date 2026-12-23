@@ -34,6 +34,8 @@ enum Command {
     Generate(commands::generate::Target),
     /// Applique, consulte ou annule les migrations de base de données
     Migrate(commands::migrate::Arguments),
+    /// Cherche les problèmes du projet et de l'environnement, sans rien modifier
+    Doctor,
     /// Fait évoluer l'architecture du projet
     Evolve(commands::evolve::Arguments),
 }
@@ -58,6 +60,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Check(arguments) => Ok(commands::check::run(&project()?, &arguments)),
         Command::Generate(target) => commands::generate::run(&project()?, &target),
         Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),
+        Command::Doctor => Ok(commands::doctor::run(cli.project.as_deref())),
         Command::Evolve(arguments) => commands::evolve::run(&project()?, arguments),
     }
 }
