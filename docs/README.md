@@ -10,6 +10,7 @@
 | [Interface](interface.md) | Écrans, composants et apparence |
 | [Client séparé](clients.md) | React, Vue ou Angular, relié à l'API par des types |
 | [Thèmes](themes.md) | Apparence, et comment en changer |
+| [Partager un module](modules-partages.md) | Reprendre un module d'un autre projet |
 | [Pages](pages.md) | Pages et formulaires HTML, sans JavaScript |
 | [Notifications](notifications.md) | Messages envoyés aux navigateurs avec `fw add websocket` |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |

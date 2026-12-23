@@ -25,6 +25,8 @@ pub enum Addition {
     Angular,
     /// Notifications envoyées aux navigateurs par WebSocket
     Websocket,
+    /// Module d'un autre projet fw, montré avant d'être installé
+    Module(super::module::Arguments),
 }
 
 const AUTH: &str = "Comptes disponibles sur /auth/inscription et /auth/connexion\n\
@@ -66,6 +68,7 @@ pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
         Addition::React => add_client(project, InterfaceKind::React)?,
         Addition::Vue => add_client(project, InterfaceKind::Vue)?,
         Addition::Angular => add_client(project, InterfaceKind::Angular)?,
+        Addition::Module(arguments) => return super::module::run(project, arguments),
         Addition::Mail => (
             fw_scaffold::mail::add(&project.root, &project.manifest)?,
             MAIL,

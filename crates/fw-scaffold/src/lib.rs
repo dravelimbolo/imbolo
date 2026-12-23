@@ -7,6 +7,7 @@ mod interface;
 pub mod mail;
 mod name;
 pub mod resource;
+pub mod shared;
 pub mod theme;
 pub mod websocket;
 mod workspace;
@@ -90,6 +91,9 @@ pub enum ScaffoldError {
     /// Fichier du développeur déjà présent.
     #[error("{} existe déjà, rien n'a été modifié", .0.display())]
     FileExists(PathBuf),
+    /// Module extérieur qui ne convient pas, ou dont l'installation a échoué.
+    #[error("rien n'a été installé : {0}")]
+    RefusedModule(String),
     /// Modèle de manifeste refusé.
     #[error(transparent)]
     Manifest(#[from] ManifestError),
