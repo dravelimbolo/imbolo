@@ -26,6 +26,18 @@ const RESOURCE: [&str; 13] = [
     "catalogue",
 ];
 
+/// Deux liens vers la même ressource, dont le premier champ.
+const LINKED_RESOURCE: [&str; 8] = [
+    "generate",
+    "resource",
+    "Article",
+    "produit:Produit",
+    "titre:text",
+    "remplace:Produit?",
+    "--module",
+    "catalogue",
+];
+
 const PUBLIC_RESOURCE: [&str; 8] = [
     "generate",
     "resource",
@@ -162,6 +174,7 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &["add", "auth"]));
     succeeds(&fw(root, &["add", "mail"]));
     succeeds(&fw(root, &RESOURCE));
+    succeeds(&fw(root, &LINKED_RESOURCE));
     succeeds(&fw(root, &PUBLIC_RESOURCE));
     succeeds(&fw(root, &WIDE_RESOURCE));
     run("npm", &["ci", "--prefix", "client", "--no-fund"]);

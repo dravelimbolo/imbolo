@@ -1,6 +1,7 @@
 import {
   booleanAttribute,
   Component,
+  computed,
   effect,
   input,
   viewChild,
@@ -14,6 +15,7 @@ import {
 } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 
+import { type Choice, withCurrent } from "../api/choices";
 import { t } from "../api/language";
 
 @Component({
@@ -124,4 +126,62 @@ export class OuiNon {
   readonly libelle = input.required<string>();
   /** Valeur de départ. */
   readonly valeur = input<boolean | null>();
+}
+
+/** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
+@Component({
+  selector: "app-choix",
+  imports: [MatFormField, MatInput, MatLabel],
+  template: `
+    <mat-form-field
+      appearance="outline"
+      floatLabel="always"
+      subscriptSizing="dynamic"
+      hideRequiredMarker
+    >
+      <mat-label
+        >{{ libelle()
+        }}{{ facultatif() ? " " + t("(facultatif)") : "" }}</mat-label
+      >
+      <select
+        matNativeControl
+        [id]="nom()"
+        [name]="nom()"
+        [required]="!facultatif()"
+        [attr.aria-invalid]="erreur() ? true : null"
+        [attr.aria-describedby]="erreur() ? nom() + '-erreur' : null"
+      >
+        <option value="">
+          {{ facultatif() ? t("Non renseigné") : t("Choisir") }}
+        </option>
+        @for (element of proposed(); track element.id) {
+          <option
+            [value]="element.id"
+            [attr.selected]="element.id === valeur() ? '' : null"
+          >
+            {{ element.label }}
+          </option>
+        }
+      </select>
+    </mat-form-field>
+    @if (erreur()) {
+      <p class="message" [id]="nom() + '-erreur'">{{ erreur() }}</p>
+    }
+  `,
+})
+export class Choix {
+  protected readonly t = t;
+  readonly nom = input.required<string>();
+  readonly libelle = input.required<string>();
+  /** Identifiant enregistré, et son nom. */
+  readonly valeur = input<number | null>();
+  readonly texte = input<string | null>();
+  /** Absents pendant le chargement. */
+  readonly choix = input<readonly Choice[]>();
+  readonly erreur = input<string>();
+  readonly facultatif = input(false, { transform: booleanAttribute });
+
+  protected readonly proposed = computed(() =>
+    withCurrent(this.choix(), this.valeur(), this.texte()),
+  );
 }

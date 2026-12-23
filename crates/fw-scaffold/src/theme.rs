@@ -92,6 +92,7 @@ const MATERIAL_VUE: Files = files![
     "client/src/ui/Carte.vue" from "Carte.vue",
     "client/src/ui/Case.vue" from "Case.vue",
     "client/src/ui/Champ.vue" from "Champ.vue",
+    "client/src/ui/Choix.vue" from "Choix.vue",
     "client/src/ui/EtatVide.vue" from "EtatVide.vue",
     "client/src/ui/LienBouton.vue" from "LienBouton.vue",
     "client/src/ui/OuiNon.vue" from "OuiNon.vue",

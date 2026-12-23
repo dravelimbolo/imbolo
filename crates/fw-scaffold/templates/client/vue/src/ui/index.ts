@@ -4,6 +4,7 @@ export { default as Bouton } from "./Bouton.vue";
 export { default as Carte } from "./Carte.vue";
 export { default as Case } from "./Case.vue";
 export { default as Champ } from "./Champ.vue";
+export { default as Choix } from "./Choix.vue";
 export { default as EtatVide } from "./EtatVide.vue";
 export { default as LienBouton } from "./LienBouton.vue";
 export { default as OuiNon } from "./OuiNon.vue";

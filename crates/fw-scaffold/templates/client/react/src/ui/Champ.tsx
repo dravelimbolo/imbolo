@@ -1,5 +1,6 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 
+import { type Choice, withCurrent } from "../api/choices";
 import { t } from "../api/language";
 import { classes } from "./classes";
 
@@ -115,6 +116,60 @@ export function OuiNon({ nom, libelle, valeur }: OuiNonProps) {
         <option value="true">{t("Oui")}</option>
         <option value="false">{t("Non")}</option>
       </select>
+    </div>
+  );
+}
+
+interface ChoixProps {
+  nom: string;
+  libelle: string;
+  /** Identifiant enregistré, et son nom. */
+  valeur?: number | null;
+  texte?: string | null;
+  /** Absents pendant le chargement. */
+  choix?: readonly Choice[];
+  erreur?: string;
+  facultatif?: boolean;
+}
+
+/** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
+export function Choix({
+  nom,
+  libelle,
+  valeur,
+  texte,
+  choix,
+  erreur,
+  facultatif = false,
+}: ChoixProps) {
+  const [chosen, setChosen] = useState(valeur?.toString() ?? "");
+  return (
+    <div className={classes.champ}>
+      <Libelle nom={nom} libelle={libelle} facultatif={facultatif} />
+      <select
+        className={classes.choix}
+        id={nom}
+        name={nom}
+        value={chosen}
+        onChange={(event) => setChosen(event.target.value)}
+        required={!facultatif}
+        aria-invalid={erreur ? true : undefined}
+        aria-describedby={erreur ? `${nom}-erreur` : undefined}
+      >
+        <option value="">
+          {facultatif ? t("Non renseigné") : t("Choisir")}
+        </option>
+        {withCurrent(choix, valeur, texte).map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {erreur && (
+        <p className={classes.erreur} id={`${nom}-erreur`}>
+          {erreur}
+        </p>
+      )}
     </div>
   );
 }

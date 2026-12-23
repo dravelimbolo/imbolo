@@ -8,7 +8,7 @@ import { t } from "../../../api/language";
 import { announce } from "../../../app/notice";
 import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";
-import { itemOf, KEY } from "./queries";
+import { {{choices_of}}itemOf, KEY } from "./queries";
 
 const PATH = "/{{module}}/{{plural}}";
 
@@ -34,7 +34,7 @@ const { mutate, error, isPending } = useMutation({
     await router.push(PATH);
   },
 });
-{{vue_errors}}</script>
+{{vue_choices}}{{vue_errors}}</script>
 
 <template>
   <h1>{{ t("{{label}}") }} : {{ isNew ? t("ajout") : t("modification") }}</h1>
