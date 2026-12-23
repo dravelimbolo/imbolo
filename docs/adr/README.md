@@ -27,3 +27,4 @@
 | [023](023-relations.md) | Relier les ressources à l'intérieur d'un module | Acceptée |
 | [024](024-recherche.md) | Chercher, trier et filtrer sans langage de requête | Acceptée |
 | [025](025-taches.md) | Confier les tâches à la base du module | Acceptée |
+| [026](026-fichiers.md) | Garder les fichiers joints dans la base du module | Acceptée |

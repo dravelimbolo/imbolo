@@ -5,6 +5,7 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 | Protection | Valeur par défaut | Réglage |
 |---|---|---|
 | Taille d'une requête | 1 Mio | `FW_BODY_LIMIT`, en octets |
+| Taille d'un envoi de fichier | 5 Mio | `FW_FILE_LIMIT`, en octets |
 | Durée de traitement | 30 secondes | `FW_TIMEOUT`, en secondes |
 | Requête d'un autre site | Écriture refusée (CSRF) | `FW_TRUSTED_ORIGINS`, adresses séparées par des virgules |
 | Débit par client | 50 requêtes par seconde, 100 en pointe | `FW_RATE_LIMIT`, 0 pour désactiver |
@@ -50,6 +51,12 @@ flowchart LR
 `X-Forwarded-For` est ignoré, car n'importe qui peut l'écrire. Derrière un serveur frontal, indiquer son adresse dans `FW_TRUSTED_PROXIES`, plusieurs adresses étant séparées par des virgules. Sans ce réglage, tous les clients partagent la même limite de débit.
 
 Un service extrait applique la limite au vrai client, grâce au jeton `FW_INTERNAL_TOKEN` partagé avec l'application.
+
+## Fichiers reçus
+
+Le type annoncé par le navigateur n'est jamais cru. Seule une image PNG, JPEG, GIF ou WebP, reconnue à ses premiers octets, s'affiche. Tout autre fichier se télécharge, avec une politique qui interdit d'exécuter son contenu. Imbolo ne cherche pas de virus : brancher un antivirus dans le service si des inconnus envoient des documents.
+
+`FW_FILE_LIMIT` s'applique aux envois `application/octet-stream` et `multipart/form-data`, dans l'application et dans chaque service. Un serveur frontal a souvent sa propre limite.
 
 ## Dépendances
 

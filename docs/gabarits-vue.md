@@ -57,6 +57,8 @@ struct ListPage {
 | `OuiNon` | `nom`, `libelle`, `filtre` | Aucun |
 | `Choix` | `nom`, `libelle`, `choix`, `facultatif`, `filtre` | Aucun |
 | `Recherche` | `libelle` | Aucun |
+| `Fichier` | `nom`, `libelle` | Aucun |
+| `Apercu` | `adresse`, `libelle` | Aucun |
 | `Carte` | `titre` | Éléments |
 | `Tableau` | `legende` | Éléments |
 | `EtatVide` | `titre`, `message` | Éléments |

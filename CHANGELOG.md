@@ -79,3 +79,4 @@ Ce projet suit le versionnement sémantique.
 71. Recherche, ordre et filtres des listes, dans l'API et les pages du serveur.
 72. Recherche, ordre et filtres dans les écrans des clients Angular, React et Vue, avec chaque thème.
 73. Tâches de fond et tâches planifiées, enregistrées avec les données, reprises après un échec ou un arrêt, avec chaque architecture.
+74. Fichiers joints avec `photo:file?`, dans l'API et les pages du serveur : contenu dans la base, type vérifié et limite de taille propre.
