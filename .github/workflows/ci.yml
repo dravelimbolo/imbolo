@@ -62,9 +62,41 @@ jobs:
           workspaces: |
             .
             examples/boutique
-      - run: cargo test --workspace --all-features --locked
-      - run: cargo run --locked -p fw-cli -- check --project examples/boutique
+      - run: cargo test --workspace --exclude fw-cli --exclude fw-scaffold --exclude fw-evolve --exclude fw-data --all-features --locked
       - run: cargo test --manifest-path examples/boutique/Cargo.toml --workspace --locked
+
+  projects:
+    name: Projets générés
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            examples/boutique
+      - run: cargo test --locked -p fw-cli -p fw-scaffold
+      - run: cargo run --locked -p fw-cli -- check --only architecture --project examples/boutique
+
+  evolution:
+    name: Évolution
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            examples/boutique
+      - run: cargo test --locked -p fw-evolve
 
   databases:
     name: Bases de données
