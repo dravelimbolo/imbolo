@@ -1,0 +1,52 @@
+//! Module auth : comptes, sessions et rôles.
+//!
+//! Les règles sensibles viennent de `fw-auth`. Les choix de l'application se font ici.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use auth_contract::{Auth, Identity};
+use fw_auth::{Accounts, Settings};
+use fw_data::migration::Migrations;
+use fw_data::sea_orm::DatabaseConnection;
+use fw_runtime::Result;
+use fw_runtime::access::Routes;
+
+/// Ce que le module fournit au câblage.
+pub struct Module {
+    pub routes: Routes,
+    pub contract: Arc<dyn Auth>,
+}
+
+/// Assemble le module.
+#[must_use]
+pub fn build(database: DatabaseConnection) -> Module {
+    let accounts = Arc::new(Accounts::new(database, settings()));
+    Module {
+        routes: fw_auth::routes(Arc::clone(&accounts)),
+        contract: Arc::new(LocalAuth(accounts)),
+    }
+}
+
+/// Réglages des comptes, à adapter à l'application.
+fn settings() -> Settings {
+    Settings {
+        open_registration: true,
+        ..Settings::default()
+    }
+}
+
+/// Migrations du module, dans leur ordre d'application.
+#[must_use]
+pub fn migrations() -> Migrations {
+    fw_auth::migrations()
+}
+
+struct LocalAuth(Arc<Accounts>);
+
+#[async_trait]
+impl Auth for LocalAuth {
+    async fn authenticate(&self, token: String) -> Result<Identity> {
+        self.0.authenticate(&token).await
+    }
+}

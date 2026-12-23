@@ -1,0 +1,12 @@
+[package]
+name = "auth-contract"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+fw-runtime.workspace = true
+
+[lints]
+workspace = true

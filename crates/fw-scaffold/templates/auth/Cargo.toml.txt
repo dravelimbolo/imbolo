@@ -1,0 +1,15 @@
+[package]
+name = "auth"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+auth-contract.workspace = true
+fw-auth.workspace = true
+fw-data.workspace = true
+fw-runtime.workspace = true
+
+[lints]
+workspace = true

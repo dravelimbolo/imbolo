@@ -1,7 +1,9 @@
 //! Création d'un projet complet, écrit en une seule opération.
 
+pub mod auth;
 mod name;
 pub mod resource;
+mod workspace;
 
 use std::fs;
 use std::io;

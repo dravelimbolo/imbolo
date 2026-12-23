@@ -1,5 +1,6 @@
 //! Une commande par fichier.
 
+pub mod add;
 pub mod check;
 pub mod doctor;
 pub mod evolve;
