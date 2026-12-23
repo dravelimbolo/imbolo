@@ -6,7 +6,7 @@ use std::path::Path;
 
 use fw_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
 
-use super::{Field, FieldType, Resource};
+use super::{Field, FieldType, Resource, search};
 use crate::ScaffoldError;
 use crate::interface::TRANSLATOR;
 use crate::workspace::Workspace;
@@ -146,7 +146,16 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{headers}}",
-            each(&|f| format!("      <th scope=\"col\">{}</th>\n", text(f))),
+            each(&|f| {
+                let (name, label) = (&f.name, text(f));
+                if search::is_sortable(f) {
+                    format!(
+                        "      <th scope=\"col\" aria-sort=\"{{{{ list.direction(\"{name}\") }}}}\"><a href=\"{{{{ list.sorted(\"{name}\") }}}}\">{label}</a></th>\n"
+                    )
+                } else {
+                    format!("      <th scope=\"col\">{label}</th>\n")
+                }
+            }),
         ),
         (
             "{{cells}}",
@@ -160,6 +169,7 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             }),
         ),
         ("{{inputs}}", each(&input)),
+        ("{{filter_form}}", filter_form(resource)),
     ]
 }
 
@@ -228,6 +238,36 @@ fn displayed(field: &Field) -> String {
     } else {
         format!("{{{{ frame.shown({path}) }}}}")
     }
+}
+
+/// Formulaire de recherche, absent si la ressource n'a ni texte, ni choix.
+fn filter_form(resource: &Resource) -> String {
+    if !search::has_form(resource) {
+        return String::new();
+    }
+    let text = if search::has_text(resource) {
+        "  {% call ui::recherche(form, frame.t(\"Texte à chercher\")) %}{% endcall %}\n"
+    } else {
+        ""
+    };
+    let filters = search::filters(resource).map(|field| {
+        let (name, label) = (&field.name, field.label());
+        let call = match field.kind {
+            FieldType::Link => format!("choix(form, \"{name}\", frame.t(\"{label}\"), choices.{name}, requis=false, filtre=true)"),
+            _ => format!("oui_non(form, \"{name}\", frame.t(\"{label}\"), filtre=true)"),
+        };
+        format!("  {{% call ui::{call} %}}{{% endcall %}}\n")
+    });
+    let filters: String = filters.collect();
+    format!(
+        r#"{{% if !items.is_empty() || list.is_filtered() %}}
+<form class="filtres" method="get" action="/{{{{module}}}}/pages/{{{{plural}}}}" role="search">
+{text}{filters}  {{% if !form.value("sort").is_empty() %}}<input type="hidden" name="sort" value="{{{{ form.value("sort") }}}}">{{% endif %}}
+  {{% call ui::bouton(frame.t("Rechercher"), "secondaire") %}}{{% endcall %}}
+</form>
+{{% endif %}}
+"#
+    )
 }
 
 fn input(field: &Field) -> String {

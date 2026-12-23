@@ -6,11 +6,10 @@ use std::sync::Arc;
 use axum::response::{IntoResponse, Redirect, Response};
 use fw_runtime::Result;
 use fw_runtime::access::Routes;
-use fw_runtime::input::{ {{choice_import}}Form, FormState, Path, Query};
-use fw_runtime::page::{Frame, Page, again, done};
-use serde::Deserialize;
+use fw_runtime::input::{ {{choice_import}}Criteria, Form, FormState, Path};
+use fw_runtime::page::{Frame, List, Page, again, done};
 
-use super::{{name}}::{{{Name}}Request, READ, WRITE};
+use super::{{name}}::{{{Name}}Query, {{Name}}Request, READ, WRITE};
 use {{service}}::{{name}}::{{Name}}Service;
 use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 
@@ -21,13 +20,16 @@ pub const TITLE: &str = "{{title}}";
 
 const LIST: &str = "/{{module}}/pages/{{plural}}";
 const PAGE_SIZE: u64 = 20;
+/// Paramètres qui réduisent la liste. Ses liens les conservent.
+const FILTERS: &[&str] = &[{{filter_names}}];
 
 type Service = State<Arc<{{Name}}Service>>;
 
 {{template:liste}}
 struct ListPage {
     frame: Frame,
-    items: Vec<{{Name}}>,
+    list: List,
+{{list_members}}    items: Vec<{{Name}}>,
     page: u64,
     pages: u64,
     can_write: bool,
@@ -52,12 +54,6 @@ struct DeletePage {
     item: {{Name}},
 }
 
-#[derive(Deserialize)]
-struct Position {
-    #[serde(default)]
-    page: u64,
-}
-
 pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
     Routes::new()
         .page("/", READ, list)
@@ -73,14 +69,18 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
 async fn list(
     State(service): Service,
     frame: Frame,
-    Query(Position { page }): Query<Position>,
+    Criteria { state: form, content }: Criteria<{{Name}}Query>,
 ) -> Result<Page<ListPage>> {
-    let items = service.list(page, PAGE_SIZE).await?;
-    let pages = service.count().await?.div_ceil(PAGE_SIZE);
+    let query = content?;
+    let page = query.page;
+    let search = query.criteria()?;
+    let items = service.list(&search, page, PAGE_SIZE).await?;
+    let pages = service.count(&search).await?.div_ceil(PAGE_SIZE);
     let can_write = frame.allows(WRITE);
-    Ok(Page(ListPage {
+{{list_choices}}    Ok(Page(ListPage {
+        list: List::new(LIST, FILTERS, {{list_form}}),
         frame,
-        items,
+        {{list_values}}        items,
         page,
         pages,
         can_write,

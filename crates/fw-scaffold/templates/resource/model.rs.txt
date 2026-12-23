@@ -19,3 +19,4 @@ impl {{Name}}Content {
     pub fn errors(&self) -> Vec<(&'static str, String)> {
 {{validation}}    }
 }
+{{search_model}}

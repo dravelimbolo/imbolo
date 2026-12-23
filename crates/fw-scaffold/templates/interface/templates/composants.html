@@ -35,12 +35,12 @@
 </div>
 {% endmacro %}
 
-{# Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. #}
-{% macro oui_non(form, nom, libelle) %}
+{# Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. filtre : choix d'une recherche, où rien n'est obligatoire. #}
+{% macro oui_non(form, nom, libelle, filtre=false) %}
 <div class="champ">
-  <label for="{{ nom }}">{{ libelle }} <span class="champ-option">{{ frame.t("(facultatif)") }}</span></label>
+  <label for="{{ nom }}">{{ libelle }}{% if !filtre %} <span class="champ-option">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
   <select id="{{ nom }}" name="{{ nom }}">
-    <option value="">{{ frame.t("Non renseigné") }}</option>
+    <option value="">{% if filtre %}{{ frame.t("Tous") }}{% else %}{{ frame.t("Non renseigné") }}{% endif %}</option>
     <option value="true"{% if form.value(nom) == "true" %} selected{% endif %}>{{ frame.t("Oui") }}</option>
     <option value="false"{% if form.value(nom) == "false" %} selected{% endif %}>{{ frame.t("Non") }}</option>
   </select>
@@ -48,18 +48,26 @@
 {% endmacro %}
 
 {# Un élément parmi d'autres. choix : liste de Choice, avec celui déjà enregistré. #}
-{% macro choix(form, nom, libelle, choix, requis=true) %}
+{% macro choix(form, nom, libelle, choix, requis=true, filtre=false) %}
 <div class="champ">
-  <label for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="champ-option">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
+  <label for="{{ nom }}">{{ libelle }}{% if !requis && !filtre %} <span class="champ-option">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
   <select id="{{ nom }}" name="{{ nom }}"
     {%- if requis %} required{% endif %}
     {%- if !form.error(nom).is_empty() %} aria-invalid="true" aria-describedby="{{ nom }}-erreur"{% endif %}>
-    <option value="">{% if requis %}{{ frame.t("Choisir") }}{% else %}{{ frame.t("Non renseigné") }}{% endif %}</option>
+    <option value="">{% if filtre %}{{ frame.t("Tous") }}{% else if requis %}{{ frame.t("Choisir") }}{% else %}{{ frame.t("Non renseigné") }}{% endif %}</option>
     {% for element in choix %}
     <option value="{{ element.id }}"{% if form.value(nom) == element.id.to_string() %} selected{% endif %}>{{ element.label }}</option>
     {% endfor %}
   </select>
   {% if !form.error(nom).is_empty() %}<p class="champ-erreur message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Texte à chercher dans une liste. #}
+{% macro recherche(form, libelle) %}
+<div class="champ">
+  <label for="search">{{ libelle }}</label>
+  <input id="search" name="search" type="search" autocomplete="off" value="{{ form.value("search") }}">
 </div>
 {% endmacro %}
 

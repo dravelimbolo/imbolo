@@ -1,6 +1,6 @@
 //! Pages d'une ressource à la syntaxe de Vue.
 
-use super::{Field, FieldType, Resource, displayed, text};
+use super::{Field, FieldType, Resource, displayed, search, text};
 
 const FORM_PAGE: &str = "        let (title, action) = match id {
             Some(id) => (frame.t(\"modification\"), format!(\"{LIST}/{id}\")),
@@ -30,7 +30,16 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{form_page}}", FORM_PAGE.to_owned()),
         (
             "{{headers}}",
-            each(&|f| format!("          <th scope=\"col\">{}</th>\n", text(f))),
+            each(&|f| {
+                let (name, label) = (&f.name, text(f));
+                if search::is_sortable(f) {
+                    format!(
+                        "          <th scope=\"col\" :aria-sort=\"list.direction('{name}')\"><a :href=\"list.sorted('{name}')\">{label}</a></th>\n"
+                    )
+                } else {
+                    format!("          <th scope=\"col\">{label}</th>\n")
+                }
+            }),
         ),
         (
             "{{cells}}",
@@ -46,7 +55,37 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             }),
         ),
         ("{{inputs}}", each(&input)),
+        ("{{filter_form}}", filter_form(resource)),
     ]
+}
+
+fn filter_form(resource: &Resource) -> String {
+    if !search::has_form(resource) {
+        return String::new();
+    }
+    let text = if search::has_text(resource) {
+        "      <Recherche :libelle=\"frame.t('Texte à chercher')\" />\n"
+    } else {
+        ""
+    };
+    let filters = search::filters(resource).map(|field| {
+        let (name, label) = (&field.name, field.label());
+        let (component, choices) = match field.kind {
+            FieldType::Link => ("Choix", format!(" :choix=\"choices.{name}\" facultatif")),
+            _ => ("OuiNon", String::new()),
+        };
+        format!(
+            "      <{component} nom=\"{name}\" :libelle=\"frame.t('{label}')\"{choices} filtre />\n"
+        )
+    });
+    let filters: String = filters.collect();
+    format!(
+        r#"    <form v-if="!items.is_empty() || list.is_filtered()" class="filtres" method="get" action="/{{{{module}}}}/pages/{{{{plural}}}}" role="search">
+{text}{filters}      <input v-if="!form.value('sort').is_empty()" type="hidden" name="sort" :value="form.value('sort')">
+      <Bouton genre="secondaire">{{{{ frame.t("Rechercher") }}}}</Bouton>
+    </form>
+"#
+    )
 }
 
 fn input(field: &Field) -> String {

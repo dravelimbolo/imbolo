@@ -37,4 +37,4 @@ async fn refuse_une_demande_incorrecte() {
     assert_eq!(app.post(PATH, unknown).await.0, 422);
     assert_eq!(app.post(PATH, json!({})).await.0, {{empty_status}});
 {{invalid_http}}}
-{{links_http_test}}{{access_test}}
+{{search_test}}{{links_http_test}}{{access_test}}

@@ -72,6 +72,14 @@
   gap: var(--espace-4);
 }
 
+/* Recherche dans une liste */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espace-4);
+}
+
 /* Champ */
 .formulaire {
   display: grid;
@@ -185,6 +193,22 @@ dt {
   display: inline-flex;
   align-items: center;
   min-height: var(--cible);
+}
+
+.tableau th a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  min-height: var(--cible);
+}
+
+/* Décor : l'ordre est annoncé par aria-sort. */
+.tableau th[aria-sort="ascending"] a::after {
+  content: "↑" / "";
+}
+
+.tableau th[aria-sort="descending"] a::after {
+  content: "↓" / "";
 }
 
 /* Les liens gardent leur hauteur : côte à côte, ils n'allongent pas la ligne. */
