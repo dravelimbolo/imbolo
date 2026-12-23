@@ -67,7 +67,7 @@ pub struct Running {
     processes: Vec<RunningProcess>,
     certificates: Option<TempDir>,
     /// Supprimé après l'arrêt des processus, déclarés avant lui.
-    _data: Option<TempDir>,
+    data: Option<TempDir>,
 }
 
 struct RunningProcess {
@@ -112,6 +112,12 @@ impl Running {
     pub fn application_certificate(&self) -> Option<PathBuf> {
         let certificates = self.certificates.as_ref()?;
         Some(certificates.path().join(fw_codegen::APPLICATION))
+    }
+
+    /// Dossier des données d'essai, avec les messages écrits par l'application.
+    #[must_use]
+    pub fn data(&self) -> Option<&Path> {
+        self.data.as_ref().map(TempDir::path)
     }
 
     /// Arrête le service d'un module, pour observer une panne.
@@ -182,6 +188,10 @@ pub fn launch(
         }
         if let Some(administrator) = &administrator {
             command.envs(administrator.environment());
+            // Un test écrit ses messages dans un dossier : personne n'en reçoit.
+            command
+                .env_remove("FW_MAIL_URL")
+                .env_remove("FW_PUBLIC_URL");
         }
         processes.push(start(command, node, target, mode)?);
     }
@@ -193,7 +203,7 @@ pub fn launch(
         administrator,
         processes,
         certificates,
-        _data: temporary,
+        data: temporary,
     })
 }
 

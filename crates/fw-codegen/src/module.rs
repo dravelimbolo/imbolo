@@ -16,6 +16,8 @@ pub(crate) enum Input {
     Events,
     /// Connexion à la base du module.
     Database,
+    /// Envoi de messages électroniques.
+    Mailer,
     /// Trait du contrat d'un autre module.
     Contract(String),
 }
@@ -38,7 +40,7 @@ pub(crate) fn inputs(root: &Path, module: &str) -> Result<Vec<Input>, CodegenErr
     let inputs = build.sig.inputs.iter().map(input).collect::<Option<_>>();
     inputs.ok_or_else(|| {
         unsupported(
-            "build accepte seulement Transactions, Events, DatabaseConnection et Arc<dyn Contrat>",
+            "build accepte seulement Transactions, Events, DatabaseConnection, Mailer et Arc<dyn Contrat>",
         )
     })
 }
@@ -53,6 +55,7 @@ fn input(argument: &FnArg) -> Option<Input> {
         [.., "Events"] => Some(Input::Events),
         [.., "Transactions"] => Some(Input::Transactions),
         [.., "DatabaseConnection"] => Some(Input::Database),
+        [.., "Mailer"] => Some(Input::Mailer),
         [.., name, ">"] if text.contains("Arc < dyn ") => Some(Input::Contract((*name).to_owned())),
         _ => None,
     }

@@ -6,6 +6,7 @@ mod accounts;
 mod browser;
 mod external;
 mod http;
+mod invitation;
 mod password;
 mod second_factor;
 mod store;
@@ -15,6 +16,7 @@ mod token;
 pub use accounts::{Accounts, Settings};
 pub use browser::{Browser, Cookies, Credentials, PasswordChange, Profile};
 pub use http::routes;
+pub use invitation::Reason;
 pub use second_factor::Enrolment;
 pub use store::migrations;
 

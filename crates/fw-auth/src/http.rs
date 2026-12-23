@@ -14,7 +14,7 @@ use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::browser::{self, Browser, Cookies, PasswordChange};
-use crate::{ADMINISTRATOR, Accounts, Enrolment};
+use crate::{ADMINISTRATOR, Accounts, Enrolment, Reason};
 
 const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -25,6 +25,21 @@ type Service = State<Arc<Accounts>>;
 #[serde(deny_unknown_fields)]
 struct Credentials {
     email: String,
+    password: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Address {
+    email: String,
+}
+
+/// Une requête contient un mot de passe : ce type n'est pas affichable.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Choice {
+    /// Valeur de `jeton` dans le lien reçu.
+    token: String,
     password: String,
 }
 
@@ -114,10 +129,7 @@ struct AccountResponse {
 /// URL d'inscription, de connexion et de gestion des comptes.
 pub fn routes(accounts: Arc<Accounts>) -> Routes {
     let administrator = Access::Role(ADMINISTRATOR);
-    Routes::new()
-        .post("/inscription", Access::Public, register)
-        .accepts::<Credentials>()
-        .returns::<Identity>(StatusCode::CREATED)
+    registration(accounts.sends_messages())
         .post("/connexion", Access::Public, login)
         .accepts::<Login>()
         .returns::<Identity>(StatusCode::OK)
@@ -161,6 +173,52 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .accepts::<Roles>()
         .returns::<Identity>(StatusCode::OK)
         .with_state(accounts)
+}
+
+/// Avec les messages, l'adresse est confirmée avant la création du compte.
+fn registration(sends_messages: bool) -> Routes<Arc<Accounts>> {
+    if !sends_messages {
+        return Routes::new()
+            .post("/inscription", Access::Public, register)
+            .accepts::<Credentials>()
+            .returns::<Identity>(StatusCode::CREATED);
+    }
+    Routes::new()
+        .post("/inscription", Access::Public, invite)
+        .accepts::<Address>()
+        .answers(StatusCode::ACCEPTED)
+        .post("/mot-de-passe/oubli", Access::Public, forget)
+        .accepts::<Address>()
+        .answers(StatusCode::ACCEPTED)
+        .post("/mot-de-passe/choix", Access::Public, choose)
+        .accepts::<Choice>()
+        .answers(StatusCode::NO_CONTENT)
+}
+
+async fn invite(
+    State(accounts): Service,
+    browser: Browser,
+    Input(Address { email }): Input<Address>,
+) -> Result<StatusCode> {
+    accounts.invite(&browser, &email, Reason::Registration)?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn forget(
+    State(accounts): Service,
+    browser: Browser,
+    Input(Address { email }): Input<Address>,
+) -> Result<StatusCode> {
+    accounts.invite(&browser, &email, Reason::ForgottenPassword)?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn choose(
+    State(accounts): Service,
+    Input(Choice { token, password }): Input<Choice>,
+) -> Result<StatusCode> {
+    accounts.choose_password(&token, password).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn register(

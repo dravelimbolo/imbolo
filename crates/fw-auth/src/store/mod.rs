@@ -2,6 +2,7 @@
 
 mod account;
 mod external;
+mod invitation;
 mod migration;
 mod role;
 mod second_factor;

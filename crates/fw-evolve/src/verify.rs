@@ -62,6 +62,9 @@ fn cargo(
     command.env_remove("BASE_URL");
     if let Some(running) = running {
         command.env("BASE_URL", &running.base_url);
+        if let Some(data) = running.data() {
+            command.env("FW_DATA_DIR", data);
+        }
         let administrator = running.administrator.iter();
         command.envs(administrator.flat_map(|account| account.environment()));
     }

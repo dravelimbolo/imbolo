@@ -189,6 +189,7 @@ struct Modules {
     text: String,
     uses_transactions: bool,
     uses_database: bool,
+    uses_mailer: bool,
 }
 
 struct Generator<'a> {
@@ -221,7 +222,7 @@ impl Generator<'_> {
         };
         let modules = self.modules()?;
         files.insert(source.join(main), self.application(&modules)?);
-        let cargo = self.cargo(&package, modules.uses_database);
+        let cargo = self.cargo(&package, &modules);
         files.insert(directory.join("Cargo.toml"), cargo);
         Ok(())
     }
@@ -237,7 +238,7 @@ impl Generator<'_> {
             .collect()
     }
 
-    fn cargo(&self, package_name: &str, uses_database: bool) -> String {
+    fn cargo(&self, package_name: &str, modules: &Modules) -> String {
         let remote = self.process.remote_dependencies(self.manifest);
         let exposed = self.process.exposed(self.manifest);
         let mut dependencies: BTreeSet<String> = self.process.modules.iter().cloned().collect();
@@ -260,8 +261,11 @@ impl Generator<'_> {
         if self.process.service.is_some() {
             dependencies.insert("tokio".to_owned());
         }
-        if uses_database {
+        if modules.uses_database {
             dependencies.insert("fw-data".to_owned());
+        }
+        if modules.uses_mailer {
+            dependencies.insert("fw-mail".to_owned());
         }
         if self.has_pages() {
             dependencies.insert("interface".to_owned());
@@ -291,6 +295,9 @@ impl Generator<'_> {
         }
         if modules.uses_transactions {
             body += "let transactions = Transactions::local();\n";
+        }
+        if modules.uses_mailer {
+            body += "let mailer = Mailer::from_env()?;\n";
         }
         body += &modules.text;
         body += &self.guard(&remote);
@@ -337,6 +344,10 @@ impl Generator<'_> {
                     Input::Transactions => {
                         modules.uses_transactions = true;
                         self.transactions(name)
+                    }
+                    Input::Mailer => {
+                        modules.uses_mailer = true;
+                        "mailer.clone()".to_owned()
                     }
                     Input::Database if is_heard => format!("{name}_database.clone()"),
                     Input::Database => {
