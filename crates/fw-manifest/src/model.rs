@@ -1,0 +1,105 @@
+//! Données décrites par le manifeste.
+
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+
+use crate::SCHEMA_VERSION;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Content {
+    #[serde(default = "current_schema")]
+    pub schema: u32,
+    pub architecture: Architecture,
+    #[serde(default)]
+    pub modules: BTreeMap<String, Module>,
+}
+
+fn current_schema() -> u32 {
+    SCHEMA_VERSION
+}
+
+/// Les deux axes d'architecture, indépendants l'un de l'autre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Architecture {
+    /// Organisation du code.
+    pub code: CodeStyle,
+    /// Déploiement et communication.
+    #[serde(rename = "deploiement")]
+    pub deployment: Deployment,
+}
+
+/// Organisation du code d'un module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CodeStyle {
+    /// Couches classiques.
+    NTiers,
+    /// Domaine isolé par des ports et des adaptateurs.
+    Hexagonal,
+}
+
+/// Mode de déploiement du projet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Deployment {
+    /// Un seul bloc.
+    #[serde(rename = "monolithe")]
+    Monolith,
+    /// Un seul processus, des modules isolés.
+    #[serde(rename = "monolithe-modulaire")]
+    ModularMonolith,
+    /// Modules reliés par des événements.
+    #[serde(rename = "evenementiel")]
+    EventDriven,
+    /// Services déployés séparément.
+    #[serde(rename = "microservices")]
+    Microservices,
+}
+
+/// Bases de données prises en charge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Database {
+    /// PostgreSQL.
+    Postgres,
+    /// MySQL.
+    Mysql,
+    /// SQLite.
+    Sqlite,
+}
+
+/// Lieu d'exécution d'un module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Execution {
+    /// Dans le processus de l'application.
+    #[default]
+    Local,
+    /// Dans un service séparé.
+    Service,
+}
+
+impl Execution {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::Service => "service",
+        }
+    }
+}
+
+/// Description d'un module.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Module {
+    /// Base de données du module, s'il en utilise une.
+    pub database: Option<Database>,
+    /// Modules dont il utilise les contrats.
+    #[serde(default, rename = "depend_de")]
+    pub depends_on: Vec<String>,
+    /// Lieu d'exécution.
+    #[serde(default)]
+    pub execution: Execution,
+}

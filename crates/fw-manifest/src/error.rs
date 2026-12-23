@@ -1,0 +1,36 @@
+//! Erreurs présentées au développeur.
+
+use crate::SCHEMA_VERSION;
+
+/// Raison du refus d'un manifeste.
+#[derive(Debug, thiserror::Error)]
+pub enum ManifestError {
+    /// Syntaxe incorrecte ou champ invalide, avec sa position.
+    #[error("fw.toml est invalide : {0}")]
+    Read(#[from] toml_edit::de::Error),
+    /// Syntaxe TOML incorrecte.
+    #[error("fw.toml est invalide : {0}")]
+    Syntax(#[from] toml_edit::TomlError),
+    /// Format produit par une autre version de l'outil.
+    #[error("schema : version {0} non prise en charge, version attendue {SCHEMA_VERSION}")]
+    UnsupportedSchema(u32),
+    /// Nom qui ne peut pas devenir un module Rust.
+    #[error(
+        "modules.{0} : nom invalide, utiliser des minuscules, des chiffres et _ en commençant par une lettre"
+    )]
+    InvalidName(String),
+    /// Dépendance vers un module absent.
+    #[error("modules.{module}.depend_de : le module « {dependency} » n'existe pas")]
+    UnknownDependency {
+        /// Module qui déclare la dépendance.
+        module: String,
+        /// Module introuvable.
+        dependency: String,
+    },
+    /// Modules qui dépendent les uns des autres en boucle.
+    #[error("modules : dépendance circulaire {}", .0.join(" -> "))]
+    Cycle(Vec<String>),
+    /// Module demandé mais absent.
+    #[error("le module « {0} » n'existe pas dans fw.toml")]
+    UnknownModule(String),
+}
