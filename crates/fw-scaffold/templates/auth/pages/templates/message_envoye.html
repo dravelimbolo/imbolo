@@ -1,0 +1,14 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Consultez vos messages{% endblock %}
+
+{% block contenu %}
+<h1>Consultez vos messages</h1>
+<p>Si l'adresse est correcte, un lien vient d'y être envoyé. Il fonctionne une seule fois, pendant une heure.</p>
+<p>Rien reçu ? Regardez dans les courriers indésirables, puis recommencez.</p>
+<div class="actions">
+  {% call ui::lien_bouton("/auth/pages/inscription", "Créer un compte", "secondaire") %}{% endcall %}
+  {% call ui::lien_bouton("/auth/pages/mot-de-passe/oubli", "Mot de passe oublié", "secondaire") %}{% endcall %}
+</div>
+{% endblock %}

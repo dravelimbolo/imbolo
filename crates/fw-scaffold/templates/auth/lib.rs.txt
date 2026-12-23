@@ -9,7 +9,7 @@ use auth_contract::{Auth, Identity};
 use fw_auth::{Accounts, Settings};
 use fw_data::migration::Migrations;
 use fw_data::sea_orm::DatabaseConnection;
-use fw_runtime::Result;
+{{use_mailer}}use fw_runtime::Result;
 use fw_runtime::access::Routes;
 
 /// Ce que le module fournit au câblage.
@@ -20,8 +20,8 @@ pub struct Module {
 
 /// Assemble le module.
 #[must_use]
-pub fn build(database: DatabaseConnection) -> Module {
-    let accounts = Arc::new(Accounts::new(database, settings()));
+pub fn build(database: DatabaseConnection{{mailer}}) -> Module {
+    let accounts = Arc::new(Accounts::new(database, settings()){{with_mailer}});
     Module {
         routes: fw_auth::routes(Arc::clone(&accounts)){{routes}},
         contract: Arc::new(LocalAuth(accounts)),
@@ -33,7 +33,7 @@ fn settings() -> Settings {
     Settings {
         open_registration: true,
         issuer: "Application",
-        ..Settings::default()
+{{password_page}}        ..Settings::default()
     }
 }
 

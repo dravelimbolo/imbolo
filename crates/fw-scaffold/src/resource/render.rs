@@ -106,8 +106,7 @@ async fn protege_les_donnees() {
     assert_eq!(app.post(PATH, body()).await.0, 401);
 
     let (email, password) = (App::unique_email(), "une phrase assez longue");
-    let account = json!({ "email": email, "password": password });
-    assert_eq!(app.post("/auth/inscription", account).await.0, 201);
+    app.register(&email, password).await;
     assert_eq!(app.login(&email, password).await, 200);
     assert_eq!(app.get(PATH).await.0, 200);
     assert_eq!(app.post(PATH, body()).await.0, 403);

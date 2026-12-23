@@ -1,5 +1,6 @@
 //! Pages des comptes. Mots de passe, sessions et limites restent dans `fw-auth`.
 
+mod messages;
 mod security;
 
 use std::sync::Arc;
@@ -7,7 +8,7 @@ use std::sync::Arc;
 use askama::Template;
 use axum::extract::State;
 use axum::response::{IntoResponse, Redirect, Response};
-use fw_auth::{Accounts, Browser, Cookies, Credentials, Profile};
+use fw_auth::{Accounts, Browser, Cookies, Credentials, Profile, Reason};
 use fw_runtime::Result;
 use fw_runtime::access::{Access, Identity, Routes};
 use fw_runtime::input::{Form, FormState, Path, Query};
@@ -25,6 +26,7 @@ struct SignInPage {
     frame: Frame,
     form: FormState,
     providers: Vec<String>,
+    sends_messages: bool,
 }
 
 #[derive(Template)]
@@ -32,6 +34,7 @@ struct SignInPage {
 struct SignUpPage {
     frame: Frame,
     form: FormState,
+    sends_messages: bool,
 }
 
 #[derive(Template)]
@@ -70,7 +73,8 @@ struct SignInForm {
 #[derive(Deserialize)]
 struct SignUpForm {
     email: String,
-    password: String,
+    /// Absent si l'adresse est d'abord confirmée par un message.
+    password: Option<String>,
 }
 
 pub fn routes(accounts: Arc<Accounts>) -> Routes {
@@ -83,7 +87,8 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .page("/compte", Access::Authenticated, account)
         .action("/liaison/{provider}", Access::Authenticated, link)
         .with_state(Arc::clone(&accounts));
-    Routes::new().nest("/pages", pages.merge(security::routes(accounts)))
+    let pages = pages.merge(security::routes(Arc::clone(&accounts)));
+    Routes::new().nest("/pages", pages.merge(messages::routes(accounts)))
 }
 
 async fn sign_in_page(
@@ -95,6 +100,7 @@ async fn sign_in_page(
         frame,
         form: FormState::filled([("suite", suite)]),
         providers: accounts.provider_names()?,
+        sends_messages: accounts.sends_messages(),
     }))
 }
 
@@ -133,17 +139,20 @@ async fn sign_in(
                 frame,
                 form,
                 providers,
+                sends_messages: accounts.sends_messages(),
             })
         }
     }
 }
 
-async fn sign_up_page(frame: Frame) -> Page<SignUpPage> {
-    let form = FormState::default();
-    Page(SignUpPage { frame, form })
+async fn sign_up_page(State(accounts): Service, frame: Frame) -> Page<SignUpPage> {
+    Page(SignUpPage {
+        frame,
+        form: FormState::default(),
+        sends_messages: accounts.sends_messages(),
+    })
 }
 
-/// Crée le compte, puis ouvre une session avec les valeurs qui viennent d'être acceptées.
 async fn sign_up(
     State(accounts): Service,
     frame: Frame,
@@ -151,23 +160,38 @@ async fn sign_up(
     Form { state, content }: Form<SignUpForm>,
 ) -> Result<Response> {
     let created = match content {
+        Ok(SignUpForm { email, .. }) if accounts.sends_messages() => {
+            messages::invite(&accounts, &browser, &email, Reason::Registration)
+        }
         Ok(SignUpForm { email, password }) => {
-            let created = accounts.register(&email, password.clone()).await;
-            created.map(|_| Credentials {
-                email,
-                password,
-                code: None,
-            })
+            create(&accounts, browser, email, password.unwrap_or_default()).await
         }
         Err(error) => Err(error),
     };
-    match created {
-        Ok(credentials) => {
-            let (cookies, _) = accounts.sign_in(browser, credentials).await?;
-            Ok((cookies, go_to(HOME)?).into_response())
-        }
-        Err(error) => again(state, error, |form| SignUpPage { frame, form }),
-    }
+    created.or_else(|error| {
+        again(state, error, |form| SignUpPage {
+            frame,
+            form,
+            sends_messages: accounts.sends_messages(),
+        })
+    })
+}
+
+/// Crée le compte, puis ouvre une session avec les valeurs qui viennent d'être acceptées.
+async fn create(
+    accounts: &Accounts,
+    browser: Browser,
+    email: String,
+    password: String,
+) -> Result<Response> {
+    accounts.register(&email, password.clone()).await?;
+    let credentials = Credentials {
+        email,
+        password,
+        code: None,
+    };
+    let (cookies, _) = accounts.sign_in(browser, credentials).await?;
+    Ok((cookies, go_to(HOME)?).into_response())
 }
 
 async fn sign_out(State(accounts): Service, browser: Browser) -> Result<(Cookies, Redirect)> {

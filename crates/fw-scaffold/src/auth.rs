@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use fw_manifest::{Database, InterfaceKind, Manifest};
 
-use crate::ScaffoldError;
 use crate::workspace::{Workspace, reversible};
+use crate::{ScaffoldError, mail};
 
 const FILES: [(&str, &str); 5] = [
     (
@@ -47,7 +47,7 @@ macro_rules! page {
 pub(crate) const ASKAMA: &str = include_str!("../templates/auth/pages/askama.toml");
 
 /// Pages, ajoutées si le projet a des écrans rendus par le serveur.
-const PAGES: [(&str, &str); 13] = [
+const PAGES: [(&str, &str); 17] = [
     ("modules/auth/askama.toml", ASKAMA),
     (
         "modules/auth/src/pages.rs",
@@ -58,6 +58,10 @@ const PAGES: [(&str, &str); 13] = [
         include_str!("../templates/auth/pages/security.rs.txt"),
     ),
     (
+        "modules/auth/src/pages/messages.rs",
+        include_str!("../templates/auth/pages/messages.rs.txt"),
+    ),
+    (
         "app/tests/auth_pages.rs",
         include_str!("../templates/auth/pages/test.rs.txt"),
     ),
@@ -65,7 +69,10 @@ const PAGES: [(&str, &str); 13] = [
     page!("inscription"),
     page!("compte"),
     page!("liaison"),
+    page!("message_envoye"),
     page!("mot_de_passe"),
+    page!("mot_de_passe_choix"),
+    page!("mot_de_passe_oublie"),
     page!("double_authentification"),
     page!("double_authentification_activation"),
     page!("double_authentification_retrait"),
@@ -79,6 +86,20 @@ const PAGE_LINES: [(&str, &str); 5] = [
     ("{{askama}}", "askama.workspace = true\n"),
     ("{{axum}}", "axum.workspace = true\n"),
     ("{{serde}}", "serde.workspace = true\n"),
+];
+
+/// Lignes propres à un projet sans pages.
+const API_LINES: [(&str, &str); 1] = [(
+    "{{password_page}}",
+    "        // Page de votre client, qui envoie le jeton à POST /auth/mot-de-passe/choix.\n        password_page: \"/mot-de-passe\",\n",
+)];
+
+/// Lignes propres à l'envoi de messages.
+const MAIL_LINES: [(&str, &str); 4] = [
+    ("{{mailer}}", ", mailer: Mailer"),
+    ("{{with_mailer}}", ".with_mailer(mailer)"),
+    ("{{use_mailer}}", "use fw_mail::Mailer;\n"),
+    ("{{fw_mail}}", "fw-mail.workspace = true\n"),
 ];
 
 /// Ajoute le module `auth`. Rend les fichiers écrits ou complétés.
@@ -98,12 +119,20 @@ pub fn add(
 
 fn write(workspace: &mut Workspace<'_>, manifest: &Manifest) -> Result<(), ScaffoldError> {
     let has_pages = manifest.has_interface(InterfaceKind::Server);
+    let sends_messages = workspace.has_dependency(mail::CRATE)?;
+    let lines = [
+        (&PAGE_LINES[..], has_pages),
+        (&API_LINES[..], !has_pages),
+        (&MAIL_LINES[..], sends_messages),
+    ];
     let fill = |content: &str| {
-        PAGE_LINES
-            .iter()
-            .fold(content.to_owned(), |text, (from, to)| {
-                text.replace(from, if has_pages { to } else { "" })
-            })
+        let mut text = content.to_owned();
+        for (lines, is_kept) in lines {
+            for (from, to) in lines {
+                text = text.replace(from, if is_kept { to } else { "" });
+            }
+        }
+        text
     };
     let pages = PAGES.iter().filter(|_| has_pages);
     for (path, content) in FILES.iter().chain(pages) {

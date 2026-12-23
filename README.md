@@ -20,6 +20,7 @@ flowchart LR
 | `fw explain <architecture>` | Comprendre une architecture avant de la choisir |
 | `fw check` | Format, lint, règles, audit et tests |
 | `fw add auth` | Ajouter comptes, sessions et rôles |
+| `fw add mail` | Envoyer des messages, confirmer les adresses, remplacer un mot de passe oublié |
 | `fw add dashboard` | Ajouter la page qui réunit les ressources |
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |

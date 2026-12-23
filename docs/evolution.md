@@ -5,7 +5,7 @@
 | Élément | Convention |
 |---|---|
 | Module | `modules/<nom>`, avec une fonction publique `build` rendant `routes`, et `contract` si d'autres modules en dépendent |
-| Paramètres de `build` | `Transactions` et `Arc<dyn Contrat>` |
+| Paramètres de `build` | `Transactions`, `Events`, `DatabaseConnection`, `Mailer` et `Arc<dyn Contrat>` |
 | Contrat | Un seul trait public dans `contracts/<nom>`, dont le paquet se nomme `<nom>-contract`. Dans un monolithe : `modules/<nom>/src/contract.rs`, déclaré par `pub mod contract;` |
 | Opération | `async fn(&self, ...) -> Result<T>`, sans référence ni type générique, avec des types sérialisables |
 | Câblage | Dossiers `generated` et `deploiement`, entièrement produits par `fw generate wiring` |

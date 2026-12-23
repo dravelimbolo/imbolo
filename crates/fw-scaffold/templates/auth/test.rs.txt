@@ -9,8 +9,7 @@ use support::App;
 async fn inscrit_connecte_et_deconnecte() {
     let mut app = App::start();
     let (email, password) = (App::unique_email(), "une phrase assez longue");
-    let account = json!({ "email": email, "password": password });
-    assert_eq!(app.post("/auth/inscription", account).await.0, 201);
+    app.register(&email, password).await;
     assert_eq!(app.get("/auth/moi").await.0, 401);
     assert_eq!(app.login(&email, "mauvaise phrase").await, 401);
     assert_eq!(app.login(&email, password).await, 200);

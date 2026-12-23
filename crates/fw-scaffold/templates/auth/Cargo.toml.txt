@@ -9,7 +9,7 @@ publish.workspace = true
 auth-contract.workspace = true
 {{axum}}fw-auth.workspace = true
 fw-data.workspace = true
-fw-runtime.workspace = true
+{{fw_mail}}fw-runtime.workspace = true
 {{serde}}
 [lints]
 workspace = true

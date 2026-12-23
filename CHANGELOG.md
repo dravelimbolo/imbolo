@@ -54,3 +54,4 @@ Ce projet suit le versionnement sémantique.
 46. `fw add auth` ajoute les pages d'inscription, de connexion et de compte aux projets qui ont une interface.
 47. `fw generate resource` crée les écrans d'une ressource : liste, formulaires et suppression.
 48. `fw add dashboard` réunit les ressources dans une page, qui reste disponible quand un service est arrêté.
+49. `fw add mail` envoie des messages, confirme les adresses et permet de remplacer un mot de passe oublié.

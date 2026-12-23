@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod dashboard;
 mod interface;
+pub mod mail;
 mod name;
 pub mod resource;
 mod workspace;
@@ -61,6 +62,14 @@ pub enum ScaffoldError {
     /// Ressource impossible à créer telle quelle.
     #[error("{0}")]
     InvalidResource(String),
+    /// Fichier trop différent de celui fourni pour être complété.
+    #[error("{} a été personnalisé, rien n'a été modifié : y écrire `{line}`, puis recommencer", path.display())]
+    Customized {
+        /// Fichier laissé intact.
+        path: PathBuf,
+        /// Texte attendu.
+        line: String,
+    },
     /// Le projet ne fournit que des API.
     #[error("le tableau de bord est une page : il demande un projet créé avec --interface serveur")]
     MissingInterface,

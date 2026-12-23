@@ -4,3 +4,4 @@
 !.env.example
 *.sqlite
 *.sqlite-*
+/messages/

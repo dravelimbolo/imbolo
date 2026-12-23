@@ -8,8 +8,13 @@
 <form class="formulaire" method="post">
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
   {% call ui::champ(form, "email", "Adresse électronique", "email", aide="Par exemple nom@exemple.fr", remplissage="username") %}{% endcall %}
+  {% if sends_messages %}
+  <p>Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette adresse.</p>
+  {% call ui::bouton("Recevoir le lien") %}{% endcall %}
+  {% else %}
   {% call ui::champ(form, "password", "Mot de passe", "password", aide="12 caractères au moins. Une phrase convient bien.", remplissage="new-password") %}{% endcall %}
   {% call ui::bouton("Créer mon compte") %}{% endcall %}
+  {% endif %}
 </form>
 <p>Déjà inscrit ? <a href="/auth/pages/connexion">Se connecter</a></p>
 {% endblock %}
