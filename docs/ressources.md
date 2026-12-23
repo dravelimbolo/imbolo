@@ -9,7 +9,7 @@ cargo test --workspace
 
 | Élément | Valeur |
 |---|---|
-| Types | `text` (255 caractères), `int` (64 bits), `bool` |
+| Types | `text` (255 caractères), `int` (64 bits), `bool`, `date`, `datetime` |
 | Champ facultatif | Ajouter `?` au type |
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
 | `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
@@ -40,6 +40,29 @@ L'en-tête `x-total-count` de la liste donne le nombre total d'éléments.
 
 Un élément absent donne 404 et un contenu refusé 422. Les tests du service utilisent un stockage simulé, ceux de `app/tests` une vraie base.
 
+## Dates et heures
+
+| Type | Pour | Dans l'API | Dans la base |
+|---|---|---|---|
+| `date` | Une naissance, une échéance | `2026-07-14` | Date, sans fuseau |
+| `datetime` | Un moment précis, à la seconde | `2026-07-14T07:30:00Z` | Date et heure en UTC |
+
+L'API accepte tout décalage, comme `2026-07-14T09:30:00+02:00`, et répond toujours en UTC. Une heure sans fuseau est refusée. Les années vont de 1000 à 9999.
+
+Les pages du serveur montrent et lisent les heures dans le fuseau de `fw.toml`, UTC par défaut :
+
+```toml
+[interface]
+clients = ["serveur"]
+fuseau = "Europe/Paris"
+```
+
+Lancer ensuite `fw generate wiring`. Un [client séparé](clients.md) emploie le fuseau du navigateur.
+
+Au changement d'heure, une heure n'existe pas et une autre existe deux fois. La saisie est alors refusée avec une explication, plutôt que devinée. L'API permet de la préciser avec son décalage.
+
+Dans le code, `fw_runtime::time` fournit `Date`, `Instant` et la bibliothèque `jiff` pour les calculs. Voir la [décision](adr/020-dates.md).
+
 ## Écrans
 
 Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi les pages.
@@ -66,3 +89,5 @@ Si une étape échoue, le projet retrouve son état initial.
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
 3. Les relations entre ressources restent à écrire.
+4. Le fuseau est commun à toutes les personnes : elles ne peuvent pas choisir le leur dans les pages du serveur.
+5. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.

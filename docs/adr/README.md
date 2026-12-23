@@ -21,3 +21,4 @@
 | [017](017-modules-partages.md) | Partager un module sans format de plugin | Acceptée |
 | [018](018-gabarits-vue-inertia.md) | Ne pas fournir de gabarits Vue ni Inertia côté serveur | Complétée par 019 |
 | [019](019-syntaxe-vue.md) | Traduire la syntaxe de Vue pour Askama | Acceptée |
+| [020](020-dates.md) | Enregistrer les heures en UTC et refuser une heure ambiguë | Acceptée |
