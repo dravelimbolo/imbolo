@@ -12,18 +12,53 @@ pub const ADDRESS_VARIABLE: &str = "FW_ADDRESS";
 /// Préfixe de la ligne annonçant l'adresse réelle, lue par les outils de test.
 pub const READY_PREFIX: &str = "écoute sur http://";
 
-/// Sert le routeur jusqu'à une demande d'arrêt.
+/// Variable qui fixe l'adresse réservée aux autres services.
+pub const INTERNAL_ADDRESS_VARIABLE: &str = "FW_INTERNAL_ADDRESS";
+
+/// Routes d'un processus.
+pub struct App {
+    /// Routes ouvertes aux utilisateurs.
+    pub public: Router,
+    /// Routes réservées aux autres services, sur une adresse distincte.
+    pub internal: Option<Router>,
+}
+
+/// Sert l'application jusqu'à une demande d'arrêt.
 ///
-/// L'adresse par défaut est locale : une exposition publique est un choix explicite.
+/// Les adresses par défaut sont locales : une exposition publique est un choix explicite.
 ///
 /// # Errors
 ///
-/// Renvoie une erreur si l'adresse est indisponible ou si le serveur s'interrompt.
-pub async fn serve(router: Router) -> io::Result<()> {
-    let address = std::env::var(ADDRESS_VARIABLE).unwrap_or_else(|_| "127.0.0.1:3000".to_owned());
-    let listener = TcpListener::bind(address).await?;
+/// Renvoie une erreur si une adresse est indisponible ou si un serveur s'interrompt.
+pub async fn serve(app: App) -> io::Result<()> {
+    let internal = match app.internal {
+        Some(router) => Some((
+            bind(INTERNAL_ADDRESS_VARIABLE, "127.0.0.1:3100").await?,
+            router,
+        )),
+        None => None,
+    };
+    let listener = bind(ADDRESS_VARIABLE, "127.0.0.1:3000").await?;
     println!("{READY_PREFIX}{}", listener.local_addr()?);
-    let router = router.route("/sante", get(|| async { "ok" }));
+    let public = app.public.route("/sante", get(|| async { "ok" }));
+    let public = run(listener, public);
+    match internal {
+        Some((listener, router)) => tokio::try_join!(public, run(listener, router)).map(|_| ()),
+        None => public.await,
+    }
+}
+
+async fn bind(variable: &str, default: &str) -> io::Result<TcpListener> {
+    let address = std::env::var(variable).unwrap_or_else(|_| default.to_owned());
+    TcpListener::bind(&address).await.map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("{variable} : écoute impossible sur {address} : {error}"),
+        )
+    })
+}
+
+async fn run(listener: TcpListener, router: Router) -> io::Result<()> {
     axum::serve(listener, router)
         .with_graceful_shutdown(stop_requested())
         .await

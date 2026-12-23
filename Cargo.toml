@@ -19,9 +19,12 @@ fw-arch = { path = "crates/fw-arch" }
 fw-codegen = { path = "crates/fw-codegen" }
 fw-manifest = { path = "crates/fw-manifest" }
 proc-macro2 = { version = "1", features = ["span-locations"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.10"
+subtle = "2"
 syn = { version = "2", features = ["full", "visit"] }
 tempfile = "3"
 thiserror = "2"
