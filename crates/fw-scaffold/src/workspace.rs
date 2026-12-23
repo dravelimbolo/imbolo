@@ -70,6 +70,25 @@ impl<'a> Workspace<'a> {
         write(&self.root.join(path), content)
     }
 
+    /// Remplace un fichier fourni, dont l'appelant a vérifié le contenu.
+    pub(crate) fn overwrite(&mut self, path: &Path, content: &str) -> Result<(), ScaffoldError> {
+        self.save(path, content)
+    }
+
+    /// Supprime un fichier fourni, dont l'appelant a vérifié le contenu.
+    pub(crate) fn remove(&mut self, path: &Path) -> Result<(), ScaffoldError> {
+        let failed = |source| ScaffoldError::Io {
+            path: path.to_owned(),
+            source,
+        };
+        let target = self.root.join(path);
+        let original = fs::read(&target).map_err(failed)?;
+        self.originals
+            .entry(path.to_owned())
+            .or_insert(Some(original));
+        fs::remove_file(&target).map_err(failed)
+    }
+
     pub(crate) fn create(&mut self, path: &Path, content: &str) -> Result<(), ScaffoldError> {
         if self.exists(path) {
             return Err(ScaffoldError::FileExists(path.to_owned()));

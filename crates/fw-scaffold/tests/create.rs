@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use fw_manifest::{CodeStyle, Database, Deployment, InterfaceKind, Manifest};
+use fw_manifest::{CodeStyle, Database, Deployment, InterfaceKind, Manifest, Theme};
 use fw_scaffold::{Options, RuntimeSource, ScaffoldError, create, validate_name};
 
 fn options(name: &str) -> Options {
@@ -17,6 +17,7 @@ fn options(name: &str) -> Options {
         deployment: Deployment::ModularMonolith,
         database: Database::Postgres,
         interface: None,
+        theme: Theme::default(),
         runtime: RuntimeSource::Path(runtime.canonicalize().unwrap()),
     }
 }

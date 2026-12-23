@@ -10,6 +10,7 @@ import { RouterProvider } from "react-router/dom";
 
 import icon from "../../../interface/styles/icone.svg";
 import { ApiError, isRefusal } from "../api/call";
+import { Theme } from "../ui/Theme";
 import { SESSION } from "./session";
 
 interface Props {
@@ -21,7 +22,9 @@ export function App({ router }: Props) {
   return (
     <QueryClientProvider client={queries}>
       <link rel="icon" href={icon} type="image/svg+xml" />
-      <RouterProvider router={router} />
+      <Theme>
+        <RouterProvider router={router} />
+      </Theme>
     </QueryClientProvider>
   );
 }

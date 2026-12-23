@@ -42,6 +42,8 @@ enum Command {
     /// Ajoute une fonction complète au projet
     #[command(subcommand)]
     Add(commands::add::Addition),
+    /// Change l'apparence des écrans sans les modifier
+    Theme(commands::theme::Arguments),
     /// Lance l'application et la recharge après chaque modification
     Serve(commands::serve::Arguments),
     /// Écrit la documentation OpenAPI de l'application et de ses services
@@ -76,6 +78,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Generate(target) => commands::generate::run(&project()?, &target),
         Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),
         Command::Add(addition) => commands::add::run(&project()?, &addition),
+        Command::Theme(arguments) => commands::theme::run(&project()?, &arguments),
         Command::Serve(arguments) => commands::serve::run(project()?, &arguments),
         Command::Openapi(arguments) => commands::openapi::run(&project()?, &arguments),
         Command::Sbom(arguments) => commands::sbom::run(cli.project.as_deref(), &arguments),

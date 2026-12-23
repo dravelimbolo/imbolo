@@ -4,8 +4,9 @@ use askama::Template;
 use fw_runtime::access::{Access, Routes};
 use fw_runtime::page::{ErrorView, Frame, Page};
 
-/// Un seul fichier à charger. L'ordre compte : les composants utilisent les tokens.
+/// Un seul fichier à charger. L'ordre compte : le projet passe après la bibliothèque du thème.
 const STYLES: &str = concat!(
+    include_str!("../styles/theme.css"),
     include_str!("../styles/tokens.css"),
     include_str!("../styles/base.css"),
     include_str!("../styles/composants.css"),

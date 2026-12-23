@@ -2,6 +2,7 @@ import { VueQueryPlugin } from "@tanstack/vue-query";
 import { createApp } from "vue";
 import { createRouter, type RouterHistory } from "vue-router";
 
+import { theme } from "../ui/theme";
 import App from "./App.vue";
 import { turnPage } from "./notice";
 import { createQueries } from "./queries";
@@ -20,6 +21,7 @@ export function create(history: RouterHistory) {
     turnPage();
   });
   const app = createApp(App);
-  app.use(router).use(VueQueryPlugin, { queryClient: createQueries() });
+  app.use(router).use(theme);
+  app.use(VueQueryPlugin, { queryClient: createQueries() });
   return { app, router };
 }

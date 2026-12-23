@@ -17,6 +17,7 @@ fw new ma-boutique --interface serveur
 | Fichier de `interface` | Rôle |
 |---|---|
 | `styles/tokens.css` | Couleurs, espaces, textes et formes : le seul fichier à changer pour une autre apparence |
+| `styles/theme.css` | Styles de la bibliothèque du [thème](themes.md), vide si le thème n'en a pas |
 | `styles/base.css`, `styles/composants.css` | Mise en page et composants |
 | `styles/icone.svg` | Icône de l'onglet, à remplacer par la vôtre |
 | `templates/composants.html` | Composants |

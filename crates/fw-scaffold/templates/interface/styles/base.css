@@ -67,6 +67,10 @@ a:hover {
   outline-offset: 2px;
 }
 
+.barre :focus-visible {
+  outline-color: var(--couleur-barre-texte);
+}
+
 summary {
   padding-block: var(--espace-3);
   cursor: pointer;
@@ -83,6 +87,7 @@ summary {
   top: var(--espace-2);
   padding: var(--espace-3) var(--espace-4);
   background: var(--couleur-surface);
+  color: var(--couleur-texte);
   z-index: 1;
 }
 
@@ -91,7 +96,8 @@ summary {
 }
 
 .barre {
-  background: var(--couleur-surface);
+  background: var(--couleur-barre);
+  color: var(--couleur-barre-texte);
   border-bottom: 1px solid var(--couleur-separateur);
 }
 

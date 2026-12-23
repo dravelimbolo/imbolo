@@ -8,7 +8,7 @@
   min-height: var(--cible);
   padding: var(--espace-2) var(--espace-6);
   border: 1px solid transparent;
-  border-radius: var(--arrondi);
+  border-radius: var(--arrondi-bouton);
   font: inherit;
   font-weight: 600;
   text-align: center;
@@ -26,13 +26,13 @@
 }
 
 .bouton-secondaire {
-  background: var(--couleur-surface);
-  border-color: var(--couleur-bordure);
+  background: var(--couleur-secondaire);
+  border-color: var(--couleur-secondaire-bordure);
   color: var(--couleur-texte);
 }
 
 .bouton-secondaire:hover {
-  background: var(--couleur-fond);
+  background: var(--couleur-secondaire-survol);
 }
 
 /* Réservé à ce qui détruit. */
@@ -101,7 +101,7 @@
   min-height: var(--cible);
   padding: var(--espace-2) var(--espace-3);
   border: 1px solid var(--couleur-bordure);
-  border-radius: var(--arrondi);
+  border-radius: var(--arrondi-champ);
   background: var(--couleur-surface);
   color: inherit;
   font: inherit;

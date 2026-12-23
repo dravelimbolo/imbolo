@@ -8,6 +8,7 @@ use fw_manifest::{InterfaceKind, Manifest, Theme};
 
 use self::kits::{COMMON, COMMON_ACCOUNTS, COMMON_RESOURCE, kit};
 use crate::resource::Resource;
+use crate::theme::{self, Contents};
 use crate::workspace::{Workspace, reversible};
 use crate::{ScaffoldError, interface};
 
@@ -29,6 +30,7 @@ pub fn add(
 ) -> Result<(Vec<PathBuf>, Vec<String>), ScaffoldError> {
     let name = fw_codegen::application_name(root)?;
     let mut changed = manifest.clone();
+    // Un thème déjà choisi est gardé.
     changed.add_interface(kind, Theme::default())?;
     let mut unread = Vec::new();
     let files = reversible(root, |workspace| {
@@ -50,6 +52,12 @@ pub fn add(
     Ok((files, unread))
 }
 
+/// Fichiers du projet d'un client, sans ses écrans.
+pub(crate) fn project_files(kind: InterfaceKind) -> Contents {
+    let kit = kit(kind).map_or(&[][..], |kit| kit.project);
+    COMMON.iter().chain(kit).copied().collect()
+}
+
 /// Écrit le projet du client, sans ses écrans.
 pub(crate) fn write(
     workspace: &mut Workspace<'_>,
@@ -57,16 +65,16 @@ pub(crate) fn write(
     kind: InterfaceKind,
     name: &str,
 ) -> Result<(), ScaffoldError> {
-    let Some(kit) = kit(kind) else {
-        return Ok(());
-    };
-    for (path, content) in COMMON.iter().chain(kit.project) {
+    for (path, content) in theme::interface_files(kind) {
         workspace.create(Path::new(path), &content.replace("{{name}}", name))?;
     }
     if manifest.has_interface(InterfaceKind::Server) {
         return Ok(());
     }
-    interface::write_styles(workspace)
+    let theme = manifest
+        .interface()
+        .map_or_else(Theme::default, |found| found.theme);
+    interface::write_styles(workspace, theme)
 }
 
 /// Écrit les écrans de compte si le projet a un client.

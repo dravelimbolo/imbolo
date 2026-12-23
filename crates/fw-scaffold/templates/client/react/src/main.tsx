@@ -1,6 +1,4 @@
-import "../../interface/styles/tokens.css";
-import "../../interface/styles/base.css";
-import "../../interface/styles/composants.css";
+import "./ui/styles.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
