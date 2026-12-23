@@ -48,6 +48,15 @@ Les chemins suivent, y compris dans les macros, les tests et les autres modules.
 
 L'outil s'arrête, avec le fichier et la ligne, dans deux cas à corriger à la main : un service utilise autre chose qu'un trait de son stockage, ou ce trait dépend d'un type défini dans le stockage.
 
+## Du modulaire à l'événementiel
+
+```bash
+fw evolve --to evenementiel --plan
+fw evolve --to evenementiel --apply
+```
+
+Le code ne change pas : les modules peuvent ensuite s'écouter, avec `ecoute` dans `fw.toml`. Le plan liste les appels directs qui existent, pour choisir ceux qui gagneraient à devenir des [événements](evenements.md).
+
 ## Extraire un service : simuler
 
 ```bash
@@ -107,7 +116,7 @@ Une transaction locale annule tout en une fois et reste isolée. Entre deux serv
 | Stratégie | État |
 |---|---|
 | Saga : étapes idempotentes, annulées par compensation | Disponible |
-| Outbox : messages enregistrés puis livrés | Prévue au jalon J5 |
+| Outbox : événement enregistré puis livré | Le développeur réécrit le cas d'usage avec un [événement](evenements.md), car la réponse à l'utilisateur change |
 
 Seules les transactions déclarées en saga perdent leur isolation. Les autres gardent un verrou commun à leur processus, et `fw check` refuse une transaction répartie sans décision. En revanche, une transaction restée locale n'est pas isolée d'une saga qui touche le même module : elle peut lire une étape que la saga annulera ensuite.
 

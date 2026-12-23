@@ -78,3 +78,25 @@ fn garde_les_autres_services() {
     // La transaction touche toujours un autre processus : sa stratégie reste.
     assert!(!plan.manifest.modules()["commandes"].transactions.is_empty());
 }
+
+#[test]
+fn passe_en_evenementiel_sans_toucher_au_code() {
+    let project = Project::new();
+    let plan = |manifest| Plan::compute(project.root(), manifest, &Request::EventDriven);
+    let modular = project.manifest();
+    let found = plan(&modular).unwrap();
+    assert_eq!(
+        found.manifest.architecture().deployment,
+        Deployment::EventDriven
+    );
+    assert!(found.changes.actions().is_empty() && found.sources.actions().is_empty());
+    assert!(
+        found
+            .to_string()
+            .contains("commandes -> catalogue reste un appel direct")
+    );
+    assert!(matches!(
+        plan(&found.manifest),
+        Err(PlanError::NotModular(_))
+    ));
+}
