@@ -38,7 +38,7 @@ impl Guard {
     }
 
     async fn identify(&self, headers: &HeaderMap) -> Result<Identity> {
-        let token = cookie::read(headers).ok_or_else(unauthenticated)?;
+        let token = cookie::SESSION.read(headers).ok_or_else(unauthenticated)?;
         let verify = self.0.as_ref().ok_or_else(unauthenticated)?;
         verify(token).await
     }

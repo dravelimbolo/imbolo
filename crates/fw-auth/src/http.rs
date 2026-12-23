@@ -158,7 +158,7 @@ async fn login(
         code,
     }): Input<Login>,
 ) -> Result<Response> {
-    let previous = cookie::read(&headers);
+    let previous = cookie::SESSION.read(&headers);
     let credentials = accounts::Credentials {
         email,
         password,
@@ -167,15 +167,15 @@ async fn login(
     let session = accounts
         .login(credentials, client.network(), previous)
         .await?;
-    let cookie = cookie::open(&session.token, session.seconds);
+    let cookie = cookie::SESSION.open(&session.token, session.seconds);
     with_cookie(cookie, Json(session.identity))
 }
 
 async fn logout(State(accounts): Service, headers: HeaderMap) -> Result<Response> {
-    if let Some(token) = cookie::read(&headers) {
+    if let Some(token) = cookie::SESSION.read(&headers) {
         accounts.logout(&token).await?;
     }
-    with_cookie(cookie::close(), StatusCode::NO_CONTENT)
+    with_cookie(cookie::SESSION.close(), StatusCode::NO_CONTENT)
 }
 
 async fn me(identity: Identity) -> Json<Identity> {
@@ -190,7 +190,7 @@ async fn change_password(
 ) -> Result<Response> {
     let changed = accounts.change_password(identity.id, current, new, code, client.network());
     changed.await?;
-    with_cookie(cookie::close(), StatusCode::NO_CONTENT)
+    with_cookie(cookie::SESSION.close(), StatusCode::NO_CONTENT)
 }
 
 async fn enrol(

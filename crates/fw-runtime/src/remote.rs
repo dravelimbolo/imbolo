@@ -210,6 +210,7 @@ fn remove_connection_headers(headers: &mut HeaderMap) {
 #[cfg(test)]
 mod tests {
     use axum::Json;
+    use axum::response::AppendHeaders;
     use axum::routing::{any, post};
     use tokio::net::TcpListener;
 
@@ -312,6 +313,28 @@ mod tests {
                 format!("PUT {path} corps true")
             );
         }
+    }
+
+    /// La connexion externe répond par une redirection et plusieurs cookies.
+    #[tokio::test]
+    async fn rend_les_redirections_et_tous_les_cookies() {
+        let leave = || async {
+            let cookies = [(header::SET_COOKIE, "a=1"), (header::SET_COOKIE, "b=2")];
+            let location = [(header::LOCATION, "http://127.0.0.1:1/ailleurs")];
+            (StatusCode::SEE_OTHER, location, AppendHeaders(cookies))
+        };
+        let target = Target {
+            http: http_client().unwrap(),
+            url: start(Router::new().fallback(any(leave))).await,
+            token: Token::new(SECRET).unwrap(),
+        };
+        let url = start(Router::new().fallback(forward).with_state(target)).await;
+        let response = http_client().unwrap().get(url).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        let headers = response.headers();
+        assert_eq!(headers[header::LOCATION], "http://127.0.0.1:1/ailleurs");
+        let cookies: Vec<_> = headers.get_all(header::SET_COOKIE).iter().collect();
+        assert_eq!(cookies, ["a=1", "b=2"]);
     }
 
     #[tokio::test]
