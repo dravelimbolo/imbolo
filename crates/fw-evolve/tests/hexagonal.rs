@@ -145,6 +145,19 @@ fn corrige_les_chemins_et_deplace_le_trait() {
 }
 
 #[test]
+fn n_importe_pas_un_type_ecrit_avec_son_chemin() {
+    let written = "fn all(&self) -> Vec<crate::models::article::Article>;";
+    let storage = STORAGE.replace("fn all(&self) -> Vec<Article>;", written);
+    let project = project(&[("modules/stock/src/repositories/article.rs", &storage)]);
+    let root = project.path();
+    plan(root).unwrap().sources.apply(root).unwrap();
+    compile(root);
+    let service = root.join("modules/stock/src/application/article.rs");
+    let service = fs::read_to_string(service).unwrap();
+    assert!(!service.contains("use crate::domain"), "{service}");
+}
+
+#[test]
 fn refuse_un_service_lie_au_stockage() {
     let service = "use crate::repositories::article::Memory;\n\npub fn names(_: &Memory) {}\n";
     let text = blocked(&[("modules/stock/src/services/article.rs", service)]);
