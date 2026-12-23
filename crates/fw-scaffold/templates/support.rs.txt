@@ -44,6 +44,7 @@ impl App {
             .env("FW_ADDRESS", "127.0.0.1:0")
             .env("FW_DATA_DIR", data.path())
             .env("FW_AUTO_MIGRATE", "1")
+            .env("FW_DEVELOPMENT", "1")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
