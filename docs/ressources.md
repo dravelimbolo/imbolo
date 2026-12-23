@@ -53,7 +53,7 @@ Un élément absent donne 404 et un contenu refusé 422. Les tests du service ut
 
 Les critères se cumulent. Un paramètre vide ne compte pas, et un ordre inconnu donne 422. Les valeurs absentes sont toujours en dernier.
 
-Les pages du serveur ont un formulaire de recherche et des titres de colonne qui trient. L'adresse garde les critères d'une page à l'autre, sans JavaScript.
+Les pages du serveur et les écrans des clients ont un formulaire de recherche et des titres de colonne qui trient. L'adresse garde les critères d'une page à l'autre. Les pages du serveur le font sans JavaScript.
 
 Pour une condition de plus, l'ajouter à `ProduitSearch` dans `domain`, à la fonction `matching` du stockage et à `ProduitQuery` dans `adapters/http`. Voir la [décision](adr/024-recherche.md).
 
@@ -128,8 +128,7 @@ Si une étape échoue, le projet retrouve son état initial.
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
 3. Un lien va vers un seul élément. Un élément lié à plusieurs autres demande une ressource intermédiaire, et une ressource ne peut pas se viser elle-même.
-4. Les écrans des clients Angular, React et Vue n'ont pas encore la recherche. Leur API la propose.
-5. Une liste ne se trie pas par le nom d'un élément lié. Un filtre ne garde pas les éléments sans valeur.
-6. Un `bool` nommé `page`, `size`, `search`, `sort` ou `avis` n'a pas de filtre : la liste emploie déjà ces noms.
-7. Avec SQLite, la recherche distingue `É` de `é`. La place des accents dans l'ordre dépend de la base.
+4. Une liste ne se trie pas par le nom d'un élément lié. Un filtre ne garde pas les éléments sans valeur.
+5. Un `bool` nommé `page`, `size`, `search`, `sort` ou `avis` n'a pas de filtre : la liste emploie déjà ces noms.
+6. Avec SQLite, la recherche distingue `É` de `é`. La place des accents dans l'ordre dépend de la base.
 4. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
