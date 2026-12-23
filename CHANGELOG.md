@@ -11,3 +11,4 @@ Ce projet suit le versionnement sémantique.
 3. Décisions d'architecture et guide de contribution.
 4. Lecture et validation du manifeste `fw.toml`.
 5. Briques communes `fw-runtime` et application témoin à deux modules.
+6. Commande `fw check` pour les règles d'architecture.

@@ -28,3 +28,47 @@ fn affiche_le_nom_du_framework_dans_l_aide() {
 fn refuse_une_commande_inconnue() {
     assert!(!fw(&["inconnue"]).status.success());
 }
+
+const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/boutique");
+
+#[test]
+fn check_accepte_l_application_temoin_depuis_un_sous_dossier() {
+    let output = Command::new(env!("CARGO_BIN_EXE_fw"))
+        .arg("check")
+        .current_dir(format!("{EXAMPLE}/modules/commandes"))
+        .output()
+        .expect("le binaire fw doit pouvoir démarrer");
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("conforme (2 modules)"));
+}
+
+#[test]
+fn check_echoue_en_montrant_le_fichier_et_la_ligne() {
+    let project = tempfile::tempdir().expect("dossier temporaire");
+    let source = project.path().join("modules/a/src/domain");
+    std::fs::create_dir_all(&source).expect("création du module");
+    let write = |path: &str, text: &str| {
+        std::fs::write(project.path().join(path), text).expect("écriture du projet");
+    };
+    write(
+        "fw.toml",
+        "[architecture]\ncode = \"hexagonal\"\ndeploiement = \"monolithe\"\n[modules.a]\n",
+    );
+    write("modules/a/Cargo.toml", "");
+    write("modules/a/src/domain/mod.rs", "\nuse axum::Router;\n");
+    let output = fw(&["check", "--project", &project.path().display().to_string()]);
+    assert_eq!(output.status.code(), Some(1));
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        errors.contains("modules/a/src/domain/mod.rs:2 :"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn check_explique_l_absence_de_projet() {
+    let empty = tempfile::tempdir().expect("dossier temporaire");
+    let output = fw(&["check", "--project", &empty.path().display().to_string()]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("fw.toml"));
+}
