@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { {{display_functions}} } from "../../../api/display";
+import { t } from "../../../api/language";
 {{role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
 import { PAGE_SIZE } from "./data";
 import { pageOf } from "./queries";
@@ -21,32 +22,32 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
 
 <template>
   <div class="entete">
-    <h1>{{title}}</h1>
+    <h1>{{ t("{{title}}") }}</h1>
     <LienBouton v-if="canWrite && items.length > 0" :to="`${PATH}/ajout`">
-      Ajouter un élément
+      {{ t("Ajouter un élément") }}
     </LienBouton>
   </div>
   <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
-  <p v-else-if="!data" role="status">Chargement…</p>
+  <p v-else-if="!data" role="status">{{ t("Chargement…") }}</p>
   <EtatVide
     v-if="data && items.length === 0"
-    titre="Aucun élément"
-    message="Les éléments ajoutés apparaîtront ici."
+    :titre="t('Aucun élément')"
+    :message="t('Les éléments ajoutés apparaîtront ici.')"
   >
     <LienBouton v-if="page > 0" :to="PATH" genre="secondaire">
-      Revenir au début de la liste
+      {{ t("Revenir au début de la liste") }}
     </LienBouton>
     <LienBouton v-else-if="canWrite" :to="`${PATH}/ajout`">
-      Ajouter un élément
+      {{ t("Ajouter un élément") }}
     </LienBouton>
   </EtatVide>
   <Tableau
     v-if="items.length > 0"
-    :legende="`{{title}}, page ${page + 1} sur ${pages}`"
+    :legende="t('{{title}}') + ', ' + t('page {page} sur {pages}', { page: page + 1, pages })"
   >
     <thead>
       <tr>
-{{vue_headers}}        <th v-if="canWrite" scope="col">Actions</th>
+{{vue_headers}}        <th v-if="canWrite" scope="col">{{ t("Actions") }}</th>
       </tr>
     </thead>
     <tbody>
@@ -55,15 +56,15 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
           <div class="actions">
             <RouterLink
               :to="`${PATH}/${item.id}`"
-              :aria-label="`Modifier l'élément ${item.id}`"
+              :aria-label="t('Modifier l\'élément {id}', { id: item.id })"
             >
-              Modifier
+              {{ t("Modifier") }}
             </RouterLink>
             <RouterLink
               :to="`${PATH}/${item.id}/suppression`"
-              :aria-label="`Supprimer l'élément ${item.id}`"
+              :aria-label="t('Supprimer l\'élément {id}', { id: item.id })"
             >
-              Supprimer
+              {{ t("Supprimer") }}
             </RouterLink>
           </div>
         </td>
@@ -73,21 +74,21 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
   <nav
     v-if="pages > 1 && page < pages"
     class="actions"
-    aria-label="Pages de la liste"
+    :aria-label="t('Pages de la liste')"
   >
     <LienBouton
       v-if="page > 0"
       :to="`${PATH}?page=${page - 1}`"
       genre="secondaire"
     >
-      Page précédente
+      {{ t("Page précédente") }}
     </LienBouton>
     <LienBouton
       v-if="page + 1 < pages"
       :to="`${PATH}?page=${page + 1}`"
       genre="secondaire"
     >
-      Page suivante
+      {{ t("Page suivante") }}
     </LienBouton>
   </nav>
 </template>

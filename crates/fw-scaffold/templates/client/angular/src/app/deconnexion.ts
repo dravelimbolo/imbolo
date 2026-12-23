@@ -2,6 +2,7 @@ import { Component, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { injectMutation, QueryClient } from "@tanstack/angular-query";
 
+import { t } from "../api/language";
 import { signOut } from "../api/session";
 import { Bouton } from "../ui";
 
@@ -16,11 +17,15 @@ import { Bouton } from "../ui";
       [enCours]="leave.isPending()"
       (click)="leave.mutate()"
     >
-      {{ leave.isError() ? "Réessayer de se déconnecter" : "Se déconnecter" }}
+      {{
+        leave.isError() ? t("Réessayer de se déconnecter") : t("Se déconnecter")
+      }}
     </button>
   `,
 })
 export class Deconnexion {
+  protected readonly t = t;
+
   private readonly queries = inject(QueryClient);
   private readonly router = inject(Router);
 

@@ -1,3 +1,5 @@
+import "./language";
+
 import { afterEach, vi } from "vitest";
 
 // jsdom ne fait pas défiler la page.

@@ -1,4 +1,5 @@
 import { client } from "./generated/client.gen";
+import { t } from "./language";
 
 // L'application sert le client et l'API : la même origine suffit.
 client.setConfig({ baseUrl: window.location.origin });
@@ -50,12 +51,12 @@ async function send<T>(request: Promise<Answer<T>>): Promise<Answer<T>> {
 
 function describe({ error, response }: Answer<unknown>): ApiError {
   if (!response)
-    return new ApiError(0, "connexion impossible, réessayer plus tard");
+    return new ApiError(0, t("connexion impossible, réessayer plus tard"));
   const body = (typeof error === "object" ? error : null) as {
     message?: string;
     fields?: Record<string, string>;
   } | null;
-  const message = body?.message ?? "une erreur est survenue";
+  const message = body?.message ?? t("une erreur est survenue");
   return new ApiError(response.status, message, body?.fields);
 }
 

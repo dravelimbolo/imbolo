@@ -2,7 +2,7 @@
 
 use super::super::pages::label;
 use super::super::{Field, Resource};
-use super::{attributes, component, display, start, when};
+use super::{attributes, component, display, help, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -19,7 +19,12 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{plural_kebab}}", resource.plural.replace('_', "-")),
         (
             "{{angular_headers}}",
-            each(&|f| format!("        <th scope=\"col\">{}</th>\n", label(&f.name))),
+            each(&|f| {
+                format!(
+                    "        <th scope=\"col\">{{{{ t(\"{}\") }}}}</th>\n",
+                    label(&f.name)
+                )
+            }),
         ),
         (
             "{{angular_cells}}",
@@ -64,25 +69,24 @@ fn detail(field: &Field) -> String {
     let shown = display(field);
     let (name, label) = (&field.name, label(&field.name));
     format!(
-        "    <div>\n      <dt>{label}</dt>\n      <dd>{{{{ {shown}(item.{name}) }}}}</dd>\n    </div>\n"
+        "    <div>\n      <dt>{{{{ t(\"{label}\") }}}}</dt>\n      <dd>{{{{ {shown}(item.{name}) }}}}</dd>\n    </div>\n"
     )
 }
 
 fn input(field: &Field) -> String {
     let (name, label) = (&field.name, label(&field.name));
     let value = start(field, &format!("item?.{name}"));
-    let common = format!("nom=\"{name}\" libelle=\"{label}\" [valeur]=\"{value}\"");
+    let common = format!("nom=\"{name}\" [libelle]=\"t('{label}')\" [valeur]=\"{value}\"");
     let element = match component(field) {
         "Case" => "app-case",
         "OuiNon" => "app-oui-non",
         _ => {
-            let kind: String = attributes(field)
-                .iter()
-                .map(|text| format!(" {text}"))
-                .collect();
+            let kind: String = attributes(field).map(|text| format!(" {text}")).collect();
+            let help =
+                help(field).map_or_else(String::new, |text| format!(" [aide]=\"t('{text}')\""));
             let optional = if field.optional { " facultatif" } else { "" };
             return format!(
-                "    <app-champ {common}{kind} [erreur]=\"errors().{name}\"{optional} />\n"
+                "    <app-champ {common}{kind}{help} [erreur]=\"errors().{name}\"{optional} />\n"
             );
         }
     };

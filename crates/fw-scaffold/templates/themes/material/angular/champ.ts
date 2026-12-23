@@ -14,6 +14,8 @@ import {
 } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 
+import { t } from "../api/language";
+
 @Component({
   selector: "app-champ",
   imports: [MatError, MatFormField, MatHint, MatInput, MatLabel],
@@ -25,7 +27,8 @@ import { MatInput } from "@angular/material/input";
       hideRequiredMarker
     >
       <mat-label
-        >{{ libelle() }}{{ facultatif() ? " (facultatif)" : "" }}</mat-label
+        >{{ libelle()
+        }}{{ facultatif() ? " " + t("(facultatif)") : "" }}</mat-label
       >
       <input
         matInput
@@ -51,6 +54,7 @@ import { MatInput } from "@angular/material/input";
   `,
 })
 export class Champ {
+  protected readonly t = t;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();
   /** Valeur de départ : une saisie commencée n'est jamais remplacée. */
@@ -100,20 +104,22 @@ export class Case {
       floatLabel="always"
       subscriptSizing="dynamic"
     >
-      <mat-label>{{ libelle() }} (facultatif)</mat-label>
+      <mat-label>{{ libelle() }} {{ t("(facultatif)") }}</mat-label>
       <select matNativeControl [id]="nom()" [name]="nom()">
-        <option value="">Non renseigné</option>
+        <option value="">{{ t("Non renseigné") }}</option>
         <option value="true" [attr.selected]="valeur() === true ? '' : null">
-          Oui
+          {{ t("Oui") }}
         </option>
         <option value="false" [attr.selected]="valeur() === false ? '' : null">
-          Non
+          {{ t("Non") }}
         </option>
       </select>
     </mat-form-field>
   `,
 })
 export class OuiNon {
+  protected readonly t = t;
+
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();
   /** Valeur de départ. */

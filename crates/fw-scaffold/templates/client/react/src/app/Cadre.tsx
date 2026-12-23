@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, Outlet, ScrollRestoration, useLocation } from "react-router";
 
+import { t } from "../api/language";
 import { Alerte } from "../ui";
 import { Menu } from "./Menu";
 import type { Notice } from "./screen";
@@ -20,7 +21,7 @@ export function Cadre() {
   return (
     <>
       <a className="evitement" href="#contenu">
-        Aller au contenu
+        {t("Aller au contenu")}
       </a>
       <header className="barre">
         <div className="barre-contenu">

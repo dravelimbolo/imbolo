@@ -1,5 +1,6 @@
 import { Component, input } from "@angular/core";
 
+import { t } from "../api/language";
 import { classes } from "./classes";
 
 @Component({
@@ -9,11 +10,15 @@ import { classes } from "./classes";
     "[attr.role]": "genre() === 'erreur' ? 'alert' : 'status'",
   },
   template: `
-    <strong>{{ genre() === "erreur" ? "À corriger" : "C'est fait" }}</strong>
+    <strong>{{
+      genre() === "erreur" ? t("À corriger") : t("C'est fait")
+    }}</strong>
     <p class="message"><ng-content /></p>
   `,
 })
 export class Alerte {
+  protected readonly t = t;
+
   protected readonly classes = classes;
   readonly genre = input.required<"erreur" | "succes">();
 }

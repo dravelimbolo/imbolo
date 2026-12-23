@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import { t } from "../api/language";
 import { classes } from "./classes";
 import Libelle from "./Libelle.vue";
 
@@ -20,9 +21,9 @@ const choix = ref(valeur?.toString() ?? "");
   <div :class="classes.champ">
     <Libelle :nom="nom" :libelle="libelle" facultatif />
     <select :id="nom" v-model="choix" :class="classes.choix" :name="nom">
-      <option value="">Non renseigné</option>
-      <option value="true">Oui</option>
-      <option value="false">Non</option>
+      <option value="">{{ t("Non renseigné") }}</option>
+      <option value="true">{{ t("Oui") }}</option>
+      <option value="false">{{ t("Non") }}</option>
     </select>
   </div>
 </template>

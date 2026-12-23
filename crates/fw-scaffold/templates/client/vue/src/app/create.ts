@@ -2,6 +2,7 @@ import { VueQueryPlugin } from "@tanstack/vue-query";
 import { createApp } from "vue";
 import { createRouter, type RouterHistory } from "vue-router";
 
+import { t } from "../api/language";
 import { theme } from "../ui/theme";
 import App from "./App.vue";
 import { turnPage } from "./notice";
@@ -17,7 +18,7 @@ export function create(history: RouterHistory) {
   });
   router.afterEach((to, _from, failure) => {
     if (failure) return;
-    document.title = `${to.meta.title ?? "Accueil"} | {{name}}`;
+    document.title = `${to.meta.title ?? t("Accueil")} | {{name}}`;
     turnPage();
   });
   const app = createApp(App);

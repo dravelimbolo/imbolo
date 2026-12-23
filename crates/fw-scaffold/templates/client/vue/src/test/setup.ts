@@ -1,3 +1,5 @@
+import "./language";
+
 import { afterEach, vi } from "vitest";
 
 import { close } from "./app";

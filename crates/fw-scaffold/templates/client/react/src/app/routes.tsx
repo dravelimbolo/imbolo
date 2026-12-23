@@ -1,5 +1,6 @@
 import type { RouteObject } from "react-router";
 
+import { t } from "../api/language";
 import { accounts, screens } from "../generated/screens";
 import { Accueil } from "../pages/Accueil";
 import { Erreur } from "../pages/Erreur";
@@ -15,7 +16,7 @@ const pages = (isPublic: boolean): RouteObject[] =>
 export const routes: RouteObject[] = [
   {
     element: <Cadre />,
-    hydrateFallbackElement: <p role="status">Chargement…</p>,
+    hydrateFallbackElement: <p role="status">{t("Chargement…")}</p>,
     children: [
       {
         errorElement: <Erreur />,

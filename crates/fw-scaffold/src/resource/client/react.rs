@@ -2,7 +2,7 @@
 
 use super::super::pages::label;
 use super::super::{Field, Resource};
-use super::{attributes, component, display, start, when};
+use super::{attributes, component, display, help, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -20,7 +20,12 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     vec![
         (
             "{{headers}}",
-            each(&|f| format!("      <th scope=\"col\">{}</th>\n", label(&f.name))),
+            each(&|f| {
+                format!(
+                    "      <th scope=\"col\">{{t(\"{}\")}}</th>\n",
+                    label(&f.name)
+                )
+            }),
         ),
         (
             "{{cells}}",
@@ -50,7 +55,7 @@ fn detail(field: &Field) -> String {
     let shown = display(field);
     let (name, label) = (&field.name, label(&field.name));
     format!(
-        "      <div>\n        <dt>{label}</dt>\n        <dd>{{{shown}(item.{name})}}</dd>\n      </div>\n"
+        "      <div>\n        <dt>{{t(\"{label}\")}}</dt>\n        <dd>{{{shown}(item.{name})}}</dd>\n      </div>\n"
     )
 }
 
@@ -58,11 +63,15 @@ fn input(field: &Field) -> String {
     let (name, label, component) = (&field.name, label(&field.name), component(field));
     if component != "Champ" {
         return format!(
-            "      <{component} nom=\"{name}\" libelle=\"{label}\" valeur={{item.{name}}} />\n"
+            "      <{component} nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} />\n"
         );
     }
-    let mut lines = vec![format!("nom=\"{name}\""), format!("libelle=\"{label}\"")];
-    lines.extend(attributes(field).iter().map(|&line| line.to_owned()));
+    let mut lines = vec![
+        format!("nom=\"{name}\""),
+        format!("libelle={{t(\"{label}\")}}"),
+    ];
+    lines.extend(attributes(field).map(ToOwned::to_owned));
+    lines.extend(help(field).map(|text| format!("aide={{t(\"{text}\")}}")));
     let value = start(field, &format!("item.{name}"));
     lines.push(format!("valeur={{{value}}}"));
     lines.push(format!("erreur={{errors.{name}}}"));

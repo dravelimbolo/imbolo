@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NavLink, useNavigate } from "react-router";
 
+import { t } from "../api/language";
 import { signOut } from "../api/session";
 import { accounts, screens } from "../generated/screens";
 import { Bouton } from "../ui";
@@ -11,7 +12,7 @@ export function Menu() {
   const links = screens.filter((screen) => screen.isPublic || session);
   if (links.length === 0 && accounts.length === 0) return null;
   return (
-    <nav className="navigation" aria-label="Menu principal">
+    <nav className="navigation" aria-label={t("Menu principal")}>
       {links.map(({ path, title }) => (
         <NavLink key={path} to={`/${path}`}>
           {title}
@@ -19,7 +20,7 @@ export function Menu() {
       ))}
       {accounts.length > 0 && session === null && (
         <NavLink className="compte" to="/auth/connexion">
-          Se connecter
+          {t("Se connecter")}
         </NavLink>
       )}
       {session && <Deconnexion />}
@@ -46,7 +47,7 @@ function Deconnexion() {
       enCours={leave.isPending}
       onClick={() => leave.mutate()}
     >
-      {leave.isError ? "Réessayer de se déconnecter" : "Se déconnecter"}
+      {leave.isError ? t("Réessayer de se déconnecter") : t("Se déconnecter")}
     </Bouton>
   );
 }

@@ -5,6 +5,7 @@ import { injectMutation, QueryClient } from "@tanstack/angular-query";
 import { nextPage, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, sent, text } from "../../api/form";
+import { t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
 import { Alerte, Bouton, Champ } from "../../ui";
@@ -15,6 +16,8 @@ import { Alerte, Bouton, Champ } from "../../ui";
   templateUrl: "./connexion.html",
 })
 export class Connexion {
+  protected readonly t = t;
+
   private readonly queries = inject(QueryClient);
   private readonly router = inject(Router);
 

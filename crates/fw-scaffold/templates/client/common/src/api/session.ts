@@ -1,4 +1,5 @@
 import { ApiError } from "./call";
+import { t } from "./language";
 
 /** Personne connectée. */
 export interface Session {
@@ -13,7 +14,7 @@ export async function readSession(): Promise<Session | null> {
   // 404 : le projet n'a pas de comptes.
   if (response?.status === 401 || response?.status === 404) return null;
   const status = response?.status ?? 0;
-  throw new ApiError(status, "la session n'a pas pu être vérifiée");
+  throw new ApiError(status, t("la session n'a pas pu être vérifiée"));
 }
 
 export async function signOut(): Promise<void> {
@@ -21,7 +22,7 @@ export async function signOut(): Promise<void> {
   const status = (await request.catch(() => null))?.status ?? 0;
   // 401 : la session était déjà terminée.
   if (status !== 204 && status !== 401)
-    throw new ApiError(status, "la déconnexion a échoué");
+    throw new ApiError(status, t("la déconnexion a échoué"));
 }
 
 /**

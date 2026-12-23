@@ -1,5 +1,6 @@
 import { booleanAttribute, Component, computed, input } from "@angular/core";
 
+import { t } from "../api/language";
 import { classes } from "./classes";
 
 @Component({
@@ -7,10 +8,12 @@ import { classes } from "./classes";
   host: { "[class]": "classes.libelle" },
   template: `{{ libelle() }}
     @if (facultatif()) {
-      <span [class]="classes.option"> (facultatif)</span>
+      <span [class]="classes.option"> {{ t("(facultatif)") }}</span>
     }`,
 })
 export class Libelle {
+  protected readonly t = t;
+
   protected readonly classes = classes;
   readonly libelle = input.required<string>();
   readonly facultatif = input(false, { transform: booleanAttribute });
@@ -101,17 +104,19 @@ export class Case {
   template: `
     <label appLibelle [for]="nom()" [libelle]="libelle()" facultatif></label>
     <select [class]="classes.choix" [id]="nom()" [name]="nom()">
-      <option value="">Non renseigné</option>
+      <option value="">{{ t("Non renseigné") }}</option>
       <option value="true" [attr.selected]="valeur() === true ? '' : null">
-        Oui
+        {{ t("Oui") }}
       </option>
       <option value="false" [attr.selected]="valeur() === false ? '' : null">
-        Non
+        {{ t("Non") }}
       </option>
     </select>
   `,
 })
 export class OuiNon {
+  protected readonly t = t;
+
   protected readonly classes = classes;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();

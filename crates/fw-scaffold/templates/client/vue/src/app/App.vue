@@ -2,6 +2,7 @@
 import { nextTick, ref, useTemplateRef } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
+import { t } from "../api/language";
 import Erreur from "../pages/Erreur.vue";
 import { Alerte } from "../ui";
 import Menu from "./Menu.vue";
@@ -25,7 +26,7 @@ router.afterEach(() => (hasFailed.value = false));
 </script>
 
 <template>
-  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <a class="evitement" href="#contenu">{{ t("Aller au contenu") }}</a>
   <header class="barre">
     <div class="barre-contenu">
       <RouterLink class="marque" to="/">{{name}}</RouterLink>

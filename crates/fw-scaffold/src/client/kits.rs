@@ -23,9 +23,12 @@ pub(super) const COMMON: Files = files![
     "src/api/call.ts" from "src/api/call.ts",
     "src/api/display.ts" from "src/api/display.ts",
     "src/api/form.ts" from "src/api/form.ts",
+    "src/api/language.ts" from "src/api/language.ts",
+    "src/api/language.test.ts" from "src/api/language.test.ts",
     "src/api/session.ts" from "src/api/session.ts",
     "src/app/app.test.ts" from "src/app/app.test.ts",
     "src/test/api.ts" from "src/test/api.ts",
+    "src/test/language.ts" from "src/test/language.ts",
     "src/ui/classes.ts" from "src/ui/classes.ts",
     "src/ui/styles.css" from "src/ui/styles.css",
 ];

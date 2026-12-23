@@ -1,17 +1,18 @@
 import type { Routes } from "@angular/router";
 
+import { t } from "../../api/language";
 import { sendsMessages } from "../../generated/settings";
 
 const messages: Routes = [
   {
     path: "mot-de-passe/oubli",
-    title: "Mot de passe oublié | {{name}}",
+    title: `${t("Mot de passe oublié")} | {{name}}`,
     loadComponent: async () =>
       (await import("./mot-de-passe-oublie")).MotDePasseOublie,
   },
   {
     path: "mot-de-passe",
-    title: "Choisir un mot de passe | {{name}}",
+    title: `${t("Choisir un mot de passe")} | {{name}}`,
     loadComponent: async () =>
       (await import("./mot-de-passe-choix")).MotDePasseChoix,
   },
@@ -20,12 +21,12 @@ const messages: Routes = [
 const routes: Routes = [
   {
     path: "connexion",
-    title: "Se connecter | {{name}}",
+    title: `${t("Se connecter")} | {{name}}`,
     loadComponent: async () => (await import("./connexion")).Connexion,
   },
   {
     path: "inscription",
-    title: "Créer un compte | {{name}}",
+    title: `${t("Créer un compte")} | {{name}}`,
     loadComponent: async () => (await import("./inscription")).Inscription,
   },
   ...(sendsMessages ? messages : []),

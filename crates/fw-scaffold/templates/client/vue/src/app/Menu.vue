@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
+import { t } from "../api/language";
 import { accounts, screens } from "../generated/screens";
 import Deconnexion from "./Deconnexion.vue";
 import { useSession } from "./session";
@@ -19,7 +20,7 @@ const links = computed(() =>
   <nav
     v-if="links.length > 0 || accounts.length > 0"
     class="navigation"
-    aria-label="Menu principal"
+    :aria-label="t('Menu principal')"
   >
     <RouterLink
       v-for="{ path, title } in links"
@@ -34,7 +35,7 @@ const links = computed(() =>
       class="compte"
       to="/auth/connexion"
     >
-      Se connecter
+      {{ t("Se connecter") }}
     </RouterLink>
     <Deconnexion v-if="session" />
   </nav>

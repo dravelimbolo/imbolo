@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 
-{{errors_import}}import type { Notice } from "../../../app/screen";
+{{errors_import}}import { t } from "../../../api/language";
+import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
 import { Saisies } from "./Champs";
 import { type Item, read, save } from "./data";
@@ -18,13 +19,13 @@ export function Formulaire() {
   });
   // Modifier une valeur gardée en mémoire effacerait les changements d'une autre personne.
   const isLoading = id !== undefined && !isFetchedAfterMount;
-  const title = `{{label}} : ${id === undefined ? "ajout" : "modification"}`;
+  const title = `${t("{{label}}")} : ${id === undefined ? t("ajout") : t("modification")}`;
   return (
     <>
       <title>{`${title} | {{project}}`}</title>
       <h1>{title}</h1>
       {error && <Alerte genre="erreur">{error.message}</Alerte>}
-      {isLoading && <p role="status">Chargement…</p>}
+      {isLoading && <p role="status">{t("Chargement…")}</p>}
       {(id === undefined || (data && !isLoading)) && <Saisie key={id} id={id} item={data} />}
     </>
   );
@@ -39,8 +40,8 @@ function Saisie({ id, item }: { id: string | undefined; item?: Item }) {
       await queries.invalidateQueries({ queryKey: KEY });
       const notice =
         id === undefined
-          ? "L'élément est créé."
-          : "Les modifications sont enregistrées.";
+          ? t("L'élément est créé.")
+          : t("Les modifications sont enregistrées.");
       await navigate(PATH, { state: { notice } satisfies Notice });
     },
   });
@@ -55,9 +56,9 @@ function Saisie({ id, item }: { id: string | undefined; item?: Item }) {
       {send.error && <Alerte genre="erreur">{send.error.message}</Alerte>}
       <Saisies item={item ?? {}}{{errors_attribute}} />
       <div className="actions">
-        <Bouton enCours={send.isPending}>Enregistrer l'élément</Bouton>
+        <Bouton enCours={send.isPending}>{t("Enregistrer l'élément")}</Bouton>
         <LienBouton to={PATH} genre="secondaire">
-          Annuler
+          {t("Annuler")}
         </LienBouton>
       </div>
     </form>

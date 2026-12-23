@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 
+import { t } from "../api/language";
 import { classes } from "./classes";
 
 interface Props extends Omit<
@@ -64,7 +65,9 @@ function Libelle({
   return (
     <label className={classes.libelle} htmlFor={nom}>
       {libelle}
-      {facultatif && <span className={classes.option}> (facultatif)</span>}
+      {facultatif && (
+        <span className={classes.option}> {t("(facultatif)")}</span>
+      )}
     </label>
   );
 }
@@ -108,9 +111,9 @@ export function OuiNon({ nom, libelle, valeur }: OuiNonProps) {
         name={nom}
         defaultValue={valeur?.toString() ?? ""}
       >
-        <option value="">Non renseigné</option>
-        <option value="true">Oui</option>
-        <option value="false">Non</option>
+        <option value="">{t("Non renseigné")}</option>
+        <option value="true">{t("Oui")}</option>
+        <option value="false">{t("Non")}</option>
       </select>
     </div>
   );

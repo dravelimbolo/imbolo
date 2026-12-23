@@ -7,6 +7,7 @@ import {
 } from "@tanstack/angular-query";
 
 {{errors_import}}{{input_import}}import { sent } from "../../../api/form";
+import { t } from "../../../api/language";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";
@@ -19,6 +20,8 @@ import { itemOf, KEY } from "./queries";
   templateUrl: "./formulaire.html",
 })
 export class Formulaire {
+  protected readonly t = t;
+
   private readonly queries = inject(QueryClient);
   private readonly router = inject(Router);
 
@@ -40,8 +43,8 @@ export class Formulaire {
     onSuccess: async () => {
       await this.queries.invalidateQueries({ queryKey: KEY });
       const notice = this.isNew()
-        ? "L'élément est créé."
-        : "Les modifications sont enregistrées.";
+        ? t("L'élément est créé.")
+        : t("Les modifications sont enregistrées.");
       const state: Notice = { notice };
       await this.router.navigateByUrl(this.path, { state });
     },

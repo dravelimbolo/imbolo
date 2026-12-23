@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { register } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { text } from "../../api/form";
+import { t } from "../../api/language";
 import type { Notice } from "../../app/screen";
 import { sendsMessages } from "../../generated/settings";
 import { Alerte, Bouton, Champ } from "../../ui";
@@ -19,7 +20,9 @@ export function Inscription() {
     },
     onSuccess: async () => {
       if (sendsMessages) return;
-      const state: Notice = { notice: "Le compte est créé. Connectez-vous." };
+      const state: Notice = {
+        notice: t("Le compte est créé. Connectez-vous."),
+      };
       await navigate("/auth/connexion", { state });
     },
   });
@@ -27,8 +30,8 @@ export function Inscription() {
   const errors = fieldsOf(create.error);
   return (
     <>
-      <title>Créer un compte | {{name}}</title>
-      <h1>Créer un compte</h1>
+      <title>{`${t("Créer un compte")} | {{name}}`}</title>
+      <h1>{t("Créer un compte")}</h1>
       <form
         className="formulaire"
         onSubmit={(event) => {
@@ -39,33 +42,35 @@ export function Inscription() {
         {create.error && <Alerte genre="erreur">{create.error.message}</Alerte>}
         <Champ
           nom="email"
-          libelle="Adresse électronique"
+          libelle={t("Adresse électronique")}
           type="email"
-          aide="Par exemple nom@exemple.fr"
+          aide={t("Par exemple nom@exemple.fr")}
           autoComplete="username"
           erreur={errors.email}
         />
         {sendsMessages ? (
           <p>
-            Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette
-            adresse.
+            {t(
+              "Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette adresse.",
+            )}
           </p>
         ) : (
           <Champ
             nom="password"
-            libelle="Mot de passe"
+            libelle={t("Mot de passe")}
             type="password"
-            aide="12 caractères au moins. Une phrase convient bien."
+            aide={t("12 caractères au moins. Une phrase convient bien.")}
             autoComplete="new-password"
             erreur={errors.password}
           />
         )}
         <Bouton enCours={create.isPending}>
-          {sendsMessages ? "Recevoir le lien" : "Créer mon compte"}
+          {sendsMessages ? t("Recevoir le lien") : t("Créer mon compte")}
         </Bouton>
       </form>
       <p>
-        Déjà inscrit ? <Link to="/auth/connexion">Se connecter</Link>
+        {t("Déjà inscrit ?")}{" "}
+        <Link to="/auth/connexion">{t("Se connecter")}</Link>
       </p>
     </>
   );

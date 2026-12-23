@@ -5,6 +5,7 @@ import { injectMutation } from "@tanstack/angular-query";
 import { choosePassword } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { sent, text } from "../../api/form";
+import { t } from "../../api/language";
 import type { Notice } from "../../app/screen";
 import { Alerte, Bouton, Champ, LienBouton } from "../../ui";
 
@@ -15,6 +16,8 @@ import { Alerte, Bouton, Champ, LienBouton } from "../../ui";
   templateUrl: "./mot-de-passe-choix.html",
 })
 export class MotDePasseChoix {
+  protected readonly t = t;
+
   private readonly router = inject(Router);
 
   /** Lu dans l'adresse. */
@@ -24,7 +27,9 @@ export class MotDePasseChoix {
     mutationFn: (form: FormData) =>
       choosePassword(this.jeton(), text(form, "password")),
     onSuccess: async () => {
-      const notice = "Le mot de passe est enregistré. Connectez-vous avec lui.";
+      const notice = t(
+        "Le mot de passe est enregistré. Connectez-vous avec lui.",
+      );
       const state: Notice = { notice };
       await this.router.navigateByUrl("/auth/connexion", {
         state,

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 
+import { t } from "../../../api/language";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
 import { Details } from "./Champs";
@@ -17,7 +18,7 @@ export function Suppression() {
   const send = useMutation({
     mutationFn: () => remove(id),
     onSuccess: async () => {
-      const notice = "L'élément est supprimé.";
+      const notice = t("L'élément est supprimé.");
       await navigate(PATH, { state: { notice } satisfies Notice });
       queries.removeQueries({ queryKey: itemOf(id).queryKey });
       await queries.invalidateQueries({ queryKey: KEY });
@@ -26,13 +27,13 @@ export function Suppression() {
   const problem = send.error ?? error;
   return (
     <>
-      <title>{{label}} : suppression | {{project}}</title>
-      <h1>Supprimer cet élément ?</h1>
+      <title>{`${t("{{label}}")} : ${t("suppression")} | {{project}}`}</title>
+      <h1>{t("Supprimer cet élément ?")}</h1>
       {problem && <Alerte genre="erreur">{problem.message}</Alerte>}
-      {!item && !error && <p role="status">Chargement…</p>}
+      {!item && !error && <p role="status">{t("Chargement…")}</p>}
       {item && (
         <>
-          <p>Cette action est définitive.</p>
+          <p>{t("Cette action est définitive.")}</p>
           <Details item={item} />
           <div className="actions">
             <Bouton
@@ -41,10 +42,10 @@ export function Suppression() {
               enCours={send.isPending}
               onClick={() => send.mutate()}
             >
-              Supprimer l'élément
+              {t("Supprimer l'élément")}
             </Bouton>
             <LienBouton to={PATH} genre="secondaire">
-              Garder l'élément
+              {t("Garder l'élément")}
             </LienBouton>
           </div>
         </>
