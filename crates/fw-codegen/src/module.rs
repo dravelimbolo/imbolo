@@ -101,6 +101,19 @@ pub(crate) fn repository_emits(
     }))
 }
 
+/// Indique si la structure `Module` a un champ public `tasks`.
+pub(crate) fn has_tasks(root: &Path, module: &str) -> Result<bool, CodegenError> {
+    let path = PathBuf::from(format!("modules/{module}/src/lib.rs"));
+    let syntax = contract::parse(root, &path)?;
+    Ok(syntax.items.iter().any(|item| match item {
+        Item::Struct(content) if content.ident == "Module" => content.fields.iter().any(|field| {
+            let is_named = field.ident.as_ref().is_some_and(|name| name == "tasks");
+            is_named && matches!(field.vis, Visibility::Public(_))
+        }),
+        _ => false,
+    }))
+}
+
 /// Modules qui déclarent des migrations.
 pub(crate) fn with_migrations(
     root: &Path,
@@ -108,7 +121,8 @@ pub(crate) fn with_migrations(
 ) -> Result<Vec<String>, CodegenError> {
     let mut modules = Vec::new();
     for name in manifest.modules().keys() {
-        if has_migrations(root, name)? || events::uses_events(manifest, name) {
+        let has_tables = events::uses_events(manifest, name) || has_tasks(root, name)?;
+        if has_tables || has_migrations(root, name)? {
             modules.push(name.clone());
         }
     }

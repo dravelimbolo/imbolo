@@ -174,8 +174,13 @@ fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, Co
     } else {
         ""
     };
+    let tasks = if module::has_tasks(root, module)? {
+        ".with_tasks()"
+    } else {
+        ""
+    };
     Ok(format!(
-        "Migrator::new(\"{module}\", Kind::{kind}, {migrations}){events}"
+        "Migrator::new(\"{module}\", Kind::{kind}, {migrations}){events}{tasks}"
     ))
 }
 
@@ -306,7 +311,13 @@ impl Generator<'_> {
         body += &self.guard(&remote);
         let relays = events::relays(self.manifest, self.process);
         body += &relays.subscribers;
-        let _ = writeln!(body, "let background: Vec<Task> = vec![{}];", relays.tasks);
+        let mut background = relays.tasks;
+        for name in &self.process.modules {
+            if module::has_tasks(self.root, name)? {
+                let _ = write!(background, "Box::pin({name}.tasks.run()),");
+            }
+        }
+        let _ = writeln!(body, "let background: Vec<Task> = vec![{background}];");
         body += &self.routers(&exposed)?;
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
