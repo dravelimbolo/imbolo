@@ -350,7 +350,7 @@ fn stored(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
 }
 
 /// `code_postal` devient `CodePostal`, comme les colonnes de SeaORM.
-fn pascal(name: &str) -> String {
+pub(super) fn pascal(name: &str) -> String {
     let words = name.split('_').filter(|word| !word.is_empty());
     let words = words.map(|word| {
         let (first, rest) = word.split_at(1);

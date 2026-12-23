@@ -9,6 +9,7 @@ mod links;
 mod pages;
 mod render;
 mod sample;
+mod search;
 mod target;
 
 use std::path::{Path, PathBuf};

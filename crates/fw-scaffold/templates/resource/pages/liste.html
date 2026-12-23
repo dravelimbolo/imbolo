@@ -8,9 +8,13 @@
   <h1>{{ frame.t(TITLE) }}</h1>
   {% if can_write && !items.is_empty() %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément")) %}{% endcall %}{% endif %}
 </div>
-{% if items.is_empty() %}
+{{filter_form}}{% if pages == 0 && list.is_filtered() %}
+{% call ui::etat_vide(frame.t("Aucun résultat"), frame.t("Aucun élément ne correspond à cette recherche.")) %}
+  {% call ui::lien_bouton("/{{module}}/pages/{{plural}}", frame.t("Effacer la recherche"), "secondaire") %}{% endcall %}
+{% endcall %}
+{% else if items.is_empty() %}
 {% call ui::etat_vide(frame.t("Aucun élément"), frame.t("Les éléments ajoutés apparaîtront ici.")) %}
-  {% if page > 0 %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}", frame.t("Revenir au début de la liste"), "secondaire") %}{% endcall %}
+  {% if page > 0 %}{% call ui::lien_bouton(list.at(0), frame.t("Revenir au début de la liste"), "secondaire") %}{% endcall %}
   {% elif can_write %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément")) %}{% endcall %}{% endif %}
 {% endcall %}
 {% else %}
@@ -38,8 +42,8 @@
 {% endif %}
 {% if !items.is_empty() && pages > 1 %}
 <nav class="actions" aria-label="{{ frame.t("Pages de la liste") }}">
-  {% if page > 0 %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page - 1), frame.t("Page précédente"), "secondaire") %}{% endcall %}{% endif %}
-  {% if page + 1 < pages %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page + 1), frame.t("Page suivante"), "secondaire") %}{% endcall %}{% endif %}
+  {% if page > 0 %}{% call ui::lien_bouton(list.at(page - 1), frame.t("Page précédente"), "secondaire") %}{% endcall %}{% endif %}
+  {% if page + 1 < pages %}{% call ui::lien_bouton(list.at(page + 1), frame.t("Page suivante"), "secondaire") %}{% endcall %}{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

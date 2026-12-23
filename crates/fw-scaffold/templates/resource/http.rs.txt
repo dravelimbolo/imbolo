@@ -8,12 +8,12 @@ use axum::Json;
 use fw_runtime::Result;
 use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::access::{Access, Routes};
-use fw_runtime::input::{ {{choice_import}}Input, Path, Query};
+use fw_runtime::input::{ {{choice_import}}Criteria, Input, Order, Path{{query_import}}};
 use fw_runtime::page::Total;
 use serde::{Deserialize, Serialize};
 
 use {{service}}::{{name}}::{{{Name}}Service, MAXIMUM_PAGE_SIZE};
-use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
+use {{model}}::{{name}}::{{{Name}}, {{Name}}Content, {{Name}}Search, {{Name}}Sort};
 
 /// Chemin des URL dans le module.
 pub const PATH: &str = "/{{plural}}";
@@ -35,12 +35,27 @@ struct {{Name}}Response {
 {{shared}}struct {{Name}}Request {
 {{private_fields}}}
 
+/// Page demandée et critères d'une liste.
 #[derive(Deserialize, IntoParams)]
-struct Page {
+{{shared}}struct {{Name}}Query {
+    /// Numéro de la page. La première porte le numéro 0.
     #[serde(default)]
-    page: u64,
+    {{shared}}page: u64,
+    /// Nombre d'éléments par page.
     #[serde(default = "default_size")]
     size: u64,
+{{search_parameter}}    /// Ordre : {{sort_order}}. Un `-` placé devant l'inverse.
+    #[serde(default)]
+    sort: String,
+{{filter_parameters}}}
+
+impl {{Name}}Query {
+    /// Critères donnés au service.
+    {{shared}}fn criteria(self) -> Result<{{Name}}Search> {
+        Ok({{Name}}Search {
+{{search_value}}            sort: Order::read(&self.sort, &{{Name}}Sort::ALL)?,
+{{filter_values}}        })
+    }
 }
 
 {{current}}fn default_size() -> u64 {
@@ -65,7 +80,7 @@ impl From<{{Name}}Request> for {{Name}}Content {
 pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
     Routes::new()
         .get("/", READ, list)
-        .parameters::<Page>()
+        .parameters::<{{Name}}Query>()
         .returns_list::<{{Name}}Response>(StatusCode::OK)
         .counted()
         .post("/", WRITE, create)
@@ -83,10 +98,13 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
 
 async fn list(
     State(service): Service,
-    Query(Page { page, size }): Query<Page>,
+    Criteria { content, .. }: Criteria<{{Name}}Query>,
 ) -> Result<(Total, Json<Vec<{{Name}}Response>>)> {
-    let total = Total(service.count().await?);
-    let items = service.list(page, size).await?;
+    let query = content?;
+    let (page, size) = (query.page, query.size);
+    let search = query.criteria()?;
+    let total = Total(service.count(&search).await?);
+    let items = service.list(&search, page, size).await?;
     Ok((total, Json(items.into_iter().map(Into::into).collect())))
 }
 

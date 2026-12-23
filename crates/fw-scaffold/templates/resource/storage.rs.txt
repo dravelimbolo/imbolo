@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fw_data::migration::{Migrations, prelude::*, schema};
-use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QueryOrder, QuerySelect, entity::prelude::*};
+use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QuerySelect, {{query_trait}} entity::prelude::*};
 
-{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content{{links_import}}};
+{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content{{links_import}}, {{Name}}Search, {{Name}}Sort};
 
 {{storage_port}}const TABLE: &str = "{{module}}_{{plural}}";
 
@@ -38,7 +38,14 @@ fn row(content: {{Name}}Content) -> ActiveModel {
     }
 }
 
-{{links_names}}/// Ouvre le stockage sur la base du module.
+{{links_names}}{{matching_function}}/// Colonne de la table pour chaque ordre possible.
+fn column(sort: {{Name}}Sort) -> Column {
+    match sort {
+        {{Name}}Sort::Id => Column::Id,
+{{sort_columns}}    }
+}
+
+/// Ouvre le stockage sur la base du module.
 pub fn repository(database: DatabaseConnection) -> Arc<dyn {{Name}}Repository> {
     Arc::new(Database{{Name}}Repository { database })
 }
@@ -49,13 +56,15 @@ struct Database{{Name}}Repository {
 {{links_complete}}
 #[async_trait]
 impl {{Name}}Repository for Database{{Name}}Repository {
-    async fn list(&self, page: u64, size: u64) -> fw_runtime::Result<Vec<{{Name}}>> {
-        let query = Entity::find().order_by_asc(Column::Id).offset(page * size).limit(size);
+    async fn list(&self, search: &{{Name}}Search, page: u64, size: u64) -> fw_runtime::Result<Vec<{{Name}}>> {
+        let order = search.sort.map(|order| (column(order.column), order.is_descending));
+        let query = fw_data::search::sorted({{matching}}, order, Column::Id);
+        let query = query.offset(page * size).limit(size);
         let rows = query.all(&self.database).await.map_err(|e| fw_data::error(&e))?;
 {{stored_list}}    }
 
-    async fn count(&self) -> fw_runtime::Result<u64> {
-        let total = Entity::find().count(&self.database).await;
+    async fn count(&self, {{counted_search}}: &{{Name}}Search) -> fw_runtime::Result<u64> {
+        let total = {{matching}}.count(&self.database).await;
         total.map_err(|e| fw_data::error(&e))
     }
 

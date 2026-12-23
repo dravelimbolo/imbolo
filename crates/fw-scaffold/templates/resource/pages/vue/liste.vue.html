@@ -4,8 +4,11 @@
       <h1>{{ frame.t(TITLE) }}</h1>
       <LienBouton v-if="can_write && !items.is_empty()" to="/{{module}}/pages/{{plural}}/ajout">{{ frame.t("Ajouter un élément") }}</LienBouton>
     </div>
-    <EtatVide v-if="items.is_empty()" :titre="frame.t('Aucun élément')" :message="frame.t('Les éléments ajoutés apparaîtront ici.')">
-      <LienBouton v-if="page > 0" to="/{{module}}/pages/{{plural}}" genre="secondaire">{{ frame.t("Revenir au début de la liste") }}</LienBouton>
+{{filter_form}}    <EtatVide v-if="pages == 0 && list.is_filtered()" :titre="frame.t('Aucun résultat')" :message="frame.t('Aucun élément ne correspond à cette recherche.')">
+      <LienBouton to="/{{module}}/pages/{{plural}}" genre="secondaire">{{ frame.t("Effacer la recherche") }}</LienBouton>
+    </EtatVide>
+    <EtatVide v-else-if="items.is_empty()" :titre="frame.t('Aucun élément')" :message="frame.t('Les éléments ajoutés apparaîtront ici.')">
+      <LienBouton v-if="page > 0" :to="list.at(0)" genre="secondaire">{{ frame.t("Revenir au début de la liste") }}</LienBouton>
       <LienBouton v-else-if="can_write" to="/{{module}}/pages/{{plural}}/ajout">{{ frame.t("Ajouter un élément") }}</LienBouton>
     </EtatVide>
     <Tableau v-else :legende="(frame.t(TITLE)) ~ ', ' ~ frame.t('page ' ~ (page + 1) ~ ' sur ' ~ pages)">
@@ -26,8 +29,8 @@
       </tbody>
     </Tableau>
     <nav v-if="!items.is_empty() && pages > 1" class="actions" :aria-label="frame.t('Pages de la liste')">
-      <LienBouton v-if="page > 0" :to="'/{{module}}/pages/{{plural}}?page=' ~ (page - 1)" genre="secondaire">{{ frame.t("Page précédente") }}</LienBouton>
-      <LienBouton v-if="page + 1 < pages" :to="'/{{module}}/pages/{{plural}}?page=' ~ (page + 1)" genre="secondaire">{{ frame.t("Page suivante") }}</LienBouton>
+      <LienBouton v-if="page > 0" :to="list.at(page - 1)" genre="secondaire">{{ frame.t("Page précédente") }}</LienBouton>
+      <LienBouton v-if="page + 1 < pages" :to="list.at(page + 1)" genre="secondaire">{{ frame.t("Page suivante") }}</LienBouton>
     </nav>
   </Page>
 </template>
