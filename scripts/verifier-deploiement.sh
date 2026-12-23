@@ -53,7 +53,9 @@ cd "$name"
 "$fw" generate resource Produit nom:text sortie:datetime --module catalogue >/dev/null
 "$fw" add react >/dev/null
 # L'image ne contient aucun fichier de fuseau : le programme fournit les siens.
-sed --in-place 's|^\[interface\]|&\nfuseau = "Europe/Paris"|' fw.toml
+sed --in-place 's|^\[interface\]|&\nfuseau = "Europe/Paris"|; s|^schema = 1|&\nlangues = ["fr", "en"]|' fw.toml
+mkdir -p modules/catalogue/traductions
+echo '"est obligatoire" = "please fill in"' > modules/catalogue/traductions/en.toml
 "$fw" generate wiring >/dev/null
 cargo generate-lockfile --quiet
 "$fw" generate client >/dev/null
@@ -102,6 +104,8 @@ check_kept() {
   grep --quiet '14/07/2026 09:30' "$work/reponse"
   echo "réussi : $1 : heure du fuseau choisi"
   expect 200 "$1 : session toujours ouverte" "$site/auth/moi"
+  expect 422 "$1 : erreur dans la langue demandée" --header 'accept-language: en' "${json[@]}" --data '{}' "$site/catalogue/produits"
+  grep --quiet '"nom":"please fill in"' "$work/reponse"
 }
 
 if [[ $database != sqlite ]]; then
