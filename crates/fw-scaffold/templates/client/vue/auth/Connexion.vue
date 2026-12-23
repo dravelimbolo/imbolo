@@ -35,7 +35,7 @@ const errors = computed(() => fieldsOf(error.value));
 
 <template>
   <h1>Se connecter</h1>
-  <form class="formulaire" @submit.prevent="mutate(sent($event))">
+  <form class="formulaire" @submit="mutate(sent($event))">
     <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
     <Champ
       nom="email"

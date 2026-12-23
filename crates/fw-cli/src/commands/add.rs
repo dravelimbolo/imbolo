@@ -21,6 +21,8 @@ pub enum Addition {
     React,
     /// Client Vue séparé, relié à l'API
     Vue,
+    /// Client Angular séparé, relié à l'API
+    Angular,
     /// Notifications envoyées aux navigateurs par WebSocket
     Websocket,
 }
@@ -63,6 +65,7 @@ pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
         }
         Addition::React => add_client(project, InterfaceKind::React)?,
         Addition::Vue => add_client(project, InterfaceKind::Vue)?,
+        Addition::Angular => add_client(project, InterfaceKind::Angular)?,
         Addition::Mail => (
             fw_scaffold::mail::add(&project.root, &project.manifest)?,
             MAIL,

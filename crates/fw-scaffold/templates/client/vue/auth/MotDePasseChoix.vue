@@ -25,7 +25,7 @@ const fieldError = computed(() => fieldsOf(error.value).password);
 
 <template>
   <h1>Choisir un mot de passe</h1>
-  <form class="formulaire" @submit.prevent="mutate(sent($event))">
+  <form class="formulaire" @submit="mutate(sent($event))">
     <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
     <Champ
       nom="password"

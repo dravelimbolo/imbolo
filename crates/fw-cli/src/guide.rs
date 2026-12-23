@@ -32,7 +32,7 @@ impl Axis {
     }
 }
 
-pub const GUIDES: [Guide; 10] = [
+pub const GUIDES: [Guide; 11] = [
     Guide {
         name: "n-tiers",
         axis: Axis::Code,
@@ -131,7 +131,7 @@ pub const GUIDES: [Guide; 10] = [
             "Les écrans suivent leur module quand il devient un service",
         ],
         constraints: &["Chaque action recharge la page"],
-        evolutions: "react ou vue s'ajoute à côté avec fw add",
+        evolutions: "react, vue ou angular s'ajoute à côté avec fw add",
         notice: Some("Les gabarits utilisent la syntaxe Jinja, avec Askama"),
     },
     Guide {
@@ -169,13 +169,30 @@ pub const GUIDES: [Guide; 10] = [
         notice: Some("Avec serveur, les deux interfaces coexistent : le client est sous /app/"),
     },
     Guide {
+        name: "angular",
+        axis: Axis::Interface,
+        summary: "Un client Angular séparé, relié à l'API par des types produits depuis OpenAPI.",
+        suited: "Équipe Angular, écrans riches ou mis à jour en direct",
+        advantages: &[
+            "Les outils habituels : Angular CLI, signaux, TanStack Query, Vitest",
+            "Un changement de l'API est signalé à la compilation du client",
+            "Même origine que l'API : aucun jeton à ranger dans le navigateur",
+        ],
+        constraints: &[
+            "Node 22 ou plus récent est nécessaire pour construire le client",
+            "Le client se met à jour avec fw generate client quand l'API change",
+        ],
+        evolutions: "s'ajoute à un projet existant avec fw add angular",
+        notice: Some("Avec serveur, les deux interfaces coexistent : le client est sous /app/"),
+    },
+    Guide {
         name: "aucun",
         axis: Axis::Interface,
         summary: "Le projet fournit seulement des API et leur documentation.",
         suited: "Application mobile, client existant, services",
         advantages: &["Rien à maintenir en dehors de l'API"],
         constraints: &["Les écrans restent à créer et à relier"],
-        evolutions: "react ou vue, avec fw add ; serveur, à la main",
+        evolutions: "react, vue ou angular, avec fw add ; serveur, à la main",
         notice: None,
     },
 ];

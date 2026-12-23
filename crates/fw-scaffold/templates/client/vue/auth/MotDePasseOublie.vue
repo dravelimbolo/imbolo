@@ -17,7 +17,7 @@ const { mutate, error, isPending, isSuccess } = useMutation({
   <MessageEnvoye v-if="isSuccess" />
   <template v-else>
     <h1>Mot de passe oublié</h1>
-    <form class="formulaire" @submit.prevent="mutate(sent($event))">
+    <form class="formulaire" @submit="mutate(sent($event))">
       <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
       <Champ
         nom="email"

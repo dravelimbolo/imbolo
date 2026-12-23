@@ -1,0 +1,20 @@
+<h1>{{label}} : {{ isNew() ? "ajout" : "modification" }}</h1>
+@if (found.error(); as error) {
+  <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+}
+@if (isLoading()) {
+  <p role="status">Chargement…</p>
+} @else if (isNew() || found.data()) {
+  @let item = found.data();
+  <form class="formulaire" (submit)="submit($event)">
+    @if (send.error(); as error) {
+      <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+    }
+{{angular_inputs}}    <div class="actions">
+      <button appBouton [enCours]="send.isPending()">
+        Enregistrer l'élément
+      </button>
+      <a appLienBouton [routerLink]="path" genre="secondaire">Annuler</a>
+    </div>
+  </form>
+}

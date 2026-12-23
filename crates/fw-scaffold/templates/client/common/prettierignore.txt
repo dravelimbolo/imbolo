@@ -3,3 +3,4 @@ openapi.json
 package-lock.json
 src/api/generated
 src/generated
+.angular

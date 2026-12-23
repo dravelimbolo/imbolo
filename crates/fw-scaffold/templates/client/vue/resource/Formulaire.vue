@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 
 {{errors_import}}import { sent } from "../../../api/form";
 import { announce } from "../../../app/notice";
-import { Alerte, Bouton, {{vue_fields_import}}LienBouton } from "../../../ui";
+import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";
 import { itemOf, KEY } from "./queries";
 
@@ -42,7 +42,7 @@ const { mutate, error, isPending } = useMutation({
   <form
     v-else-if="isNew || item"
     class="formulaire"
-    @submit.prevent="mutate(sent($event))"
+    @submit="mutate(sent($event))"
   >
     <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
 {{vue_inputs}}    <div class="actions">

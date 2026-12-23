@@ -1,5 +1,6 @@
 //! Valeurs des écrans d'un client, écrites en TypeScript.
 
+mod angular;
 mod react;
 mod vue;
 
@@ -48,7 +49,10 @@ impl Resource {
             ("{{is_public}}", self.is_public.to_string()),
         ];
         let values = self.lines().into_iter();
-        let values = values.chain(react::values(self)).chain(vue::values(self));
+        let values = values
+            .chain(react::values(self))
+            .chain(vue::values(self))
+            .chain(angular::values(self));
         let values = values.chain(names);
         values.fold(template.to_owned(), |text, (from, to)| {
             text.replace(from, &to)

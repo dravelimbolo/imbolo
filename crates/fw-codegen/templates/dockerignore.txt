@@ -5,4 +5,5 @@
 messages
 client/node_modules
 client/dist
+client/.angular
 deploiement

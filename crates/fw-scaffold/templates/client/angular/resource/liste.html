@@ -1,0 +1,86 @@
+<div class="entete">
+  <h1>{{title}}</h1>
+  @if (canWrite() && items().length > 0) {
+    <a appLienBouton [routerLink]="path + '/ajout'">Ajouter un élément</a>
+  }
+</div>
+@if (list.error(); as error) {
+  <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+} @else if (!list.data()) {
+  <p role="status">Chargement…</p>
+}
+@if (list.data() && items().length === 0) {
+  <app-etat-vide
+    titre="Aucun élément"
+    message="Les éléments ajoutés apparaîtront ici."
+  >
+    @if (page() > 0) {
+      <a appLienBouton [routerLink]="path" genre="secondaire">
+        Revenir au début de la liste
+      </a>
+    } @else if (canWrite()) {
+      <a appLienBouton [routerLink]="path + '/ajout'">Ajouter un élément</a>
+    }
+  </app-etat-vide>
+}
+@if (items().length > 0) {
+  <app-tableau
+    [legende]="'{{title}}, page ' + (page() + 1) + ' sur ' + pages()"
+  >
+    <thead>
+      <tr>
+{{angular_headers}}        @if (canWrite()) {
+          <th scope="col">Actions</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of items(); track item.id) {
+        <tr>
+{{angular_cells}}          @if (canWrite()) {
+            <td>
+              <div class="actions">
+                <a
+                  [routerLink]="[path, item.id]"
+                  [attr.aria-label]="'Modifier l\'élément ' + item.id"
+                >
+                  Modifier
+                </a>
+                <a
+                  [routerLink]="[path, item.id, 'suppression']"
+                  [attr.aria-label]="'Supprimer l\'élément ' + item.id"
+                >
+                  Supprimer
+                </a>
+              </div>
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </app-tableau>
+}
+@if (pages() > 1 && page() < pages()) {
+  <nav class="actions" aria-label="Pages de la liste">
+    @if (page() > 0) {
+      <a
+        appLienBouton
+        [routerLink]="path"
+        [queryParams]="{ page: page() - 1 }"
+        genre="secondaire"
+      >
+        Page précédente
+      </a>
+    }
+    @if (page() + 1 < pages()) {
+      <a
+        appLienBouton
+        [routerLink]="path"
+        [queryParams]="{ page: page() + 1 }"
+        genre="secondaire"
+      >
+        Page suivante
+      </a>
+    }
+  </nav>
+}

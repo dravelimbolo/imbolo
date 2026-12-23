@@ -90,7 +90,7 @@ fn ajoute_un_client_sans_toucher_aux_pages_du_serveur() {
 /// Les pages d'un compte sans interface passent au client, message compris.
 #[test]
 fn donne_un_client_a_une_api_existante() {
-    for kind in ["react", "vue"] {
+    for kind in ["react", "vue", "angular"] {
         gives_client(kind);
     }
 }
@@ -131,6 +131,12 @@ fn le_client_react_passe_ses_controles() {
 #[ignore = "demande Node, voir le travail Clients de la CI"]
 fn le_client_vue_passe_ses_controles() {
     verify("vue");
+}
+
+#[test]
+#[ignore = "demande Node, voir le travail Clients de la CI"]
+fn le_client_angular_passe_ses_controles() {
+    verify("angular");
 }
 
 /// Le client et ses tests restent les mêmes après l'extraction d'un module.

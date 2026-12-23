@@ -143,6 +143,67 @@ const VUE_RESOURCE: Files = files![
     "routes.ts" from "resource/routes.ts",
 ];
 
+const ANGULAR: Files = files![
+    "angular":
+    "angular.json" from "angular.json",
+    "eslint.config.js" from "eslint.config.js",
+    "package-lock.json" from "package-lock.json",
+    "package.json" from "package.json",
+    ".prettierrc" from "prettierrc.txt",
+    "proxy.conf.js" from "proxy.conf.js",
+    "src/app/app.config.ts" from "src/app/app.config.ts",
+    "src/app/app.html" from "src/app/app.html",
+    "src/app/app.routes.ts" from "src/app/app.routes.ts",
+    "src/app/app.ts" from "src/app/app.ts",
+    "src/app/deconnexion.ts" from "src/app/deconnexion.ts",
+    "src/app/menu.html" from "src/app/menu.html",
+    "src/app/menu.ts" from "src/app/menu.ts",
+    "src/app/queries.ts" from "src/app/queries.ts",
+    "src/app/reserve.ts" from "src/app/reserve.ts",
+    "src/app/screen.ts" from "src/app/screen.ts",
+    "src/app/session.ts" from "src/app/session.ts",
+    "src/files.d.ts" from "src/files.d.ts",
+    "src/index.html" from "src/index.html",
+    "src/main.ts" from "src/main.ts",
+    "src/pages/accueil.ts" from "src/pages/accueil.ts",
+    "src/pages/erreur.ts" from "src/pages/erreur.ts",
+    "src/pages/introuvable.ts" from "src/pages/introuvable.ts",
+    "src/test/app.ts" from "src/test/app.ts",
+    "src/test/setup.ts" from "src/test/setup.ts",
+    "src/ui/alerte.ts" from "src/ui/alerte.ts",
+    "src/ui/bouton.ts" from "src/ui/bouton.ts",
+    "src/ui/carte.ts" from "src/ui/carte.ts",
+    "src/ui/champ.ts" from "src/ui/champ.ts",
+    "src/ui/etat-vide.ts" from "src/ui/etat-vide.ts",
+    "src/ui/index.ts" from "src/ui/index.ts",
+    "src/ui/tableau.ts" from "src/ui/tableau.ts",
+    "tsconfig.json" from "tsconfig.json",
+];
+const ANGULAR_ACCOUNTS: Files = files![
+    "angular":
+    "src/pages/auth/connexion.html" from "auth/connexion.html",
+    "src/pages/auth/connexion.ts" from "auth/connexion.ts",
+    "src/pages/auth/inscription.html" from "auth/inscription.html",
+    "src/pages/auth/inscription.ts" from "auth/inscription.ts",
+    "src/pages/auth/message-envoye.ts" from "auth/message-envoye.ts",
+    "src/pages/auth/mot-de-passe-choix.html" from "auth/mot-de-passe-choix.html",
+    "src/pages/auth/mot-de-passe-choix.ts" from "auth/mot-de-passe-choix.ts",
+    "src/pages/auth/mot-de-passe-oublie.html" from "auth/mot-de-passe-oublie.html",
+    "src/pages/auth/mot-de-passe-oublie.ts" from "auth/mot-de-passe-oublie.ts",
+    "src/pages/auth/routes.ts" from "auth/routes.ts",
+];
+const ANGULAR_RESOURCE: Files = files![
+    "angular":
+    "formulaire.html" from "resource/formulaire.html",
+    "formulaire.ts" from "resource/formulaire.ts",
+    "liste.html" from "resource/liste.html",
+    "liste.ts" from "resource/liste.ts",
+    "queries.ts" from "resource/queries.ts",
+    "routes.ts" from "resource/routes.ts",
+    "suppression.html" from "resource/suppression.html",
+    "suppression.ts" from "resource/suppression.ts",
+];
+
 /// Fichiers propres à un framework.
 pub(super) struct Kit {
     pub project: Files,
@@ -163,6 +224,11 @@ pub(super) fn kit(kind: InterfaceKind) -> Option<Kit> {
             project: VUE,
             accounts: VUE_ACCOUNTS,
             resource: VUE_RESOURCE,
+        }),
+        InterfaceKind::Angular => Some(Kit {
+            project: ANGULAR,
+            accounts: ANGULAR_ACCOUNTS,
+            resource: ANGULAR_RESOURCE,
         }),
     }
 }
