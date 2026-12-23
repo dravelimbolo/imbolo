@@ -1,13 +1,15 @@
 //! Simulation d'une évolution, sans aucune écriture.
 
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::{Sources, modularize};
 use fw_arch::{AnalysisError, SharedTransaction, Violation};
 use fw_codegen::{Action, Changes, CodegenError, Contract, processes};
-use fw_manifest::{Deployment, Execution, FILE_NAME, Manifest, ManifestError, TransactionStrategy};
+use fw_manifest::{
+    CodeStyle, Deployment, Execution, FILE_NAME, Manifest, ManifestError, TransactionStrategy,
+};
+
+use crate::{Sources, hexagonal, modularize};
 
 /// Demande du développeur.
 #[derive(Debug, Clone)]
@@ -21,6 +23,8 @@ pub enum Request {
     },
     /// Séparer les contrats des modules d'un monolithe.
     Modularize,
+    /// Passer l'organisation du code du N-tiers à l'hexagonal.
+    Hexagonal,
 }
 
 impl Request {
@@ -28,6 +32,7 @@ impl Request {
         match self {
             Self::Extract { module, .. } => format!("evolution/{module}-microservices"),
             Self::Modularize => "evolution/monolithe-modulaire".to_owned(),
+            Self::Hexagonal => "evolution/hexagonal".to_owned(),
         }
     }
 
@@ -35,6 +40,7 @@ impl Request {
         match self {
             Self::Extract { module, .. } => format!("extraire {module} en service séparé"),
             Self::Modularize => "séparer les contrats des modules".to_owned(),
+            Self::Hexagonal => "passer le code en hexagonal".to_owned(),
         }
     }
 }
@@ -79,6 +85,9 @@ pub enum PlanError {
     /// Seul un monolithe peut être séparé en modules.
     #[error("seul un monolithe peut être séparé en modules, ce projet est en {}", .0.as_str())]
     NotMonolith(Deployment),
+    /// L'organisation visée est déjà en place.
+    #[error("le code est déjà en {}", .0.as_str())]
+    SameCode(CodeStyle),
     /// Code qu'aucune correction sûre ne permet d'adapter.
     #[error("à corriger à la main avant d'évoluer, rien n'a été modifié :\n{}", list(.0))]
     Blocked(Vec<Violation>),
@@ -149,6 +158,7 @@ impl Plan {
                 Self::extract(root, manifest, module, decisions)
             }
             Request::Modularize => Self::modularize(root, manifest),
+            Request::Hexagonal => Self::hexagonal(root, manifest),
         }
     }
 
@@ -197,13 +207,39 @@ impl Plan {
         ensure_healthy(root, manifest)?;
         let mut target = manifest.clone();
         target.set_deployment(Deployment::ModularMonolith);
+        let sources = modularize::sources(root, &target)?;
+        let generated = fw_codegen::generate(root, &target)?;
+        Self::rewrite(root, Request::Modularize, target, sources, generated)
+    }
+
+    fn hexagonal(root: &Path, manifest: &Manifest) -> Result<Self, PlanError> {
+        let code = manifest.architecture().code;
+        if code != CodeStyle::NTiers {
+            return Err(PlanError::SameCode(code));
+        }
+        ensure_healthy(root, manifest)?;
+        let mut target = manifest.clone();
+        target.set_code(CodeStyle::Hexagonal);
+        let generated = fw_codegen::generate(root, &target)?;
+        let sources = hexagonal::sources(root, &target, &generated)?;
+        Self::rewrite(root, Request::Hexagonal, target, sources, generated)
+    }
+
+    /// Plan qui corrige le code sans changer les processus.
+    fn rewrite(
+        root: &Path,
+        request: Request,
+        manifest: Manifest,
+        sources: Sources,
+        generated: BTreeMap<PathBuf, String>,
+    ) -> Result<Self, PlanError> {
         Ok(Self {
-            request: Request::Modularize,
-            sources: modularize::sources(root, &target)?,
-            changes: Changes::compute(root, fw_codegen::generate(root, &target)?)?,
+            request,
+            changes: Changes::compute(root, generated)?,
+            sources,
             remote_calls: Vec::new(),
             decisions: Vec::new(),
-            manifest: target,
+            manifest,
         })
     }
 
@@ -301,84 +337,4 @@ fn remote_calls(
         }
     }
     Ok(calls)
-}
-
-impl fmt::Display for Plan {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(out, "Évolution : {}\n\nFichiers", self.request.title())?;
-        for (path, action) in self.files() {
-            writeln!(out, "  {action:<10} {}", path.display())?;
-        }
-        match &self.request {
-            Request::Extract { module, .. } => self.write_extraction(out, module),
-            Request::Modularize => write_modularization(out),
-        }
-    }
-}
-
-impl Plan {
-    fn write_extraction(&self, out: &mut fmt::Formatter<'_>, module: &str) -> fmt::Result {
-        writeln!(
-            out,
-            "  Le code de app, modules et contracts reste inchangé.\n\nDonnées\n  Aucune copie. Les données gardées en mémoire ne sont pas transférées.\n\nRisques\n  Les URL /{module} passent par un relais vers le service."
-        )?;
-        for RemoteCall {
-            caller,
-            provider,
-            operation,
-        } in &self.remote_calls
-        {
-            writeln!(
-                out,
-                "  {caller} -> {provider}.{operation} devient un appel réseau."
-            )?;
-        }
-        for decision in &self.decisions {
-            write_decision(out, decision)?;
-        }
-        Ok(())
-    }
-}
-
-fn write_modularization(out: &mut fmt::Formatter<'_>) -> fmt::Result {
-    writeln!(
-        out,
-        "  Seuls les imports et les dépendances changent dans le code écrit à la main.\n\nDonnées\n  Aucun changement.\n\nRisques\n  Un module ne pourra plus utiliser un autre module que par son contrat."
-    )
-}
-
-fn write_decision(out: &mut fmt::Formatter<'_>, decision: &Decision) -> fmt::Result {
-    let SharedTransaction {
-        name,
-        owner,
-        modules,
-        file,
-        line,
-    } = &decision.transaction;
-    writeln!(
-        out,
-        "\nTransaction coupée : {name} ({}:{line})",
-        file.display()
-    )?;
-    writeln!(out, "  Modules : {owner}, {}", modules.join(", "))?;
-    if decision.strategy.is_some() {
-        return writeln!(
-            out,
-            "  Décision : saga, étapes idempotentes annulées par compensation."
-        );
-    }
-    writeln!(out, "  Décision attendue :")?;
-    writeln!(
-        out,
-        "    saga         étapes compensées, avec clés d'idempotence. Disponible."
-    )?;
-    writeln!(
-        out,
-        "    outbox       messages enregistrés puis livrés. Prévu au jalon J5."
-    )?;
-    writeln!(
-        out,
-        "    idempotence  insuffisante seule : elle ne défait pas une étape réussie."
-    )?;
-    writeln!(out, "  Choisir avec : --decision {name}=saga")
 }

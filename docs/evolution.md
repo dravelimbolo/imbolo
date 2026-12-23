@@ -30,6 +30,24 @@ Le contrat de chaque module quitte celui-ci pour sa propre crate.
 
 Le corps des fonctions n'est jamais modifié. Un usage direct qui n'est pas un import du contrat est signalé avec son fichier et sa ligne, et rien n'est écrit. Il en va de même pour un contrat qui utilise le reste de son module.
 
+## Du N-tiers à l'hexagonal
+
+```bash
+fw evolve --to hexagonal --plan
+fw evolve --to hexagonal --apply
+```
+
+| N-tiers | Hexagonal |
+|---|---|
+| `models` | `domain` |
+| `services` | `application` |
+| `repositories` | `adapters/persistence` |
+| `controllers` | `adapters/http` |
+
+Les chemins suivent, y compris dans les macros, les tests et les autres modules. Le trait que le service attend de son stockage rejoint `application`, avec ses commentaires. L'API et sa documentation restent identiques.
+
+L'outil s'arrête, avec le fichier et la ligne, dans deux cas à corriger à la main : un service utilise autre chose qu'un trait de son stockage, ou ce trait dépend d'un type défini dans le stockage.
+
 ## Extraire un service : simuler
 
 ```bash

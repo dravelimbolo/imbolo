@@ -81,8 +81,18 @@ impl Manifest {
     /// Change le mode de déploiement du projet.
     pub fn set_deployment(&mut self, deployment: Deployment) {
         self.content.architecture.deployment = deployment;
-        let item = &mut self.document["architecture"]["deploiement"];
-        let mut new = toml_edit::Value::from(deployment.as_str());
+        self.set_architecture("deploiement", deployment.as_str());
+    }
+
+    /// Change l'organisation du code.
+    pub fn set_code(&mut self, code: CodeStyle) {
+        self.content.architecture.code = code;
+        self.set_architecture("code", code.as_str());
+    }
+
+    fn set_architecture(&mut self, key: &str, text: &str) {
+        let item = &mut self.document["architecture"][key];
+        let mut new = toml_edit::Value::from(text);
         if let Some(old) = item.as_value() {
             *new.decor_mut() = old.decor().clone();
         }
