@@ -18,6 +18,7 @@ flowchart LR
 |---|---|
 | `fw new <projet>` | Créer un projet |
 | `fw check` | Format, lint, règles, audit et tests |
+| `fw add auth` | Ajouter comptes, sessions et rôles |
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw serve` | Lancer l'application et la recharger après une modification |

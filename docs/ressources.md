@@ -1,6 +1,7 @@
 # Générer une ressource
 
 ```bash
+fw add auth
 fw generate resource Produit nom:text prix:int actif:bool note:text? --module catalogue
 fw migrate
 cargo test --workspace
@@ -11,6 +12,7 @@ cargo test --workspace
 | Types | `text` (255 caractères), `int` (64 bits), `bool` |
 | Champ facultatif | Ajouter `?` au type |
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
+| `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
 | `--plural` | Pluriel des URL et de la table. Par défaut, le nom suivi de `s` |
 
 ## Résultat
@@ -30,6 +32,8 @@ flowchart LR
 | `PUT /catalogue/produits/{id}` | Remplacer | 200 |
 | `DELETE /catalogue/produits/{id}` | Supprimer | 204 |
 
+La lecture demande une session et l'écriture le rôle `admin`. Ces deux règles, `READ` et `WRITE`, se changent en tête du fichier `adapters/http`.
+
 Un élément absent donne 404 et un contenu refusé 422. Les tests du service utilisent un stockage simulé, ceux de `app/tests` une vraie base.
 
 ## À qui appartiennent les fichiers
@@ -40,6 +44,5 @@ Si une étape échoue, le projet retrouve son état initial.
 
 ## Limites
 
-1. Les URL générées sont ouvertes à tous : les comptes et les droits arrivent au jalon J2. Ne pas les exposer publiquement avant.
-2. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
-3. Les relations entre ressources restent à écrire.
+1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
+2. Les relations entre ressources restent à écrire.
