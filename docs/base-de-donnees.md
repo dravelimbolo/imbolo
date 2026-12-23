@@ -36,4 +36,4 @@ Les tests utilisent une base SQLite neuve à chaque lancement. `FW_AUTO_MIGRATE=
 
 1. Les connexions chiffrées vers PostgreSQL et MySQL ne sont pas encore activées.
 2. MySQL n'annule pas une migration interrompue au milieu : ses changements de structure ne sont pas transactionnels.
-3. Un module PostgreSQL ou MySQL a besoin de son adresse pour lancer les tests, et ceux-ci écrivent dans cette base.
+3. Un module PostgreSQL ou MySQL a besoin de son adresse pour lancer les tests, et ceux-ci écrivent dans cette base. `fw openapi` et `fw generate client` n'ouvrent aucune base.

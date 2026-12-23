@@ -21,11 +21,16 @@ pub const NEXT_STEPS: &str = "  npm ci --prefix client
   npm run dev --prefix client, dans un second terminal
 Écrans disponibles sur http://localhost:5173/app/";
 
-/// Lance l'application avec des bases vides et lit la description de ses URL.
+/// Lance l'application sans joindre aucune base et lit la description de ses URL.
 pub fn describe(project: &Project) -> anyhow::Result<String> {
     let target = fw_evolve::target_directory(&project.root);
     fw_evolve::build(&project.root, &target)?;
-    let running = fw_evolve::launch(&project.root, &project.manifest, &target, &Mode::Test)?;
+    let running = fw_evolve::launch(
+        &project.root,
+        &project.manifest,
+        &target,
+        &Mode::Description,
+    )?;
     Ok(running.get("/openapi.json")?)
 }
 
