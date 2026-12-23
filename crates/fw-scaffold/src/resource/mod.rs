@@ -4,16 +4,16 @@
 
 mod field;
 mod render;
-mod workspace;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use fw_manifest::{Database, Manifest};
 
 pub use field::{Field, FieldType};
 
 use crate::ScaffoldError;
-use workspace::Workspace;
+use crate::workspace::{Workspace, reversible};
+use render::render;
 
 /// Ressource à créer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,17 +96,54 @@ fn is_identifier(name: &str) -> bool {
 ///
 /// En cas d'échec, le projet retrouve son état initial.
 pub fn add(
-    root: &std::path::Path,
+    root: &Path,
     manifest: &Manifest,
     resource: &Resource,
     date: &str,
 ) -> Result<Vec<PathBuf>, ScaffoldError> {
     resource.validate()?;
-    let mut workspace = Workspace::new(root);
-    let outcome = workspace::write_resource(&mut workspace, manifest, resource, date);
-    if outcome.is_err() {
-        workspace.restore();
-        outcome?;
+    reversible(root, |workspace| write(workspace, manifest, resource, date))
+}
+
+fn write(
+    workspace: &mut Workspace<'_>,
+    manifest: &Manifest,
+    resource: &Resource,
+    date: &str,
+) -> Result<(), ScaffoldError> {
+    let name = resource.snake_name();
+    let module = Path::new("modules").join(&resource.module);
+    let source = module.join("src");
+    let fill = |template| render(template, resource, date);
+    if !manifest.modules().contains_key(&resource.module) {
+        workspace.create(&module.join("Cargo.toml"), &fill(render::CARGO))?;
+        workspace.create(&source.join("lib.rs"), &fill(render::LIBRARY))?;
+        workspace.add_dependency(&resource.module, &format!("modules/{}", resource.module))?;
+    } else if manifest.modules()[&resource.module].resources.is_empty() {
+        return Err(ScaffoldError::InvalidResource(format!(
+            "le module « {} » a été écrit à la main : choisir un autre module",
+            resource.module
+        )));
     }
-    Ok(workspace.files())
+    let layers = [
+        ("domain", "Règles métier.", render::DOMAIN),
+        ("application", "Cas d'usage.", render::APPLICATION),
+        ("adapters/persistence", "Stockage.", render::PERSISTENCE),
+        ("adapters/http", "URL publiques.", render::HTTP),
+    ];
+    for (layer, title, template) in layers {
+        let directory = source.join(layer);
+        workspace.create(&directory.join(format!("{name}.rs")), &fill(template))?;
+        workspace.declare(&directory.join("mod.rs"), &name, title)?;
+        if let Some(adapter) = layer.strip_prefix("adapters/") {
+            let parent = source.join("adapters/mod.rs");
+            workspace.declare(&parent, adapter, "Adaptateurs du module.")?;
+        }
+    }
+    let test = format!("app/tests/{}_{}.rs", resource.module, resource.plural);
+    workspace.create(Path::new(&test), &fill(render::TEST))?;
+
+    let mut manifest = manifest.clone();
+    manifest.add_resource(&resource.module, &name, resource.database)?;
+    workspace.save_manifest(&manifest)
 }

@@ -6,33 +6,31 @@ use std::path::{Path, PathBuf};
 
 use fw_codegen::Changes;
 use fw_manifest::{FILE_NAME, Manifest};
-use toml_edit::{DocumentMut, InlineTable, Item, value};
+use toml_edit::{DocumentMut, InlineTable, Item, Table, value};
 
-use super::Resource;
-use super::render::{self, render};
 use crate::{ScaffoldError, write};
 
 /// Projet en cours de modification, avec de quoi revenir en arrière.
-pub(super) struct Workspace<'a> {
+pub(crate) struct Workspace<'a> {
     root: &'a Path,
     /// Contenu d'origine, `None` pour un fichier créé.
     originals: BTreeMap<PathBuf, Option<Vec<u8>>>,
 }
 
 impl<'a> Workspace<'a> {
-    pub fn new(root: &'a Path) -> Self {
+    fn new(root: &'a Path) -> Self {
         Self {
             root,
             originals: BTreeMap::new(),
         }
     }
 
-    pub fn files(&self) -> Vec<PathBuf> {
+    fn files(&self) -> Vec<PathBuf> {
         self.originals.keys().cloned().collect()
     }
 
     /// Rend au projet son état initial, sans toucher aux autres fichiers.
-    pub fn restore(&self) {
+    fn restore(&self) {
         for (path, original) in &self.originals {
             let path = self.root.join(path);
             let restored = match original {
@@ -68,7 +66,7 @@ impl<'a> Workspace<'a> {
         write(&self.root.join(path), content)
     }
 
-    fn create(&mut self, path: &Path, content: &str) -> Result<(), ScaffoldError> {
+    pub(crate) fn create(&mut self, path: &Path, content: &str) -> Result<(), ScaffoldError> {
         if self.exists(path) {
             return Err(ScaffoldError::FileExists(path.to_owned()));
         }
@@ -81,7 +79,12 @@ impl<'a> Workspace<'a> {
     }
 
     /// Ajoute `pub mod <nom>;` à un fichier de module, sans modifier le reste.
-    fn declare(&mut self, path: &Path, name: &str, title: &str) -> Result<(), ScaffoldError> {
+    pub(crate) fn declare(
+        &mut self,
+        path: &Path,
+        name: &str,
+        title: &str,
+    ) -> Result<(), ScaffoldError> {
         let text = if self.exists(path) {
             self.read(path)?
         } else {
@@ -101,86 +104,84 @@ impl<'a> Workspace<'a> {
         let text = format!("{text}{separator}pub mod {name};\n");
         self.save(path, &fw_codegen::format_rust(self.root, &text)?)
     }
-}
 
-pub(super) fn write_resource(
-    workspace: &mut Workspace<'_>,
-    manifest: &Manifest,
-    resource: &Resource,
-    date: &str,
-) -> Result<(), ScaffoldError> {
-    let name = resource.snake_name();
-    let module = Path::new("modules").join(&resource.module);
-    let source = module.join("src");
-    let fill = |template| render(template, resource, date);
-    if !manifest.modules().contains_key(&resource.module) {
-        workspace.create(&module.join("Cargo.toml"), &fill(render::CARGO))?;
-        workspace.create(&source.join("lib.rs"), &fill(render::LIBRARY))?;
-        register(workspace, &resource.module)?;
-    } else if manifest.modules()[&resource.module].resources.is_empty() {
-        return Err(ScaffoldError::InvalidResource(format!(
-            "le module « {} » a été écrit à la main : choisir un autre module",
-            resource.module
-        )));
-    }
-    let layers = [
-        ("domain", "Règles métier.", render::DOMAIN),
-        ("application", "Cas d'usage.", render::APPLICATION),
-        ("adapters/persistence", "Stockage.", render::PERSISTENCE),
-        ("adapters/http", "URL publiques.", render::HTTP),
-    ];
-    for (layer, title, template) in layers {
-        let directory = source.join(layer);
-        workspace.create(&directory.join(format!("{name}.rs")), &fill(template))?;
-        workspace.declare(&directory.join("mod.rs"), &name, title)?;
-        if let Some(adapter) = layer.strip_prefix("adapters/") {
-            let parent = source.join("adapters/mod.rs");
-            workspace.declare(&parent, adapter, "Adaptateurs du module.")?;
+    /// Enregistre le manifeste et met le câblage à jour.
+    pub(crate) fn save_manifest(&mut self, manifest: &Manifest) -> Result<(), ScaffoldError> {
+        self.save(Path::new(FILE_NAME), &manifest.to_string())?;
+        let changes = Changes::compute(self.root, fw_codegen::generate(self.root, manifest)?)?;
+        let ledger = PathBuf::from(fw_codegen::LEDGER_PATH);
+        for path in changes.actions().keys().chain([&ledger]) {
+            let original = fs::read(self.root.join(path)).ok();
+            self.originals.entry(path.clone()).or_insert(original);
         }
+        changes.apply(self.root)?;
+        Ok(())
     }
-    let test = format!("app/tests/{}_{}.rs", resource.module, resource.plural);
-    workspace.create(Path::new(&test), &fill(render::TEST))?;
 
-    let mut manifest = manifest.clone();
-    manifest.add_resource(&resource.module, &name, resource.database)?;
-    workspace.save(Path::new(FILE_NAME), &manifest.to_string())?;
-    update_generated(workspace, &manifest)
+    /// Déclare une crate du projet dans le workspace.
+    pub(crate) fn add_dependency(&mut self, name: &str, path: &str) -> Result<(), ScaffoldError> {
+        self.edit_dependencies(|dependencies| {
+            if dependencies.contains_key(name) {
+                return Err(invalid(&format!("la dépendance « {name} » existe déjà")));
+            }
+            let mut dependency = InlineTable::new();
+            dependency.insert("path", path.into());
+            dependencies.insert(name, value(dependency));
+            Ok(())
+        })
+    }
+
+    /// Déclare une crate du framework, prise au même endroit que `fw-runtime`.
+    pub(crate) fn add_framework_dependency(&mut self, name: &str) -> Result<(), ScaffoldError> {
+        self.edit_dependencies(|dependencies| {
+            if dependencies.contains_key(name) {
+                return Ok(());
+            }
+            let runtime = dependencies.get("fw-runtime").cloned();
+            let mut dependency = runtime.ok_or_else(|| invalid("fw-runtime est absent"))?;
+            let path = dependency
+                .get("path")
+                .and_then(Item::as_str)
+                .map(PathBuf::from);
+            if let Some(path) = path {
+                dependency["path"] = value(path.with_file_name(name).to_string_lossy().as_ref());
+            }
+            dependencies.insert(name, dependency);
+            Ok(())
+        })
+    }
+
+    fn edit_dependencies(
+        &mut self,
+        edit: impl FnOnce(&mut Table) -> Result<(), ScaffoldError>,
+    ) -> Result<(), ScaffoldError> {
+        let path = Path::new("Cargo.toml");
+        let document = self.read(path)?.parse();
+        let mut document: DocumentMut =
+            document.map_err(|error: toml_edit::TomlError| invalid(&error.to_string()))?;
+        let dependencies = document
+            .get_mut("workspace")
+            .and_then(|workspace| workspace.get_mut("dependencies"))
+            .and_then(Item::as_table_mut)
+            .ok_or_else(|| invalid("table workspace.dependencies absente"))?;
+        edit(dependencies)?;
+        self.save(path, &document.to_string())
+    }
 }
 
-fn update_generated(
-    workspace: &mut Workspace<'_>,
-    manifest: &Manifest,
-) -> Result<(), ScaffoldError> {
-    let root = workspace.root;
-    let changes = Changes::compute(root, fw_codegen::generate(root, manifest)?)?;
-    let ledger = PathBuf::from(fw_codegen::LEDGER_PATH);
-    for path in changes.actions().keys().chain([&ledger]) {
-        let original = fs::read(root.join(path)).ok();
-        workspace.originals.entry(path.clone()).or_insert(original);
-    }
-    changes.apply(root)?;
-    Ok(())
+fn invalid(message: &str) -> ScaffoldError {
+    ScaffoldError::InvalidResource(format!("Cargo.toml : {message}"))
 }
 
-/// Déclare la crate du module dans le workspace.
-fn register(workspace: &mut Workspace<'_>, module: &str) -> Result<(), ScaffoldError> {
-    let path = Path::new("Cargo.toml");
-    let invalid =
-        |message: String| ScaffoldError::InvalidResource(format!("Cargo.toml : {message}"));
-    let mut document: DocumentMut = workspace
-        .read(path)?
-        .parse()
-        .map_err(|e: toml_edit::TomlError| invalid(e.to_string()))?;
-    let dependencies = document
-        .get_mut("workspace")
-        .and_then(|workspace| workspace.get_mut("dependencies"))
-        .and_then(Item::as_table_mut)
-        .ok_or_else(|| invalid("table workspace.dependencies absente".to_owned()))?;
-    if dependencies.contains_key(module) {
-        return Err(invalid(format!("la dépendance « {module} » existe déjà")));
+/// Exécute des écritures et les défait toutes si l'une échoue. Rend les fichiers concernés.
+pub(crate) fn reversible(
+    root: &Path,
+    write: impl FnOnce(&mut Workspace<'_>) -> Result<(), ScaffoldError>,
+) -> Result<Vec<PathBuf>, ScaffoldError> {
+    let mut workspace = Workspace::new(root);
+    let outcome = write(&mut workspace);
+    if outcome.is_err() {
+        workspace.restore();
     }
-    let mut dependency = InlineTable::new();
-    dependency.insert("path", format!("modules/{module}").into());
-    dependencies.insert(module, value(dependency));
-    workspace.save(path, &document.to_string())
+    outcome.map(|()| workspace.files())
 }
