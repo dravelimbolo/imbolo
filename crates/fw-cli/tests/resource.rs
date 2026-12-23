@@ -53,10 +53,11 @@ impl Runner {
     }
 }
 
-fn scenario(code: &str, database: &str, url: Option<String>) -> Api {
+fn scenario(code: &str, database: &str, interface: &str, url: Option<String>) -> Api {
     let runner = Runner { url };
     let parent = tempfile::tempdir().unwrap();
     let options = ["--no-git", "--database", database, "--code", code];
+    let options = [&options[..], &["--interface", interface]].concat();
     let create = [&["new", "essai"][..], &options].concat();
     runner.fw(parent.path(), &create);
     let root = parent.path().join("essai");
@@ -97,15 +98,18 @@ fn become_hexagonal(root: &Path) {
 
 #[test]
 fn le_crud_fonctionne_sur_chaque_base() {
-    let hexagonal = scenario("hexagonal", "sqlite", None);
-    let n_tiers = scenario("n-tiers", "sqlite", None);
-    assert!(hexagonal == n_tiers, "l'API dépend de l'organisation");
+    let hexagonal = scenario("hexagonal", "sqlite", "aucun", None);
+    let n_tiers = scenario("n-tiers", "sqlite", "serveur", None);
+    assert!(
+        hexagonal == n_tiers,
+        "l'API dépend de l'organisation ou des pages"
+    );
     for (database, variable) in [
         ("postgres", "FW_TEST_POSTGRES_URL"),
         ("mysql", "FW_TEST_MYSQL_URL"),
     ] {
         match std::env::var(variable) {
-            Ok(url) => drop(scenario("n-tiers", database, Some(url))),
+            Ok(url) => drop(scenario("n-tiers", database, "aucun", Some(url))),
             Err(_) => assert!(
                 std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
                 "{variable}"

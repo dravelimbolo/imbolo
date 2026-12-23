@@ -43,12 +43,12 @@ macro_rules! page {
     };
 }
 
+/// Dossiers où un module trouve ses gabarits et ceux de tout le projet.
+pub(crate) const ASKAMA: &str = include_str!("../templates/auth/pages/askama.toml");
+
 /// Pages, ajoutées si le projet a des écrans rendus par le serveur.
 const PAGES: [(&str, &str); 13] = [
-    (
-        "modules/auth/askama.toml",
-        include_str!("../templates/auth/pages/askama.toml"),
-    ),
+    ("modules/auth/askama.toml", ASKAMA),
     (
         "modules/auth/src/pages.rs",
         include_str!("../templates/auth/pages/pages.rs.txt"),

@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use common::{command, fw, succeeds};
 use fw_evolve::{Mode, Running, launch};
@@ -31,7 +31,11 @@ async fn register(client: &Client, url: &str, email: &str) -> String {
     login(client, url, email, PASSWORD).await
 }
 
-fn extract_catalogue(root: &Path) {
+/// `fw evolve` relance tous les tests du projet, pages comprises, avant et après.
+fn extract_catalogue(parent: &Path) -> PathBuf {
+    let create = ["new", "essai", "--interface", "serveur"];
+    succeeds(&fw(parent, &create));
+    let root = &parent.join("essai");
     succeeds(&fw(root, &["add", "auth"]));
     let resource = [
         "generate",
@@ -66,6 +70,7 @@ fn extract_catalogue(root: &Path) {
     ];
     succeeds(&fw(root, &evolve));
     git(&["switch", "--quiet", "evolution/catalogue-microservices"]);
+    root.clone()
 }
 
 /// La documentation réunit l'application et le service.
@@ -110,9 +115,7 @@ fn client_as_application(running: &Running) -> Client {
 #[tokio::test]
 async fn chaque_processus_verifie_les_droits() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai"]));
-    let root = parent.path().join("essai");
-    extract_catalogue(&root);
+    let root = extract_catalogue(parent.path());
 
     let text = std::fs::read_to_string(root.join("fw.toml")).unwrap();
     let manifest = Manifest::parse(&text).unwrap();

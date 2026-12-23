@@ -45,7 +45,7 @@ Le mode sombre suit le réglage du système.
 | Composant | Usage |
 |---|---|
 | `bouton`, `lien_bouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
-| `champ`, `case` | Saisie avec libellé, aide et erreur |
+| `champ`, `case`, `oui_non` | Saisie avec libellé, aide et erreur |
 | `carte` | Groupe d'informations |
 | `tableau` | Liste, qui défile dans son cadre sur un petit écran |
 | `alerte` | Confirmation ou problème |

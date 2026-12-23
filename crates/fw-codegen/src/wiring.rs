@@ -61,7 +61,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         generator.write(&mut files)?;
     }
     if manifest.has_interface(InterfaceKind::Server) {
-        files.insert(navigation::PATH.into(), navigation::render(root));
+        files.insert(navigation::PATH.into(), navigation::render(root, manifest)?);
     }
     migrations(root, manifest, &mut files)?;
     certificates::generate(root, &processes(manifest), &mut files)?;
@@ -87,6 +87,7 @@ fn resources(
         path(layout.service),
         path(layout.storage),
     );
+    let mut services = String::new();
     let mut routes = String::new();
     let mut migrations = String::new();
     let mut emits = false;
@@ -98,10 +99,21 @@ fn resources(
         } else {
             ""
         };
-        let _ = write!(
-            routes,
-            ".nest({http}::{name}::PATH, {http}::{name}::routes({service}::{name}::service({storage}::{name}::repository(database.clone(){events}))))"
+        let built = format!(
+            "{service}::{name}::service({storage}::{name}::repository(database.clone(){events}))"
         );
+        if navigation::screen(root, module, layout, name)?.is_some() {
+            let _ = writeln!(services, "let {name} = {built};");
+            let _ = write!(
+                routes,
+                ".nest({http}::{name}::PATH, {http}::{name}::routes({name}.clone())).nest({http}::{name}_pages::PATH, {http}::{name}_pages::routes({name}))"
+            );
+        } else {
+            let _ = write!(
+                routes,
+                ".nest({http}::{name}::PATH, {http}::{name}::routes({built}))"
+            );
+        }
         let _ = write!(migrations, ".chain({storage}::{name}::migrations())");
     }
     let (import, parameter) = if emits {
@@ -110,7 +122,7 @@ fn resources(
         ("", "")
     };
     Ok(format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ {services} Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
     ))
 }
 

@@ -3,11 +3,12 @@
 //! Les fichiers créés appartiennent au développeur : ils ne sont jamais réécrits.
 
 mod field;
+mod pages;
 mod render;
 
 use std::path::{Path, PathBuf};
 
-use fw_manifest::{Database, Manifest};
+use fw_manifest::{Database, InterfaceKind, Manifest};
 
 pub use field::{Field, FieldType};
 
@@ -50,8 +51,11 @@ impl Resource {
             ));
         }
         for name in [&snake_name, &self.plural, &self.module] {
-            if !is_identifier(name) || matches!(name.as_str(), "mod" | "wiring" | "migrate" | "app")
-            {
+            let is_reserved = matches!(
+                name.as_str(),
+                "mod" | "wiring" | "migrate" | "app" | "interface" | "pages"
+            );
+            if !is_identifier(name) || is_reserved || name.ends_with("_pages") {
                 return refuse(format!("nom « {name} » invalide ou réservé"));
             }
         }
@@ -123,11 +127,15 @@ fn write(
     let source = module.join("src");
     let style = manifest.architecture().code;
     let layout = style.layout();
-    let fill = |template| render(template, resource, style, date);
+    let has_pages = manifest.has_interface(InterfaceKind::Server);
+    let fill = |template| pages::share(&render(template, resource, style, date), has_pages);
     if !manifest.modules().contains_key(&resource.module) {
         workspace.create(&module.join("Cargo.toml"), &fill(render::CARGO))?;
         workspace.create(&source.join("lib.rs"), &fill(render::LIBRARY))?;
         workspace.add_dependency(&resource.module, &format!("modules/{}", resource.module))?;
+        if has_pages {
+            workspace.create(&module.join("askama.toml"), crate::auth::ASKAMA)?;
+        }
     } else if manifest.modules()[&resource.module].resources.is_empty() {
         return Err(ScaffoldError::InvalidResource(format!(
             "le module « {} » a été écrit à la main : choisir un autre module",
@@ -151,6 +159,11 @@ fn write(
     }
     let test = format!("app/tests/{}_{}.rs", resource.module, resource.plural);
     workspace.create(Path::new(&test), &fill(render::TEST))?;
+    if has_pages {
+        pages::write(workspace, resource, layout, |template| {
+            render(template, resource, style, date)
+        })?;
+    }
 
     let mut manifest = manifest.clone();
     manifest.add_resource(&resource.module, &name, resource.database)?;
