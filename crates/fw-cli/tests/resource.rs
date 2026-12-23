@@ -64,7 +64,8 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let mut app = App::start();
     app.login_as_administrator().await;
     let name = "\"><script>alert(1)</script>{{ 1 }}";
-    let product = json!({ "nom": name, "prix": 3, "actif": true, "sortie": "2026-07-14T07:30:07Z" });
+    let product =
+        json!({ "nom": name, "prix": 3, "actif": true, "sortie": "2026-07-14T07:30:07Z" });
     let (status, product) = app.post("/catalogue/produits", product).await;
     assert_eq!(status, 201);
     let pages = "/catalogue/pages/produits";
@@ -83,14 +84,24 @@ async fn une_donnee_ne_devient_pas_du_code() {
     assert!(list.contains("14/07/2026 09:30"), "{list}");
     let form = app.page(&page).await.body;
     assert!(form.contains("value=\"2026-07-14T09:30:07\""), "{form}");
-    let fields = [("nom", "a"), ("prix", "3"), ("sortie", "2026-07-14T09:30:07")];
+    let fields = [
+        ("nom", "a"),
+        ("prix", "3"),
+        ("sortie", "2026-07-14T09:30:07"),
+    ];
     assert_eq!(app.submit(&page, &fields).await.status, 303);
-    let (_, kept) = app.get(&format!("/catalogue/produits/{}", product["id"])).await;
+    let (_, kept) = app
+        .get(&format!("/catalogue/produits/{}", product["id"]))
+        .await;
     assert_eq!(kept["sortie"], product["sortie"]);
     let fields = [("nom", "a"), ("prix", "3"), ("sortie", "2026-03-29T02:30")];
     let refused = app.submit(&page, &fields).await;
     assert_eq!(refused.status, 422);
-    assert!(refused.body.contains("changement d&#39;heure"), "{}", refused.body);
+    assert!(
+        refused.body.contains("changement d&#39;heure"),
+        "{}",
+        refused.body
+    );
 }
 "##;
 
@@ -191,7 +202,7 @@ fn un_refus_ne_laisse_aucune_trace() {
         &["produit", "nom:text"][..],
         &["Produit"],
         &["Produit", "nom"],
-        &["Produit", "nom:date"],
+        &["Produit", "nom:decimal"],
         &["Produit", "id:int"],
         &["Produit", "type:text"],
         &["Produit", "a:int", "a:text"],
