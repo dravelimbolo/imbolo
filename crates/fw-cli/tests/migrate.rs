@@ -110,5 +110,5 @@ fn applique_consulte_et_annule() {
     );
 
     // L'application s'ouvre avec sa base, migrée automatiquement pendant les tests.
-    succeeds(&root, &["check", "--tests"]);
+    succeeds(&root, &["check", "--only", "tests"]);
 }

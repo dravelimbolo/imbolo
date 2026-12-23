@@ -126,6 +126,10 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
             render(include_str!("../templates/Cargo.toml.txt")),
         ),
         (
+            "deny.toml",
+            render(include_str!("../templates/deny.toml.txt")),
+        ),
+        (
             "README.md",
             render(include_str!("../templates/README.md.txt")),
         ),

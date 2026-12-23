@@ -98,7 +98,7 @@ fn scenario(database: &str, url: Option<String>) {
         "warnings",
     ];
     succeeds(&run("cargo", &root, &lint));
-    succeeds(&fw(&root, &["check", "--tests"]));
+    succeeds(&fw(&root, &["check", "--only", "tests"]));
     succeeds(&run("cargo", &root, &["test", "--quiet", "--workspace"]));
 }
 

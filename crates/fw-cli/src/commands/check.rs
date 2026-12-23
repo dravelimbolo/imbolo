@@ -1,36 +1,153 @@
 //! Commande `fw check`.
 
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
+use std::thread;
 
-use clap::Args;
+use clap::{Args, ValueEnum};
 
 use crate::project::Project;
 
 #[derive(Debug, Args)]
 pub struct Arguments {
-    /// Lance aussi tous les processus et exécute les tests, quelle que soit l'architecture
-    #[arg(long)]
-    tests: bool,
+    /// Limite la vérification à ces contrôles, séparés par des virgules
+    #[arg(long, value_enum, value_delimiter = ',', value_name = "CONTRÔLE")]
+    only: Vec<Control>,
+    /// Ignore ces contrôles, séparés par des virgules
+    #[arg(long, value_enum, value_delimiter = ',', value_name = "CONTRÔLE")]
+    skip: Vec<Control>,
 }
 
-/// Affiche les règles enfreintes. Le code de sortie vaut 1 s'il y en a.
-pub fn run(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
-    let violations = fw_arch::check(&project.root, &project.manifest)?;
-    if violations.is_empty() {
-        println!(
-            "Architecture : conforme ({} modules)",
-            project.manifest.modules().len()
-        );
-        if arguments.tests {
-            let target = fw_evolve::target_directory(&project.root);
-            fw_evolve::verify(&project.root, &project.manifest, &target)?;
-            println!("Tests : réussis");
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Control {
+    /// Mise en forme du code
+    Format,
+    /// Dépendances entre couches et modules, taille et complexité
+    Architecture,
+    /// Vulnérabilités et origine des dépendances
+    Audit,
+    /// Erreurs et avertissements de clippy
+    Lint,
+    /// Tests, avec tous les processus lancés
+    Tests,
+}
+
+impl Control {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Format => "Format",
+            Self::Architecture => "Architecture",
+            Self::Audit => "Audit",
+            Self::Lint => "Lint",
+            Self::Tests => "Tests",
         }
-        return Ok(ExitCode::SUCCESS);
     }
-    for violation in &violations {
-        eprintln!("{violation}");
+
+    /// Rend l'explication de l'échec, prête à afficher.
+    fn execute(self, project: &Project) -> Result<(), String> {
+        match self {
+            Self::Format => cargo(project, &["fmt", "--all", "--check"]),
+            Self::Architecture => architecture(project),
+            Self::Audit => audit(project),
+            Self::Lint => {
+                let arguments = [
+                    "clippy",
+                    "--quiet",
+                    "--workspace",
+                    "--all-targets",
+                    "--",
+                    "-D",
+                    "warnings",
+                ];
+                cargo(project, &arguments)
+            }
+            Self::Tests => {
+                let target = fw_evolve::target_directory(&project.root);
+                let result = fw_evolve::verify(&project.root, &project.manifest, &target);
+                result.map_err(|error| error.to_string())
+            }
+        }
     }
-    eprintln!("Architecture : {} règle(s) enfreinte(s)", violations.len());
-    Ok(ExitCode::FAILURE)
+}
+
+/// Exécute tous les contrôles, même après un échec. Le code de sortie vaut alors 1.
+pub fn run(project: &Project, arguments: &Arguments) -> ExitCode {
+    let is_selected = |control: &Control| {
+        (arguments.only.is_empty() || arguments.only.contains(control))
+            && !arguments.skip.contains(control)
+    };
+    let (last, first): (Vec<_>, Vec<_>) = Control::value_variants()
+        .iter()
+        .copied()
+        .filter(is_selected)
+        .partition(|control| *control == Control::Tests);
+    if first.is_empty() && last.is_empty() {
+        eprintln!("Aucun contrôle sélectionné");
+        return ExitCode::from(2);
+    }
+    // Les tests partagent le dossier de compilation du lint : ils passent après.
+    let mut success = thread::scope(|scope| {
+        let running: Vec<_> = first
+            .into_iter()
+            .map(|control| (control, scope.spawn(move || control.execute(project))))
+            .collect();
+        running
+            .into_iter()
+            .fold(true, |success, (control, thread)| {
+                let result = thread
+                    .join()
+                    .unwrap_or_else(|_| Err("contrôle interrompu".to_owned()));
+                report(control, result) && success
+            })
+    });
+    for control in last {
+        success &= report(control, control.execute(project));
+    }
+    if success {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn report(control: Control, result: Result<(), String>) -> bool {
+    match result {
+        Ok(()) => println!("{:<13} réussi", control.name()),
+        Err(reason) => {
+            println!("{:<13} échec", control.name());
+            eprintln!("{}\n", reason.trim_end());
+            return false;
+        }
+    }
+    true
+}
+
+fn architecture(project: &Project) -> Result<(), String> {
+    let violations =
+        fw_arch::check(&project.root, &project.manifest).map_err(|error| error.to_string())?;
+    if violations.is_empty() {
+        return Ok(());
+    }
+    let lines: Vec<_> = violations.iter().map(ToString::to_string).collect();
+    Err(lines.join("\n"))
+}
+
+fn audit(project: &Project) -> Result<(), String> {
+    let version = Command::new("cargo").args(["deny", "--version"]).output();
+    if !version.is_ok_and(|output| output.status.success()) {
+        return Err("cargo-deny est absent. L'installer avec : cargo install --locked cargo-deny\nPour ignorer ce contrôle : --skip audit".to_owned());
+    }
+    cargo(project, &["deny", "check", "advisories", "bans", "sources"])
+}
+
+fn cargo(project: &Project, arguments: &[&str]) -> Result<(), String> {
+    let output = Command::new("cargo")
+        .args(arguments)
+        .current_dir(&project.root)
+        .output();
+    let output = output.map_err(|error| format!("cargo : {error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let text = [&output.stdout[..], &output.stderr[..]].concat();
+    Err(String::from_utf8_lossy(&text).into_owned())
 }

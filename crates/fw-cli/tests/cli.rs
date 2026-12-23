@@ -34,12 +34,12 @@ const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/bouti
 #[test]
 fn check_accepte_l_application_temoin_depuis_un_sous_dossier() {
     let output = Command::new(env!("CARGO_BIN_EXE_fw"))
-        .arg("check")
+        .args(["check", "--only", "architecture"])
         .current_dir(format!("{EXAMPLE}/modules/commandes"))
         .output()
         .expect("le binaire fw doit pouvoir démarrer");
     assert_eq!(output.status.code(), Some(0), "{output:?}");
-    assert!(String::from_utf8_lossy(&output.stdout).contains("conforme (2 modules)"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("réussi"));
 }
 
 #[test]
@@ -56,7 +56,13 @@ fn check_echoue_en_montrant_le_fichier_et_la_ligne() {
     );
     write("modules/a/Cargo.toml", "");
     write("modules/a/src/domain/mod.rs", "\nuse axum::Router;\n");
-    let output = fw(&["check", "--project", &project.path().display().to_string()]);
+    let output = fw(&[
+        "check",
+        "--only",
+        "architecture",
+        "--project",
+        &project.path().display().to_string(),
+    ]);
     assert_eq!(output.status.code(), Some(1));
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -87,7 +93,12 @@ fn new_cree_un_projet_conforme_sans_poser_de_question() {
     let output = run(&["new", "essai", "--database", "mysql"]);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert!(parent.path().join("essai/.git").is_dir());
-    assert_eq!(run(&["check", "--project", "essai"]).status.code(), Some(0));
+    assert_eq!(
+        run(&["check", "--only", "architecture", "--project", "essai"])
+            .status
+            .code(),
+        Some(0)
+    );
     assert_eq!(
         run(&["new", "essai"]).status.code(),
         Some(2),

@@ -55,7 +55,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let project = || project::Project::open(cli.project.as_deref());
     match cli.command {
         Command::New(arguments) => commands::new::run(arguments),
-        Command::Check(arguments) => commands::check::run(&project()?, &arguments),
+        Command::Check(arguments) => Ok(commands::check::run(&project()?, &arguments)),
         Command::Generate(target) => commands::generate::run(&project()?, &target),
         Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),
         Command::Evolve(arguments) => commands::evolve::run(&project()?, arguments),
