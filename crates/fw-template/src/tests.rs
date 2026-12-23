@@ -88,6 +88,10 @@ fn traduit_les_composants() {
         "{% call ui::champ(form=form, nom=\"prix\", libelle=\"Prix & taxe\", genre=\"number\", requis=!(true)) %}{% endcall %}",
     );
     gives(
+        "<Choix nom=\"rayon_id\" libelle=\"Rayon\" :choix=\"choices.rayon_id\" facultatif />",
+        "{% call ui::choix(form=form, nom=\"rayon_id\", libelle=\"Rayon\", choix=(choices.rayon_id), requis=!(true)) %}{% endcall %}",
+    );
+    gives(
         "<Carte :titre=\"t\"><b>x</b></Carte>",
         "{% call ui::carte(titre=(t)) %}<b>x</b>{% endcall %}",
     );
