@@ -5,6 +5,7 @@
 
 mod certificates;
 mod changes;
+mod client;
 mod contract;
 mod deployment;
 mod events;

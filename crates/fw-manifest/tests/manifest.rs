@@ -197,6 +197,18 @@ fn ajoute_une_interface_sans_toucher_au_reste() {
 }
 
 #[test]
+fn garde_un_seul_client_a_cote_du_serveur() {
+    let text = "[architecture]\ncode = \"hexagonal\"\ndeploiement = \"monolithe\"\n[interface]\nclients = [\"serveur\"]\n";
+    let mut manifest = Manifest::parse(text).unwrap();
+    assert_eq!(manifest.client(), None);
+    manifest
+        .add_interface(InterfaceKind::React, Theme::Neutral)
+        .unwrap();
+    assert_eq!(manifest.client(), Some(InterfaceKind::React));
+    assert!(manifest.to_string().contains("\"serveur\", \"react\""));
+}
+
+#[test]
 fn refuse_une_interface_vide_repetee_ou_inconnue() {
     for clients in ["", "\"serveur\", \"serveur\"", "\"inconnu\""] {
         let text = format!(

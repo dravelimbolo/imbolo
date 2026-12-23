@@ -87,18 +87,27 @@ pub enum InterfaceKind {
     /// Pages HTML rendues par le serveur.
     #[serde(rename = "serveur")]
     Server,
+    /// Client React, relié à l'API.
+    React,
 }
 
 impl InterfaceKind {
     /// Toutes les interfaces.
-    pub const ALL: [Self; 1] = [Self::Server];
+    pub const ALL: [Self; 2] = [Self::Server, Self::React];
 
     /// Nom employé dans le manifeste.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Server => "serveur",
+            Self::React => "react",
         }
+    }
+
+    /// Indique si les écrans forment un programme séparé, dans le dossier `client`.
+    #[must_use]
+    pub const fn is_client(self) -> bool {
+        !matches!(self, Self::Server)
     }
 }
 

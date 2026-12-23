@@ -48,6 +48,9 @@ fn check_interfaces(content: &Content) -> Result<(), ManifestError> {
     if clients.is_empty() || (0..clients.len()).any(is_repeated) {
         return Err(ManifestError::InvalidInterfaces);
     }
+    if clients.iter().filter(|kind| kind.is_client()).count() > 1 {
+        return Err(ManifestError::SeveralClients);
+    }
     Ok(())
 }
 

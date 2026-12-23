@@ -11,7 +11,7 @@ use toml_edit::DocumentMut;
 use crate::topology::{
     APPLICATION, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, certificates, module};
+use crate::{CodegenError, certificates, client, module};
 
 /// Dossier de la clé qui signe les certificats, vu par un seul programme.
 const AUTHORITY: &str = "autorite";
@@ -158,8 +158,15 @@ impl Project<'_> {
             ),
             None => (String::new(), "/depot/projet".to_owned()),
         };
+        let (stage, client_copy) = if self.manifest.client().is_some() {
+            (client::docker_stage(&directory), client::DOCKER_COPY)
+        } else {
+            (String::new(), "")
+        };
         let template = include_str!("../templates/Dockerfile.txt");
         let text = template
+            .replace("{{client_stage}}", &stage)
+            .replace("{{client_copy}}", client_copy)
             .replace("{{framework}}", &copy)
             .replace("{{directory}}", &directory)
             .replace("{{selected}}", &selected)
