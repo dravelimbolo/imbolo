@@ -12,7 +12,8 @@ use fw_runtime::transaction::Transactions;
 /// # Errors
 ///
 /// Renvoie une erreur si la configuration des services est incomplète.
-pub fn application() -> io::Result<App> {
+#[allow(clippy::unused_async)]
+pub async fn application() -> io::Result<App> {
     let transactions = Transactions::local();
     let catalogue = catalogue::build();
     let commandes = commandes::build(transactions.clone(), Arc::clone(&catalogue.contract));

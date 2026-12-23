@@ -10,11 +10,13 @@ use std::process::{Child, Command, Stdio};
 
 use reqwest::{Client, Method, RequestBuilder};
 use serde_json::Value;
+use tempfile::TempDir;
 
 pub struct App {
     url: String,
     client: Client,
     process: Option<Child>,
+    data: Option<TempDir>,
 }
 
 impl Drop for App {
@@ -34,10 +36,14 @@ impl App {
                 url,
                 client,
                 process: None,
+                data: None,
             };
         }
+        let data = TempDir::new().unwrap();
         let mut process = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
             .env("FW_ADDRESS", "127.0.0.1:0")
+            .env("FW_DATA_DIR", data.path())
+            .env("FW_AUTO_MIGRATE", "1")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -49,6 +55,7 @@ impl App {
             url,
             client,
             process: Some(process),
+            data: Some(data),
         }
     }
 

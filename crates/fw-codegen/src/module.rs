@@ -11,6 +11,8 @@ use crate::{CodegenError, contract};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Input {
     Transactions,
+    /// Connexion à la base du module.
+    Database,
     /// Trait du contrat d'un autre module.
     Contract(String),
 }
@@ -31,7 +33,9 @@ pub(crate) fn inputs(root: &Path, module: &str) -> Result<Vec<Input>, CodegenErr
         .filter(|f| matches!(f.vis, Visibility::Public(_)) && f.sig.asyncness.is_none())
         .ok_or_else(|| unsupported("une fonction publique et synchrone build est attendue"))?;
     let inputs = build.sig.inputs.iter().map(input).collect::<Option<_>>();
-    inputs.ok_or_else(|| unsupported("build accepte seulement Transactions et Arc<dyn Contrat>"))
+    inputs.ok_or_else(|| {
+        unsupported("build accepte seulement Transactions, DatabaseConnection et Arc<dyn Contrat>")
+    })
 }
 
 fn input(argument: &FnArg) -> Option<Input> {
@@ -42,7 +46,20 @@ fn input(argument: &FnArg) -> Option<Input> {
     let words: Vec<_> = text.split_whitespace().collect();
     match words.as_slice() {
         [.., "Transactions"] => Some(Input::Transactions),
+        [.., "DatabaseConnection"] => Some(Input::Database),
         [.., name, ">"] if text.contains("Arc < dyn ") => Some(Input::Contract((*name).to_owned())),
         _ => None,
     }
+}
+
+/// Indique si le module déclare une fonction publique `migrations`.
+pub(crate) fn has_migrations(root: &Path, module: &str) -> Result<bool, CodegenError> {
+    let path = PathBuf::from(format!("modules/{module}/src/lib.rs"));
+    let syntax = contract::parse(root, &path)?;
+    Ok(syntax.items.iter().any(|item| match item {
+        Item::Fn(function) => {
+            function.sig.ident == "migrations" && matches!(function.vis, Visibility::Public(_))
+        }
+        _ => false,
+    }))
 }

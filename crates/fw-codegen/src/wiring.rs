@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fw_manifest::Manifest;
+use fw_manifest::{Database, FILE_NAME, Manifest};
 
 use crate::CodegenError;
 use crate::contract::{Contract, Operation};
@@ -43,12 +43,73 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         };
         generator.write(&mut files)?;
     }
+    migrations(root, manifest, &mut files)?;
     for (path, content) in &mut files {
         if path.extension().is_some_and(|extension| extension == "rs") {
             *content = format_rust(root, content)?;
         }
     }
     Ok(files)
+}
+
+/// Programme qui applique les migrations de tous les modules, lancé par `fw migrate`.
+fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(), CodegenError> {
+    let mut modules = Vec::new();
+    for name in manifest.modules().keys() {
+        if module::has_migrations(root, name)? {
+            modules.push(name);
+        }
+    }
+    if modules.is_empty() {
+        return Ok(());
+    }
+    let mut cargo = package("migrate");
+    let mut list = String::new();
+    for name in modules {
+        let _ = writeln!(cargo, "{name}.workspace = true");
+        let _ = writeln!(list, "{},", migrator(manifest, name)?);
+    }
+    cargo += "fw-data.workspace = true\ntokio.workspace = true\n\n[lints]\nworkspace = true\n";
+    let main = format!(
+        "//! Migrations de tous les modules. {HEADER}\n\nuse std::process::ExitCode;\n\nuse fw_data::Kind;\nuse fw_data::migration::{{Migrator, cli}};\n\n#[tokio::main]\nasync fn main() -> ExitCode {{ cli::run(&[{list}]).await }}\n"
+    );
+    files.insert("generated/migrate/Cargo.toml".into(), cargo);
+    files.insert("generated/migrate/src/main.rs".into(), main);
+    Ok(())
+}
+
+/// Expression qui décrit la base et les migrations d'un module.
+fn migrator(manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
+    let database = manifest.modules()[module].database;
+    let kind = match database {
+        Some(Database::Sqlite) => "Sqlite",
+        Some(Database::Postgres) => "Postgres",
+        Some(Database::Mysql) => "Mysql",
+        None => {
+            return Err(CodegenError::Unsupported {
+                path: FILE_NAME.into(),
+                message: format!("indiquer modules.{module}.database"),
+            });
+        }
+    };
+    Ok(format!(
+        "Migrator::new(\"{module}\", Kind::{kind}, {module}::migrations)"
+    ))
+}
+
+/// Début d'un `Cargo.toml` généré, jusqu'aux dépendances.
+fn package(name: &str) -> String {
+    format!(
+        "# {HEADER}\n[package]\nname = \"{name}\"\nversion.workspace = true\nedition.workspace = true\npublish.workspace = true\n\n[dependencies]\n"
+    )
+}
+
+/// Code d'un processus et ce dont il a besoin.
+#[derive(Default)]
+struct Modules {
+    text: String,
+    uses_transactions: bool,
+    uses_database: bool,
 }
 
 struct Generator<'a> {
@@ -79,8 +140,10 @@ impl Generator<'_> {
         } else {
             "lib.rs"
         };
-        files.insert(source.join(main), self.application()?);
-        files.insert(directory.join("Cargo.toml"), self.cargo(&package));
+        let modules = self.modules()?;
+        files.insert(source.join(main), self.application(&modules));
+        let cargo = self.cargo(&package, modules.uses_database);
+        files.insert(directory.join("Cargo.toml"), cargo);
         Ok(())
     }
 
@@ -95,7 +158,7 @@ impl Generator<'_> {
             .collect()
     }
 
-    fn cargo(&self, package: &str) -> String {
+    fn cargo(&self, package_name: &str, uses_database: bool) -> String {
         let remote = self.process.remote_dependencies(self.manifest);
         let exposed = self.process.exposed(self.manifest);
         let mut dependencies: BTreeSet<String> = self.process.modules.iter().cloned().collect();
@@ -112,22 +175,23 @@ impl Generator<'_> {
         if self.process.service.is_some() {
             dependencies.insert("tokio".to_owned());
         }
+        if uses_database {
+            dependencies.insert("fw-data".to_owned());
+        }
         let needs_remote = !(remote.is_empty() && exposed.is_empty() && self.relayed().is_empty());
         let runtime = if needs_remote {
             "fw-runtime = { workspace = true, features = [\"remote\"] }\n"
         } else {
             "fw-runtime.workspace = true\n"
         };
-        let mut text = format!(
-            "# {HEADER}\n[package]\nname = \"{package}\"\nversion.workspace = true\nedition.workspace = true\npublish.workspace = true\n\n[dependencies]\n"
-        );
+        let mut text = package(package_name);
         for name in dependencies {
             let _ = writeln!(text, "{name}.workspace = true");
         }
         text + runtime + "\n[lints]\nworkspace = true\n"
     }
 
-    fn application(&self) -> Result<String, CodegenError> {
+    fn application(&self, modules: &Modules) -> String {
         let remote = self.process.remote_dependencies(self.manifest);
         let exposed = self.process.exposed(self.manifest);
         let mut body = String::new();
@@ -137,12 +201,11 @@ impl Generator<'_> {
                 "let {name}_remote = Arc::new({name}_client::Client::from_env()?);"
             );
         }
-        let (modules, uses_transactions) = self.modules(&remote)?;
-        if uses_transactions {
+        if modules.uses_transactions {
             let mode = if remote.is_empty() { "local" } else { "saga" };
             let _ = writeln!(body, "let transactions = Transactions::{mode}();");
         }
-        body += &modules;
+        body += &modules.text;
         body += &self.routers(&exposed);
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
@@ -165,29 +228,36 @@ impl Generator<'_> {
         } else {
             text += "use fw_runtime::server::App;\n";
         }
-        if uses_transactions {
+        if modules.uses_database {
+            text += "use fw_data::Kind;\nuse fw_data::migration::Migrator;\n";
+        }
+        if modules.uses_transactions {
             text += "use fw_runtime::transaction::Transactions;\n";
         }
         if self.process.service.is_some() {
-            text += "\n#[tokio::main]\nasync fn main() -> io::Result<()> { server::serve(application()?).await }\n\nfn";
+            text += "\n#[tokio::main]\nasync fn main() -> io::Result<()> { server::serve(application().await?).await }\n\nasync fn";
         } else {
-            text += "\n/// Assemble l'application.\n///\n/// # Errors\n///\n/// Renvoie une erreur si la configuration des services est incomplète.\npub fn";
+            text += "\n/// Assemble l'application.\n///\n/// # Errors\n///\n/// Renvoie une erreur si la configuration des services est incomplète.\n#[allow(clippy::unused_async)]\npub async fn";
         }
         let _ = write!(text, " application() -> io::Result<App> {{\n{body}}}\n");
-        Ok(text)
+        text
     }
 
-    /// Construction des modules, et présence d'une transaction partagée.
-    fn modules(&self, remote: &[String]) -> Result<(String, bool), CodegenError> {
-        let mut text = String::new();
-        let mut uses_transactions = false;
+    /// Construction des modules, dans l'ordre de leurs dépendances.
+    fn modules(&self) -> Result<Modules, CodegenError> {
+        let remote = self.process.remote_dependencies(self.manifest);
+        let mut modules = Modules::default();
         for name in &self.process.modules {
             let mut arguments = Vec::new();
             for input in module::inputs(self.root, name)? {
                 arguments.push(match input {
                     Input::Transactions => {
-                        uses_transactions = true;
+                        modules.uses_transactions = true;
                         "transactions.clone()".to_owned()
+                    }
+                    Input::Database => {
+                        modules.uses_database = true;
+                        format!("fw_data::open(&{}).await?", migrator(self.manifest, name)?)
                     }
                     Input::Contract(contract) => {
                         let dependency = self.provider(name, &contract)?;
@@ -199,13 +269,10 @@ impl Generator<'_> {
                     }
                 });
             }
-            let _ = writeln!(
-                text,
-                "let {name} = {name}::build({});",
-                arguments.join(", ")
-            );
+            let arguments = arguments.join(", ");
+            let _ = writeln!(modules.text, "let {name} = {name}::build({arguments});");
         }
-        Ok((text, uses_transactions))
+        Ok(modules)
     }
 
     fn provider(&self, module: &str, contract: &str) -> Result<&String, CodegenError> {
