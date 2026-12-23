@@ -7,6 +7,7 @@
 <h1>Retirer la double authentification</h1>
 <p>Le mot de passe suffira ensuite pour se connecter. Les codes de secours ne serviront plus.</p>
 <form class="formulaire" method="post">
+  {% call ui::identifiant(email) %}{% endcall %}
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
   {% call ui::champ(form, "password", "Mot de passe", "password", remplissage="current-password") %}{% endcall %}
   {% call ui::champ(form, "code", "Code", aide="Code à 6 chiffres du téléphone, ou code de secours", remplissage="one-time-code") %}{% endcall %}
