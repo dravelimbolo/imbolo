@@ -34,3 +34,4 @@ Ce projet suit le versionnement sémantique.
 26. Documentation OpenAPI et interface Swagger, réunies après extraction.
 27. Double authentification par code à usage unique, avec codes de secours.
 28. Inventaire des dépendances au format CycloneDX avec `fw sbom`.
+29. Connexion par Google, GitLab, GitHub ou un autre fournisseur OpenID Connect.
