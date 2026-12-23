@@ -51,6 +51,8 @@ Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi le
 | `/catalogue/pages/produits/{id}` | Formulaire rempli | Règle `WRITE` de l'API |
 | `/catalogue/pages/produits/{id}/suppression` | Confirmation | Règle `WRITE` de l'API |
 
+Avec un [client séparé](clients.md), elle crée les mêmes écrans dans `client/src/pages`.
+
 Les gabarits sont dans `modules/catalogue/templates/produit`. Le menu suit la constante `TITLE` du fichier `produit_pages.rs`, après `fw generate wiring`.
 
 ## À qui appartiennent les fichiers
@@ -62,5 +64,5 @@ Si une étape échoue, le projet retrouve son état initial.
 ## Limites
 
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
-2. Les écrans des ressources créées avant l'interface restent à écrire.
+2. Les pages du serveur des ressources créées avant elles restent à écrire.
 3. Les relations entre ressources restent à écrire.

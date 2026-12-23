@@ -41,7 +41,6 @@ La lecture vérifie d'abord les types. Les règles du domaine sont ensuite véri
 
 Dans un formulaire, une case décochée vaut faux et un champ facultatif vide est considéré comme absent.
 
-## Limites
+## Limite
 
-1. Les titres et les descriptions longues des URL ne se règlent pas encore.
-2. L'affichage des erreurs dans une page HTML arrive avec le frontend, au jalon J6.
+Les titres et les descriptions longues des URL ne se règlent pas encore.
