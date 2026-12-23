@@ -25,3 +25,4 @@
 | [021](021-langues.md) | Traduire à la sortie, avec la phrase comme clé | Acceptée |
 | [022](022-preferences.md) | Garder la langue et le fuseau dans le compte, les porter par cookie | Acceptée |
 | [023](023-relations.md) | Relier les ressources à l'intérieur d'un module | Acceptée |
+| [024](024-recherche.md) | Chercher, trier et filtrer sans langage de requête | Acceptée |

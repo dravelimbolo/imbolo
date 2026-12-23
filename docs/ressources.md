@@ -37,9 +37,25 @@ flowchart LR
 
 La lecture demande une session et l'écriture le rôle `admin`. Ces deux règles, `READ` et `WRITE`, se changent en tête du fichier `adapters/http`.
 
-L'en-tête `x-total-count` de la liste donne le nombre total d'éléments.
+L'en-tête `x-total-count` de la liste donne le nombre d'éléments qui répondent aux critères.
 
 Un élément absent donne 404 et un contenu refusé 422. Les tests du service utilisent un stockage simulé, ceux de `app/tests` une vraie base.
+
+## Chercher, trier et filtrer
+
+`GET /catalogue/produits?search=lampe&actif=true&sort=-prix&page=1`
+
+| Paramètre | Effet | Champs concernés |
+|---|---|---|
+| `search` | Garde les éléments dont un texte contient cette valeur, sans tenir compte des majuscules | `text` |
+| `sort` | Trie du plus petit au plus grand, ou l'inverse avec `-` devant. `sort=-id` montre les plus récents | `id` et tous les champs, sauf les liens |
+| Nom du champ | Garde les éléments qui ont cette valeur : `actif=true`, `categorie_id=3` | `bool` et liens |
+
+Les critères se cumulent. Un paramètre vide ne compte pas, et un ordre inconnu donne 422. Les valeurs absentes sont toujours en dernier.
+
+Les pages du serveur ont un formulaire de recherche et des titres de colonne qui trient. L'adresse garde les critères d'une page à l'autre, sans JavaScript.
+
+Pour une condition de plus, l'ajouter à `ProduitSearch` dans `domain`, à la fonction `matching` du stockage et à `ProduitQuery` dans `adapters/http`. Voir la [décision](adr/024-recherche.md).
 
 ## Relier deux ressources
 
@@ -110,4 +126,8 @@ Si une étape échoue, le projet retrouve son état initial.
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
 3. Un lien va vers un seul élément. Un élément lié à plusieurs autres demande une ressource intermédiaire, et une ressource ne peut pas se viser elle-même.
+4. Les écrans des clients Angular, React et Vue n'ont pas encore la recherche. Leur API la propose.
+5. Une liste ne se trie pas par le nom d'un élément lié. Un filtre ne garde pas les éléments sans valeur.
+6. Un `bool` nommé `page`, `size`, `search`, `sort` ou `avis` n'a pas de filtre : la liste emploie déjà ces noms.
+7. Avec SQLite, la recherche distingue `É` de `é`. La place des accents dans l'ordre dépend de la base.
 4. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
