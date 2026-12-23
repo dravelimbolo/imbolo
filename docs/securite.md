@@ -6,6 +6,7 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 |---|---|---|
 | Taille d'une requête | 1 Mio | `FW_BODY_LIMIT`, en octets |
 | Durée de traitement | 30 secondes | `FW_TIMEOUT`, en secondes |
+| Requête d'un autre site | Écriture refusée (CSRF) | `FW_TRUSTED_ORIGINS`, adresses séparées par des virgules |
 | Débit par client | 50 requêtes par seconde, 100 en pointe | `FW_RATE_LIMIT`, 0 pour désactiver |
 | En-têtes de sécurité | CSP, HSTS, `nosniff`, anti-cadre | Une route peut poser sa propre valeur |
 | Panne du code | Réponse 500 sans détail | Détail dans le journal |
@@ -30,7 +31,11 @@ Routes::new()
 | `Access::Authenticated` | Les personnes connectées | 401 |
 | `Access::Role("nom")` | Les personnes ayant ce rôle | 401 ou 403 |
 
-La règle est vérifiée avant l'exécution de la fonction. Sans module d'identité, seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
+La règle est vérifiée avant l'exécution de la fonction. Sans module d'[identité](comptes.md), seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
+
+## Requêtes d'un autre site
+
+Les navigateurs indiquent l'origine de chaque requête et une page ne peut pas la falsifier. Une écriture venue d'un autre site est refusée, sans jeton à placer dans les formulaires. Si le serveur frontal remplace l'en-tête `Host`, ajouter l'adresse publique à `FW_TRUSTED_ORIGINS`.
 
 ## Adresse du client
 

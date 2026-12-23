@@ -1154,7 +1154,10 @@ dependencies = [
  "inquire",
  "jiff",
  "notify",
+ "reqwest",
+ "serde_json",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
