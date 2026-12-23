@@ -10,13 +10,13 @@
 <a class="bouton bouton-{{ genre }}" href="{{ href }}">{{ libelle }}</a>
 {% endmacro %}
 
-{# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe n'est jamais réaffiché. #}
+{# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe ou un code n'est jamais réaffiché. #}
 {% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off") %}
 <div class="champ">
   <label for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="champ-option">(facultatif)</span>{% endif %}</label>
   {% if !aide.is_empty() %}<p class="champ-aide" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
   <input id="{{ nom }}" name="{{ nom }}" type="{{ genre }}" autocomplete="{{ remplissage }}"
-    {%- if genre != "password" %} value="{{ form.value(nom) }}"{% endif %}
+    {%- if genre != "password" && remplissage != "one-time-code" %} value="{{ form.value(nom) }}"{% endif %}
     {%- if requis %} required{% endif %}
     {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
     {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>

@@ -1,0 +1,15 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Créer un compte{% endblock %}
+
+{% block contenu %}
+<h1>Créer un compte</h1>
+<form class="formulaire" method="post">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
+  {% call ui::champ(form, "email", "Adresse électronique", "email", aide="Par exemple nom@exemple.fr", remplissage="username") %}{% endcall %}
+  {% call ui::champ(form, "password", "Mot de passe", "password", aide="12 caractères au moins. Une phrase convient bien.", remplissage="new-password") %}{% endcall %}
+  {% call ui::bouton("Créer mon compte") %}{% endcall %}
+</form>
+<p>Déjà inscrit ? <a href="/auth/pages/connexion">Se connecter</a></p>
+{% endblock %}

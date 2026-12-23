@@ -1,0 +1,79 @@
+//! Parcours des comptes dans un navigateur sans JavaScript.
+
+mod support;
+
+use support::App;
+
+const PASSWORD: &str = "une phrase assez longue";
+
+#[tokio::test]
+async fn inscrit_puis_ouvre_le_compte() {
+    let mut app = App::start();
+    let compte = app.page("/auth/pages/compte").await;
+    let connexion = "/auth/pages/connexion?suite=%2Fauth%2Fpages%2Fcompte";
+    assert_eq!((compte.status, compte.location.as_str()), (303, connexion));
+
+    let email = App::unique_email();
+    let fields = [("email", email.as_str()), ("password", PASSWORD)];
+    let created = app.submit("/auth/pages/inscription", &fields).await;
+    assert_eq!((created.status, created.location.as_str()), (303, "/"));
+    let compte = app.page("/auth/pages/compte").await;
+    assert_eq!(compte.status, 200);
+    assert!(compte.body.contains(&email));
+
+    app.submit("/auth/pages/deconnexion", &[]).await;
+    assert_eq!(app.page("/auth/pages/compte").await.status, 303);
+}
+
+#[tokio::test]
+async fn reaffiche_une_saisie_refusee_sans_le_mot_de_passe() {
+    let mut app = App::start();
+    let fields = [("email", "ada"), ("password", "trop court")];
+    let refused = app.submit("/auth/pages/inscription", &fields).await;
+    assert_eq!(refused.status, 422);
+    assert!(refused.body.contains("value=\"ada\""));
+    assert!(!refused.body.contains("trop court"));
+    let refused = app.submit("/auth/pages/connexion", &fields).await;
+    assert_eq!(refused.status, 401);
+    assert!(refused.body.contains("adresse ou mot de passe incorrect"));
+}
+
+#[tokio::test]
+async fn revient_a_la_page_demandee_et_jamais_ailleurs() {
+    let mut app = App::start();
+    let email = App::unique_email();
+    let account = [("email", email.as_str()), ("password", PASSWORD)];
+    app.submit("/auth/pages/inscription", &account).await;
+    for (asked, expected) in [
+        ("/auth/pages/compte", "/auth/pages/compte"),
+        ("https://exemple.test", "/"),
+        ("//exemple.test", "/"),
+    ] {
+        let fields = [account[0], account[1], ("suite", asked)];
+        let opened = app.submit("/auth/pages/connexion", &fields).await;
+        assert_eq!((opened.status, opened.location.as_str()), (303, expected));
+    }
+}
+
+#[tokio::test]
+async fn change_le_mot_de_passe_et_prepare_un_code() {
+    let mut app = App::start();
+    let email = App::unique_email();
+    let account = [("email", email.as_str()), ("password", PASSWORD)];
+    app.submit("/auth/pages/inscription", &account).await;
+    let path = "/auth/pages/double-authentification";
+    let prepared = app.submit(path, &[("password", PASSWORD)]).await;
+    assert!(prepared.body.contains("<svg"), "{}", prepared.body);
+    // Un style écrit dans la page serait bloqué par la politique de sécurité.
+    assert!(!prepared.body.contains("style="));
+    let path = "/auth/pages/double-authentification/activation";
+    assert_eq!(app.submit(path, &[("code", "000")]).await.status, 401);
+
+    let path = "/auth/pages/mot-de-passe";
+    let fields = [("current", "faux"), ("new", "une autre phrase longue")];
+    assert_eq!(app.submit(path, &fields).await.status, 401);
+    let fields = [("current", PASSWORD), ("new", "une autre phrase longue")];
+    assert_eq!(app.submit(path, &fields).await.status, 303);
+    assert_eq!(app.login(&email, PASSWORD).await, 401);
+    assert_eq!(app.login(&email, "une autre phrase longue").await, 200);
+}

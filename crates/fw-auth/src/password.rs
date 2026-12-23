@@ -7,6 +7,8 @@ use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use fw_runtime::{Error, ErrorKind, Result};
+
+use crate::accounts::invalid_field;
 use tokio::sync::{OnceCell, Semaphore};
 
 const MINIMUM_CHARACTERS: usize = 12;
@@ -77,7 +79,7 @@ fn failure(cause: &dyn std::fmt::Display) -> Error {
 }
 
 /// Exige une longueur, sans imposer de caractères particuliers.
-pub(crate) fn validate(password: &str) -> Result<()> {
+pub(crate) fn validate(field: &str, password: &str) -> Result<()> {
     let message = if password.chars().count() < MINIMUM_CHARACTERS {
         format!("le mot de passe doit contenir au moins {MINIMUM_CHARACTERS} caractères")
     } else if password.len() > MAXIMUM_BYTES {
@@ -85,7 +87,7 @@ pub(crate) fn validate(password: &str) -> Result<()> {
     } else {
         return Ok(());
     };
-    Err(Error::new(ErrorKind::Invalid, message))
+    Err(invalid_field(field, message))
 }
 
 #[cfg(test)]
@@ -113,8 +115,8 @@ mod tests {
 
     #[test]
     fn exige_une_longueur() {
-        assert!(validate("onze caract").is_err());
-        assert!(validate("éééééééééééé").is_ok());
-        assert!(validate(&"a".repeat(257)).is_err());
+        assert!(validate("password", "onze caract").is_err());
+        assert!(validate("password", "éééééééééééé").is_ok());
+        assert!(validate("password", &"a".repeat(257)).is_err());
     }
 }

@@ -1,0 +1,21 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Changer le mot de passe{% endblock %}
+
+{% block contenu %}
+<h1>Changer le mot de passe</h1>
+<p>Toutes les sessions seront fermées. Vous vous reconnecterez avec le nouveau mot de passe.</p>
+<form class="formulaire" method="post">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
+  {% call ui::champ(form, "current", "Mot de passe actuel", "password", remplissage="current-password") %}{% endcall %}
+  {% call ui::champ(form, "new", "Nouveau mot de passe", "password", aide="12 caractères au moins. Une phrase convient bien.", remplissage="new-password") %}{% endcall %}
+  {% if has_second_factor %}
+  {% call ui::champ(form, "code", "Code", aide="Code à 6 chiffres du téléphone, ou code de secours", remplissage="one-time-code") %}{% endcall %}
+  {% endif %}
+  <div class="actions">
+    {% call ui::bouton("Changer le mot de passe") %}{% endcall %}
+    {% call ui::lien_bouton("/auth/pages/compte", "Annuler", "secondaire") %}{% endcall %}
+  </div>
+</form>
+{% endblock %}

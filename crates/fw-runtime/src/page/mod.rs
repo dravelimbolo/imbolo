@@ -19,6 +19,7 @@ use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 
 use crate::access::{Guard, Identity};
+use crate::input::FormState;
 use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
@@ -81,6 +82,31 @@ impl Frame {
     #[must_use]
     pub fn notice(&self) -> &str {
         &self.notice
+    }
+}
+
+/// Réaffiche un formulaire refusé, avec sa saisie et la raison du refus.
+///
+/// # Errors
+///
+/// Rend l'erreur si la personne ne peut pas la corriger : une page d'erreur convient mieux.
+pub fn again<T: Display>(
+    form: FormState,
+    error: Error,
+    page: impl FnOnce(FormState) -> T,
+) -> Result<Response> {
+    let status = error.kind.status();
+    match error.kind {
+        ErrorKind::Invalid
+        | ErrorKind::Conflict
+        | ErrorKind::Unauthenticated
+        | ErrorKind::TooManyRequests => {
+            Ok((status, Page(page(form.refused(error)))).into_response())
+        }
+        ErrorKind::NotFound
+        | ErrorKind::Forbidden
+        | ErrorKind::Internal
+        | ErrorKind::Unavailable => Err(error),
     }
 }
 

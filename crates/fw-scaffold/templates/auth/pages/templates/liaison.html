@@ -1,0 +1,13 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Relier {{ provider }}{% endblock %}
+
+{% block contenu %}
+<h1>Relier {{ provider }}</h1>
+<p>La suite se passe sur le site du fournisseur. Vous reviendrez ici ensuite.</p>
+<div class="actions">
+  {% call ui::lien_bouton(url, "Continuer vers " ~ provider) %}{% endcall %}
+  {% call ui::lien_bouton("/auth/pages/compte", "Annuler", "secondaire") %}{% endcall %}
+</div>
+{% endblock %}

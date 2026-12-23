@@ -46,7 +46,12 @@ pub(crate) struct Departure {
 }
 
 impl Accounts {
-    pub(crate) fn provider_names(&self) -> Result<Vec<String>> {
+    /// Noms des fournisseurs externes réglés.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si un réglage est incorrect.
+    pub fn provider_names(&self) -> Result<Vec<String>> {
         let providers = self.providers.all()?.iter();
         Ok(providers.map(|provider| provider.name.clone()).collect())
     }

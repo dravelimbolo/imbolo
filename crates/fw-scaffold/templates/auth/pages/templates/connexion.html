@@ -1,0 +1,27 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Se connecter{% endblock %}
+
+{% block contenu %}
+<h1>Se connecter</h1>
+<form class="formulaire" method="post" action="/auth/pages/connexion">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
+  <input type="hidden" name="suite" value="{{ form.value("suite") }}">
+  {% call ui::champ(form, "email", "Adresse électronique", "email", remplissage="username") %}{% endcall %}
+  {% call ui::champ(form, "password", "Mot de passe", "password", remplissage="current-password") %}{% endcall %}
+  <details{% if !form.error("code").is_empty() %} open{% endif %}>
+    <summary>J'utilise la double authentification</summary>
+    {% call ui::champ(form, "code", "Code", aide="Code à 6 chiffres du téléphone, ou code de secours", requis=false, remplissage="one-time-code") %}{% endcall %}
+  </details>
+  {% call ui::bouton("Se connecter") %}{% endcall %}
+</form>
+{% if !providers.is_empty() %}
+<div class="actions">
+  {% for provider in providers %}
+  {% call ui::lien_bouton("/auth/externe/" ~ provider, "Continuer avec " ~ provider, "secondaire") %}{% endcall %}
+  {% endfor %}
+</div>
+{% endif %}
+<p>Pas encore de compte ? <a href="/auth/pages/inscription">Créer un compte</a></p>
+{% endblock %}

@@ -9,6 +9,7 @@ use fw_runtime::access::Identity;
 use fw_runtime::{Error, ErrorKind, Result};
 use tokio::sync::OnceCell;
 
+use crate::browser::{Credentials, PasswordChange};
 use crate::external::Providers;
 use crate::password::{self, Passwords};
 use crate::store::{Account, Store};
@@ -51,13 +52,6 @@ pub struct Accounts {
     pub(crate) providers: Providers,
     throttle: Throttle,
     administrator: OnceCell<()>,
-}
-
-/// Demande de connexion. Elle contient un mot de passe : ce type n'est pas affichable.
-pub(crate) struct Credentials {
-    pub(crate) email: String,
-    pub(crate) password: String,
-    pub(crate) code: Option<String>,
 }
 
 /// Session qui vient d'être ouverte.
@@ -107,7 +101,13 @@ impl Accounts {
         self.identity(id).await
     }
 
-    pub(crate) async fn register(&self, email: &str, password: String) -> Result<Identity> {
+    /// Crée un compte.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si l'adresse est déjà utilisée, si une valeur est refusée ou si
+    /// les inscriptions sont fermées.
+    pub async fn register(&self, email: &str, password: String) -> Result<Identity> {
         if !self.settings.open_registration {
             return Err(Error::new(
                 ErrorKind::Forbidden,
@@ -120,7 +120,7 @@ impl Accounts {
 
     async fn create(&self, email: &str, password: String, roles: &[String]) -> Result<Account> {
         let email = normalize_email(email)?;
-        password::validate(&password)?;
+        password::validate("password", &password)?;
         let hash = self.passwords.hash(password).await?;
         self.store.create(&email, hash, roles, now()).await
     }
@@ -220,14 +220,13 @@ impl Accounts {
     pub(crate) async fn change_password(
         &self,
         id: i64,
-        current: String,
-        new: String,
-        code: Option<String>,
+        change: PasswordChange,
         client: IpAddr,
     ) -> Result<()> {
+        let PasswordChange { current, new, code } = change;
         let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
         self.verify(&account.email, current, code, client).await?;
-        password::validate(&new)?;
+        password::validate("new", &new)?;
         let hash = self.passwords.hash(new).await?;
         self.store.replace_password(id, hash).await
     }
@@ -299,6 +298,13 @@ impl Accounts {
     }
 }
 
+/// Refus d'un seul champ, avec la même explication en tête et à côté du champ.
+pub(crate) fn invalid_field(name: &str, message: String) -> Error {
+    let mut error = Error::invalid_fields([(name, message.clone())]);
+    error.message = message;
+    error
+}
+
 pub(crate) fn unknown_account() -> Error {
     Error::new(ErrorKind::NotFound, "compte introuvable")
 }
@@ -320,9 +326,9 @@ pub(crate) fn normalize_email(text: &str) -> Result<String> {
     if is_valid && is_clean && email.len() <= MAXIMUM_EMAIL_LENGTH {
         return Ok(email);
     }
-    Err(Error::new(
-        ErrorKind::Invalid,
-        "adresse électronique invalide",
+    Err(invalid_field(
+        "email",
+        "adresse électronique invalide".to_owned(),
     ))
 }
 
