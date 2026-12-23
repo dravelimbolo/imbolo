@@ -17,7 +17,7 @@ async fn ajoute_modifie_puis_supprime() {
     let added = app.submit(PAGES, FIELDS).await;
     let list = format!("{PAGES}?avis=cree");
     assert_eq!((added.status, added.location), (303, list.clone()));
-    assert!(app.page(&list).await.body.contains("alerte-succes"));
+    assert!(app.page(&list).await.body.contains("élément est créé."));
 
     let (_, element) = app.post(API, json!({ {{json_sample}} })).await;
     let url = format!("{PAGES}/{}", element["id"]);
