@@ -16,6 +16,7 @@ flowchart LR
 
 | Commande | Rôle |
 |---|---|
+| `fw new <projet>` | Créer un projet |
 | `fw check` | Contrôler les règles d'architecture, et les tests avec `--tests` |
 | `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
 | `fw evolve --plan` | Simuler l'extraction d'un module |

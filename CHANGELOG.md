@@ -18,3 +18,4 @@ Ce projet suit le versionnement sémantique.
 10. Extraction d'un module avec `fw evolve --apply`, validée par les mêmes tests avant et après.
 11. Retour arrière avec `fw evolve rollback`, sans perte du travail ajouté.
 12. Option `fw check --tests`, qui lance tous les processus puis les tests.
+13. Création d'un projet avec `fw new`, en mode interactif ou non.
