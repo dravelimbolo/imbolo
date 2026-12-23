@@ -28,6 +28,7 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
         return Err(ManifestError::UnsupportedSchema(content.schema));
     }
     check_interfaces(content)?;
+    check_languages(&content.languages)?;
     for (name, module) in &content.modules {
         if !is_valid_name(name) {
             return Err(ManifestError::InvalidName(name.escape_debug().to_string()));
@@ -41,6 +42,25 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
         check_events(name, module, content)?;
     }
     check_cycles(&content.modules)
+}
+
+/// Un code sert de nom de fichier et passe dans un en-tête : `fr` ou `pt-BR`.
+fn check_languages(languages: &[String]) -> Result<(), ManifestError> {
+    let is_code = |code: &str| {
+        let (language, region) = code.split_once('-').unwrap_or((code, "FR"));
+        language.len() == 2
+            && region.len() == 2
+            && language.chars().all(|c| c.is_ascii_lowercase())
+            && region.chars().all(|c| c.is_ascii_uppercase())
+    };
+    for (index, code) in languages.iter().enumerate() {
+        if !is_code(code) || languages[..index].contains(code) {
+            return Err(ManifestError::InvalidLanguage(
+                code.escape_debug().to_string(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn check_interfaces(content: &Content) -> Result<(), ManifestError> {

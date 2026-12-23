@@ -45,6 +45,9 @@ pub enum ManifestError {
     /// Syntaxe choisie pour des pages absentes.
     #[error("interface.gabarits : la syntaxe de Vue demande des pages du serveur")]
     SyntaxWithoutPages,
+    /// Langue mal écrite ou répétée.
+    #[error("langues : « {0} » est mal écrit ou répété ; écrire par exemple fr, en ou pt-BR")]
+    InvalidLanguage(String),
     /// Fuseau choisi pour des pages absentes.
     #[error("interface.fuseau : ce réglage demande des pages du serveur")]
     ZoneWithoutPages,

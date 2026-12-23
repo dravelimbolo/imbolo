@@ -130,6 +130,12 @@ impl Manifest {
             .map_or_else(TemplateSyntax::default, |interface| interface.syntax)
     }
 
+    /// Langues proposées, celle par défaut en premier. Vide si le projet n'en a qu'une.
+    #[must_use]
+    pub fn languages(&self) -> &[String] {
+        &self.content.languages
+    }
+
     /// Fuseau des pages du serveur. `None` les laisse en UTC.
     #[must_use]
     pub fn zone(&self) -> Option<&str> {

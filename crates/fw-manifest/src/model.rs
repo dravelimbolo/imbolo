@@ -17,6 +17,9 @@ pub(crate) struct Content {
     #[serde(default)]
     pub limits: Limits,
     pub interface: Option<Interface>,
+    /// Langues proposées, celle par défaut en premier.
+    #[serde(default, rename = "langues")]
+    pub languages: Vec<String>,
     #[serde(default)]
     pub modules: BTreeMap<String, Module>,
 }

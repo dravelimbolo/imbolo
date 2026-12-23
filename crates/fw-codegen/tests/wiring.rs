@@ -61,3 +61,38 @@ fn garde_les_evenements_et_les_pages_d_un_code_a_deplacer() {
         assert!(menu.contains("href=\"/stock/pages/articles\""), "{menu}");
     }
 }
+
+#[test]
+fn inclut_seulement_les_traductions_presentes() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let translations = [
+        ("traductions/en.toml", ""),
+        ("modules/stock/traductions/en.toml", ""),
+        // Langue que le projet ne déclare pas.
+        ("modules/stock/traductions/de.toml", ""),
+    ];
+    for (path, text) in FILES.into_iter().chain(translations) {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let wiring = |languages: &str| {
+        let manifest = format!(
+            "{languages}\n[architecture]\ncode = \"n-tiers\"\ndeploiement = \"evenementiel\"\n[modules.stock]\ndatabase = \"sqlite\"\nresources = [\"article\"]\n"
+        );
+        let files = fw_codegen::generate(root, &Manifest::parse(&manifest).unwrap()).unwrap();
+        files[Path::new("generated/wiring/src/lib.rs")].clone()
+    };
+    let text = wiring("langues = [\"fr\", \"en\"]");
+    let included: Vec<_> = text.split("include_str!(\"").skip(1).collect();
+    let included: Vec<_> = included
+        .iter()
+        .filter_map(|t| t.split('"').next())
+        .collect();
+    let (project, module) = (translations[0].0, translations[1].0);
+    let expected = [project, module].map(|path| format!("../../../{path}"));
+    assert_eq!(included, expected, "{text}");
+    let text = wiring("");
+    assert!(text.contains("languages: None"), "{text}");
+}
