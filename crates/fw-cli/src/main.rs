@@ -32,6 +32,8 @@ enum Command {
     /// Génère du code sans jamais remplacer un fichier écrit à la main
     #[command(subcommand)]
     Generate(commands::generate::Target),
+    /// Applique, consulte ou annule les migrations de base de données
+    Migrate(commands::migrate::Arguments),
     /// Fait évoluer l'architecture du projet
     Evolve(commands::evolve::Arguments),
 }
@@ -55,6 +57,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::New(arguments) => commands::new::run(arguments),
         Command::Check(arguments) => commands::check::run(&project()?, &arguments),
         Command::Generate(target) => commands::generate::run(&project()?, &target),
+        Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),
         Command::Evolve(arguments) => commands::evolve::run(&project()?, arguments),
     }
 }

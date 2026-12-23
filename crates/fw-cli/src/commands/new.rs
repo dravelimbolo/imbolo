@@ -22,7 +22,7 @@ pub struct Arguments {
     /// Ne pose aucune question : le nom est obligatoire, la base vaut sqlite par défaut
     #[arg(long)]
     no_input: bool,
-    /// Copie locale de fw-runtime à utiliser
+    /// Dossier local contenant les crates du framework
     #[arg(long, value_name = "DOSSIER")]
     runtime: Option<PathBuf>,
     /// N'initialise pas de dépôt Git
@@ -99,10 +99,10 @@ fn ask_database() -> anyhow::Result<Database> {
 
 /// Préfère la copie demandée, puis celle d'où vient l'outil, puis la version publiée.
 fn runtime(requested: Option<PathBuf>) -> anyhow::Result<RuntimeSource> {
-    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fw-runtime");
+    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let is_requested = requested.is_some();
     let path = requested.unwrap_or(bundled);
-    if path.join("Cargo.toml").is_file() {
+    if path.join("fw-runtime/Cargo.toml").is_file() {
         let path = path
             .canonicalize()
             .context("dossier du runtime illisible")?;
