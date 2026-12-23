@@ -9,6 +9,7 @@ fw add react
 |---|---|
 | `react` | React, React Router, TanStack Query |
 | `vue` | Vue, Vue Router, TanStack Query pour Vue |
+| `angular` | Angular avec ses signaux, son routeur et son outil `ng`, TanStack Query pour Angular |
 
 Les écrans, les noms des composants et les tests sont les mêmes. Chaque client s'écrit avec les conventions de son framework.
 
@@ -63,6 +64,10 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | `Alerte` | Confirmation ou problème |
 | `EtatVide` | Liste sans élément, avec l'action qui la remplit |
 
+En Angular, un composant est un élément comme `<app-champ>`, sauf les boutons, qui restent natifs : `<button appBouton>` et `<a appLienBouton routerLink="/">`.
+
+Les formulaires fournis lisent les saisies avec `FormData`. Un écran peut employer les formulaires de son framework : `data.ts` attend seulement un objet.
+
 ## Ajouter une ressource
 
 `fw generate resource` crée les écrans dans `client/src/pages/<module>/<pluriel>`.
@@ -70,7 +75,7 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | Fichier | Rôle |
 |---|---|
 | `data.ts` | Appels à l'API et lecture du formulaire |
-| `Champs` | Saisies, colonnes et détails, en React. En Vue, ils sont dans chaque écran |
+| `Champs` | Saisies, colonnes et détails, en React. En Vue et en Angular, ils sont dans chaque écran |
 | `queries` | Cache des données |
 | `Liste`, `Formulaire`, `Suppression` | Écrans |
 | `routes.ts` | Titre du menu et adresses |

@@ -58,3 +58,4 @@ Ce projet suit le versionnement sémantique.
 50. `fw add websocket` prévient les personnes connectées. Les droits sont vérifiés avant l'ouverture et pendant toute la connexion.
 51. Client React séparé avec `--interface react` ou `fw add react`, relié à l'API par des types produits depuis OpenAPI.
 52. Client Vue séparé avec les mêmes écrans, composants et tests que React.
+53. Client Angular séparé avec les mêmes écrans, composants et tests.
