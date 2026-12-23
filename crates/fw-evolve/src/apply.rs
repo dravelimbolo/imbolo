@@ -1,4 +1,4 @@
-//! Application d'une extraction.
+//! Application d'une évolution.
 
 use std::fs;
 use std::path::Path;
@@ -22,7 +22,7 @@ pub struct Applied {
     pub commit: String,
 }
 
-/// Extrait un module sur une branche dédiée, si les mêmes tests passent avant et après.
+/// Transforme le projet sur une branche dédiée, si les mêmes tests passent avant et après.
 ///
 /// # Errors
 ///
@@ -42,7 +42,7 @@ pub fn apply(
     if !undecided.is_empty() {
         return Err(EvolveError::Undecided(undecided));
     }
-    let branch = format!("evolution/{}-microservices", request.module);
+    let branch = request.branch();
     if repository.has_branch(&branch) {
         return Err(EvolveError::BranchExists(branch));
     }
@@ -71,17 +71,18 @@ fn transform(
     let announced = plan.files();
     fs::write(root.join(FILE_NAME), plan.manifest.to_string())
         .map_err(EvolveError::io(FILE_NAME))?;
+    plan.sources.apply(root)?;
     plan.changes.apply(root).map_err(crate::PlanError::from)?;
     verify(root, &plan.manifest, target)?;
     ensure_expected(worktree, |path| announced.contains_key(path))?;
     worktree.commit(&format!(
-        "refactor: extraire {} en service séparé\n\n{EVOLUTION_TRAILER}: {}",
-        request.module,
+        "refactor: {}\n\n{EVOLUTION_TRAILER}: {}",
+        request.title(),
         Uuid::new_v4()
     ))
 }
 
-/// Refuse tout fichier modifié sans avoir été annoncé, dont le code métier.
+/// Refuse tout fichier modifié sans avoir été annoncé, dont le code écrit à la main.
 pub(crate) fn ensure_expected(
     worktree: &Worktree,
     expected: impl Fn(&Path) -> bool,

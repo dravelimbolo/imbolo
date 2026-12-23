@@ -12,7 +12,25 @@
 
 Une opération impossible à transporter est refusée avec une explication.
 
-## Simuler
+## Du monolithe au monolithe modulaire
+
+```bash
+fw evolve --to monolithe-modulaire --plan
+fw evolve --to monolithe-modulaire --apply
+```
+
+Le contrat de chaque module quitte celui-ci pour sa propre crate.
+
+| Avant | Après |
+|---|---|
+| `modules/catalogue/src/contract.rs` | `contracts/catalogue/src/lib.rs`, au contenu identique |
+| `use catalogue::contract::Catalogue;` | `use catalogue_contract::Catalogue;` |
+| `pub mod contract;` dans le module | `use catalogue_contract as contract;` |
+| `catalogue.workspace = true` | `catalogue-contract.workspace = true` |
+
+Le corps des fonctions n'est jamais modifié. Un usage direct qui n'est pas un import du contrat est signalé avec son fichier et sa ligne, et rien n'est écrit. Il en va de même pour un contrat qui utilise le reste de son module.
+
+## Extraire un service : simuler
 
 ```bash
 fw evolve --to microservices --module commandes --plan
@@ -20,7 +38,7 @@ fw evolve --to microservices --module commandes --plan
 
 Le plan liste les fichiers, les données, les appels qui deviennent distants et les transactions coupées. Il n'écrit rien.
 
-## Appliquer
+## Extraire un service : appliquer
 
 ```bash
 fw evolve --to microservices --module commandes --decision passer_commande=saga --apply
@@ -37,7 +55,7 @@ flowchart TD
     E -- "échec" --> Z
 ```
 
-Le dossier courant ne change pas. La branche se relit puis se fusionne. L'outil refuse toute modification d'un fichier absent du plan, donc du code métier.
+Le dossier courant ne change pas. La branche se relit puis se fusionne. L'outil refuse toute modification d'un fichier absent du plan, et l'extraction d'un service ne touche jamais au code écrit à la main.
 
 Les tests HTTP reçoivent l'adresse de l'application dans `BASE_URL`. Après une extraction, ils ont besoin de tous les processus. Cette commande les lance puis exécute les tests :
 
@@ -91,4 +109,5 @@ flowchart LR
 4. Le projet doit être à la racine de son dépôt Git. Les dépendances locales situées hors du dépôt ne sont pas trouvées depuis l'espace de travail séparé, sauf avec un chemin absolu.
 5. Les fichiers ignorés par Git, comme `.env`, sont absents pendant la vérification.
 6. Une interruption brutale laisse l'espace de travail en place. L'outil indique alors la commande pour le retirer.
-7. Seule l'extraction d'un module d'un monolithe modulaire est disponible.
+7. Un service s'extrait d'un monolithe modulaire, pas directement d'un monolithe.
+8. Une implémentation interdite hors de la crate du contrat, comme `impl Product` écrit ailleurs dans le module, n'est pas annoncée par le plan. La compilation l'arrête, sans rien changer au projet.

@@ -112,7 +112,7 @@ pub fn request(module: &str, transactions: &[&str]) -> Request {
         .iter()
         .map(|name| ((*name).to_owned(), TransactionStrategy::Saga))
         .collect();
-    Request {
+    Request::Extract {
         module: module.to_owned(),
         decisions,
     }
