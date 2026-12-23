@@ -67,8 +67,11 @@ impl {{Name}}Service {
 }
 
 fn check(content: &{{Name}}Content) -> Result<()> {
-    let checked = content.validate();
-    checked.map_err(|reason| Error::new(ErrorKind::Invalid, reason))
+    let errors = content.errors();
+    if errors.is_empty() {
+        return Ok(());
+    }
+    Err(Error::invalid_fields(errors))
 }
 
 fn missing(id: i64) -> Error {

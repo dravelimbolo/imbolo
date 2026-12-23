@@ -13,8 +13,8 @@ pub struct {{Name}}Content {
 {{fields}}}
 
 impl {{Name}}Content {
-    /// Vérifie les règles métier. Ajouter ici celles du projet.
-    pub fn validate(&self) -> Result<(), String> {
-{{validation}}        Ok(())
-    }
+    /// Rend chaque champ incorrect avec son explication. Ajouter ici les règles du projet.
+    #[must_use]
+    pub fn errors(&self) -> Vec<(&'static str, String)> {
+{{validation}}    }
 }

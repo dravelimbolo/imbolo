@@ -16,7 +16,7 @@ publish = false
 anyhow = "1"
 argon2 = "0.6"
 async-trait = "0.1"
-axum = "0.8"
+axum = { version = "0.8", features = ["macros"] }
 fw-arch = { path = "crates/fw-arch" }
 fw-codegen = { path = "crates/fw-codegen" }
 fw-evolve = { path = "crates/fw-evolve" }
@@ -37,6 +37,8 @@ sea-orm = { version = "2", default-features = false, features = ["macros", "runt
 sea-orm-migration = { version = "2", default-features = false, features = ["runtime-tokio", "sqlx-mysql", "sqlx-postgres", "sqlx-sqlite"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_path_to_error = "0.1"
+serde_urlencoded = "0.7"
 sha2 = "0.10"
 subtle = "2"
 syn = { version = "2", features = ["full", "visit"] }

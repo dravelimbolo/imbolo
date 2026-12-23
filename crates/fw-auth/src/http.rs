@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use fw_runtime::access::{Access, Identity, Routes, cookie};
+use fw_runtime::input::{Input, Path, Query};
 use fw_runtime::protection::Client;
 use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
@@ -67,7 +68,7 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
 
 async fn register(
     State(accounts): Service,
-    Json(Credentials { email, password }): Json<Credentials>,
+    Input(Credentials { email, password }): Input<Credentials>,
 ) -> Result<(StatusCode, Json<Identity>)> {
     let identity = accounts.register(&email, password).await?;
     Ok((StatusCode::CREATED, Json(identity)))
@@ -77,7 +78,7 @@ async fn login(
     State(accounts): Service,
     Extension(client): Extension<Client>,
     headers: HeaderMap,
-    Json(Credentials { email, password }): Json<Credentials>,
+    Input(Credentials { email, password }): Input<Credentials>,
 ) -> Result<Response> {
     let previous = cookie::read(&headers);
     let session = accounts
@@ -102,7 +103,7 @@ async fn change_password(
     State(accounts): Service,
     Extension(client): Extension<Client>,
     identity: Identity,
-    Json(NewPassword { current, new }): Json<NewPassword>,
+    Input(NewPassword { current, new }): Input<NewPassword>,
 ) -> Result<Response> {
     let changed = accounts.change_password(identity.id, current, new, client.network());
     changed.await?;
@@ -126,7 +127,7 @@ async fn set_roles(
     State(accounts): Service,
     author: Identity,
     Path(id): Path<i64>,
-    Json(Roles { roles }): Json<Roles>,
+    Input(Roles { roles }): Input<Roles>,
 ) -> Result<Json<Identity>> {
     accounts.set_roles(author.id, id, roles).await.map(Json)
 }
