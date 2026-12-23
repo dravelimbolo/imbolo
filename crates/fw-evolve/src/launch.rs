@@ -246,7 +246,7 @@ fn environment(node: &Node, nodes: &[Node], manifest: &Manifest) -> Vec<(String,
                 format!("http://{}", other.public),
             ));
         }
-        for module in node.process.remote_dependencies(manifest) {
+        for module in node.process.reached(manifest) {
             if other.process.modules.contains(&module) {
                 let url = format!("http://{}", other.internal);
                 variables.push((internal_url_variable(&module), url));

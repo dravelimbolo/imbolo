@@ -225,7 +225,8 @@ impl Generator<'_> {
         let remote = self.process.remote_dependencies(self.manifest);
         let exposed = self.process.exposed(self.manifest);
         let mut dependencies: BTreeSet<String> = self.process.modules.iter().cloned().collect();
-        if !exposed.is_empty() {
+        let receivers = self.process.receivers(self.manifest);
+        if !(exposed.is_empty() && receivers.is_empty()) {
             dependencies.insert("axum".to_owned());
         }
         dependencies.extend(
@@ -246,7 +247,10 @@ impl Generator<'_> {
         if uses_database {
             dependencies.insert("fw-data".to_owned());
         }
-        let needs_remote = !(remote.is_empty() && exposed.is_empty() && self.relayed().is_empty());
+        let needs_remote = !(self.process.reached(self.manifest).is_empty()
+            && exposed.is_empty()
+            && receivers.is_empty()
+            && self.relayed().is_empty());
         let runtime = if needs_remote {
             "fw-runtime = { workspace = true, features = [\"remote\"] }\n"
         } else {
@@ -274,7 +278,7 @@ impl Generator<'_> {
         }
         body += &modules.text;
         body += &self.guard(&remote);
-        let relays = events::relays(self.manifest, self.process)?;
+        let relays = events::relays(self.manifest, self.process);
         body += &relays.subscribers;
         let _ = writeln!(body, "let background: Vec<Task> = vec![{}];", relays.tasks);
         body += &self.routers(&exposed);
@@ -405,12 +409,19 @@ impl Generator<'_> {
             let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");
         }
         text += ";\n";
-        if exposed.is_empty() {
+        let receivers = self.process.receivers(self.manifest);
+        if exposed.is_empty() && receivers.is_empty() {
             return text + "Ok(App { public, internal: None, background, documentation })\n";
         }
         text += "let internal = Router::new()";
         for name in exposed {
             let _ = write!(text, ".merge({name}_server::router({name}.contract))");
+        }
+        for name in receivers {
+            let _ = write!(
+                text,
+                ".merge(remote::events({name:?}, Arc::clone(&{name}_subscriber)))"
+            );
         }
         text + ";\nlet internal = remote::protect(internal, remote::Token::from_env()?);\nOk(App { public, internal: Some(internal), background, documentation })\n"
     }

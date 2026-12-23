@@ -9,6 +9,9 @@ use uuid::Uuid;
 
 use super::tables::outbox::{ActiveModel, Entity};
 
+/// Taille acceptée par les trois bases : une colonne `TEXT` de MySQL s'arrête là.
+const MAXIMUM_PAYLOAD: usize = 65_535;
+
 /// Événements d'un module, reçus par sa fonction `build`.
 #[derive(Debug, Clone)]
 pub struct Events {
@@ -48,6 +51,13 @@ impl Events {
                 "un événement ne peut pas être enregistré",
             )
         })?;
+        if payload.len() > MAXIMUM_PAYLOAD {
+            tracing::error!("événement {} : {} octets", E::NAME, payload.len());
+            return Err(Error::new(
+                ErrorKind::Invalid,
+                "un événement est trop volumineux : y mettre un identifiant plutôt que la donnée",
+            ));
+        }
         let event_id = Uuid::new_v4().to_string();
         let rows = self.subscribers.iter().map(|subscriber| ActiveModel {
             module: Set(self.module.to_owned()),

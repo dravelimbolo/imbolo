@@ -45,6 +45,12 @@ impl Plan {
                 "  {caller} -> {provider}.{operation} devient un appel réseau."
             )?;
         }
+        for (emitter, subscriber) in self.remote_events(module) {
+            writeln!(
+                out,
+                "  {emitter} -> {subscriber} : les événements passent par le réseau. En cas de panne, ils attendent dans la base de {emitter}."
+            )?;
+        }
         for decision in &self.decisions {
             write_decision(out, decision)?;
         }
@@ -53,6 +59,19 @@ impl Plan {
 }
 
 impl Plan {
+    /// Abonnements dont `module` est l'émetteur ou l'abonné.
+    fn remote_events<'a>(
+        &'a self,
+        module: &'a str,
+    ) -> impl Iterator<Item = (&'a String, &'a String)> {
+        let modules = self.manifest.modules().iter();
+        let pairs = modules.flat_map(|(subscriber, content)| {
+            let emitters = content.listens_to.iter();
+            emitters.map(move |emitter| (emitter, subscriber))
+        });
+        pairs.filter(move |(emitter, subscriber)| *emitter == module || *subscriber == module)
+    }
+
     fn write_events(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
             out,

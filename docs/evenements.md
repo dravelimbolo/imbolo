@@ -68,6 +68,20 @@ Après correction, une livraison mise de côté se relance dans la base de l'ém
 UPDATE fw_outbox SET failed = FALSE, attempts = 0, refusals = 0, next_attempt = 0 WHERE failed;
 ```
 
+## Entre deux services
+
+Extraire l'émetteur ou l'abonné ne change ni le code ni les garanties. La livraison passe alors par l'adresse interne de l'abonné, protégée par le jeton partagé :
+
+```mermaid
+flowchart LR
+    C["Service commandes"] --> O[("fw_outbox")]
+    O --> L["Tâche de livraison"]
+    L -- "POST /_evenements/stock" --> S["Service stock"]
+    S --> I[("fw_inbox et effet")]
+```
+
+Si l'abonné est arrêté, les événements attendent dans la base de l'émetteur et partent à son retour, même si l'émetteur a redémarré entre-temps.
+
 ## À savoir
 
 1. L'effet arrive après un court délai : un test attend le résultat, dans une limite de temps.
@@ -75,4 +89,5 @@ UPDATE fw_outbox SET failed = FALSE, attempts = 0, refusals = 0, next_attempt = 
 3. Une action hors de la base, comme un e-mail, peut se répéter si le processus s'arrête au mauvais moment.
 4. Un module qui s'abonne ne reçoit pas les événements passés.
 5. Le nom d'un événement ne change pas, et un nouveau champ doit être facultatif, car des événements anciens peuvent attendre.
-6. La table `fw_inbox` garde un reçu par événement et n'est pas purgée.
+6. Un événement est limité à 65 535 octets, taille acceptée par les trois bases. Au-delà, y mettre un identifiant.
+7. La table `fw_inbox` garde un reçu par événement et n'est pas purgée.
