@@ -8,7 +8,7 @@ use utoipa::{IntoParams, ToSchema};
 use crate::access::Access;
 use crate::page::Total;
 
-const REFERENCE: &str = "#/components/schemas/";
+use super::schemas::{self, Schemas, reference};
 
 /// Description d'une URL.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +38,26 @@ impl Operation {
         }
     }
 
+    /// Nom stable et unique, par exemple `get_catalogue_produits_by_id`.
+    fn name(&self) -> String {
+        let method = self.method.as_str().to_lowercase();
+        let parts = self.path.split('/').filter(|part| !part.is_empty());
+        let words = parts.map(|part| {
+            let name = part.trim_matches(['{', '}', '*']);
+            let name = name.replace(|letter: char| !letter.is_ascii_alphanumeric(), "_");
+            if part.starts_with('{') {
+                format!("by_{name}")
+            } else {
+                name
+            }
+        });
+        [method]
+            .into_iter()
+            .chain(words)
+            .collect::<Vec<_>>()
+            .join("_")
+    }
+
     fn describe(&self) -> Value {
         let (status, content) = match &self.response {
             Some((status, content)) => (*status, content.as_ref()),
@@ -56,26 +76,28 @@ impl Operation {
             });
         }
         let mut responses = Map::from_iter([(status.as_u16().to_string(), success)]);
-        let mut refuse = |status: u16, description: &str| {
+        let mut refuse = |status: &str, description: &str| {
             let content = json!({ "application/json": { "schema": reference("Erreur") } });
             let response = json!({ "description": description, "content": content });
             responses.insert(status.to_string(), response);
         };
         let path_parameters = path_parameters(&self.path);
         if self.request.is_some() || !path_parameters.is_empty() || !self.parameters.is_empty() {
-            refuse(422, "Demande incorrecte");
+            refuse("422", "Demande incorrecte");
         }
         if !path_parameters.is_empty() {
-            refuse(404, "Élément introuvable");
+            refuse("404", "Élément introuvable");
         }
         if self.access != Access::Public {
-            refuse(401, "Connexion requise");
+            refuse("401", "Connexion requise");
         }
         if let Access::Role(_) = self.access {
-            refuse(403, "Droit insuffisant");
+            refuse("403", "Droit insuffisant");
         }
+        refuse("default", "Autre erreur");
         let tag = self.path.split('/').find(|part| !part.is_empty());
         let mut operation = json!({
+            "operationId": self.name(),
             "tags": [tag.unwrap_or("application")],
             "description": access(self.access),
             "parameters": path_parameters.iter().chain(&self.parameters).collect::<Vec<_>>(),
@@ -116,15 +138,11 @@ fn path_parameters(path: &str) -> Vec<Value> {
         .collect()
 }
 
-fn reference(name: &str) -> Value {
-    json!({ "$ref": format!("{REFERENCE}{name}") })
-}
-
 /// URL et types d'un ensemble de routes.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Document {
     pub(crate) operations: Vec<Operation>,
-    schemas: Map<String, Value>,
+    schemas: Schemas,
 }
 
 impl Document {
@@ -165,9 +183,14 @@ impl Document {
     }
 
     fn register<T: ToSchema>(&mut self) -> Value {
-        let mut schemas = vec![(T::name().into_owned(), T::schema())];
-        T::schemas(&mut schemas);
-        for (name, schema) in schemas {
+        let schema = serde_json::to_value(T::schema()).unwrap_or_default();
+        if schemas::is_simple(&schema) {
+            return schema;
+        }
+        self.schemas.insert(T::name().into_owned(), schema);
+        let mut children = Vec::new();
+        T::schemas(&mut children);
+        for (name, schema) in children {
             if let Ok(schema) = serde_json::to_value(schema) {
                 self.schemas.insert(name, schema);
             }
@@ -177,7 +200,7 @@ impl Document {
 
     /// Ajoute d'autres routes, sous un préfixe éventuel.
     pub(crate) fn extend(&mut self, prefix: &str, other: Self) {
-        let renames = conflicts(&self.schemas, &other.schemas);
+        let renames = schemas::placed_under(prefix, &self.schemas, &other.schemas);
         for mut operation in other.operations {
             // Axum sert la racine d'un préfixe sans barre finale.
             if !prefix.is_empty() {
@@ -188,16 +211,23 @@ impl Document {
                 .iter_mut()
                 .filter_map(|(_, content)| content.as_mut());
             for schema in operation.request.iter_mut().chain(response) {
-                rename(schema, &renames);
+                schemas::rename(schema, &renames);
             }
             self.operations.push(operation);
         }
-        merge_schemas(&mut self.schemas, other.schemas, &renames);
+        schemas::merge(&mut self.schemas, other.schemas, &renames);
     }
 
     /// Document OpenAPI 3.1 complet.
     #[must_use]
     pub fn to_openapi(&self) -> Value {
+        let mut document = self.to_qualified();
+        schemas::simplify(&mut document);
+        document
+    }
+
+    /// Document où chaque type garde le nom de son module, pour être réuni avec d'autres.
+    pub(super) fn to_qualified(&self) -> Value {
         let mut paths = Map::new();
         for operation in &self.operations {
             let methods = paths
@@ -231,63 +261,4 @@ fn error_schema() -> Value {
             "fields": { "type": "object", "additionalProperties": { "type": "string" } },
         },
     })
-}
-
-type Renames = Vec<(String, String)>;
-
-/// Deux modules peuvent nommer de la même façon deux types différents.
-fn conflicts(known: &Map<String, Value>, added: &Map<String, Value>) -> Renames {
-    let mut renames = Renames::new();
-    for (name, schema) in added {
-        if known.get(name).is_some_and(|existing| existing != schema) {
-            let is_free = |name: &String| !known.contains_key(name) && !added.contains_key(name);
-            let mut candidates = (2..).map(|number| format!("{name}{number}"));
-            if let Some(new) = candidates.find(is_free) {
-                renames.push((name.clone(), new));
-            }
-        }
-    }
-    renames
-}
-
-/// Change le nom des types cités, à toute profondeur.
-fn rename(value: &mut Value, renames: &Renames) {
-    match value {
-        Value::String(text) => {
-            let name = text.strip_prefix(REFERENCE);
-            if let Some((_, new)) = renames.iter().find(|(old, _)| name == Some(old)) {
-                *text = format!("{REFERENCE}{new}");
-            }
-        }
-        Value::Array(items) => items.iter_mut().for_each(|item| rename(item, renames)),
-        Value::Object(fields) => fields.values_mut().for_each(|field| rename(field, renames)),
-        _ => {}
-    }
-}
-
-fn merge_schemas(known: &mut Map<String, Value>, added: Map<String, Value>, renames: &Renames) {
-    for (name, mut schema) in added {
-        rename(&mut schema, renames);
-        let new = renames.iter().find(|(old, _)| *old == name);
-        known.insert(new.map_or(name, |(_, new)| new.clone()), schema);
-    }
-}
-
-/// Réunit le document d'un service avec celui de l'application.
-#[cfg_attr(not(feature = "remote"), allow(dead_code))]
-pub(super) fn merge(document: &mut Value, mut service: Value) {
-    let take = |value: &mut Value, pointer: &str| match value.pointer_mut(pointer).map(Value::take)
-    {
-        Some(Value::Object(object)) => object,
-        _ => Map::new(),
-    };
-    let added = take(&mut service, "/components/schemas");
-    let mut known = take(document, "/components/schemas");
-    let renames = conflicts(&known, &added);
-    merge_schemas(&mut known, added, &renames);
-    document["components"]["schemas"] = Value::Object(known);
-    for (path, mut methods) in take(&mut service, "/paths") {
-        rename(&mut methods, &renames);
-        document["paths"][path] = methods;
-    }
 }
