@@ -10,6 +10,8 @@ pub struct Model {
     pub email: String,
     pub password_hash: String,
     pub created_at: i64,
+    pub language: Option<String>,
+    pub zone: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

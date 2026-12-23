@@ -13,6 +13,7 @@ use tokio::sync::OnceCell;
 use crate::browser::{Credentials, PasswordChange};
 use crate::external::Providers;
 use crate::password::{self, Passwords};
+use crate::preferences::Preferences;
 use crate::store::{Account, Store};
 use crate::throttle::Throttle;
 use crate::{ADMIN_EMAIL_VARIABLE, ADMIN_PASSWORD_VARIABLE, ADMINISTRATOR, token};
@@ -64,6 +65,7 @@ pub(crate) struct Session {
     pub(crate) token: String,
     pub(crate) seconds: u64,
     pub(crate) identity: Identity,
+    pub(crate) preferences: Preferences,
 }
 
 /// Tentative de connexion, comptée comme un échec tant qu'elle n'a pas réussi.
@@ -183,6 +185,7 @@ impl Accounts {
             token,
             seconds,
             identity,
+            preferences: self.preferences(id).await?,
         })
     }
 

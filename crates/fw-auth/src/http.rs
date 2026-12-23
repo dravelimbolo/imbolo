@@ -14,7 +14,7 @@ use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::browser::{self, Browser, Cookies, PasswordChange};
-use crate::{ADMINISTRATOR, Accounts, Enrolment, Reason};
+use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
 
 const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -80,6 +80,22 @@ struct PasswordAndCode {
     code: String,
 }
 
+/// Langue et fuseau d'une personne. Une valeur absente retire le choix.
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct PreferencesBody {
+    /// Langue déclarée par le projet, comme `fr`.
+    language: Option<String>,
+    /// Fuseau, comme `Europe/Paris`.
+    zone: Option<String>,
+}
+
+impl From<Preferences> for PreferencesBody {
+    fn from(Preferences { language, zone }: Preferences) -> Self {
+        Self { language, zone }
+    }
+}
+
 /// Paramètres ajoutés par le fournisseur au retour.
 #[derive(Deserialize, IntoParams)]
 struct Return {
@@ -137,6 +153,11 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .answers(StatusCode::NO_CONTENT)
         .get("/moi", Access::Authenticated, me)
         .returns::<Identity>(StatusCode::OK)
+        .get("/preferences", Access::Authenticated, preferences)
+        .returns::<PreferencesBody>(StatusCode::OK)
+        .put("/preferences", Access::Authenticated, set_preferences)
+        .accepts::<PreferencesBody>()
+        .returns::<PreferencesBody>(StatusCode::OK)
         .put("/mot-de-passe", Access::Authenticated, change_password)
         .accepts::<NewPassword>()
         .answers(StatusCode::NO_CONTENT)
@@ -254,6 +275,26 @@ async fn logout(State(accounts): Service, browser: Browser) -> Result<(StatusCod
 
 async fn me(identity: Identity) -> Json<Identity> {
     Json(identity)
+}
+
+async fn preferences(
+    State(accounts): Service,
+    identity: Identity,
+) -> Result<Json<PreferencesBody>> {
+    let preferences = accounts.preferences(identity.id).await?;
+    Ok(Json(preferences.into()))
+}
+
+async fn set_preferences(
+    State(accounts): Service,
+    browser: Browser,
+    identity: Identity,
+    Input(PreferencesBody { language, zone }): Input<PreferencesBody>,
+) -> Result<(Cookies, Json<PreferencesBody>)> {
+    let chosen = Preferences { language, zone };
+    let saved = accounts.set_preferences(&browser, identity.id, chosen);
+    let (cookies, preferences) = saved.await?;
+    Ok((cookies, Json(preferences.into())))
 }
 
 async fn change_password(

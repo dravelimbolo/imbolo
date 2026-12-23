@@ -21,6 +21,7 @@ pub fn migrations() -> Migrations {
         Box::new(CreateSecondFactors),
         Box::new(CreateExternalIdentities),
         Box::new(CreateInvitations),
+        Box::new(AddPreferences),
     ]
 }
 
@@ -198,5 +199,41 @@ impl MigrationTrait for CreateInvitations {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         drop_tables(manager, &[INVITATIONS]).await
+    }
+}
+
+struct AddPreferences;
+
+impl MigrationName for AddPreferences {
+    fn name(&self) -> &'static str {
+        "m20261223_000005_ajouter_les_preferences"
+    }
+}
+
+const PREFERENCES: [(&str, u32); 2] = [("language", 20), ("zone", 64)];
+
+/// SQLite n'accepte qu'un changement de colonne par instruction.
+#[async_trait]
+impl MigrationTrait for AddPreferences {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        for (name, length) in PREFERENCES {
+            let mut change = Table::alter();
+            change
+                .table(Alias::new(ACCOUNTS))
+                .add_column(schema::string_len_null(name, length));
+            manager.alter_table(change).await?;
+        }
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        for (name, _) in PREFERENCES {
+            let mut change = Table::alter();
+            change
+                .table(Alias::new(ACCOUNTS))
+                .drop_column(Alias::new(name));
+            manager.alter_table(change).await?;
+        }
+        Ok(())
     }
 }
