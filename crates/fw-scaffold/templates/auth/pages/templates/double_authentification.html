@@ -7,6 +7,7 @@
 <h1>Activer la double authentification</h1>
 <p>Étape 1 sur 2. Il faut une application de codes sur votre téléphone. Confirmez d'abord votre mot de passe.</p>
 <form class="formulaire" method="post">
+  {% call ui::identifiant(email) %}{% endcall %}
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
   {% call ui::champ(form, "password", "Mot de passe", "password", remplissage="current-password") %}{% endcall %}
   <div class="actions">

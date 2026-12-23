@@ -17,6 +17,7 @@ fw new ma-boutique --interface serveur
 |---|---|
 | `styles/tokens.css` | Couleurs, espaces, textes et formes : le seul fichier à changer pour une autre apparence |
 | `styles/base.css`, `styles/composants.css` | Mise en page et composants |
+| `styles/icone.svg` | Icône de l'onglet, à remplacer par la vôtre |
 | `templates/composants.html` | Composants |
 | `templates/gabarits/page.html` | Cadre de toutes les pages |
 | `templates/accueil.html`, `templates/erreur.html` | Accueil et erreurs |
@@ -46,6 +47,7 @@ Le mode sombre suit le réglage du système.
 |---|---|
 | `bouton`, `lien_bouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
 | `champ`, `case`, `oui_non` | Saisie avec libellé, aide et erreur |
+| `identifiant` | Adresse du compte, cachée, pour les gestionnaires de mots de passe |
 | `carte` | Groupe d'informations |
 | `tableau` | Liste, qui défile dans son cadre sur un petit écran |
 | `alerte` | Confirmation ou problème |

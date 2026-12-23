@@ -24,6 +24,11 @@
 </div>
 {% endmacro %}
 
+{# Le gestionnaire de mots de passe sait ainsi quel compte est concerné. Rien n'est envoyé. #}
+{% macro identifiant(adresse) %}
+<input type="text" autocomplete="username" value="{{ adresse }}" aria-label="Compte" readonly hidden>
+{% endmacro %}
+
 {% macro case(form, nom, libelle) %}
 <div class="champ case">
   <label><input name="{{ nom }}" type="checkbox"{% if form.is_checked(nom) %} checked{% endif %}> {{ libelle }}</label>

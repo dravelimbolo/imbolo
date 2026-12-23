@@ -7,6 +7,7 @@
 <h1>Changer le mot de passe</h1>
 <p>Toutes les sessions seront fermées. Vous vous reconnecterez avec le nouveau mot de passe.</p>
 <form class="formulaire" method="post">
+  {% call ui::identifiant(email) %}{% endcall %}
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
   {% call ui::champ(form, "current", "Mot de passe actuel", "password", remplissage="current-password") %}{% endcall %}
   {% call ui::champ(form, "new", "Nouveau mot de passe", "password", aide="12 caractères au moins. Une phrase convient bien.", remplissage="new-password") %}{% endcall %}

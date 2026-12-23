@@ -20,6 +20,7 @@ const ACCOUNT: &str = "/auth/pages/compte";
 struct PasswordPage {
     frame: Frame,
     form: FormState,
+    email: String,
     has_second_factor: bool,
 }
 
@@ -29,6 +30,7 @@ struct PasswordPage {
 struct PreparePage {
     frame: Frame,
     form: FormState,
+    email: String,
 }
 
 /// Deuxième étape : le téléphone lit le code QR.
@@ -54,6 +56,7 @@ struct RecoveryPage {
 struct RemovePage {
     frame: Frame,
     form: FormState,
+    email: String,
 }
 
 /// Ce type contient des mots de passe : il n'est pas affichable.
@@ -104,6 +107,7 @@ async fn password_page(
     Ok(Page(PasswordPage {
         frame,
         form: FormState::default(),
+        email: profile.email,
         has_second_factor: profile.has_second_factor,
     }))
 }
@@ -125,19 +129,25 @@ async fn change_password(
     match changed {
         Ok(cookies) => Ok((cookies, done(SIGN_IN, "mot-de-passe")?).into_response()),
         Err(error) => {
-            let has_second_factor = accounts.profile(identity.id).await?.has_second_factor;
+            let profile = accounts.profile(identity.id).await?;
             again(state, error, |form| PasswordPage {
                 frame,
                 form,
-                has_second_factor,
+                email: profile.email,
+                has_second_factor: profile.has_second_factor,
             })
         }
     }
 }
 
-async fn prepare_page(frame: Frame) -> Page<PreparePage> {
+async fn prepare_page(
+    accounts: Service,
+    frame: Frame,
+    identity: Identity,
+) -> Result<Page<PreparePage>> {
+    let email = accounts.profile(identity.id).await?.email;
     let form = FormState::default();
-    Page(PreparePage { frame, form })
+    Ok(Page(PreparePage { frame, form, email }))
 }
 
 async fn prepare(
@@ -163,7 +173,10 @@ async fn prepare(
             secret: enrolment.secret,
         })
         .into_response()),
-        Err(error) => again(state, error, |form| PreparePage { frame, form }),
+        Err(error) => {
+            let email = accounts.profile(identity.id).await?.email;
+            again(state, error, |form| PreparePage { frame, form, email })
+        }
     }
 }
 
@@ -194,9 +207,14 @@ async fn activate(
     }
 }
 
-async fn remove_page(frame: Frame) -> Page<RemovePage> {
+async fn remove_page(
+    accounts: Service,
+    frame: Frame,
+    identity: Identity,
+) -> Result<Page<RemovePage>> {
+    let email = accounts.profile(identity.id).await?.email;
     let form = FormState::default();
-    Page(RemovePage { frame, form })
+    Ok(Page(RemovePage { frame, form, email }))
 }
 
 async fn remove(
@@ -216,6 +234,9 @@ async fn remove(
     };
     match removed {
         Ok(()) => Ok(done(ACCOUNT, "modifie")?.into_response()),
-        Err(error) => again(state, error, |form| RemovePage { frame, form }),
+        Err(error) => {
+            let email = accounts.profile(identity.id).await?.email;
+            again(state, error, |form| RemovePage { frame, form, email })
+        }
     }
 }

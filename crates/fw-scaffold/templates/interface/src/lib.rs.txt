@@ -11,6 +11,8 @@ const STYLES: &str = concat!(
     include_str!("../styles/composants.css"),
 );
 
+const ICON: &str = include_str!("../styles/icone.svg");
+
 #[derive(Template)]
 #[template(path = "accueil.html")]
 struct Home {
@@ -29,6 +31,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
+        .asset("/icone.svg", "image/svg+xml", ICON)
 }
 
 async fn home(frame: Frame) -> Page<Home> {

@@ -16,13 +16,14 @@ macro_rules! files {
     };
 }
 
-const SERVER: [(&str, &str); 11] = files![
+const SERVER: [(&str, &str); 12] = files![
     "Cargo.toml" from "Cargo.toml.txt",
     "askama.toml" from "askama.toml",
     "src/lib.rs" from "src/lib.rs.txt",
     "styles/tokens.css" from "styles/tokens.css",
     "styles/base.css" from "styles/base.css",
     "styles/composants.css" from "styles/composants.css",
+    "styles/icone.svg" from "styles/icone.svg",
     "templates/composants.html" from "templates/composants.html",
     "templates/gabarits/page.html" from "templates/gabarits/page.html",
     "templates/accueil.html" from "templates/accueil.html",
