@@ -49,6 +49,12 @@ fn adds_accounts(interface: &str, additions: &[&str]) {
     for addition in additions {
         succeeds(&fw(&root, &["add", addition]));
     }
+    // Aucun texte des comptes ne doit manquer en anglais.
+    let manifest = root.join("fw.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    let text = text.replacen("schema = 1", "schema = 1\nlangues = [\"fr\", \"en\"]", 1);
+    fs::write(&manifest, text).unwrap();
+    succeeds(&fw(&root, &["generate", "wiring"]));
     let module = fs::read_to_string(root.join("modules/auth/src/lib.rs")).unwrap();
     assert!(module.contains("with_mailer(mailer)"), "{module}");
     succeeds(&fw(&root, &["check", "--skip", "audit"]));

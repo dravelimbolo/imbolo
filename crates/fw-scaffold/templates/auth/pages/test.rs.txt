@@ -64,6 +64,22 @@ async fn inscrit_puis_ouvre_le_compte() {
 }
 
 #[tokio::test]
+async fn garde_le_fuseau_choisi() {
+    let mut app = App::start();
+    let path = "/auth/pages/preferences";
+    assert_eq!(app.page(path).await.status, 303);
+    let email = App::unique_email();
+    app.register(&email, PASSWORD).await;
+    assert_eq!(app.login(&email, PASSWORD).await, 200);
+    let refused = app.submit(path, &[("zone", "Mars/Olympe")]).await;
+    assert_eq!(refused.status, 422);
+    assert!(refused.body.contains("id=\"zone-erreur\""));
+    assert_eq!(app.submit(path, &[("zone", "Asia/Tokyo")]).await.status, 303);
+    let page = app.page(path).await.body;
+    assert!(page.contains("value=\"Asia/Tokyo\" selected"));
+}
+
+#[tokio::test]
 async fn reaffiche_une_saisie_refusee_sans_le_mot_de_passe() {
     let mut app = App::start();
     let fields = [("email", "ada"), ("password", "trop court")];

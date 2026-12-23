@@ -1,0 +1,36 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Langue et fuseau") }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ frame.t("Langue et fuseau") }}</h1>
+<p>{{ frame.t("Ce choix vaut sur tous vos appareils, une fois connecté.") }}</p>
+<form class="formulaire" method="post" action="/auth/pages/preferences">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
+  {% if languages.len() > 1 %}
+  <div class="champ">
+    <label for="language">{{ frame.t("Langue") }}</label>
+    <select id="language" name="language"{% if !form.error("language").is_empty() %} aria-invalid="true" aria-describedby="language-erreur"{% endif %}>
+      <option value="">{{ frame.t("Celle du navigateur") }}</option>
+      {% for language in languages %}
+      <option value="{{ language.code() }}" lang="{{ language.code() }}"{% if form.value("language") == language.code() %} selected{% endif %}>{{ language.name() }}</option>
+      {% endfor %}
+    </select>
+    {% if !form.error("language").is_empty() %}<p class="champ-erreur message" id="language-erreur">{{ frame.t(form.error("language")) }}</p>{% endif %}
+  </div>
+  {% endif %}
+  <div class="champ">
+    <label for="zone">{{ frame.t("Fuseau horaire") }}</label>
+    <select id="zone" name="zone"{% if !form.error("zone").is_empty() %} aria-invalid="true" aria-describedby="zone-erreur"{% endif %}>
+      <option value="">{{ frame.t("Celui de l'application") }}</option>
+      {% for zone in zones %}
+      <option value="{{ zone.as_str() }}"{% if form.value("zone") == zone.as_str() %} selected{% endif %}>{{ zone }}</option>
+      {% endfor %}
+    </select>
+    {% if !form.error("zone").is_empty() %}<p class="champ-erreur message" id="zone-erreur">{{ frame.t(form.error("zone")) }}</p>{% endif %}
+  </div>
+  {% call ui::bouton(frame.t("Enregistrer")) %}{% endcall %}
+</form>
+<p><a href="/auth/pages/compte">{{ frame.t("Mon compte") }}</a></p>
+{% endblock %}

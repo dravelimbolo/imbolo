@@ -11,9 +11,7 @@ use fw_runtime::input::{Form, FormState};
 use fw_runtime::page::{Frame, Page, again, done};
 use serde::Deserialize;
 
-use super::{SIGN_IN, Service};
-
-const ACCOUNT: &str = "/auth/pages/compte";
+use super::{ACCOUNT, SIGN_IN, Service};
 
 #[derive(Template)]
 #[template(path = "mot_de_passe.html")]

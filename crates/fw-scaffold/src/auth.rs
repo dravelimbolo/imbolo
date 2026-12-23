@@ -47,7 +47,7 @@ macro_rules! page {
 pub(crate) const ASKAMA: &str = include_str!("../templates/auth/pages/askama.toml");
 
 /// Pages, ajoutées si le projet a des écrans rendus par le serveur.
-const PAGES: [(&str, &str); 17] = [
+const PAGES: [(&str, &str); 19] = [
     ("modules/auth/askama.toml", ASKAMA),
     (
         "modules/auth/src/pages.rs",
@@ -62,10 +62,15 @@ const PAGES: [(&str, &str); 17] = [
         include_str!("../templates/auth/pages/messages.rs.txt"),
     ),
     (
+        "modules/auth/src/pages/preferences.rs",
+        include_str!("../templates/auth/pages/preferences.rs.txt"),
+    ),
+    (
         "app/tests/auth_pages.rs",
         include_str!("../templates/auth/pages/test.rs.txt"),
     ),
     page!("connexion"),
+    page!("preferences"),
     page!("inscription"),
     page!("compte"),
     page!("liaison"),
