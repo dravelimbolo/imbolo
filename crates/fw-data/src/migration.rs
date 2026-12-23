@@ -6,6 +6,7 @@ use sea_orm_migration::{MigrationStatus, MigrationTrait, MigratorTraitSelf};
 
 use crate::Kind;
 use crate::events::EventMigrator;
+use crate::tasks::TaskMigrator;
 
 pub use sea_orm_migration::{prelude, schema};
 
@@ -32,6 +33,7 @@ pub struct Migrator {
     kind: Kind,
     migrations: fn() -> Migrations,
     has_events: bool,
+    has_tasks: bool,
 }
 
 impl Migrator {
@@ -43,6 +45,7 @@ impl Migrator {
             kind,
             migrations,
             has_events: false,
+            has_tasks: false,
         }
     }
 
@@ -50,6 +53,13 @@ impl Migrator {
     #[must_use]
     pub fn with_events(mut self) -> Self {
         self.has_events = true;
+        self
+    }
+
+    /// Ajoute les tables des tâches, suivies à part de celles du module.
+    #[must_use]
+    pub fn with_tasks(mut self) -> Self {
+        self.has_tasks = true;
         self
     }
 
@@ -70,6 +80,9 @@ impl Migrator {
         let mut applied = up(self, database).await?;
         if self.has_events {
             applied += up(&EventMigrator, database).await?;
+        }
+        if self.has_tasks {
+            applied += up(&TaskMigrator, database).await?;
         }
         Ok(applied)
     }
@@ -92,6 +105,9 @@ impl Migrator {
         let mut list = status(self, database).await?;
         if self.has_events {
             list.extend(status(&EventMigrator, database).await?);
+        }
+        if self.has_tasks {
+            list.extend(status(&TaskMigrator, database).await?);
         }
         Ok(list)
     }
