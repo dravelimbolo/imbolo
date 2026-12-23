@@ -8,8 +8,10 @@ use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::{Extensions, HeaderMap, header};
 use axum::response::{IntoResponse, Response};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
+use utoipa::ToSchema;
 
 use crate::time::Zone;
 use crate::{Error, ErrorKind, Result};
@@ -69,6 +71,15 @@ fn pairs(bytes: &[u8]) -> Result<Vec<(String, String)>> {
 
 fn invalid(message: &str) -> Error {
     Error::new(ErrorKind::Invalid, message)
+}
+
+/// Élément proposé dans une liste de choix.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Choice {
+    /// Identifiant à enregistrer.
+    pub id: i64,
+    /// Texte affiché.
+    pub label: String,
 }
 
 /// Partie variable d'une adresse, comme `{id}`.
