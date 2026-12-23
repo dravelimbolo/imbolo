@@ -19,4 +19,5 @@
 | [015](015-clients.md) | Servir le client séparé depuis l'application | Acceptée |
 | [016](016-themes.md) | Changer de thème sans toucher aux écrans | Acceptée |
 | [017](017-modules-partages.md) | Partager un module sans format de plugin | Acceptée |
-| [018](018-gabarits-vue-inertia.md) | Ne pas fournir de gabarits Vue ni Inertia côté serveur | Acceptée |
+| [018](018-gabarits-vue-inertia.md) | Ne pas fournir de gabarits Vue ni Inertia côté serveur | Complétée par 019 |
+| [019](019-syntaxe-vue.md) | Traduire la syntaxe de Vue pour Askama | Acceptée |

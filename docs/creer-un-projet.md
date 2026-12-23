@@ -22,6 +22,7 @@ Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un scrip
 |---|---|
 | `--interface <nom>` | `serveur`, `react`, `vue`, `angular` ou `aucun`, voir [Interface](interface.md), `aucun` par défaut |
 | `--theme <nom>` | Apparence des écrans, voir [Thèmes](themes.md), `neutre` par défaut |
+| `--gabarits <nom>` | `askama` ou `vue` : [syntaxe des pages du serveur](gabarits-vue.md), `askama` par défaut |
 | `--database <base>` | `sqlite`, `postgres` ou `mysql`, proposée aux nouveaux modules, `sqlite` par défaut |
 | `--no-input` | Aucune question |
 | `--runtime <dossier>` | Dossier local contenant les crates du framework |

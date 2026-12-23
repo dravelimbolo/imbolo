@@ -12,6 +12,7 @@
 | [Thèmes](themes.md) | Apparence, et comment en changer |
 | [Partager un module](modules-partages.md) | Reprendre un module d'un autre projet |
 | [Pages](pages.md) | Pages et formulaires HTML, sans JavaScript |
+| [Pages à la syntaxe de Vue](gabarits-vue.md) | Balises et directives acceptées, et limites |
 | [Notifications](notifications.md) | Messages envoyés aux navigateurs avec `fw add websocket` |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |
 | [Messages](messages.md) | Envoi de messages, adresses confirmées et mot de passe oublié |

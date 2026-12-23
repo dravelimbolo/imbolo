@@ -1,6 +1,6 @@
 # ADR 018 : Ne pas fournir de gabarits Vue ni Inertia côté serveur
 
-Statut : acceptée. Date : 2026-12-23.
+Statut : complétée par l'[ADR 019](019-syntaxe-vue.md). Date : 2026-12-23.
 
 ## Contexte
 
@@ -25,7 +25,7 @@ Les durées viennent d'une seule machine. Seul leur ordre de grandeur compte.
 
 ## Décision
 
-1. Les pages du serveur restent écrites avec Askama.
+1. Aucun de ces outils n'est ajouté : les pages du serveur restent rendues par Askama.
 2. Une équipe qui connaît Vue, React ou Angular choisit le [client séparé](015-clients.md), avec les vrais outils de son framework.
 3. Van est écarté définitivement.
 4. Les composants gardent les mêmes noms partout, pour passer facilement de l'un à l'autre.
@@ -34,4 +34,4 @@ Les durées viennent d'une seule machine. Seul leur ordre de grandeur compte.
 
 1. `fw` ne propose pas de pages Vue ou React pilotées par le serveur.
 2. Pour Inertia, la décision est à revoir si un adaptateur pour Axum suit la version 3.
-3. Pour la syntaxe de Vue, elle est à revoir si un autre moteur que Van vérifie ses gabarits à la compilation.
+3. La syntaxe de Vue est proposée autrement, voir l'[ADR 019](019-syntaxe-vue.md).

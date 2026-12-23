@@ -57,6 +57,8 @@ Le mode sombre suit le réglage du système.
 
 Une page a un seul bouton principal. Le genre `danger` est réservé à ce qui détruit.
 
+Ces composants s'écrivent aussi [à la syntaxe de Vue](gabarits-vue.md), avec les noms du client Vue.
+
 Le code qui affiche la page est décrit dans [Pages et formulaires](pages.md).
 
 ## Tableau de bord
