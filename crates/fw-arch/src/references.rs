@@ -21,6 +21,14 @@ pub(crate) fn check(root: &Path, scope: &Scope<'_>) -> Result<Vec<Violation>, An
             violations: &mut violations,
         };
         visitor.visit_file(&source.syntax);
+        let layer = source.module_path.first();
+        if let Some(message) = layer.and_then(|name| scope.refuse_layer(name)) {
+            violations.push(Violation {
+                file: source.path.clone(),
+                line: 1,
+                message,
+            });
+        }
     }
     Ok(violations)
 }

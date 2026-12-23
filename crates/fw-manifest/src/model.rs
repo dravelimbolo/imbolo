@@ -188,3 +188,49 @@ impl TransactionStrategy {
         }
     }
 }
+
+/// Dossiers d'un module, un par rôle. Chaque organisation a les siens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layout {
+    /// Règles métier.
+    pub model: &'static str,
+    /// Cas d'usage.
+    pub service: &'static str,
+    /// Stockage.
+    pub storage: &'static str,
+    /// URL.
+    pub http: &'static str,
+}
+
+impl CodeStyle {
+    /// Toutes les organisations.
+    pub const ALL: [Self; 2] = [Self::NTiers, Self::Hexagonal];
+
+    /// Nom employé dans le manifeste.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NTiers => "n-tiers",
+            Self::Hexagonal => "hexagonal",
+        }
+    }
+
+    /// Dossiers de cette organisation.
+    #[must_use]
+    pub const fn layout(self) -> Layout {
+        match self {
+            Self::NTiers => Layout {
+                model: "models",
+                service: "services",
+                storage: "repositories",
+                http: "controllers",
+            },
+            Self::Hexagonal => Layout {
+                model: "domain",
+                service: "application",
+                storage: "adapters/persistence",
+                http: "adapters/http",
+            },
+        }
+    }
+}

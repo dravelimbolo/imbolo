@@ -6,13 +6,14 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use fw_manifest::{Database, Manifest};
+use fw_manifest::{CodeStyle, Database, Manifest};
 use fw_scaffold::{Options, RuntimeSource, ScaffoldError, create, validate_name};
 
 fn options(name: &str) -> Options {
     let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     Options {
         name: name.to_owned(),
+        code: CodeStyle::Hexagonal,
         database: Database::Postgres,
         runtime: RuntimeSource::Path(runtime.canonicalize().unwrap()),
     }

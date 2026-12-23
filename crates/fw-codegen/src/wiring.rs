@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fw_manifest::{Database, FILE_NAME, Manifest};
+use fw_manifest::{Database, FILE_NAME, Layout, Manifest};
 
 use crate::contract::{Contract, Operation};
 use crate::module::{self, Input};
@@ -45,7 +45,8 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
     for (name, module) in manifest.modules() {
         if !module.resources.is_empty() {
             let path = PathBuf::from(format!("modules/{name}/src/resources.rs"));
-            files.insert(path, resources(&module.resources));
+            let layout = manifest.architecture().code.layout();
+            files.insert(path, resources(&module.resources, layout));
         }
     }
     for process in processes(manifest) {
@@ -67,19 +68,25 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
     Ok(files)
 }
 
-/// Liste des ressources d'un module, créées par `fw generate resource`.
-fn resources(names: &[String]) -> String {
+/// Assemble les ressources d'un module, créées par `fw generate resource`.
+fn resources(names: &[String], layout: Layout) -> String {
+    let path = |directory: &str| format!("crate::{}", directory.replace('/', "::"));
+    let (http, service, storage) = (
+        path(layout.http),
+        path(layout.service),
+        path(layout.storage),
+    );
     let mut routes = String::new();
     let mut migrations = String::new();
     for name in names {
         let _ = write!(
             routes,
-            ".nest(http::{name}::PATH, http::{name}::routes(database.clone()))"
+            ".nest({http}::{name}::PATH, {http}::{name}::routes({service}::{name}::service({storage}::{name}::repository(database.clone()))))"
         );
-        let _ = write!(migrations, ".chain(persistence::{name}::migrations())");
+        let _ = write!(migrations, ".chain({storage}::{name}::migrations())");
     }
     format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\nuse fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\nuse crate::adapters::{{http, persistence}};\n\npub fn routes(database: &DatabaseConnection) -> Routes {{ Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\nuse fw_data::migration::Migrations;\nuse fw_data::sea_orm::DatabaseConnection;\nuse fw_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection) -> Routes {{ Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
     )
 }
 

@@ -1,5 +1,7 @@
 //! Remplissage des modèles.
 
+use fw_manifest::CodeStyle;
+
 use super::{Field, FieldType, Resource};
 
 macro_rules! template {
@@ -10,16 +12,17 @@ macro_rules! template {
 
 pub(super) const CARGO: &str = template!("Cargo.toml");
 pub(super) const LIBRARY: &str = template!("lib.rs");
-pub(super) const DOMAIN: &str = template!("domain.rs");
-pub(super) const APPLICATION: &str = template!("application.rs");
-pub(super) const PERSISTENCE: &str = template!("persistence.rs");
+pub(super) const MODEL: &str = template!("model.rs");
+pub(super) const SERVICE: &str = template!("service.rs");
+pub(super) const STORAGE: &str = template!("storage.rs");
+const PORT: &str = template!("port.rs");
 pub(super) const HTTP: &str = template!("http.rs");
 pub(super) const TEST: &str = template!("test.rs");
 
 const TEXT_LIMIT: &str = "\n/// Longueur maximale d'un texte, identique sur toutes les bases.\nconst MAXIMUM_TEXT_LENGTH: usize = 255;\n";
 
 /// Remplit un modèle. `date` préfixe le nom de la migration.
-pub(super) fn render(template: &str, resource: &Resource, date: &str) -> String {
+pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date: &str) -> String {
     let names = [
         ("{{date}}", date.to_owned()),
         ("{{module}}", resource.module.clone()),
@@ -27,14 +30,68 @@ pub(super) fn render(template: &str, resource: &Resource, date: &str) -> String 
         ("{{name}}", resource.snake_name()),
         ("{{Name}}", resource.name.clone()),
     ];
-    let replacements = field_lines(&resource.fields)
+    let replacements = organisation(style)
         .into_iter()
+        .chain(field_lines(&resource.fields))
         .chain(field_tests(resource))
         .chain(access(resource.is_public))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {
         text.replace(from, &to)
     })
+}
+
+/// Chemin Rust d'un dossier du module.
+fn path(directory: &str) -> String {
+    format!("crate::{}", directory.replace('/', "::"))
+}
+
+/// Seuls les chemins et la place du trait du repository dépendent de l'organisation.
+fn organisation(style: CodeStyle) -> Vec<(&'static str, String)> {
+    const ASYNC_TRAIT: &str = "use async_trait::async_trait;\n";
+    let layout = style.layout();
+    let (model, service, storage) = (
+        path(layout.model),
+        path(layout.service),
+        path(layout.storage),
+    );
+    let import = |path: &str| format!("use {path}::{{{{name}}}}::{{{{Name}}}}Repository;\n");
+    let port = format!("{PORT}\n");
+    let mut directories: Vec<_> = [layout.model, layout.service, layout.storage, layout.http]
+        .iter()
+        .filter_map(|directory| directory.split('/').next())
+        .chain(["resources"])
+        .collect();
+    directories.sort_unstable();
+    directories.dedup();
+    let modules = directories.iter().map(|name| format!("mod {name};\n"));
+    let mut values = vec![("{{modules}}", modules.collect())];
+    let [in_service, imported, in_storage, exported, attribute] = match style {
+        CodeStyle::Hexagonal => {
+            let exported = import(&service);
+            [
+                port,
+                String::new(),
+                String::new(),
+                exported,
+                ASYNC_TRAIT.to_owned(),
+            ]
+        }
+        CodeStyle::NTiers => {
+            let imported = format!("\n{}", import(&storage).trim_end());
+            [String::new(), imported, port, String::new(), String::new()]
+        }
+    };
+    values.extend([
+        ("{{service_port}}", in_service),
+        ("{{port_import}}", imported),
+        ("{{storage_port}}", in_storage),
+        ("{{storage_port_import}}", exported),
+        ("{{service_imports}}", attribute),
+        ("{{model}}", model),
+        ("{{service}}", service),
+    ]);
+    values
 }
 
 const PUBLIC_START: &str = "    let app = App::start();\n";

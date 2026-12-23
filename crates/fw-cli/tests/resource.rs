@@ -9,8 +9,15 @@ use std::path::Path;
 
 use common::{command, fw, snapshot, succeeds};
 
+/// Ce que voit un client de l'API : ses tests et sa documentation.
+#[derive(PartialEq)]
+struct Api {
+    test: String,
+    documentation: String,
+}
+
 /// `url` est l'adresse du serveur, inutile pour SQLite.
-fn scenario(database: &str, url: Option<String>) {
+fn scenario(code: &str, database: &str, url: Option<String>) -> Api {
     let run = |program: &str, directory: &Path, arguments: &[&str]| {
         let mut command = command(program, directory, arguments);
         for variable in ["FW_AUTH_DATABASE_URL", "FW_CATALOGUE_DATABASE_URL"] {
@@ -21,7 +28,8 @@ fn scenario(database: &str, url: Option<String>) {
     let fw =
         |directory: &Path, arguments: &[&str]| run(env!("CARGO_BIN_EXE_fw"), directory, arguments);
     let parent = tempfile::tempdir().unwrap();
-    let create = ["new", "essai", "--no-git", "--database", database];
+    let options = ["--no-git", "--database", database, "--code", code];
+    let create = [&["new", "essai"][..], &options].concat();
     succeeds(&fw(parent.path(), &create));
     let root = parent.path().join("essai");
     succeeds(&fw(&root, &["add", "auth"]));
@@ -62,17 +70,26 @@ fn scenario(database: &str, url: Option<String>) {
     succeeds(&run("cargo", &root, &lint));
     succeeds(&fw(&root, &["check", "--only", "tests"]));
     succeeds(&run("cargo", &root, &["test", "--quiet", "--workspace"]));
+    succeeds(&fw(&root, &["check", "--only", "architecture"]));
+    succeeds(&fw(&root, &["openapi", "--output", "openapi.json"]));
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap();
+    Api {
+        test: read("app/tests/catalogue_produits.rs"),
+        documentation: read("openapi.json"),
+    }
 }
 
 #[test]
 fn le_crud_fonctionne_sur_chaque_base() {
-    scenario("sqlite", None);
+    let hexagonal = scenario("hexagonal", "sqlite", None);
+    let n_tiers = scenario("n-tiers", "sqlite", None);
+    assert!(hexagonal == n_tiers, "l'API dépend de l'organisation");
     for (database, variable) in [
         ("postgres", "FW_TEST_POSTGRES_URL"),
         ("mysql", "FW_TEST_MYSQL_URL"),
     ] {
         match std::env::var(variable) {
-            Ok(url) => scenario(database, Some(url)),
+            Ok(url) => drop(scenario("n-tiers", database, Some(url))),
             Err(_) => assert!(
                 std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
                 "{variable}"

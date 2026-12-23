@@ -36,3 +36,4 @@ Ce projet suit le versionnement sémantique.
 28. Inventaire des dépendances au format CycloneDX avec `fw sbom`.
 29. Connexion par Google, GitLab, GitHub ou un autre fournisseur OpenID Connect.
 30. Image et démarrage en production générés dans `deploiement`, mis à jour après chaque évolution.
+31. Organisation N-tiers : ressources, câblage et règles propres, avec la même API qu'en hexagonal.

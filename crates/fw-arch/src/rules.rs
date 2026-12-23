@@ -4,16 +4,7 @@ use std::path::PathBuf;
 
 use fw_manifest::Manifest;
 
-/// Bibliothèques techniques, réservées aux adaptateurs.
-const TECHNICAL: [&str; 7] = [
-    "axum",
-    "hyper",
-    "reqwest",
-    "sea_orm",
-    "sqlx",
-    "tower",
-    "tower_http",
-];
+use crate::layers::{self, TECHNICAL};
 
 /// Partie du projet soumise à des règles.
 pub(crate) struct Scope<'a> {
@@ -81,24 +72,36 @@ impl<'a> Scope<'a> {
     /// Vérifie un chemin absolu utilisé depuis un fichier d'une couche.
     pub fn refuse_path(&self, layer: &str, path: &[String]) -> Option<String> {
         let first = path.first()?;
+        let rule = self.layer(layer);
         if first != "crate" {
-            if is_inner(layer) && !self.is_contract && TECHNICAL.contains(&first.as_str()) {
-                return Some(format!(
-                    "la couche {layer} utilise {first}, réservé à adapters"
-                ));
+            if rule.is_some_and(|rule| rule.crates.contains(&first.as_str())) {
+                return Some(format!("la couche {layer} ne doit pas utiliser {first}"));
             }
             return self.refuse_crate(first);
         }
         let target = path.get(1)?;
-        let forbidden = match layer {
-            "domain" => matches!(target.as_str(), "application" | "adapters"),
-            "application" => target == "adapters",
-            _ => false,
-        };
-        forbidden.then(|| format!("la couche {layer} ne doit pas dépendre de {target}"))
+        rule?
+            .layers
+            .contains(&target.as_str())
+            .then(|| format!("la couche {layer} ne doit pas dépendre de {target}"))
     }
-}
 
-fn is_inner(layer: &str) -> bool {
-    matches!(layer, "domain" | "application")
+    /// Signale un dossier qui appartient à une autre organisation que celle du projet.
+    pub fn refuse_layer(&self, name: &str) -> Option<String> {
+        if self.is_contract {
+            return None;
+        }
+        let declared = self.manifest.architecture().code;
+        let found = layers::foreign(declared, name)?;
+        Some(format!(
+            "« {name} » appartient à l'organisation {}, mais fw.toml déclare {}",
+            found.as_str(),
+            declared.as_str()
+        ))
+    }
+
+    fn layer(&self, name: &str) -> Option<&'static layers::Layer> {
+        let style = self.manifest.architecture().code;
+        layers::find(style, name).filter(|_| !self.is_contract)
+    }
 }

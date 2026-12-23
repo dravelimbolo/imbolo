@@ -4,6 +4,7 @@
 //! arguments sont examinés, pas le code qu'elles produisent.
 
 mod dependencies;
+mod layers;
 mod limits;
 mod references;
 mod rules;

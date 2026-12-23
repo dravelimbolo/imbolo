@@ -9,7 +9,7 @@ mod validation;
 
 pub use error::ManifestError;
 pub use model::{
-    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Limits, Module,
+    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Layout, Limits, Module,
     TransactionStrategy,
 };
 
