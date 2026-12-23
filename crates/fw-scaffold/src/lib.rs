@@ -1,0 +1,172 @@
+//! Création d'un projet complet, écrit en une seule opération.
+
+mod name;
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use fw_codegen::{Changes, CodegenError};
+use fw_manifest::{Database, FILE_NAME, Manifest, ManifestError};
+
+pub use name::validate as validate_name;
+
+/// Origine de `fw-runtime` dans le projet créé.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RuntimeSource {
+    /// Copie locale du framework.
+    Path(PathBuf),
+    /// Version publiée dans un dépôt Git.
+    Git {
+        /// Adresse du dépôt.
+        url: String,
+        /// Tag de la version.
+        tag: String,
+    },
+}
+
+/// Choix du développeur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Options {
+    /// Nom du projet et de son exécutable.
+    pub name: String,
+    /// Base proposée aux nouveaux modules.
+    pub database: Database,
+    /// Origine du runtime.
+    pub runtime: RuntimeSource,
+}
+
+/// Raison pour laquelle le projet n'a pas été créé.
+#[derive(Debug, thiserror::Error)]
+pub enum ScaffoldError {
+    /// Nom inutilisable.
+    #[error("nom de projet « {0} » invalide : {1}")]
+    InvalidName(String, &'static str),
+    /// Destination déjà occupée.
+    #[error("{} existe déjà et n'est pas un dossier vide, rien n'a été écrit", .0.display())]
+    Occupied(PathBuf),
+    /// Modèle de manifeste refusé.
+    #[error(transparent)]
+    Manifest(#[from] ManifestError),
+    /// Génération du câblage impossible.
+    #[error(transparent)]
+    Codegen(#[from] CodegenError),
+    /// Erreur du système de fichiers.
+    #[error("{} : {source}", path.display())]
+    Io {
+        /// Élément concerné.
+        path: PathBuf,
+        /// Cause système.
+        source: io::Error,
+    },
+}
+
+/// Crée le projet dans `destination`, absente ou vide.
+///
+/// # Errors
+///
+/// En cas d'échec, la destination reste dans son état initial.
+pub fn create(destination: &Path, options: &Options) -> Result<(), ScaffoldError> {
+    let failed = |source| ScaffoldError::Io {
+        path: destination.to_owned(),
+        source,
+    };
+    validate_name(&options.name)
+        .map_err(|reason| ScaffoldError::InvalidName(options.name.clone(), reason))?;
+    ensure_free(destination)?;
+    let parent = match destination.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    fs::create_dir_all(parent).map_err(failed)?;
+    // Le dossier préparé à côté n'apparaît sous son nom qu'une fois complet.
+    let draft = tempfile::Builder::new()
+        .prefix(".fw-new-")
+        .tempdir_in(parent)
+        .map_err(failed)?;
+    let project = draft.path().join("project");
+    write_files(&project, options)?;
+    if destination.exists() {
+        fs::remove_dir(destination).map_err(failed)?;
+    }
+    fs::rename(&project, destination).map_err(failed)
+}
+
+fn ensure_free(destination: &Path) -> Result<(), ScaffoldError> {
+    let occupied = match fs::read_dir(destination) {
+        Ok(mut entries) => entries.next().is_some(),
+        Err(error) => error.kind() != io::ErrorKind::NotFound,
+    };
+    if occupied {
+        return Err(ScaffoldError::Occupied(destination.to_owned()));
+    }
+    Ok(())
+}
+
+fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
+    let render = |template: &str| {
+        template
+            .replace("{{name}}", &options.name)
+            .replace("{{database}}", options.database.as_str())
+            .replace("{{runtime}}", &runtime(&options.runtime))
+    };
+    let manifest = render(include_str!("../templates/fw.toml.txt"));
+    let files = [
+        (FILE_NAME, manifest.clone()),
+        (
+            "Cargo.toml",
+            render(include_str!("../templates/Cargo.toml.txt")),
+        ),
+        (
+            "README.md",
+            render(include_str!("../templates/README.md.txt")),
+        ),
+        (
+            ".gitignore",
+            render(include_str!("../templates/gitignore.txt")),
+        ),
+        (
+            "app/Cargo.toml",
+            render(include_str!("../templates/app.Cargo.toml.txt")),
+        ),
+        (
+            "app/src/main.rs",
+            render(include_str!("../templates/main.rs.txt")),
+        ),
+        (
+            "app/tests/http.rs",
+            render(include_str!("../templates/http.rs.txt")),
+        ),
+        (
+            "app/tests/support/mod.rs",
+            render(include_str!("../templates/support.rs.txt")),
+        ),
+        // Cargo refuse un motif de workspace dont le dossier n'existe pas.
+        ("contracts/.gitkeep", String::new()),
+        ("modules/.gitkeep", String::new()),
+    ];
+    for (path, content) in files {
+        write(&root.join(path), &content)?;
+    }
+    let wiring = fw_codegen::generate(root, &Manifest::parse(&manifest)?)?;
+    Changes::compute(root, wiring)?.apply(root)?;
+    Ok(())
+}
+
+fn write(path: &Path, content: &str) -> Result<(), ScaffoldError> {
+    let directory = path.parent().unwrap_or(path);
+    fs::create_dir_all(directory)
+        .and_then(|()| fs::write(path, content))
+        .map_err(|source| ScaffoldError::Io {
+            path: path.to_owned(),
+            source,
+        })
+}
+
+fn runtime(source: &RuntimeSource) -> String {
+    // La forme de débogage échappe les guillemets et les barres inverses, comme TOML.
+    match source {
+        RuntimeSource::Path(path) => format!("path = {:?}", path.to_string_lossy()),
+        RuntimeSource::Git { url, tag } => format!("git = {url:?}, tag = {tag:?}"),
+    }
+}

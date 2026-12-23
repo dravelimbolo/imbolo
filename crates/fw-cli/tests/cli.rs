@@ -72,3 +72,30 @@ fn check_explique_l_absence_de_projet() {
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("fw.toml"));
 }
+
+#[test]
+fn new_cree_un_projet_conforme_sans_poser_de_question() {
+    let parent = tempfile::tempdir().expect("dossier temporaire");
+    let run = |arguments: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_fw"))
+            .args(arguments)
+            .current_dir(parent.path())
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("le binaire fw doit pouvoir démarrer")
+    };
+    let output = run(&["new", "essai", "--database", "mysql"]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(parent.path().join("essai/.git").is_dir());
+    assert_eq!(run(&["check", "--project", "essai"]).status.code(), Some(0));
+    assert_eq!(
+        run(&["new", "essai"]).status.code(),
+        Some(2),
+        "un projet existant est refusé"
+    );
+    assert_eq!(
+        run(&["new"]).status.code(),
+        Some(2),
+        "le nom est obligatoire sans terminal"
+    );
+}
