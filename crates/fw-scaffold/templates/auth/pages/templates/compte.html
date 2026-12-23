@@ -20,6 +20,10 @@
   <p><a href="/auth/pages/double-authentification">{{ frame.t("Activer la double authentification") }}</a></p>
   {% endif %}
   {% endcall %}
+  {% call ui::carte(frame.t("Langue et fuseau")) %}
+  <p>{{ frame.t("Ils changent les textes, les dates et les courriels.") }}</p>
+  <p><a href="/auth/pages/preferences">{{ frame.t("Changer la langue ou le fuseau") }}</a></p>
+  {% endcall %}
   {% if !providers.is_empty() %}
   {% call ui::carte(frame.t("Connexion externe")) %}
   <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>

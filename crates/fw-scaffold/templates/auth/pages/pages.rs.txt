@@ -1,6 +1,7 @@
 //! Pages des comptes. Mots de passe, sessions et limites restent dans `fw-auth`.
 
 mod messages;
+mod preferences;
 mod security;
 
 use std::sync::Arc;
@@ -16,6 +17,7 @@ use fw_runtime::page::{Frame, Page, again, go_to, local};
 use serde::Deserialize;
 
 pub(crate) const SIGN_IN: &str = "/auth/pages/connexion";
+const ACCOUNT: &str = "/auth/pages/compte";
 const HOME: &str = "/";
 
 type Service = State<Arc<Accounts>>;
@@ -88,6 +90,7 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .action("/liaison/{provider}", Access::Authenticated, link)
         .with_state(Arc::clone(&accounts));
     let pages = pages.merge(security::routes(Arc::clone(&accounts)));
+    let pages = pages.merge(preferences::routes(Arc::clone(&accounts)));
     Routes::new().nest("/pages", pages.merge(messages::routes(accounts)))
 }
 
