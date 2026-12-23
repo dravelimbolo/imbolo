@@ -8,7 +8,11 @@ use super::architecture::{described, pick};
 use crate::guide;
 
 const NONE: &str = "aucun";
-const CHOICES: [Choice; 2] = [Choice(Some(InterfaceKind::Server)), Choice(None)];
+const CHOICES: [Choice; 3] = [
+    Choice(Some(InterfaceKind::Server)),
+    Choice(Some(InterfaceKind::React)),
+    Choice(None),
+];
 
 /// Interface acceptée sur la ligne de commande.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

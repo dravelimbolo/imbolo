@@ -1,0 +1,113 @@
+//! Client séparé : ajout à un projet existant, puis contrôles avec Node.
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use common::{command, fw, snapshot, succeeds};
+
+const RESOURCE: [&str; 11] = [
+    "generate",
+    "resource",
+    "Produit",
+    "nom:text",
+    "prix:int",
+    "actif:bool",
+    "note:text?",
+    "remise:int?",
+    "neuf:bool?",
+    "--module",
+    "catalogue",
+];
+
+fn create(parent: &Path, interface: &str) -> PathBuf {
+    let arguments = ["new", "essai", "--no-git", "--interface", interface];
+    succeeds(&fw(parent, &arguments));
+    parent.join("essai")
+}
+
+/// Contenu des dossiers donnés, avec des chemins relatifs au projet.
+fn contents(root: &Path, directories: &[&str]) -> BTreeMap<PathBuf, Vec<u8>> {
+    let files = directories
+        .iter()
+        .flat_map(|directory| snapshot(&root.join(directory)));
+    files
+        .map(|(path, content)| (path.strip_prefix(root).unwrap().to_owned(), content))
+        .collect()
+}
+
+#[test]
+fn ajoute_un_client_sans_toucher_aux_pages_du_serveur() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = &create(parent.path(), "serveur");
+    succeeds(&fw(root, &["add", "auth"]));
+    succeeds(&fw(root, &RESOURCE));
+    let written = ["app", "interface", "modules"];
+    let before = contents(root, &written);
+    succeeds(&fw(root, &["add", "react"]));
+    assert_eq!(contents(root, &written), before);
+
+    let before = snapshot(root);
+    assert!(!fw(root, &["add", "react"]).status.success());
+    assert_eq!(snapshot(root), before);
+
+    // Une ressource créée après le client donne exactement les mêmes écrans.
+    let parent = tempfile::tempdir().unwrap();
+    let other = &create(parent.path(), "react");
+    succeeds(&fw(other, &["add", "auth"]));
+    succeeds(&fw(other, &RESOURCE));
+    let screens = ["client/src"];
+    assert_eq!(contents(root, &screens), contents(other, &screens));
+    let module = fs::read_to_string(other.join("modules/auth/src/lib.rs")).unwrap();
+    assert!(module.contains("\"/app/auth/mot-de-passe\""));
+}
+
+/// Demande Node et le réseau : lancé à part dans la CI.
+#[test]
+#[ignore = "demande Node, voir le travail Clients de la CI"]
+fn le_client_react_passe_ses_controles() {
+    verify("react");
+}
+
+/// Le client et ses tests restent les mêmes après l'extraction d'un module.
+fn verify(kind: &str) {
+    let parent = tempfile::tempdir().unwrap();
+    let root = &create(parent.path(), kind);
+    let run = |program: &str, arguments: &[&str]| {
+        succeeds(&command(program, root, arguments).output().unwrap());
+    };
+    succeeds(&fw(root, &["add", "auth"]));
+    succeeds(&fw(root, &["add", "mail"]));
+    succeeds(&fw(root, &RESOURCE));
+    let public = ["generate", "resource", "Avis", "publie:bool?", "--public"];
+    succeeds(&fw(root, &[&public[..], &["--plural", "avis"]].concat()));
+    run("npm", &["ci", "--prefix", "client", "--no-fund"]);
+    succeeds(&fw(root, &["generate", "client"]));
+    succeeds(&fw(root, &["check", "--only", "client"]));
+    run("npm", &["run", "build", "--prefix", "client"]);
+    run("npm", &["audit", "--prefix", "client"]);
+
+    let manifest = root.join("fw.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    let text = text.replace("\"monolithe-modulaire\"", "\"microservices\"");
+    let entry = "[modules.catalogue]\n";
+    assert!(text.contains(entry) && text.contains("\"microservices\""));
+    let extracted = text.replace(entry, &format!("{entry}execution = \"service\"\n"));
+    fs::write(&manifest, extracted).unwrap();
+    succeeds(&fw(root, &["generate", "wiring"]));
+    succeeds(&fw(root, &["check", "--only", "client"]));
+
+    // Une API modifiée sans mettre à jour le client est signalée.
+    let path = root.join("client/openapi.json");
+    let known = fs::read_to_string(&path).unwrap();
+    fs::write(&path, known.replacen("\"prix\"", "\"tarif\"", 1)).unwrap();
+    let refused = fw(root, &["check", "--only", "client"]);
+    assert!(!refused.status.success());
+    let output = [refused.stdout, refused.stderr].concat();
+    let message = String::from_utf8_lossy(&output);
+    assert!(message.contains("fw generate client"), "{message}");
+}

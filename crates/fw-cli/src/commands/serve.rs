@@ -39,6 +39,12 @@ pub fn run(mut project: Project, arguments: &Arguments) -> anyhow::Result<ExitCo
     let mode = Mode::Development {
         address: SocketAddr::from((Ipv4Addr::LOCALHOST, arguments.port)),
     };
+    if project.manifest.client().is_some() {
+        println!(
+            "Client : lancer FW_API_URL=http://127.0.0.1:{} npm run dev --prefix client, puis ouvrir http://localhost:5173/app/",
+            arguments.port
+        );
+    }
     let mut running = None;
     loop {
         reload(&mut project, &mode, &mut running);

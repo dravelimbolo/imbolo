@@ -125,12 +125,45 @@ fn parse_version(text: &str) -> Option<(u32, u32)> {
 
 fn inspect(project: &Project) -> Vec<Diagnosis> {
     let mut diagnoses = vec![repository(project), wiring(project), architecture(project)];
+    if project.manifest.client().is_some() {
+        diagnoses.extend([node(), packages(project)]);
+    }
     for (name, module) in project.manifest.modules() {
         if let Some(database) = module.database {
             diagnoses.push(database_url(name, database));
         }
     }
     diagnoses
+}
+
+/// Versions acceptées par les outils du client, comme dans `client/package.json`.
+fn accepts_node((major, minor): (u32, u32)) -> bool {
+    match major {
+        22 => minor >= 23,
+        24 => minor >= 15,
+        _ => major >= 26,
+    }
+}
+
+fn node() -> Diagnosis {
+    let solution = "installer Node 24 depuis https://nodejs.org, ou avec nvm install 24";
+    let text = version(&["node", "--version"]);
+    // `node --version` rend `v24.15.0`, sans nom devant.
+    let found = text
+        .as_deref()
+        .map(|text| format!("node {}", text.trim_start_matches('v')));
+    let problem = match found.as_deref().and_then(parse_version) {
+        Some(version) if accepts_node(version) => None,
+        Some((major, minor)) => Some((format!("version {major}.{minor} non acceptée"), solution)),
+        None => Some(("node absent".to_owned(), solution)),
+    };
+    Diagnosis::new("Node", problem)
+}
+
+fn packages(project: &Project) -> Diagnosis {
+    let is_missing = !crate::client::is_installed(&project.root);
+    let problem = is_missing.then(|| ("outils non installés".to_owned(), crate::client::INSTALL));
+    Diagnosis::new("Client", problem)
 }
 
 fn repository(project: &Project) -> Diagnosis {
