@@ -24,6 +24,7 @@ execution = "local"
 | `architecture.code` | `n-tiers`, `hexagonal` | Obligatoire |
 | `architecture.deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel`, `microservices` | Obligatoire |
 | `defaults.database` | `postgres`, `mysql`, `sqlite` | Aucune base proposée |
+| `limits` | Voir les [règles](regles-architecture.md) | 400 lignes, 60 lignes, complexité 12 |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |
 | `modules.<nom>.resources` | Ressources créées par `fw generate resource` | Liste vide |

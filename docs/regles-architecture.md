@@ -1,6 +1,29 @@
 # Règles d'architecture
 
-`fw check` analyse les modules et les contrats déclarés dans `fw.toml`. Il se termine avec le code 0 si tout est conforme, 1 si une règle est enfreinte et 2 si l'analyse est impossible.
+`fw check` lance cinq contrôles et affiche le résultat de chacun. Le code de sortie vaut 0 si tout réussit, 1 si un contrôle échoue et 2 si la commande ne peut pas s'exécuter.
+
+| Contrôle | Vérifie |
+|---|---|
+| `format` | Mise en forme |
+| `architecture` | Dépendances entre couches et modules, taille et complexité |
+| `audit` | Vulnérabilités et origine des dépendances, avec cargo-deny |
+| `lint` | Erreurs et avertissements de clippy |
+| `tests` | Tous les tests, avec tous les processus lancés |
+
+`--only format,lint` limite la vérification. `--skip audit` ignore un contrôle.
+
+## Limites de taille et de complexité
+
+```toml
+[limits]
+lignes_par_fichier = 400
+lignes_par_fonction = 60
+complexite = 12
+```
+
+Ces valeurs sont celles par défaut. La complexité compte un chemin, plus un par décision. Le code de test écrit dans les modules est compris. Le dossier `app/tests` et le code généré hors des modules ne le sont pas.
+
+## Dépendances
 
 | Partie | Interdit |
 |---|---|

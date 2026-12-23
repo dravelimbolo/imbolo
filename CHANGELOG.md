@@ -21,3 +21,4 @@ Ce projet suit le versionnement sémantique.
 13. Création d'un projet avec `fw new`, en mode interactif ou non.
 14. Bases SQLite, PostgreSQL et MySQL par module, avec `fw migrate`.
 15. CRUD complet par couche avec `fw generate resource`, testé sur les trois bases.
+16. `fw check` complet : format, lint, architecture, limites, audit et tests.
