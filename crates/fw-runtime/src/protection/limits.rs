@@ -26,6 +26,12 @@ pub struct Limits {
     pub duration: Duration,
     /// Requêtes par seconde et par client. Zéro désactive cette limite.
     pub requests_per_second: u32,
+    /// Connexions WebSocket ouvertes ensemble.
+    pub sockets: u32,
+    /// Connexions WebSocket ouvertes ensemble par un client.
+    pub sockets_per_client: u32,
+    /// Délai entre deux vérifications d'une connexion WebSocket.
+    pub socket_interval: Duration,
 }
 
 impl Default for Limits {
@@ -34,12 +40,16 @@ impl Default for Limits {
             body: 1024 * 1024,
             duration: Duration::from_secs(30),
             requests_per_second: 50,
+            sockets: 1000,
+            sockets_per_client: 20,
+            socket_interval: Duration::from_secs(30),
         }
     }
 }
 
 impl Limits {
-    /// Lit `FW_BODY_LIMIT`, `FW_TIMEOUT` et `FW_RATE_LIMIT`.
+    /// Lit `FW_BODY_LIMIT`, `FW_TIMEOUT`, `FW_RATE_LIMIT`, `FW_SOCKET_LIMIT`,
+    /// `FW_SOCKET_LIMIT_PER_CLIENT` et `FW_SOCKET_INTERVAL`.
     ///
     /// # Errors
     ///
@@ -50,6 +60,11 @@ impl Limits {
             body: number("FW_BODY_LIMIT", default.body)?,
             duration: Duration::from_secs(number("FW_TIMEOUT", default.duration.as_secs())?),
             requests_per_second: number("FW_RATE_LIMIT", default.requests_per_second)?,
+            sockets: number("FW_SOCKET_LIMIT", default.sockets)?,
+            sockets_per_client: number("FW_SOCKET_LIMIT_PER_CLIENT", default.sockets_per_client)?,
+            socket_interval: Duration::from_secs(
+                number("FW_SOCKET_INTERVAL", default.socket_interval.as_secs())?.max(1),
+            ),
         })
     }
 }

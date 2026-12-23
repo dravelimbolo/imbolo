@@ -18,7 +18,7 @@ argon2 = "0.6"
 async-trait = "0.1"
 aws-lc-rs = "1"
 base64 = "0.22"
-axum = { version = "0.8", features = ["macros"] }
+axum = { version = "0.8", features = ["macros", "ws"] }
 fw-arch = { path = "crates/fw-arch" }
 fw-certificates = { path = "crates/fw-certificates" }
 fw-codegen = { path = "crates/fw-codegen" }
@@ -31,6 +31,9 @@ getrandom = "0.4"
 governor = "0.10"
 jiff = "0.2"
 jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+hyper = "1"
+hyper-util = { version = "0.1", features = ["tokio"] }
 inquire = "0.9"
 lettre = { version = "0.11", default-features = false, features = ["aws-lc-rs", "builder", "hostname", "pool", "rustls-platform-verifier", "smtp-transport", "tokio1-rustls"] }
 notify = "8"
@@ -53,6 +56,7 @@ tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 time = { version = "0.3", features = ["std"] }
+tokio-tungstenite = "0.29"
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 toml_edit = { version = "0.25", features = ["serde"] }
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }

@@ -14,6 +14,7 @@ fn limits() -> Limits {
         body: 10,
         duration: Duration::from_millis(50),
         requests_per_second: 2,
+        ..Limits::default()
     }
 }
 

@@ -11,11 +11,13 @@ publish.workspace = true
 
 [features]
 # Communication entre processus, utile seulement après une extraction.
-remote = ["dep:reqwest", "dep:tokio-rustls"]
+remote = ["dep:hyper", "dep:hyper-util", "dep:reqwest", "dep:tokio-rustls"]
 
 [dependencies]
 axum.workspace = true
 governor.workspace = true
+hyper = { workspace = true, optional = true }
+hyper-util = { workspace = true, optional = true }
 reqwest = { workspace = true, features = ["rustls"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -34,8 +36,11 @@ utoipa-swagger-ui.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+futures-util.workspace = true
 fw-certificates.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
 tempfile.workspace = true
+tokio-tungstenite.workspace = true
 
 [lints]
 workspace = true

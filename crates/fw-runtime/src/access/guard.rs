@@ -44,6 +44,24 @@ impl Guard {
     }
 }
 
+/// Applique une règle. Rend la personne, sauf pour une URL publique.
+pub(crate) async fn admit(
+    guard: &Guard,
+    access: Access,
+    headers: &HeaderMap,
+) -> Result<Option<Identity>> {
+    let role = match access {
+        Access::Public => return Ok(None),
+        Access::Authenticated => None,
+        Access::Role(role) => Some(role),
+    };
+    let identity = guard.identify(headers).await?;
+    if role.is_some_and(|role| !identity.has_role(role)) {
+        return Err(Error::new(ErrorKind::Forbidden, "droit insuffisant"));
+    }
+    Ok(Some(identity))
+}
+
 fn unauthenticated() -> Error {
     Error::new(ErrorKind::Unauthenticated, "connexion requise")
 }
@@ -54,22 +72,18 @@ pub(super) async fn enforce(
     mut request: Request,
     next: Next,
 ) -> Response {
-    if access == Access::Public {
-        return next.run(request).await;
-    }
     // Absent si les routes n'ont pas été assemblées par le câblage : tout est refusé.
     let guard = request.extensions().get::<Guard>().cloned();
     let guard = guard.unwrap_or_default();
-    let identity = match guard.identify(request.headers()).await {
-        Ok(identity) => identity,
+    match admit(&guard, access, request.headers()).await {
+        Ok(Some(identity)) => {
+            request.extensions_mut().insert(identity);
+        }
+        Ok(None) => {}
         Err(error) => return error.into_response(),
-    };
-    if let Access::Role(role) = access
-        && !identity.has_role(role)
-    {
-        return Error::new(ErrorKind::Forbidden, "droit insuffisant").into_response();
     }
-    request.extensions_mut().insert(identity);
+    // Une connexion durable vérifie de nouveau la règle tant qu'elle reste ouverte.
+    request.extensions_mut().insert(access);
     next.run(request).await
 }
 

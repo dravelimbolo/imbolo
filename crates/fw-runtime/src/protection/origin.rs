@@ -12,6 +12,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use super::client::Relayed;
+use super::sockets::is_socket;
 use crate::{Error, ErrorKind};
 
 /// Autres sites autorisés à modifier des données, séparés par des virgules.
@@ -74,10 +75,12 @@ pub(super) async fn check(
     request: Request,
     next: Next,
 ) -> Response {
-    let is_reading = matches!(
-        *request.method(),
-        Method::GET | Method::HEAD | Method::OPTIONS
-    );
+    // Ouvrir une connexion WebSocket donne un accès durable : ce n'est pas une simple lecture.
+    let is_reading = !is_socket(request.headers())
+        && matches!(
+            *request.method(),
+            Method::GET | Method::HEAD | Method::OPTIONS
+        );
     // L'application principale a déjà contrôlé ce qu'elle relaie.
     let is_relayed = request.extensions().get::<Relayed>().is_some();
     if is_reading || is_relayed || origins.accept(request.headers()) {

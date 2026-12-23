@@ -4,27 +4,33 @@
 //! publiques d'un module extrait. Les échanges sont chiffrés, chaque processus
 //! vérifie le certificat de l'autre, et les contrats exigent aussi un jeton.
 
+use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
 use crate::event::{Envelope, Receipt, Subscriber};
-use crate::protection::{CLIENT_HEADER, Client, RELAY_HEADER};
+use crate::protection::{CLIENT_HEADER, Client, Connections, Permit, RELAY_HEADER, is_socket};
 use crate::tls::Identity;
 pub use crate::token::Token;
 use crate::{Error, ErrorKind, Result};
 use axum::body::Bytes;
-use axum::extract::{OriginalUri, Request, State};
-use axum::http::{HeaderMap, HeaderName, Method, StatusCode, header};
+use axum::extract::{FromRequest, OriginalUri, Request, State};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Json, Router};
+use hyper::upgrade::OnUpgrade;
+use hyper_util::rt::TokioIo;
 use reqwest::redirect::Policy;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use tokio::io::AsyncWriteExt;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
+/// Temps laissé pour fermer proprement une connexion relayée.
+const FAREWELL: Duration = Duration::from_secs(1);
 /// En-têtes propres à une connexion, à ne pas relayer.
 const CONNECTION_HEADERS: [HeaderName; 7] = [
     header::CONNECTION,
@@ -228,15 +234,29 @@ async fn forward(
     State(target): State<Target>,
     OriginalUri(uri): OriginalUri,
     client: Option<Extension<Client>>,
-    method: Method,
-    mut headers: HeaderMap,
-    body: Bytes,
+    connections: Option<Extension<Connections>>,
+    mut request: Request,
 ) -> Result<Response> {
     let path = uri.path_and_query().map_or("/", |value| value.as_str());
+    let method = request.method().clone();
+    let mut headers = std::mem::take(request.headers_mut());
+    let tunnel = if is_socket(&headers) {
+        Some(Tunnel::prepare(&mut request, connections, client)?)
+    } else {
+        None
+    };
     remove_connection_headers(&mut headers);
     headers.remove(header::HOST);
     headers.remove(header::CONTENT_LENGTH);
+    let body = match Bytes::from_request(request, &()).await {
+        Ok(body) => body,
+        Err(rejection) => return Ok(rejection.into_response()),
+    };
     let mut request = target.http.request(method, format!("{}{path}", target.url));
+    if tunnel.is_some() {
+        headers.insert(header::CONNECTION, HeaderValue::from_static("upgrade"));
+        headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+    }
     // Le service limite le débit du vrai client, pas celui de l'application.
     if let Some(Extension(Client(address))) = client {
         request = request.header(CLIENT_HEADER, address.to_string());
@@ -248,11 +268,66 @@ async fn forward(
         .send()
         .await
         .map_err(unavailable)?;
+    if let Some(tunnel) = tunnel
+        && response.status() == StatusCode::SWITCHING_PROTOCOLS
+    {
+        return Ok(tunnel.open(response));
+    }
     let status = response.status();
     let mut headers = response.headers().clone();
     remove_connection_headers(&mut headers);
     let body = response.bytes().await.map_err(unavailable)?;
     Ok((status, headers, body).into_response())
+}
+
+/// Connexion WebSocket relayée telle quelle : le service en vérifie le contenu.
+struct Tunnel {
+    client: OnUpgrade,
+    permit: Permit,
+}
+
+impl Tunnel {
+    fn prepare(
+        request: &mut Request,
+        connections: Option<Extension<Connections>>,
+        client: Option<Extension<Client>>,
+    ) -> Result<Self> {
+        let upgrade = request.extensions_mut().remove::<OnUpgrade>();
+        let (Some(upgrade), Some(Extension(connections))) = (upgrade, connections) else {
+            return Err(Error::new(
+                ErrorKind::Invalid,
+                "connexion WebSocket impossible",
+            ));
+        };
+        let client = client.map_or(Ipv4Addr::UNSPECIFIED.into(), |Extension(c)| c.network());
+        Ok(Self {
+            client: upgrade,
+            permit: connections.open(client)?,
+        })
+    }
+
+    fn open(self, response: reqwest::Response) -> Response {
+        let (status, headers) = (response.status(), response.headers().clone());
+        tokio::spawn(async move {
+            let _permit = self.permit;
+            let (Ok(client), Ok(mut service)) = (self.client.await, response.upgrade().await)
+            else {
+                tracing::warn!("connexion WebSocket relayée interrompue à l'ouverture");
+                return;
+            };
+            let mut client = TokioIo::new(client);
+            let (mut from_client, mut to_client) = tokio::io::split(&mut client);
+            let (mut from_service, mut to_service) = tokio::io::split(&mut service);
+            // Dès que l'un des deux part, l'autre côté se ferme aussi.
+            let _ = tokio::select! {
+                ended = tokio::io::copy(&mut from_client, &mut to_service) => ended,
+                ended = tokio::io::copy(&mut from_service, &mut to_client) => ended,
+            };
+            let farewell = async { tokio::join!(to_client.shutdown(), to_service.shutdown()) };
+            let _ = tokio::time::timeout(FAREWELL, farewell).await;
+        });
+        (status, headers).into_response()
+    }
 }
 
 fn remove_connection_headers(headers: &mut HeaderMap) {
@@ -270,6 +345,7 @@ fn remove_connection_headers(headers: &mut HeaderMap) {
 
 #[cfg(test)]
 mod tests {
+    use axum::http::Method;
     use axum::response::AppendHeaders;
     use axum::routing::any;
 
@@ -449,5 +525,90 @@ mod tests {
         let url = start(front.layer(Extension(client))).await;
         let response = http().get(url).send().await.unwrap();
         assert_eq!(response.text().await.unwrap(), "1.2.3.4 true");
+    }
+
+    /// Contenu trop grand sans taille annoncée : la réponse du relais reste un 413.
+    #[tokio::test]
+    async fn signale_un_contenu_trop_grand() {
+        let target = Target {
+            http: http(),
+            url: start(Router::new().fallback(any(|| async { "reçu" }))).await,
+            token: Token::new(SECRET).unwrap(),
+        };
+        let front = Router::new().fallback(forward).with_state(target);
+        let front = front.layer(tower_http::limit::RequestBodyLimitLayer::new(10));
+        let url = start(front).await;
+        let send = async |chunks: usize| {
+            let pieces = (0..chunks).map(|_| Ok::<_, io::Error>("12345678"));
+            let body = reqwest::Body::wrap_stream(futures_util::stream::iter(pieces));
+            http().post(&url).body(body).send().await.unwrap().status()
+        };
+        assert_eq!(send(1).await, StatusCode::OK);
+        assert_eq!(send(2).await, StatusCode::PAYLOAD_TOO_LARGE);
+    }
+
+    mod sockets {
+        use std::net::SocketAddr;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        use super::*;
+        use crate::socket::tests::{
+            Browser, ask, end, enter, guard, limits, open, routes, serve, wait_for_place,
+        };
+
+        const HTTP_TIMEOUT: Duration = Duration::from_millis(300);
+
+        /// Une application qui relaie tout vers un service extrait.
+        async fn relay() -> (SocketAddr, Arc<AtomicBool>) {
+            let is_open = Arc::new(AtomicBool::new(true));
+            let service = routes(&crate::socket::Hub::new()).into_router(guard(&is_open));
+            let service = service.layer(Extension(Connections::new(&limits())));
+            let http = client_builder(identity("application")).unwrap();
+            let target = Target {
+                http: http.timeout(HTTP_TIMEOUT).build().unwrap(),
+                url: start(service).await,
+                token: Token::new(SECRET).unwrap(),
+            };
+            let front = Router::new().fallback(forward).with_state(target);
+            (serve(front).await, is_open)
+        }
+
+        #[tokio::test]
+        async fn verifie_l_origine_et_les_droits() {
+            let (address, _) = relay().await;
+            let site = format!("http://{address}");
+            let refused = async |role: &str, site: &str| {
+                let opened = open(address, "/echo", role, site).await;
+                opened.err().map(|status| status.as_u16())
+            };
+            assert_eq!(refused("membre", "https://mechant.fr").await, Some(403));
+            assert_eq!(refused("", &site).await, Some(401));
+            assert_eq!(refused("invite", &site).await, Some(403));
+        }
+
+        #[tokio::test]
+        async fn dure_plus_longtemps_qu_une_requete() {
+            let (address, is_open) = relay().await;
+            let mut browser = enter(address, "/echo").await;
+            let quiet = tokio::time::timeout(HTTP_TIMEOUT * 2, end(&mut browser)).await;
+            assert!(quiet.is_err());
+            assert_eq!(ask(&mut browser, "21").await, "\"42\"");
+            is_open.store(false, Ordering::SeqCst);
+            assert_eq!(end(&mut browser).await, Some(1008));
+        }
+
+        #[tokio::test]
+        async fn rend_la_place_quel_que_soit_le_cote_qui_part() {
+            let (address, _) = relay().await;
+            let fill = async |path: &str| -> [Browser; 2] {
+                [enter(address, path).await, enter(address, path).await]
+            };
+            drop(fill("/echo").await);
+            wait_for_place(address).await;
+            // Le service part, le navigateur garde sa connexion sans rien faire.
+            tokio::time::sleep(HTTP_TIMEOUT).await;
+            let _kept = fill("/bref").await;
+            wait_for_place(address).await;
+        }
     }
 }

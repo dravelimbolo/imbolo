@@ -7,6 +7,7 @@ mod routes;
 use serde::{Deserialize, Serialize};
 
 pub use guard::Guard;
+pub(crate) use guard::admit;
 pub use routes::Routes;
 
 /// Règle d'accès d'une URL.
