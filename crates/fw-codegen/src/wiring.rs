@@ -119,7 +119,7 @@ impl Generator<'_> {
             "fw-runtime.workspace = true\n"
         };
         let mut text = format!(
-            "# {HEADER}\n[package]\nname = \"{package}\"\nversion.workspace = true\nedition.workspace = true\nlicense.workspace = true\npublish.workspace = true\n\n[dependencies]\n"
+            "# {HEADER}\n[package]\nname = \"{package}\"\nversion.workspace = true\nedition.workspace = true\npublish.workspace = true\n\n[dependencies]\n"
         );
         for name in dependencies {
             let _ = writeln!(text, "{name}.workspace = true");
