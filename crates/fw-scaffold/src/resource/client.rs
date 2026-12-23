@@ -106,12 +106,11 @@ test("ne montre aucune action sans le rôle nécessaire", async () => {
 });
 
 test("demande la connexion, puis revient", async () => {
-  const { router } = open(`${PATH}?page=1`, {
+  const { address } = open(`${PATH}?page=1`, {
     "GET /auth/moi": [401, { kind: "unauthenticated", message: "refusé" }],
   });
   await screen.findByRole("heading", { name: "Se connecter" });
-  const suite = encodeURIComponent(`${PATH}?page=1`);
-  expect(router.state.location.search).toBe(`?suite=${suite}`);
+  expect(address().searchParams.get("suite")).toBe(`${PATH}?page=1`);
 });
 "#;
         let [import, can_write, test] = if self.is_public {

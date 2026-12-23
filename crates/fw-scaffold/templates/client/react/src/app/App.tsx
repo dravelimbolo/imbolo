@@ -9,7 +9,7 @@ import type { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
 import icon from "../../../interface/styles/icone.svg";
-import { ApiError } from "../api/call";
+import { ApiError, isRefusal } from "../api/call";
 import { SESSION } from "./session";
 
 interface Props {
@@ -37,15 +37,9 @@ function createQueries(): QueryClient {
     mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: {
-        // Un refus ne change pas en recommençant, une panne parfois.
-        retry: (count, error) =>
-          count < 2 && !(error instanceof ApiError && isRefusal(error.status)),
+        retry: (count, error) => count < 2 && !isRefusal(error),
       },
     },
   });
   return queries;
-}
-
-function isRefusal(status: number): boolean {
-  return status >= 400 && status < 500;
 }

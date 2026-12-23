@@ -1,8 +1,7 @@
-import { screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { nextPage } from "../../api/accounts";
-import { open } from "../../test/app";
+import { open, screen } from "../../test/app";
 
 const refused = { kind: "unauthenticated", message: "connexion requise" };
 

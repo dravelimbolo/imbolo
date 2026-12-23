@@ -12,18 +12,20 @@ const PATH = "/{{module}}/{{plural}}";
 /** Ajout ou modification, selon la présence d'un identifiant dans l'adresse. */
 export function Formulaire() {
   const { id } = useParams();
-  const { data, error } = useQuery({
+  const { data, error, isFetchedAfterMount } = useQuery({
     ...itemOf(id ?? ""),
     enabled: id !== undefined,
   });
+  // Modifier une valeur gardée en mémoire effacerait les changements d'une autre personne.
+  const isLoading = id !== undefined && !isFetchedAfterMount;
   const title = `{{label}} : ${id === undefined ? "ajout" : "modification"}`;
   return (
     <>
       <title>{`${title} | {{project}}`}</title>
       <h1>{title}</h1>
       {error && <Alerte genre="erreur">{error.message}</Alerte>}
-      {id !== undefined && !data && !error && <p role="status">Chargement…</p>}
-      {(id === undefined || data) && <Saisie key={id} id={id} item={data} />}
+      {isLoading && <p role="status">Chargement…</p>}
+      {(id === undefined || (data && !isLoading)) && <Saisie key={id} id={id} item={data} />}
     </>
   );
 }
