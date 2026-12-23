@@ -66,6 +66,36 @@ jobs:
       - run: cargo run --locked -p fw-cli -- check --project examples/boutique
       - run: cargo test --manifest-path examples/boutique/Cargo.toml --workspace --locked
 
+  databases:
+    name: Bases de données
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: essai
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 3s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: essai
+          MYSQL_DATABASE: essai
+        ports: ["3306:3306"]
+        options: --health-cmd "mysql -h127.0.0.1 -uroot -pessai essai -e 'select 1'" --health-interval 3s --health-retries 30
+    env:
+      FW_TEST_ALL_DATABASES: "1"
+      FW_TEST_POSTGRES_URL: postgres://postgres:essai@127.0.0.1:5432/postgres
+      FW_TEST_MYSQL_URL: mysql://root:essai@127.0.0.1:3306/essai
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p fw-data
+
   audit:
     name: Audit
     runs-on: ubuntu-latest
