@@ -1,6 +1,7 @@
 //! Création d'un projet complet, écrit en une seule opération.
 
 mod name;
+pub mod resource;
 
 use std::fs;
 use std::io;
@@ -45,6 +46,12 @@ pub enum ScaffoldError {
     /// Destination déjà occupée.
     #[error("{} existe déjà et n'est pas un dossier vide, rien n'a été écrit", .0.display())]
     Occupied(PathBuf),
+    /// Ressource impossible à créer telle quelle.
+    #[error("{0}")]
+    InvalidResource(String),
+    /// Fichier du développeur déjà présent.
+    #[error("{} existe déjà, rien n'a été modifié", .0.display())]
+    FileExists(PathBuf),
     /// Modèle de manifeste refusé.
     #[error(transparent)]
     Manifest(#[from] ManifestError),

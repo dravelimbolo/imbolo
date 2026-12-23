@@ -22,6 +22,7 @@ fw-evolve.workspace = true
 fw-manifest.workspace = true
 fw-scaffold.workspace = true
 inquire.workspace = true
+jiff.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

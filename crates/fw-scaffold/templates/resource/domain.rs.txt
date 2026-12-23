@@ -1,0 +1,20 @@
+//! Règles métier de {{Name}}.
+{{text_limit}}
+/// {{Name}} enregistré.
+#[derive(Debug, Clone, PartialEq)]
+pub struct {{Name}} {
+    pub id: i64,
+    pub content: {{Name}}Content,
+}
+
+/// Informations choisies par l'utilisateur.
+#[derive(Debug, Clone, PartialEq)]
+pub struct {{Name}}Content {
+{{fields}}}
+
+impl {{Name}}Content {
+    /// Vérifie les règles métier. Ajouter ici celles du projet.
+    pub fn validate(&self) -> Result<(), String> {
+{{validation}}        Ok(())
+    }
+}

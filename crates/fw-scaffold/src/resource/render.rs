@@ -1,0 +1,124 @@
+//! Remplissage des modèles.
+
+use super::{Field, FieldType, Resource};
+
+macro_rules! template {
+    ($name:literal) => {
+        include_str!(concat!("../../templates/resource/", $name, ".txt"))
+    };
+}
+
+pub(super) const CARGO: &str = template!("Cargo.toml");
+pub(super) const LIBRARY: &str = template!("lib.rs");
+pub(super) const DOMAIN: &str = template!("domain.rs");
+pub(super) const APPLICATION: &str = template!("application.rs");
+pub(super) const PERSISTENCE: &str = template!("persistence.rs");
+pub(super) const HTTP: &str = template!("http.rs");
+pub(super) const TEST: &str = template!("test.rs");
+
+const TEXT_LIMIT: &str = "\n/// Longueur maximale d'un texte, identique sur toutes les bases.\nconst MAXIMUM_TEXT_LENGTH: usize = 255;\n";
+
+/// Remplit un modèle. `date` préfixe le nom de la migration.
+pub(super) fn render(template: &str, resource: &Resource, date: &str) -> String {
+    let names = [
+        ("{{date}}", date.to_owned()),
+        ("{{module}}", resource.module.clone()),
+        ("{{plural}}", resource.plural.clone()),
+        ("{{name}}", resource.snake_name()),
+        ("{{Name}}", resource.name.clone()),
+    ];
+    let replacements = field_lines(&resource.fields)
+        .into_iter()
+        .chain(field_tests(resource))
+        .chain(names);
+    replacements.fold(template.to_owned(), |text, (from, to)| {
+        text.replace(from, &to)
+    })
+}
+
+/// Une ligne par champ, selon l'endroit du modèle.
+fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
+    let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
+    let copy = |from: &str| each(&|f| format!("{0}: {from}.{0},\n", f.name));
+    vec![
+        ("{{validation}}", each(&validation)),
+        (
+            "{{fields}}",
+            each(&|f| format!("pub {}: {},\n", f.name, f.rust_type())),
+        ),
+        (
+            "{{private_fields}}",
+            each(&|f| format!("{}: {},\n", f.name, f.rust_type())),
+        ),
+        ("{{from_row}}", copy("row")),
+        ("{{from_content}}", copy("content")),
+        ("{{from_request}}", copy("request")),
+        (
+            "{{to_row}}",
+            each(&|f| format!("{0}: Set(content.{0}),\n", f.name)),
+        ),
+        ("{{columns}}", each(&|f| format!(".col({})\n", f.column()))),
+        (
+            "{{sample}}",
+            each(&|f| format!("{}: {},\n", f.name, f.rust_sample())),
+        ),
+    ]
+}
+
+/// Valeurs et cas d'erreur des tests.
+fn field_tests(resource: &Resource) -> Vec<(&'static str, String)> {
+    let fields = &resource.fields;
+    let is_text = |field: &&Field| field.kind == FieldType::Text;
+    let required_text = fields.iter().filter(is_text).find(|field| !field.optional);
+    let text_limit = fields.iter().find(is_text).map_or("", |_| TEXT_LIMIT);
+    let status = if fields.iter().all(|field| field.optional) {
+        "201"
+    } else {
+        "422"
+    };
+    let json: Vec<_> = fields
+        .iter()
+        .map(|f| format!("\"{}\": {}", f.name, f.json_sample()))
+        .collect();
+    let unit = required_text.map(|field| invalid_test(resource, field));
+    let http = required_text.map(invalid_http);
+    vec![
+        ("{{text_limit}}", text_limit.to_owned()),
+        ("{{json_sample}}", json.join(", ")),
+        ("{{empty_status}}", status.to_owned()),
+        ("{{invalid_test}}", unit.unwrap_or_default()),
+        ("{{invalid_http}}", http.unwrap_or_default()),
+    ]
+}
+
+fn validation(field: &Field) -> String {
+    if field.kind != FieldType::Text {
+        return String::new();
+    }
+    let name = &field.name;
+    let length = "chars().count() > MAXIMUM_TEXT_LENGTH";
+    let too_long =
+        format!("return Err(format!(\"{name} : {{MAXIMUM_TEXT_LENGTH}} caractères au maximum\"));");
+    if field.optional {
+        return format!(
+            "if self.{name}.as_ref().is_some_and(|text| text.{length}) {{ {too_long} }}\n"
+        );
+    }
+    format!(
+        "if self.{name}.trim().is_empty() {{ return Err(\"{name} est obligatoire\".to_owned()); }}\nif self.{name}.{length} {{ {too_long} }}\n"
+    )
+}
+
+fn invalid_test(resource: &Resource, field: &Field) -> String {
+    let (name, field) = (&resource.name, &field.name);
+    format!(
+        "\n#[tokio::test]\nasync fn refuse_un_contenu_invalide() {{\nlet service = {name}Service::new(Arc::new(Mock{name}Repository::default()));\nfor text in [\" \".to_owned(), \"x\".repeat(256)] {{\nlet mut content = content();\ncontent.{field} = text;\nassert_eq!(service.create(content).await.unwrap_err().kind, ErrorKind::Invalid);\n}}\n}}\n"
+    )
+}
+
+fn invalid_http(field: &Field) -> String {
+    format!(
+        "let mut empty = body();\nempty[\"{}\"] = json!(\" \");\nassert_eq!(app.post(PATH, empty).await.0, 422);\n",
+        field.name
+    )
+}
