@@ -3,24 +3,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fw_runtime::ErrorKind;
 use fw_runtime::event::{Envelope, Subscriber};
 use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::Expr;
 use sea_orm::{DatabaseConnection, QueryOrder, QuerySelect};
 
-use super::now;
 use super::tables::outbox::{Column, Entity, Model};
+use crate::retry::{LEASE, Retry, now};
 
 /// Attente quand il n'y a rien à livrer.
 const IDLE: Duration = Duration::from_millis(250);
-/// Durée pendant laquelle un autre processus ne reprend pas une livraison.
-const LEASE: i64 = 60_000;
 const BATCH: u64 = 20;
-const FIRST_DELAY: i64 = 1_000;
-const MAXIMUM_DELAY: i64 = 300_000;
-/// Refus acceptés avant de mettre un événement de côté.
-const REFUSALS: i32 = 10;
 
 /// Livre à un abonné les événements d'un module. Chaque abonné a sa propre tâche.
 pub struct Relay {
@@ -106,41 +99,23 @@ impl Relay {
             return Ok(true);
         };
         let attempts = row.attempts + 1;
-        // Un abonné arrêté finit par revenir. Un refus répété demande une correction.
-        let refusals = row.refusals + i32::from(error.kind != ErrorKind::Unavailable);
-        let is_final = refusals >= REFUSALS;
-        if is_final {
+        let retry = Retry::after(attempts, row.refusals, &error);
+        if retry.is_final {
             tracing::error!(
-                "événement {} {} mis de côté : {} l'a refusé {refusals} fois : {error}",
+                "événement {} {} mis de côté : {} l'a refusé {} fois : {error}",
                 envelope.name,
                 envelope.id,
-                self.subscriber
+                self.subscriber,
+                retry.refusals
             );
         }
         Entity::update_many()
-            .col_expr(Column::NextAttempt, Expr::value(now() + delay(attempts)))
-            .col_expr(Column::Refusals, Expr::value(refusals))
-            .col_expr(Column::Failed, Expr::value(is_final))
+            .col_expr(Column::NextAttempt, Expr::value(retry.next_attempt))
+            .col_expr(Column::Refusals, Expr::value(retry.refusals))
+            .col_expr(Column::Failed, Expr::value(retry.is_final))
             .filter(Column::Id.eq(row.id))
             .exec(&self.database)
             .await?;
         Ok(false)
-    }
-}
-
-/// Attente doublée à chaque échec, dans une limite.
-fn delay(attempts: i32) -> i64 {
-    let doublings = u32::try_from(attempts - 1).unwrap_or_default().min(20);
-    (FIRST_DELAY << doublings).min(MAXIMUM_DELAY)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn espace_les_essais_dans_une_limite() {
-        let delays = [1, 2, 3, 10, i32::MAX].map(delay);
-        assert_eq!(delays, [1_000, 2_000, 4_000, 300_000, 300_000]);
     }
 }

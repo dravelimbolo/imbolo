@@ -2,15 +2,13 @@
 
 use std::sync::Arc;
 
+use fw_runtime::Result;
 use fw_runtime::event::Event;
-use fw_runtime::{Error, ErrorKind, Result};
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, EntityTrait};
 use uuid::Uuid;
 
 use super::tables::outbox::{ActiveModel, Entity};
-
-/// Taille acceptée par les trois bases : une colonne `TEXT` de MySQL s'arrête là.
-const MAXIMUM_PAYLOAD: usize = 65_535;
+use crate::retry;
 
 /// Événements d'un module, reçus par sa fonction `build`.
 #[derive(Debug, Clone)]
@@ -44,20 +42,7 @@ impl Events {
         if self.subscribers.is_empty() {
             return Ok(());
         }
-        let payload = serde_json::to_string(event).map_err(|error| {
-            tracing::error!("événement {} : {error}", E::NAME);
-            Error::new(
-                ErrorKind::Invalid,
-                "un événement ne peut pas être enregistré",
-            )
-        })?;
-        if payload.len() > MAXIMUM_PAYLOAD {
-            tracing::error!("événement {} : {} octets", E::NAME, payload.len());
-            return Err(Error::new(
-                ErrorKind::Invalid,
-                "un événement est trop volumineux : y mettre un identifiant plutôt que la donnée",
-            ));
-        }
+        let payload = retry::payload(E::NAME, event)?;
         let event_id = Uuid::new_v4().to_string();
         let rows = self.subscribers.iter().map(|subscriber| ActiveModel {
             module: Set(self.module.to_owned()),
@@ -67,7 +52,7 @@ impl Events {
             payload: Set(payload.clone()),
             attempts: Set(0),
             refusals: Set(0),
-            next_attempt: Set(super::now()),
+            next_attempt: Set(retry::now()),
             failed: Set(false),
             ..Default::default()
         });
