@@ -1,0 +1,63 @@
+//! Vérification identique avant et après une évolution.
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use fw_manifest::Manifest;
+
+use crate::git::require_success;
+use crate::{EvolveError, launch, plan};
+
+/// Dossier de compilation du projet.
+#[must_use]
+pub fn target_directory(root: &Path) -> PathBuf {
+    env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), |path| root.join(path))
+}
+
+/// Dossier de compilation réservé aux évolutions.
+///
+/// Cargo compare des dates sans distinguer deux copies d'un même projet. Un
+/// dossier commun ferait passer le code de l'une pour celui de l'autre.
+pub(crate) fn evolution_target(root: &Path) -> PathBuf {
+    target_directory(root).join("fw-evolution")
+}
+
+/// Contrôle les règles, compile, lance tous les processus puis exécute les tests.
+///
+/// Les tests reçoivent l'adresse de l'application dans `BASE_URL`.
+///
+/// # Errors
+///
+/// Renvoie la première étape en échec avec la fin de sa sortie.
+pub fn verify(root: &Path, manifest: &Manifest, target: &Path) -> Result<(), EvolveError> {
+    plan::ensure_healthy(root, manifest)?;
+    cargo(root, target, &["build", "--workspace"], None)?;
+    let running = launch(root, manifest, target)?;
+    cargo(
+        root,
+        target,
+        &["test", "--workspace"],
+        Some(&running.base_url),
+    )
+}
+
+fn cargo(
+    root: &Path,
+    target: &Path,
+    arguments: &[&str],
+    base_url: Option<&str>,
+) -> Result<(), EvolveError> {
+    let mut command = Command::new("cargo");
+    command
+        .current_dir(root)
+        .args(arguments)
+        .arg("--quiet")
+        .env("CARGO_TARGET_DIR", target);
+    match base_url {
+        Some(url) => command.env("BASE_URL", url),
+        None => command.env_remove("BASE_URL"),
+    };
+    let output = command.output().map_err(EvolveError::io("cargo"))?;
+    require_success(&format!("cargo {}", arguments.join(" ")), &output)
+}
