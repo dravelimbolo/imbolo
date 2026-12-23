@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::State;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode, Uri, header};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
-use tower::ServiceBuilder;
 use tower_http::services::ServeDir;
 
 use crate::{Error, ErrorKind};
@@ -32,17 +32,13 @@ pub fn router(is_home: bool) -> Router {
 
 fn routes(directory: &Path, is_home: bool) -> Router {
     let page = get(page).with_state(Arc::from(directory));
-    // Leur nom contient une empreinte du contenu : un fichier ne change jamais.
-    let assets = ServiceBuilder::new()
-        .map_response(keep_forever)
-        .service(ServeDir::new(directory.join("assets")).append_index_html_on_directories(false));
     let files = ServeDir::new(directory).append_index_html_on_directories(false);
     let client = Router::new()
         .route("/", page.clone())
         .route("/index.html", page.clone())
-        .nest_service("/assets", assets)
         // Une adresse inconnue des fichiers est un écran du client.
-        .fallback_service(files.fallback(page));
+        .fallback_service(files.fallback(page))
+        .layer(middleware::from_fn(keep_forever));
     let router = Router::new().nest_service("/app", client);
     if is_home {
         router.route("/", get(|| async { Redirect::temporary("/app/") }))
@@ -51,7 +47,11 @@ fn routes(directory: &Path, is_home: bool) -> Router {
     }
 }
 
-async fn page(State(directory): Directory) -> Response {
+async fn page(State(directory): Directory, uri: Uri) -> Response {
+    if has_fingerprint(uri.path()) {
+        // Une page HTML à la place d'un script cacherait la vraie cause.
+        return Error::new(ErrorKind::NotFound, "fichier absent").into_response();
+    }
     match tokio::fs::read(directory.join("index.html")).await {
         Ok(content) => {
             let headers = [
@@ -69,8 +69,23 @@ async fn page(State(directory): Directory) -> Response {
     }
 }
 
-fn keep_forever<B>(mut response: axum::http::Response<B>) -> axum::http::Response<B> {
-    if response.status() == StatusCode::OK {
+/// Le nom de ces fichiers contient une empreinte du contenu : ils ne changent jamais.
+///
+/// Vite les place dans `assets`, Angular les nomme comme `chunk-i2sj576M.js`.
+fn has_fingerprint(path: &str) -> bool {
+    let is_mark = |c: u8| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_');
+    let code = [".js", ".css"];
+    let stem = code.iter().find_map(|end| path.strip_suffix(end));
+    let mark = stem.and_then(|stem| stem.as_bytes().split_last_chunk::<9>());
+    let is_marked =
+        mark.is_some_and(|(_, mark)| mark[0] == b'-' && mark.iter().copied().all(is_mark));
+    path.starts_with("/assets/") || is_marked
+}
+
+async fn keep_forever(request: Request, next: Next) -> Response {
+    let is_fixed = has_fingerprint(request.uri().path());
+    let mut response = next.run(request).await;
+    if is_fixed && response.status() == StatusCode::OK {
         let forever = HeaderValue::from_static("public, max-age=31536000, immutable");
         response
             .headers_mut()
@@ -116,7 +131,9 @@ mod tests {
         std::fs::write(parent.path().join("secret"), "secret").unwrap();
         std::fs::write(directory.join("index.html"), "page").unwrap();
         std::fs::write(directory.join("icone.svg"), "icone").unwrap();
-        std::fs::write(directory.join("assets/a-1.js"), "script").unwrap();
+        for script in ["assets/a-1.js", "chunk-Ab-D12_4.js"] {
+            std::fs::write(directory.join(script), "script").unwrap();
+        }
         let router = routes(&directory, true);
         for path in [
             "/app",
@@ -131,12 +148,16 @@ mod tests {
                 "{path}"
             );
         }
-        let (status, cache, body) = read(&router, "/app/assets/a-1.js").await;
-        assert_eq!((status, &*body), (200, "script"));
-        assert!(cache.contains("immutable"));
+        for path in ["/app/assets/a-1.js", "/app/chunk-Ab-D12_4.js"] {
+            let (status, cache, body) = read(&router, path).await;
+            assert_eq!((status, &*body), (200, "script"));
+            assert!(cache.contains("immutable"));
+        }
         assert_eq!(read(&router, "/app/icone.svg").await.2, "icone");
         // Un script absent ne doit pas recevoir une page HTML.
-        assert_eq!(read(&router, "/app/assets/b-2.js").await.0, 404);
+        for path in ["/app/assets/b-2.js", "/app/main-EFGH5678.js"] {
+            assert_eq!(read(&router, path).await.0, 404, "{path}");
+        }
         for path in ["/app/%2e%2e/secret", "/app/assets/%2e%2e/%2e%2e/secret"] {
             assert!(!read(&router, path).await.2.contains("secret"), "{path}");
         }
