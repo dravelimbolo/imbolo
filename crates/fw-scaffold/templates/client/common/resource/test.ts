@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 {{input_import}}import { open, screen, waitFor } from "../../../test/app";
 
 const PATH = "/{{module}}/{{plural}}";
-const ITEM = { id: 3, {{json_sample}} };
+const ITEM = { id: 3, {{json_sample}}{{item_links}} };
 const ADMIN = { id: 1, roles: ["admin"] };
 
 test("liste les éléments et leurs actions", async () => {
@@ -20,7 +20,7 @@ test("liste les éléments et leurs actions", async () => {
 test("montre l'erreur de chaque champ, puis enregistre", async () => {
   const { replies, sent, user } = open(`${PATH}/ajout`, {
     "GET /auth/moi": [200, ADMIN],
-    [`POST ${PATH}`]: [
+{{choices_replies}}    [`POST ${PATH}`]: [
       422,
       {
         kind: "invalid",
@@ -44,7 +44,7 @@ test("montre l'erreur de chaque champ, puis enregistre", async () => {
   expect(creation?.body).toEqual({ {{json_sample}} });
 });
 
-test("supprime après confirmation", async () => {
+{{links_test}}test("supprime après confirmation", async () => {
   const { sent, user } = open(`${PATH}/3/suppression`, {
     "GET /auth/moi": [200, ADMIN],
     [`GET ${PATH}/3`]: [200, ITEM],

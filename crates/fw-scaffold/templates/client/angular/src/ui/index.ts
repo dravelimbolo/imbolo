@@ -2,6 +2,6 @@
 export { Alerte } from "./alerte";
 export { Bouton, LienBouton } from "./bouton";
 export { Carte } from "./carte";
-export { Case, Champ, OuiNon } from "./champ";
+export { Case, Champ, Choix, OuiNon } from "./champ";
 export { EtatVide } from "./etat-vide";
 export { Tableau } from "./tableau";

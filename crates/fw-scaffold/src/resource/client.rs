@@ -1,6 +1,7 @@
 //! Valeurs des écrans d'un client, écrites en TypeScript.
 
 mod angular;
+mod choices;
 mod react;
 mod vue;
 
@@ -50,7 +51,7 @@ impl Resource {
             ("{{label}}", label(&self.snake_name())),
             ("{{is_public}}", self.is_public.to_string()),
         ];
-        let values = self.lines().into_iter();
+        let values = self.lines().into_iter().chain(choices::values(self));
         let values = values
             .chain(react::values(self))
             .chain(vue::values(self))
@@ -92,7 +93,7 @@ impl Resource {
     /// Vérifie que l'erreur est reliée à son champ, si le premier peut en montrer une.
     fn field_error(&self) -> String {
         let first = &self.fields[0];
-        if component(first) != "Champ" {
+        if !shows_error(first) {
             return String::new();
         }
         format!(
@@ -101,9 +102,9 @@ impl Resource {
         )
     }
 
-    /// Seul `Champ` affiche une erreur : les autres saisies ne peuvent pas être incorrectes.
+    /// `Case` et `OuiNon` n'affichent pas d'erreur : ces saisies ne peuvent pas être incorrectes.
     fn has_errors(&self) -> bool {
-        self.fields.iter().any(|field| component(field) == "Champ")
+        self.fields.iter().any(shows_error)
     }
 
     fn has_instant(&self) -> bool {
@@ -154,13 +155,18 @@ fn display(field: &Field) -> &'static str {
     }
 }
 
+/// Valeur montrée dans une liste. Un lien montre le nom de l'élément, pas son identifiant.
+fn displayed(field: &Field) -> String {
+    format!("{}(item.{})", display(field), field.base())
+}
+
 /// Attribut propre au type d'un `Champ`.
 fn attributes(field: &Field) -> impl Iterator<Item = &'static str> {
     let attribute = match field.kind {
-        FieldType::Integer | FieldType::Link => Some("type=\"number\""),
+        FieldType::Integer => Some("type=\"number\""),
         FieldType::Date => Some("type=\"date\""),
         FieldType::Instant => Some("type=\"datetime-local\""),
-        FieldType::Text | FieldType::Boolean => None,
+        FieldType::Text | FieldType::Boolean | FieldType::Link => None,
     };
     attribute.into_iter()
 }
@@ -179,10 +185,15 @@ fn start(field: &Field, path: &str) -> String {
     }
 }
 
+fn shows_error(field: &Field) -> bool {
+    ["Champ", "Choix"].contains(&component(field))
+}
+
 fn component(field: &Field) -> &'static str {
     match (field.kind, field.optional) {
         (FieldType::Boolean, false) => "Case",
         (FieldType::Boolean, true) => "OuiNon",
+        (FieldType::Link, _) => "Choix",
         _ => "Champ",
     }
 }
@@ -192,9 +203,11 @@ fn fill(field: &Field) -> String {
     let target = format!("screen.getByLabelText(\"{}\")", full_label(field));
     match (field.kind, field.optional) {
         (FieldType::Text, _) => format!("  await user.type({target}, \"Exemple\");\n"),
-        (FieldType::Integer | FieldType::Link, _) => {
-            format!("  await user.type({target}, \"42\");\n")
-        }
+        (FieldType::Integer, _) => format!("  await user.type({target}, \"42\");\n"),
+        (FieldType::Link, _) => format!(
+            "  await screen.findByRole(\"option\", {{ name: \"Choix {}\" }});\n  await user.selectOptions({target}, \"42\");\n",
+            field.base()
+        ),
         (FieldType::Date, _) => format!("  await user.type({target}, \"2026-07-14\");\n"),
         (FieldType::Instant, _) => {
             format!(

@@ -1,5 +1,6 @@
 import { booleanAttribute, Component, computed, input } from "@angular/core";
 
+import { type Choice, withCurrent } from "../api/choices";
 import { t } from "../api/language";
 import { classes } from "./classes";
 
@@ -122,4 +123,61 @@ export class OuiNon {
   readonly libelle = input.required<string>();
   /** Valeur de départ. */
   readonly valeur = input<boolean | null>();
+}
+
+/** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
+@Component({
+  selector: "app-choix",
+  imports: [Libelle],
+  host: { "[class]": "classes.champ" },
+  template: `
+    <label
+      appLibelle
+      [for]="nom()"
+      [libelle]="libelle()"
+      [facultatif]="facultatif()"
+    ></label>
+    <select
+      [class]="classes.choix"
+      [id]="nom()"
+      [name]="nom()"
+      [required]="!facultatif()"
+      [attr.aria-invalid]="erreur() ? true : null"
+      [attr.aria-describedby]="erreur() ? nom() + '-erreur' : null"
+    >
+      <option value="">
+        {{ facultatif() ? t("Non renseigné") : t("Choisir") }}
+      </option>
+      @for (element of proposed(); track element.id) {
+        <option
+          [value]="element.id"
+          [attr.selected]="element.id === valeur() ? '' : null"
+        >
+          {{ element.label }}
+        </option>
+      }
+    </select>
+    @if (erreur()) {
+      <p [class]="classes.erreur" [id]="nom() + '-erreur'">
+        {{ erreur() }}
+      </p>
+    }
+  `,
+})
+export class Choix {
+  protected readonly t = t;
+  protected readonly classes = classes;
+  readonly nom = input.required<string>();
+  readonly libelle = input.required<string>();
+  /** Identifiant enregistré, et son nom. */
+  readonly valeur = input<number | null>();
+  readonly texte = input<string | null>();
+  /** Absents pendant le chargement. */
+  readonly choix = input<readonly Choice[]>();
+  readonly erreur = input<string>();
+  readonly facultatif = input(false, { transform: booleanAttribute });
+
+  protected readonly proposed = computed(() =>
+    withCurrent(this.choix(), this.valeur(), this.texte()),
+  );
 }

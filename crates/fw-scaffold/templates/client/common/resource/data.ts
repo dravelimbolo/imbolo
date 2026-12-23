@@ -4,7 +4,7 @@ import {
   delete{{Sdk}}ById,
   get{{Sdk}},
   get{{Sdk}}ById,
-  post{{Sdk}},
+{{choices_functions}}  post{{Sdk}},
   put{{Sdk}}ById,
 } from "../../../api/generated";
 import type {
@@ -32,7 +32,7 @@ export const save = (id: string | undefined, body: ItemInput) =>
       : put{{Sdk}}ById({ path: { id }, body }),
   );
 
-export const remove = (id: string) =>
+{{client_choices}}export const remove = (id: string) =>
   call<unknown>(delete{{Sdk}}ById({ path: { id } }));
 
 export const read = (form: FormData): ItemInput => ({

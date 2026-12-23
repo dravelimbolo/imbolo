@@ -11,7 +11,7 @@ import { t } from "../../../api/language";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";
-import { itemOf, KEY } from "./queries";
+import { {{choices_of}}itemOf, KEY } from "./queries";
 
 /** Ajout ou modification, selon la présence d'un identifiant dans l'adresse. */
 @Component({
@@ -34,7 +34,7 @@ export class Formulaire {
     ...itemOf(this.id() ?? ""),
     enabled: !this.isNew(),
   }));
-  // Modifier une valeur gardée en mémoire effacerait les changements d'une autre personne.
+{{angular_choices}}  // Modifier une valeur gardée en mémoire effacerait les changements d'une autre personne.
   protected readonly isLoading = computed(
     () => !this.isNew() && !this.found.isFetchedAfterMount(),
   );

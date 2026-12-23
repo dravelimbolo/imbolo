@@ -1,7 +1,8 @@
 //! Lignes des écrans React.
 
 use super::super::{Field, Resource};
-use super::{attributes, component, display, help, start, when};
+use super::choices::variable;
+use super::{attributes, component, displayed, help, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -23,7 +24,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{cells}}",
-            each(&|f| format!("      <td>{{{}(item.{})}}</td>\n", display(f), f.name)),
+            each(&|f| format!("      <td>{{{}}}</td>\n", displayed(f))),
         ),
         (
             "{{react_display}}",
@@ -46,15 +47,21 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 }
 
 fn detail(field: &Field) -> String {
-    let shown = display(field);
-    let (name, label) = (&field.name, field.label());
+    let (shown, label) = (displayed(field), field.label());
     format!(
-        "      <div>\n        <dt>{{t(\"{label}\")}}</dt>\n        <dd>{{{shown}(item.{name})}}</dd>\n      </div>\n"
+        "      <div>\n        <dt>{{t(\"{label}\")}}</dt>\n        <dd>{{{shown}}}</dd>\n      </div>\n"
     )
 }
 
 fn input(field: &Field) -> String {
     let (name, label, component) = (&field.name, field.label(), component(field));
+    if component == "Choix" {
+        let (base, choices) = (field.base(), variable(field));
+        let optional = if field.optional { " facultatif" } else { "" };
+        return format!(
+            "      <Choix nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} texte={{item.{base}}} choix={{{choices}.data}} erreur={{errors.{name} ?? {choices}.error?.message}}{optional} />\n"
+        );
+    }
     if component != "Champ" {
         return format!(
             "      <{component} nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} />\n"
