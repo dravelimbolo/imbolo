@@ -1,10 +1,12 @@
 //! Commande `fw add`.
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Subcommand;
-use fw_manifest::Database;
+use fw_manifest::{Database, InterfaceKind};
 
+use crate::client;
 use crate::project::Project;
 
 #[derive(Debug, Subcommand)]
@@ -15,6 +17,8 @@ pub enum Addition {
     Dashboard,
     /// Envoi de messages, adresses confirmées et mot de passe oublié
     Mail,
+    /// Client React séparé, relié à l'API
+    React,
     /// Notifications envoyées aux navigateurs par WebSocket
     Websocket,
 }
@@ -32,6 +36,22 @@ const WEBSOCKET: &str = "Flux disponible sur /notifications/flux, pour les perso
 const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
     Les ressources qui ont des pages s'y ajoutent seules";
 
+const CLIENT: &str = "Installer les outils : npm install --prefix client\n\
+    Mettre à jour les types : fw generate client\n\
+    Développer : fw serve, puis npm run dev --prefix client\n\
+    Écrans disponibles sur http://localhost:5173/app/";
+
+fn add_client(
+    project: &Project,
+    kind: InterfaceKind,
+) -> anyhow::Result<(Vec<PathBuf>, &'static str)> {
+    let (files, unread) = fw_scaffold::client::add(&project.root, &project.manifest, kind)?;
+    for resource in unread {
+        eprintln!("{resource} : API écrite autrement que par fw, ses écrans restent à créer");
+    }
+    Ok((files, CLIENT))
+}
+
 pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
     let database = project.manifest.defaults().database;
     let database = database.unwrap_or(Database::Sqlite);
@@ -44,6 +64,7 @@ pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
             let files = fw_scaffold::websocket::add(&project.root, &project.manifest, database)?;
             (files, WEBSOCKET)
         }
+        Addition::React => add_client(project, InterfaceKind::React)?,
         Addition::Mail => (
             fw_scaffold::mail::add(&project.root, &project.manifest)?,
             MAIL,
@@ -53,6 +74,7 @@ pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
             (files, DASHBOARD)
         }
     };
+    client::format(&project.root, &files);
     for file in files {
         println!("{}", file.display());
     }

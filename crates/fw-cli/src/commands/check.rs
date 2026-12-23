@@ -5,6 +5,7 @@ use std::thread;
 
 use clap::{Args, ValueEnum};
 
+use crate::client;
 use crate::project::Project;
 
 #[derive(Debug, Args)]
@@ -27,6 +28,8 @@ enum Control {
     Audit,
     /// Erreurs et avertissements de clippy
     Lint,
+    /// Client séparé : types à jour, mise en forme, lint et tests
+    Client,
     /// Tests, avec tous les processus lancés
     Tests,
 }
@@ -38,6 +41,7 @@ impl Control {
             Self::Architecture => "Architecture",
             Self::Audit => "Audit",
             Self::Lint => "Lint",
+            Self::Client => "Client",
             Self::Tests => "Tests",
         }
     }
@@ -60,6 +64,7 @@ impl Control {
                 ];
                 cargo(project, &arguments)
             }
+            Self::Client => client::check(project).map_err(|error| format!("{error:#}")),
             Self::Tests => {
                 let target = fw_evolve::target_directory(&project.root);
                 let result = fw_evolve::verify(&project.root, &project.manifest, &target);
@@ -74,17 +79,18 @@ pub fn run(project: &Project, arguments: &Arguments) -> ExitCode {
     let is_selected = |control: &Control| {
         (arguments.only.is_empty() || arguments.only.contains(control))
             && !arguments.skip.contains(control)
+            && (*control != Control::Client || project.manifest.client().is_some())
     };
     let (last, first): (Vec<_>, Vec<_>) = Control::value_variants()
         .iter()
         .copied()
         .filter(is_selected)
-        .partition(|control| *control == Control::Tests);
+        .partition(|control| matches!(control, Control::Client | Control::Tests));
     if first.is_empty() && last.is_empty() {
         eprintln!("Aucun contrôle sélectionné");
         return ExitCode::from(2);
     }
-    // Les tests partagent le dossier de compilation du lint : ils passent après.
+    // Ces contrôles partagent le dossier de compilation du lint : ils passent après.
     let mut success = thread::scope(|scope| {
         let running: Vec<_> = first
             .into_iter()
@@ -136,7 +142,11 @@ fn audit(project: &Project) -> Result<(), String> {
     if !version.is_ok_and(|output| output.status.success()) {
         return Err("cargo-deny est absent. L'installer avec : cargo install --locked cargo-deny\nPour ignorer ce contrôle : --skip audit".to_owned());
     }
-    cargo(project, &["deny", "check", "advisories", "bans", "sources"])
+    cargo(project, &["deny", "check", "advisories", "bans", "sources"])?;
+    if project.manifest.client().is_none() {
+        return Ok(());
+    }
+    client::npm(&project.root, &["audit"]).map_err(|error| format!("{error:#}"))
 }
 
 fn cargo(project: &Project, arguments: &[&str]) -> Result<(), String> {

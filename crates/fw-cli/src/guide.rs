@@ -32,7 +32,7 @@ impl Axis {
     }
 }
 
-pub const GUIDES: [Guide; 8] = [
+pub const GUIDES: [Guide; 9] = [
     Guide {
         name: "n-tiers",
         axis: Axis::Code,
@@ -131,8 +131,25 @@ pub const GUIDES: [Guide; 8] = [
             "Les écrans suivent leur module quand il devient un service",
         ],
         constraints: &["Chaque action recharge la page"],
-        evolutions: "un client séparé peut s'ajouter à côté",
+        evolutions: "un client s'ajoute à côté avec fw add react",
         notice: Some("Les gabarits utilisent la syntaxe Jinja, avec Askama"),
+    },
+    Guide {
+        name: "react",
+        axis: Axis::Interface,
+        summary: "Un client React séparé, relié à l'API par des types produits depuis OpenAPI.",
+        suited: "Équipe React, écrans riches ou mis à jour en direct",
+        advantages: &[
+            "Les outils habituels : Vite, React Router, TanStack Query, Vitest",
+            "Un changement de l'API est signalé à la compilation du client",
+            "Même origine que l'API : aucun jeton à ranger dans le navigateur",
+        ],
+        constraints: &[
+            "Node 22 ou plus récent est nécessaire pour construire le client",
+            "Le client se met à jour avec fw generate client quand l'API change",
+        ],
+        evolutions: "s'ajoute à un projet existant avec fw add react",
+        notice: Some("Avec serveur, les deux interfaces coexistent : le client est sous /app/"),
     },
     Guide {
         name: "aucun",
@@ -141,7 +158,7 @@ pub const GUIDES: [Guide; 8] = [
         suited: "Application mobile, client existant, services",
         advantages: &["Rien à maintenir en dehors de l'API"],
         constraints: &["Les écrans restent à créer et à relier"],
-        evolutions: "serveur, en l'ajoutant à la main",
+        evolutions: "react, avec fw add react ; serveur, à la main",
         notice: None,
     },
 ];

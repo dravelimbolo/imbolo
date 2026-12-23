@@ -1,6 +1,7 @@
 //! Point d'entrée de la commande `fw`.
 
 mod brand;
+mod client;
 mod commands;
 mod guide;
 mod project;

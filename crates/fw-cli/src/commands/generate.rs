@@ -2,17 +2,21 @@
 
 use std::process::ExitCode;
 
+use anyhow::bail;
 use clap::{Args, Subcommand};
 use fw_codegen::Changes;
 use fw_manifest::Database;
 use fw_scaffold::resource::{self, Field, Resource};
 
+use crate::client;
 use crate::project::Project;
 
 #[derive(Debug, Subcommand)]
 pub enum Target {
     /// Met à jour le câblage des modules selon fw.toml
     Wiring,
+    /// Met à jour les types du client selon les URL de l'application, et sa mise en forme
+    Client,
     /// Crée une ressource complète : modèle, service, stockage, URL, migration et tests
     Resource(Arguments),
 }
@@ -38,6 +42,7 @@ pub struct Arguments {
 pub fn run(project: &Project, target: &Target) -> anyhow::Result<ExitCode> {
     match target {
         Target::Wiring => wiring(project),
+        Target::Client => update_client(project),
         Target::Resource(arguments) => resource(project, arguments),
     }
 }
@@ -52,6 +57,27 @@ fn wiring(project: &Project) -> anyhow::Result<ExitCode> {
         println!("{action:<10} {}", path.display());
     }
     changes.apply(&project.root)?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn update_client(project: &Project) -> anyhow::Result<ExitCode> {
+    if project.manifest.client().is_none() {
+        bail!("ce projet n'a pas de client : fw add react");
+    }
+    println!("Compilation...");
+    if client::update(project)? {
+        println!("client/openapi.json mis à jour");
+    } else {
+        println!("client/openapi.json : déjà à jour");
+    }
+    if client::is_installed(&project.root) {
+        client::npm(&project.root, &["run", "--silent", "api"])?;
+        // Les écrans créés avant l'installation des outils n'ont pas encore été mis en forme.
+        client::npm(&project.root, &["run", "--silent", "format"])?;
+        println!("Types produits dans client/src/api/generated");
+    } else {
+        println!("Installer les outils du client : {}", client::INSTALL);
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -74,7 +100,8 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         .strftime("m%Y%m%d_%H%M%S")
         .to_string();
     let files = resource::add(&project.root, &project.manifest, &resource, &date)?;
-    for file in files {
+    client::format(&project.root, &files);
+    for file in &files {
         println!("{}", file.display());
     }
     println!(
@@ -87,5 +114,8 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         println!("Lecture : personnes connectées. Écriture : rôle admin");
     }
     println!("Préparer la base : fw migrate\nLancer les tests : cargo test --workspace");
+    if project.manifest.client().is_some() {
+        println!("Mettre à jour les types du client : fw generate client");
+    }
     Ok(ExitCode::SUCCESS)
 }
