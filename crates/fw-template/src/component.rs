@@ -42,6 +42,7 @@ const GENRE: (&str, &str) = ("genre", "genre");
 const NOM: (&str, &str) = ("nom", "nom");
 const LIBELLE: (&str, &str) = ("libelle", "libelle");
 const TITRE: (&str, &str) = ("titre", "titre");
+const FILTRE: (&str, &str) = ("filtre", "filtre");
 /// Le contraire du paramètre `requis`.
 const OPTIONAL: &str = "facultatif";
 const FIELD: [(&str, &str); 6] = [
@@ -53,7 +54,7 @@ const FIELD: [(&str, &str); 6] = [
     ("autocomplete", "remplissage"),
 ];
 
-const KNOWN: [Known; 10] = [
+const KNOWN: [Known; 11] = [
     known("Bouton", &[GENRE], false, Content::Text("libelle")),
     known(
         "LienBouton",
@@ -64,13 +65,20 @@ const KNOWN: [Known; 10] = [
     known("Alerte", &[GENRE], false, Content::Text("message")),
     known("Champ", &FIELD, true, Content::None),
     known("Case", &[NOM, LIBELLE], true, Content::None),
-    known("OuiNon", &[NOM, LIBELLE], true, Content::None),
+    known("OuiNon", &[NOM, LIBELLE, FILTRE], true, Content::None),
     known(
         "Choix",
-        &[NOM, LIBELLE, ("choix", "choix"), (OPTIONAL, "requis")],
+        &[
+            NOM,
+            LIBELLE,
+            ("choix", "choix"),
+            (OPTIONAL, "requis"),
+            FILTRE,
+        ],
         true,
         Content::None,
     ),
+    known("Recherche", &[LIBELLE], true, Content::None),
     known("Carte", &[TITRE], false, Content::Elements),
     known(
         "Tableau",
