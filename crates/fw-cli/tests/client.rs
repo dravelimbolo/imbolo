@@ -24,6 +24,27 @@ const RESOURCE: [&str; 11] = [
     "catalogue",
 ];
 
+/// Nom déjà pris par un composant, libellés qui commencent pareil et beaucoup de champs.
+const WIDE_RESOURCE: [&str; 17] = [
+    "generate",
+    "resource",
+    "Ligne",
+    "nom:text",
+    "nom_complet:text?",
+    "prix:int",
+    "prix_achat:int?",
+    "actif:bool",
+    "actif_web:bool?",
+    "note:text?",
+    "remise:int?",
+    "poids:int?",
+    "marque:text?",
+    "couleur:text?",
+    "neuf:bool?",
+    "--module",
+    "stock",
+];
+
 fn create(parent: &Path, interface: &str) -> PathBuf {
     let arguments = ["new", "essai", "--no-git", "--interface", interface];
     succeeds(&fw(parent, &arguments));
@@ -66,6 +87,33 @@ fn ajoute_un_client_sans_toucher_aux_pages_du_serveur() {
     assert!(module.contains("\"/app/auth/mot-de-passe\""));
 }
 
+/// Les pages d'un compte sans interface passent au client, message compris.
+#[test]
+fn donne_un_client_a_une_api_existante() {
+    let parent = tempfile::tempdir().unwrap();
+    let root = &create(parent.path(), "aucun");
+    for module in ["auth", "mail"] {
+        succeeds(&fw(root, &["add", module]));
+    }
+    succeeds(&fw(root, &WIDE_RESOURCE));
+    succeeds(&fw(root, &["add", "react"]));
+    let module = fs::read_to_string(root.join("modules/auth/src/lib.rs")).unwrap();
+    assert!(module.contains("\"/app/auth/mot-de-passe\""));
+    let settings = root.join("client/src/generated/settings.ts");
+    let settings = fs::read_to_string(settings).unwrap();
+    assert!(settings.contains("sendsMessages: boolean = true"));
+    for (path, content) in contents(root, &["client", "interface"]) {
+        // Aucun emplacement de modèle ne reste à remplir.
+        let text = String::from_utf8_lossy(&content);
+        let is_marker = |text: &str| {
+            let name = text.split("}}").next().unwrap_or_default();
+            !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        };
+        let marker = text.split("{{").skip(1).find(|text| is_marker(text));
+        assert_eq!(marker, None, "{}", path.display());
+    }
+}
+
 /// Demande Node et le réseau : lancé à part dans la CI.
 #[test]
 #[ignore = "demande Node, voir le travail Clients de la CI"]
@@ -85,6 +133,7 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &RESOURCE));
     let public = ["generate", "resource", "Avis", "publie:bool?", "--public"];
     succeeds(&fw(root, &[&public[..], &["--plural", "avis"]].concat()));
+    succeeds(&fw(root, &WIDE_RESOURCE));
     run("npm", &["ci", "--prefix", "client", "--no-fund"]);
     succeeds(&fw(root, &["generate", "client"]));
     succeeds(&fw(root, &["check", "--only", "client"]));

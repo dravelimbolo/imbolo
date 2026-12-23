@@ -1,8 +1,9 @@
 import type { ComponentProps } from "react";
 
-interface Props extends Omit<ComponentProps<"input">, "name" | "required"> {
+interface Props extends Omit<ComponentProps<"input">, "name" | "required" | "defaultValue"> {
   nom: string;
   libelle: string;
+  valeur?: string | number | null;
   aide?: string;
   /** Message de l'API pour ce champ. */
   erreur?: string;
@@ -12,6 +13,7 @@ interface Props extends Omit<ComponentProps<"input">, "name" | "required"> {
 export function Champ({
   nom,
   libelle,
+  valeur,
   aide,
   erreur,
   facultatif = false,
@@ -32,6 +34,7 @@ export function Champ({
       <input
         id={nom}
         name={nom}
+        defaultValue={valeur ?? undefined}
         autoComplete="off"
         required={!facultatif}
         aria-invalid={erreur ? true : undefined}

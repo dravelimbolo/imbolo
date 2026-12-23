@@ -12,8 +12,8 @@ import type {
   Post{{Sdk}}Data,
 } from "../../../api/generated";
 
-export type {{Name}} = Get{{Sdk}}ByIdResponses[200];
-export type {{Name}}Input = Post{{Sdk}}Data["body"];
+export type Item = Get{{Sdk}}ByIdResponses[200];
+export type ItemInput = Post{{Sdk}}Data["body"];
 
 export const PAGE_SIZE = 20;
 
@@ -25,8 +25,8 @@ export const find = (id: string) =>
   call(get{{Sdk}}ById({ path: { id } }));
 
 /** Sans identifiant, crée l'élément. */
-export const save = (id: string | undefined, body: {{Name}}Input) =>
-  call<{{Name}}>(
+export const save = (id: string | undefined, body: ItemInput) =>
+  call<Item>(
     id === undefined
       ? post{{Sdk}}({ body })
       : put{{Sdk}}ById({ path: { id }, body }),
@@ -35,5 +35,5 @@ export const save = (id: string | undefined, body: {{Name}}Input) =>
 export const remove = (id: string) =>
   call<unknown>(delete{{Sdk}}ById({ path: { id } }));
 
-export const read = (form: FormData): {{Name}}Input => ({
+export const read = (form: FormData): ItemInput => ({
 {{form_fields}}});

@@ -63,10 +63,13 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | Fichier | Rôle |
 |---|---|
 | `data.ts` | Appels à l'API et lecture du formulaire |
+| `Champs` | Saisies, colonnes et détails |
 | `queries` | Cache des données |
 | `Liste`, `Formulaire`, `Suppression` | Écrans |
 | `routes.ts` | Titre du menu et adresses |
 | `ecrans.test` | Tests, sans serveur |
+
+Un champ ajouté plus tard se reporte dans `data.ts` et `Champs`, après `fw generate client`.
 
 Pour ajouter un écran à la main, créer un dossier avec un fichier `routes.ts`, puis lancer `fw generate wiring`.
 

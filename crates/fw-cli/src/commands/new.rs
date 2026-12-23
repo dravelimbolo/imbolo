@@ -82,12 +82,18 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         interface,
         runtime,
     };
+    let has_client = options.interface.is_some_and(|kind| kind.is_client());
     fw_scaffold::create(&destination, &options)?;
     println!("Projet créé dans {}", destination.display());
     if !arguments.no_git {
         initialize_git(&destination);
     }
-    println!("\nPour continuer :\n  cd {}\n  cargo run", options.name);
+    println!("\nPour continuer :\n  cd {}", options.name);
+    if has_client {
+        println!("{}", crate::client::NEXT_STEPS);
+    } else {
+        println!("  cargo run");
+    }
     Ok(ExitCode::SUCCESS)
 }
 

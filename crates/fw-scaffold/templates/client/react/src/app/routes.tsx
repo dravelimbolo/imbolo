@@ -15,6 +15,7 @@ const pages = (isPublic: boolean): RouteObject[] =>
 export const routes: RouteObject[] = [
   {
     element: <Cadre />,
+    hydrateFallbackElement: <p role="status">Chargement…</p>,
     children: [
       {
         errorElement: <Erreur />,

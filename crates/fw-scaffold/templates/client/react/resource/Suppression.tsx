@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 
-import { shown } from "../../../api/display";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, LienBouton } from "../../../ui";
+import { Details } from "./Champs";
 import { remove } from "./data";
 import { itemOf, KEY } from "./queries";
 
@@ -33,8 +33,7 @@ export function Suppression() {
       {item && (
         <>
           <p>Cette action est définitive.</p>
-          <dl className="carte">
-{{details}}          </dl>
+          <Details item={item} />
           <div className="actions">
             <Bouton
               genre="danger"

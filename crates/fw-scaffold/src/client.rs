@@ -79,6 +79,7 @@ const REACT_ACCOUNTS: Files = files![
 /// Écrans d'une ressource. Le dernier nom sépare le modèle de son emplacement.
 const REACT_RESOURCE: Files = files![
     "react":
+    "Champs.tsx" from "resource/Champs.tsx",
     "Formulaire.tsx" from "resource/Formulaire.tsx",
     "Liste.tsx" from "resource/Liste.tsx",
     "Suppression.tsx" from "resource/Suppression.tsx",

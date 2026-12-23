@@ -14,6 +14,13 @@ const DOCUMENT: &str = "client/openapi.json";
 /// Une ligne à lancer quand les outils du client manquent.
 pub const INSTALL: &str = "npm ci --prefix client";
 
+/// Étapes qui suivent la création d'un client.
+pub const NEXT_STEPS: &str = "  npm ci --prefix client
+  fw generate client
+  fw serve
+  npm run dev --prefix client, dans un second terminal
+Écrans disponibles sur http://localhost:5173/app/";
+
 /// Lance l'application avec des bases vides et lit la description de ses URL.
 pub fn describe(project: &Project) -> anyhow::Result<String> {
     let target = fw_evolve::target_directory(&project.root);
