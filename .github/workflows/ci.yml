@@ -63,6 +63,7 @@ jobs:
             .
             examples/boutique
       - run: cargo test --workspace --locked
+      - run: cargo run --locked -p fw-cli -- check --project examples/boutique
       - run: cargo test --manifest-path examples/boutique/Cargo.toml --workspace --locked
 
   audit:

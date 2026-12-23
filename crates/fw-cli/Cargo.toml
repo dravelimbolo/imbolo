@@ -14,7 +14,13 @@ name = "fw"
 path = "src/main.rs"
 
 [dependencies]
+anyhow.workspace = true
 clap.workspace = true
+fw-arch.workspace = true
+fw-manifest.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

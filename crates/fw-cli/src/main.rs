@@ -1,21 +1,50 @@
 //! Point d'entrée de la commande `fw`.
 
 mod brand;
+mod commands;
+mod project;
 
-use clap::{CommandFactory, FromArgMatches, Parser};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+
+/// Code de sortie quand la commande n'a pas pu s'exécuter.
+const EXECUTION_FAILURE: u8 = 2;
 
 /// Arguments de la ligne de commande.
 #[derive(Debug, Parser)]
 #[command(name = "fw", version, arg_required_else_help = true)]
-struct Cli {}
+struct Cli {
+    /// Dossier du projet [défaut : dossier courant ou parent contenant fw.toml]
+    #[arg(long, global = true, value_name = "DOSSIER")]
+    project: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Command,
+}
 
-fn main() {
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Contrôle les règles d'architecture du projet
+    Check,
+}
+
+fn main() -> ExitCode {
     let about = format!(
         "{} : framework Rust multi-architecture",
         brand::FRAMEWORK_NAME
     );
     let matches = Cli::command().about(about).get_matches();
-    if let Err(error) = Cli::from_arg_matches(&matches) {
-        error.exit();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    run(&cli).unwrap_or_else(|error| {
+        eprintln!("Erreur : {error:#}");
+        ExitCode::from(EXECUTION_FAILURE)
+    })
+}
+
+fn run(cli: &Cli) -> anyhow::Result<ExitCode> {
+    let project = project::Project::open(cli.project.as_deref())?;
+    match cli.command {
+        Command::Check => commands::check::run(&project),
     }
 }
