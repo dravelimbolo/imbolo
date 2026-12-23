@@ -1,5 +1,5 @@
 // Tout ce qui change quand la ressource gagne un champ, avec data.ts.
-import { shown } from "../../../api/display";
+import { {{react_display}}{{display_functions}} } from "../../../api/display";
 import { {{fields_import}} } from "../../../ui";
 import type { Item } from "./data";
 

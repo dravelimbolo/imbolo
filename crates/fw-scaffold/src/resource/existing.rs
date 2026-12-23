@@ -89,6 +89,8 @@ fn field(field: &syn::Field) -> Option<Field> {
         "String" => FieldType::Text,
         "i64" => FieldType::Integer,
         "bool" => FieldType::Boolean,
+        "fw_runtime::time::Date" | "Date" => FieldType::Date,
+        "fw_runtime::time::Instant" | "Instant" => FieldType::Instant,
         _ => return None,
     };
     Some(Field {

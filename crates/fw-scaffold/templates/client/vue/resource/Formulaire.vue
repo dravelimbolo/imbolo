@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 
-{{errors_import}}import { sent } from "../../../api/form";
+{{errors_import}}{{input_import}}import { sent } from "../../../api/form";
 import { announce } from "../../../app/notice";
 import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";

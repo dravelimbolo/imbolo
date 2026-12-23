@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
-import { shown } from "../../../api/display";
+import { {{display_functions}} } from "../../../api/display";
 {{role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
 import { PAGE_SIZE } from "./data";
 import { pageOf } from "./queries";

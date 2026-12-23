@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use common::{command, fw, snapshot, succeeds};
 
-const RESOURCE: [&str; 11] = [
+const RESOURCE: [&str; 13] = [
     "generate",
     "resource",
     "Produit",
@@ -20,8 +20,21 @@ const RESOURCE: [&str; 11] = [
     "note:text?",
     "remise:int?",
     "neuf:bool?",
+    "sortie:date",
+    "promotion:datetime?",
     "--module",
     "catalogue",
+];
+
+const PUBLIC_RESOURCE: [&str; 8] = [
+    "generate",
+    "resource",
+    "Avis",
+    "publie:bool?",
+    "vu:datetime",
+    "--public",
+    "--plural",
+    "avis",
 ];
 
 /// Nom déjà pris par un composant, libellés qui commencent pareil et beaucoup de champs.
@@ -149,8 +162,7 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &["add", "auth"]));
     succeeds(&fw(root, &["add", "mail"]));
     succeeds(&fw(root, &RESOURCE));
-    let public = ["generate", "resource", "Avis", "publie:bool?", "--public"];
-    succeeds(&fw(root, &[&public[..], &["--plural", "avis"]].concat()));
+    succeeds(&fw(root, &PUBLIC_RESOURCE));
     succeeds(&fw(root, &WIDE_RESOURCE));
     run("npm", &["ci", "--prefix", "client", "--no-fund"]);
     // Un composant que Prettier modifierait passerait ensuite pour personnalisé.

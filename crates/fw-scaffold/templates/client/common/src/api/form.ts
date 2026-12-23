@@ -1,5 +1,7 @@
 /** Lecture d'un formulaire. Les règles sont vérifiées par l'API. */
 
+import { instantInput } from "./display";
+
 export function text(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
@@ -17,6 +19,27 @@ export function integer(form: FormData, name: string): number {
 
 export function optionalInteger(form: FormData, name: string): number | null {
   return text(form, name) === "" ? null : integer(form, name);
+}
+
+/**
+ * Heure saisie dans le fuseau du navigateur, envoyée en UTC. Une heure supprimée ou
+ * répétée par un changement d'heure part telle quelle : l'API la refuse et l'explique.
+ */
+export function instant(form: FormData, name: string): string {
+  const local = text(form, name);
+  const moment = new Date(local);
+  if (Number.isNaN(moment.getTime())) return local;
+  const minutes = [-60, -30, 0, 30, 60];
+  const same = minutes.filter((shift) => {
+    const other = new Date(moment.getTime() + shift * 60_000).toISOString();
+    return instantInput(other) === local.replace(/:00$/, "");
+  });
+  const isOnlyOne = same.length === 1 && same[0] === 0;
+  return isOnlyOne ? moment.toISOString().replace(".000Z", "Z") : local;
+}
+
+export function optionalInstant(form: FormData, name: string): string | null {
+  return text(form, name) === "" ? null : instant(form, name);
 }
 
 export function flag(form: FormData, name: string): boolean {

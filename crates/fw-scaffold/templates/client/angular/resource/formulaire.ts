@@ -6,7 +6,7 @@ import {
   QueryClient,
 } from "@tanstack/angular-query";
 
-{{errors_import}}import { sent } from "../../../api/form";
+{{errors_import}}{{input_import}}import { sent } from "../../../api/form";
 import type { Notice } from "../../../app/screen";
 import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
 import { read, save } from "./data";
@@ -26,7 +26,7 @@ export class Formulaire {
   readonly id = input<string>();
 
   protected readonly path = "/{{module}}/{{plural}}";
-  protected readonly isNew = computed(() => this.id() === undefined);
+{{angular_input}}  protected readonly isNew = computed(() => this.id() === undefined);
   protected readonly found = injectQuery(() => ({
     ...itemOf(this.id() ?? ""),
     enabled: !this.isNew(),

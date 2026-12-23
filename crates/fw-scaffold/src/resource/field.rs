@@ -13,6 +13,17 @@ pub enum FieldType {
     Integer,
     /// Vrai ou faux.
     Boolean,
+    /// Jour du calendrier, sans fuseau.
+    Date,
+    /// Moment précis, enregistré en UTC.
+    Instant,
+}
+
+impl FieldType {
+    /// Indique si l'affichage dépend du fuseau ou de l'ordre du jour et du mois.
+    pub(super) const fn is_time(self) -> bool {
+        matches!(self, Self::Date | Self::Instant)
+    }
 }
 
 /// Champ d'une ressource.
@@ -44,9 +55,11 @@ impl FromStr for Field {
             "text" => FieldType::Text,
             "int" => FieldType::Integer,
             "bool" => FieldType::Boolean,
+            "date" => FieldType::Date,
+            "datetime" => FieldType::Instant,
             _ => {
                 return Err(format!(
-                    "type « {kind} » inconnu : text, int ou bool, suivi de ? si facultatif"
+                    "type « {kind} » inconnu : text, int, bool, date ou datetime, suivi de ? si facultatif"
                 ));
             }
         };
@@ -64,11 +77,35 @@ impl Field {
             FieldType::Text => "String",
             FieldType::Integer => "i64",
             FieldType::Boolean => "bool",
+            FieldType::Date => "fw_runtime::time::Date",
+            FieldType::Instant => "fw_runtime::time::Instant",
         };
+        self.wrapped(name)
+    }
+
+    /// Type de la colonne, dans le stockage.
+    pub(super) fn row_type(&self) -> String {
+        match self.kind {
+            FieldType::Date => self.wrapped("fw_data::time::DateColumn"),
+            FieldType::Instant => self.wrapped("fw_data::time::InstantColumn"),
+            _ => self.rust_type(),
+        }
+    }
+
+    fn wrapped(&self, name: &str) -> String {
         if self.optional {
             format!("Option<{name}>")
         } else {
             name.to_owned()
+        }
+    }
+
+    /// Passage entre le métier et le stockage, dans un sens ou dans l'autre.
+    pub(super) const fn conversion(&self) -> &'static str {
+        match (self.kind.is_time(), self.optional) {
+            (false, _) => "",
+            (true, false) => ".into()",
+            (true, true) => ".map(Into::into)",
         }
     }
 
@@ -78,6 +115,8 @@ impl Field {
             FieldType::Text => "string",
             FieldType::Integer => "big_integer",
             FieldType::Boolean => "boolean",
+            FieldType::Date => "date",
+            FieldType::Instant => "date_time",
         };
         let suffix = if self.optional { "_null" } else { "" };
         format!("schema::{function}{suffix}(\"{}\")", self.name)
@@ -89,6 +128,8 @@ impl Field {
             FieldType::Text => "\"Exemple\".to_owned()",
             FieldType::Integer => "42",
             FieldType::Boolean => "true",
+            FieldType::Date => "\"2026-07-14\".parse().unwrap()",
+            FieldType::Instant => "\"2026-07-14T07:30:00Z\".parse().unwrap()",
         };
         if self.optional {
             format!("Some({value})")
@@ -103,6 +144,8 @@ impl Field {
             FieldType::Text => "\"Exemple\"",
             FieldType::Integer => "42",
             FieldType::Boolean => "true",
+            FieldType::Date => "\"2026-07-14\"",
+            FieldType::Instant => "\"2026-07-14T07:30:00Z\"",
         }
     }
 
@@ -113,6 +156,8 @@ impl Field {
             (FieldType::Integer, _) => "42",
             (FieldType::Boolean, false) => "on",
             (FieldType::Boolean, true) => "true",
+            (FieldType::Date, _) => "2026-07-14",
+            (FieldType::Instant, _) => "2026-07-14T09:30",
         }
     }
 }

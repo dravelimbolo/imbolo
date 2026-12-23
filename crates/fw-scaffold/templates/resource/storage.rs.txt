@@ -15,7 +15,7 @@ use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrai
 pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i64,
-{{fields}}}
+{{row_fields}}}
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {}

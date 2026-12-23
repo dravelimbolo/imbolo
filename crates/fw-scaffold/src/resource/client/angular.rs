@@ -1,8 +1,8 @@
 //! Lignes des écrans Angular.
 
 use super::super::pages::label;
-use super::super::{Field, FieldType, Resource};
-use super::{component, when};
+use super::super::{Field, Resource};
+use super::{attributes, component, display, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -23,7 +23,28 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{angular_cells}}",
-            each(&|f| format!("          <td>{{{{ shown(item.{}) }}}}</td>\n", f.name)),
+            each(&|f| {
+                format!(
+                    "          <td>{{{{ {}(item.{}) }}}}</td>\n",
+                    display(f),
+                    f.name
+                )
+            }),
+        ),
+        (
+            "{{angular_displays}}",
+            resource
+                .displays()
+                .iter()
+                .map(|name| format!("  protected readonly {name} = {name};\n"))
+                .collect(),
+        ),
+        (
+            "{{angular_input}}",
+            when(
+                resource.has_instant(),
+                "  protected readonly instantInput = instantInput;\n",
+            ),
         ),
         ("{{angular_details}}", each(&detail)),
         ("{{angular_inputs}}", each(&input)),
@@ -40,27 +61,28 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 }
 
 fn detail(field: &Field) -> String {
+    let shown = display(field);
     let (name, label) = (&field.name, label(&field.name));
     format!(
-        "    <div>\n      <dt>{label}</dt>\n      <dd>{{{{ shown(item.{name}) }}}}</dd>\n    </div>\n"
+        "    <div>\n      <dt>{label}</dt>\n      <dd>{{{{ {shown}(item.{name}) }}}}</dd>\n    </div>\n"
     )
 }
 
 fn input(field: &Field) -> String {
     let (name, label) = (&field.name, label(&field.name));
-    let common = format!("nom=\"{name}\" libelle=\"{label}\" [valeur]=\"item?.{name}\"");
+    let value = start(field, &format!("item?.{name}"));
+    let common = format!("nom=\"{name}\" libelle=\"{label}\" [valeur]=\"{value}\"");
     let element = match component(field) {
         "Case" => "app-case",
         "OuiNon" => "app-oui-non",
         _ => {
-            let number = if field.kind == FieldType::Integer {
-                " type=\"number\" aide=\"Nombre entier\""
-            } else {
-                ""
-            };
+            let kind: String = attributes(field)
+                .iter()
+                .map(|text| format!(" {text}"))
+                .collect();
             let optional = if field.optional { " facultatif" } else { "" };
             return format!(
-                "    <app-champ {common}{number} [erreur]=\"errors().{name}\"{optional} />\n"
+                "    <app-champ {common}{kind} [erreur]=\"errors().{name}\"{optional} />\n"
             );
         }
     };

@@ -2,7 +2,7 @@
 
 use super::super::pages::label;
 use super::super::{Field, FieldType, Resource};
-use super::{component, when};
+use super::{attributes, component, display, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -20,7 +20,13 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{vue_cells}}",
-            each(&|f| format!("        <td>{{{{ shown(item.{}) }}}}</td>\n", f.name)),
+            each(&|f| {
+                format!(
+                    "        <td>{{{{ {}(item.{}) }}}}</td>\n",
+                    display(f),
+                    f.name
+                )
+            }),
         ),
         ("{{vue_details}}", each(&detail)),
         ("{{vue_inputs}}", each(&input)),
@@ -37,23 +43,30 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 }
 
 fn detail(field: &Field) -> String {
+    let shown = display(field);
     let (name, label) = (&field.name, label(&field.name));
     format!(
-        "      <div>\n        <dt>{label}</dt>\n        <dd>{{{{ shown(item.{name}) }}}}</dd>\n      </div>\n"
+        "      <div>\n        <dt>{label}</dt>\n        <dd>{{{{ {shown}(item.{name}) }}}}</dd>\n      </div>\n"
     )
 }
 
 fn input(field: &Field) -> String {
     let (name, label, component) = (&field.name, label(&field.name), component(field));
-    let common = format!("nom=\"{name}\" libelle=\"{label}\" :valeur=\"item?.{name}\"");
+    let value = start(field, &format!("item?.{name}"));
+    let common = format!("nom=\"{name}\" libelle=\"{label}\" :valeur=\"{value}\"");
     if component != "Champ" {
         return format!("    <{component} {common} />\n");
     }
-    let number = if field.kind == FieldType::Integer {
-        " type=\"number\" aide=\"Nombre entier\""
+    let kind: String = attributes(field)
+        .iter()
+        .map(|text| format!(" {text}"))
+        .collect();
+    // Vue ne pose pas l'attribut value, d'où le navigateur déduirait les secondes admises.
+    let step = if field.kind == FieldType::Instant {
+        " step=\"any\""
     } else {
         ""
     };
     let optional = if field.optional { " facultatif" } else { "" };
-    format!("    <Champ {common}{number} :erreur=\"errors.{name}\"{optional} />\n")
+    format!("    <Champ {common}{kind}{step} :erreur=\"errors.{name}\"{optional} />\n")
 }

@@ -110,7 +110,7 @@ async fn update_page(
     frame: Frame,
     Path(id): Path<i64>,
 ) -> Result<Page<FormPage>> {
-    let form = fill(service.find(id).await?.content);
+    let form = fill(service.find(id).await?.content{{zone_argument}});
     Ok(Page(FormPage::new(frame, form, Some(id))))
 }
 
@@ -145,7 +145,7 @@ async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<Redirect
 }
 
 {{row}}/// Valeurs enregistrées, telles que le formulaire les affiche.
-fn fill(content: {{Name}}Content) -> FormState {
+fn fill(content: {{Name}}Content{{zone_parameter}}) -> FormState {
     FormState::filled([
 {{form_values}}    ])
 }
