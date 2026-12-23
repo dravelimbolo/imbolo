@@ -44,6 +44,7 @@
 "les inscriptions sont fermées" = "registration is closed"
 "l'envoi de messages est indisponible" = "message sending is unavailable"
 "message incorrect" = "invalid message"
+"ordre inconnu" = "unknown order"
 "paramètres incorrects" = "invalid parameters"
 "requête envoyée par un autre site" = "request sent by another site"
 "session expirée" = "session expired"
@@ -225,3 +226,11 @@
 "Choisir" = "Choose"
 "cet élément n'existe pas" = "this item does not exist"
 "un élément lié empêche cette action" = "a linked item prevents this action"
+
+# Recherche dans les listes.
+"Texte à chercher" = "Text to find"
+"Rechercher" = "Search"
+"Effacer la recherche" = "Clear the search"
+"Aucun résultat" = "No results"
+"Aucun élément ne correspond à cette recherche." = "No item matches this search."
+"Tous" = "All"

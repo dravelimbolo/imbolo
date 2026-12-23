@@ -4,6 +4,7 @@ mod connection;
 pub mod events;
 pub mod links;
 pub mod migration;
+pub mod search;
 pub mod time;
 
 pub use connection::{

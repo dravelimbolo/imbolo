@@ -11,7 +11,7 @@ use fw_data::sea_orm::{
     QueryFilter,
 };
 use fw_data::time::InstantColumn;
-use fw_data::{Kind, links};
+use fw_data::{Kind, links, search};
 use fw_runtime::ErrorKind;
 use fw_runtime::time::{Date, Instant};
 
@@ -91,6 +91,7 @@ async fn scenario(database: &DatabaseConnection) {
 
     queries(database).await;
     choices(database).await;
+    lists(database).await;
 
     removal(&migrator, database).await;
 }
@@ -179,6 +180,59 @@ async fn choices(database: &DatabaseConnection) {
         names.await.unwrap().into_iter().collect::<Vec<_>>(),
         [(linked, "Été".to_owned())]
     );
+}
+
+/// Recherche littérale, valeurs absentes à la fin et égalités départagées.
+async fn lists(database: &DatabaseConnection) {
+    let deleted = product::Entity::delete_many().exec(database).await;
+    deleted.unwrap();
+    let mut ids = Vec::new();
+    for (name, price) in [
+        ("Remise 50%", Some(2)),
+        ("remise_50", None),
+        ("REMISE 500!", Some(1)),
+        (r"C:\Remise", Some(2)),
+        ("L'été", None),
+    ] {
+        let row = product::ActiveModel {
+            nom: Set(name.to_owned()),
+            prix: Set(price),
+            actif: Set(true),
+            ..Default::default()
+        };
+        ids.push(row.insert(database).await.unwrap().id);
+    }
+    let (id, name, price) = (
+        product::Column::Id,
+        product::Column::Nom,
+        product::Column::Prix,
+    );
+    let cases: [(&str, _, &[usize]); 13] = [
+        ("  ", None, &[0, 1, 2, 3, 4]),
+        ("Remise", None, &[0, 1, 2, 3]),
+        ("0%", None, &[0]),
+        ("e_5", None, &[1]),
+        ("0!", None, &[2]),
+        (r":\r", None, &[3]),
+        ("l'été", None, &[4]),
+        ("absent", None, &[]),
+        ("", Some((price, false)), &[2, 0, 3, 1, 4]),
+        ("", Some((price, true)), &[0, 3, 2, 1, 4]),
+        ("", Some((id, true)), &[4, 3, 2, 1, 0]),
+        // Une majuscule ne passe pas avant une minuscule.
+        ("5", Some((name, true)), &[1, 2, 0]),
+        ("'", Some((name, false)), &[4]),
+    ];
+    for (text, order, expected) in cases {
+        let query = search::containing(product::Entity::find(), text, [name]);
+        let rows = search::sorted(query, order, id).all(database).await;
+        // Position dans la liste ci-dessus : les identifiants changent selon la base.
+        let rows = rows.unwrap().into_iter();
+        let found: Vec<_> = rows
+            .map(|row| ids.iter().position(|id| *id == row.id).unwrap())
+            .collect();
+        assert_eq!(found, expected, "{text} {order:?}");
+    }
 }
 
 async fn server(variable: &str) {

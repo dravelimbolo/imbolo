@@ -11,6 +11,7 @@
 
 pub mod client;
 mod errors;
+mod list;
 mod shown;
 mod site;
 mod total;
@@ -30,6 +31,7 @@ use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
+pub use list::List;
 pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
 pub use total::Total;
