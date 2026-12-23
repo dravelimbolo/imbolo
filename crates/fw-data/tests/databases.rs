@@ -154,10 +154,13 @@ async fn choices(database: &DatabaseConnection) {
     last.unwrap();
     let query = product::Entity::find().filter(product::Column::Nom.eq("Été"));
     let linked = query.one(database).await.unwrap().unwrap().id;
-    let name = |row: product::Model| (row.id, row.nom);
-    let columns = [product::Column::Id, product::Column::Nom];
+    let target: links::Target<product::Entity> = links::Target {
+        id: product::Column::Id,
+        order: product::Column::Nom,
+        name: |row| (row.id, row.nom),
+    };
     let list = async |current| {
-        let found = links::choices::<product::Entity>(database, columns, current, name).await;
+        let found = target.choices(database, current).await;
         found.unwrap()
     };
     let limit = usize::try_from(links::MAXIMUM_CHOICES).unwrap();
@@ -170,12 +173,7 @@ async fn choices(database: &DatabaseConnection) {
             .any(|choice| choice.id == linked && choice.label == "Été")
     );
     assert_eq!(list(Some(i64::MAX)).await.len(), limit);
-    let names = links::names::<product::Entity>(
-        database,
-        product::Column::Id,
-        vec![linked, linked, i64::MAX],
-        name,
-    );
+    let names = target.names(database, [linked, linked, i64::MAX].into_iter());
     assert_eq!(
         names.await.unwrap().into_iter().collect::<Vec<_>>(),
         [(linked, "Été".to_owned())]
