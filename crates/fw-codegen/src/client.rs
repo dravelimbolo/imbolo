@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 
 use fw_manifest::Manifest;
 
-use crate::CodegenError;
 use crate::module::{self, Input};
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
+use crate::{CodegenError, translations};
 
 const PAGES: &str = "client/src/pages";
 
@@ -45,7 +45,40 @@ pub(crate) fn generate(
         sends_messages(root, manifest)?
     );
     files.insert("client/src/generated/settings.ts".into(), settings);
+    let translations = translations(root, manifest)?;
+    files.insert("client/src/generated/translations.ts".into(), translations);
     Ok(())
+}
+
+/// Textes de chaque langue, sauf la première : c'est celle du code.
+fn translations(root: &Path, manifest: &Manifest) -> Result<String, CodegenError> {
+    let mut text = format!(
+        "// {HEADER}\n\n/** Langues du projet, celle par défaut en premier. */\nexport const languages: string[] = {:?};\n\n/** Textes traduits, classés par langue. */\nexport const translations: Record<string, Record<string, string>> = {{\n",
+        manifest.languages()
+    );
+    for code in manifest.languages().iter().skip(1) {
+        let _ = writeln!(text, "  {code:?}: {{");
+        for (key, value) in translations::merged(root, manifest, code)? {
+            let _ = writeln!(text, "    {}: {},", quoted(&key), quoted(&value));
+        }
+        text += "  },\n";
+    }
+    Ok(text + "};\n")
+}
+
+/// Texte TypeScript. Les échappements de Rust ne conviennent pas tous.
+fn quoted(text: &str) -> String {
+    let mut quoted = String::from("\"");
+    for character in text.chars() {
+        match character {
+            '"' | '\\' => quoted.extend(['\\', character]),
+            _ if character.is_control() => {
+                let _ = write!(quoted, "\\u{:04x}", u32::from(character));
+            }
+            _ => quoted.push(character),
+        }
+    }
+    quoted + "\""
 }
 
 fn sends_messages(root: &Path, manifest: &Manifest) -> Result<bool, CodegenError> {
