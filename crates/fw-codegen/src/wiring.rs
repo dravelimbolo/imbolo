@@ -453,6 +453,13 @@ impl Generator<'_> {
         )))
     }
 
+    /// Fuseau des pages, posé sur toutes les routes, tableau de bord compris.
+    fn zone(&self) -> String {
+        self.manifest.zone().map_or_else(String::new, |zone| {
+            format!("let public = public.layer(Zone::layer({zone:?})?);\n")
+        })
+    }
+
     fn routers(&self, exposed: &[String]) -> Result<String, CodegenError> {
         let mut text = "let routes = Routes::new()".to_owned();
         let pages = self.pages();
@@ -487,6 +494,7 @@ impl Generator<'_> {
                 "let public = public.merge(client::router({is_home}));"
             );
         }
+        text += &self.zone();
         let receivers = self.process.receivers(self.manifest);
         let relay = match self.process.service {
             Some(_) => format!("Some({APPLICATION:?})"),

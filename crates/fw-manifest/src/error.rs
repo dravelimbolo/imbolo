@@ -45,6 +45,12 @@ pub enum ManifestError {
     /// Syntaxe choisie pour des pages absentes.
     #[error("interface.gabarits : la syntaxe de Vue demande des pages du serveur")]
     SyntaxWithoutPages,
+    /// Fuseau choisi pour des pages absentes.
+    #[error("interface.fuseau : ce réglage demande des pages du serveur")]
+    ZoneWithoutPages,
+    /// Fuseau absent de la base mondiale des fuseaux.
+    #[error("interface.fuseau : « {0} » est inconnu ; écrire un nom comme Europe/Paris")]
+    UnknownZone(String),
     /// Plusieurs clients séparés.
     #[error("interface.clients : un seul client séparé est possible, à côté de serveur")]
     SeveralClients,

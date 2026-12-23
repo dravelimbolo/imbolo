@@ -81,6 +81,9 @@ pub struct Interface {
     /// Syntaxe des pages du serveur.
     #[serde(default, rename = "gabarits")]
     pub syntax: TemplateSyntax,
+    /// Fuseau des heures dans les pages du serveur, comme `Europe/Paris`.
+    #[serde(rename = "fuseau")]
+    pub zone: Option<String>,
 }
 
 /// Syntaxe des pages rendues par le serveur.

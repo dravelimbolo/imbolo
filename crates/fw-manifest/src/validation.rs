@@ -59,6 +59,16 @@ fn check_interfaces(content: &Content) -> Result<(), ManifestError> {
     if interface.syntax != TemplateSyntax::default() && !has_pages {
         return Err(ManifestError::SyntaxWithoutPages);
     }
+    if let Some(zone) = &interface.zone {
+        if !has_pages {
+            return Err(ManifestError::ZoneWithoutPages);
+        }
+        // Le nom exact est exigé : il est recopié dans le code du projet.
+        let found = jiff::tz::TimeZone::get(zone).ok();
+        if found.is_none_or(|found| found.iana_name() != Some(zone)) {
+            return Err(ManifestError::UnknownZone(zone.escape_debug().to_string()));
+        }
+    }
     Ok(())
 }
 

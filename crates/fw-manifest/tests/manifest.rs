@@ -242,3 +242,22 @@ fn choisit_la_syntaxe_des_pages_du_serveur() {
         .unwrap();
     assert_eq!(manifest.template_syntax(), TemplateSyntax::Vue);
 }
+
+#[test]
+fn verifie_le_fuseau_des_pages() {
+    let read = |clients: &str, zone: &str| {
+        let interface = format!("[interface]\nclients = [\"{clients}\"]\nfuseau = \"{zone}\"\n");
+        Manifest::parse(&format!("{}{interface}", with_modules("")))
+    };
+    let manifest = read("serveur", "Europe/Paris").unwrap();
+    assert_eq!(manifest.zone(), Some("Europe/Paris"));
+    for name in ["europe/paris", "Europe/Pari", "+02:00", ""] {
+        let refused = read("serveur", name);
+        assert!(
+            matches!(refused, Err(ManifestError::UnknownZone(_))),
+            "{name}"
+        );
+    }
+    let refused = read("vue", "Europe/Paris");
+    assert!(matches!(refused, Err(ManifestError::ZoneWithoutPages)));
+}
