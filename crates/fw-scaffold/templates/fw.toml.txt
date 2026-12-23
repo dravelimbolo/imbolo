@@ -3,7 +3,7 @@ schema = 1
 
 [architecture]
 code = "{{code}}"
-deploiement = "monolithe-modulaire"
+deploiement = "{{deployment}}"
 
 [defaults]
 database = "{{database}}"

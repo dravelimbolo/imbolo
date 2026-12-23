@@ -38,3 +38,4 @@ Ce projet suit le versionnement sémantique.
 30. Image et démarrage en production générés dans `deploiement`, mis à jour après chaque évolution.
 31. Organisation N-tiers : ressources, câblage et règles propres, avec la même API qu'en hexagonal.
 32. `fw explain` présente chaque architecture et ses évolutions.
+33. `fw new` recommande une architecture selon l'équipe, le métier et la charge.

@@ -7,7 +7,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use anyhow::{Context, bail};
 use clap::{Args, ValueEnum};
-use fw_manifest::{CodeStyle, Database};
+use fw_manifest::Database;
 use fw_scaffold::{Options, RuntimeSource, validate_name};
 use inquire::validator::Validation;
 use inquire::{Select, Text};
@@ -19,10 +19,9 @@ pub struct Arguments {
     /// Base de données proposée aux modules
     #[arg(long, value_enum)]
     database: Option<DatabaseChoice>,
-    /// Organisation du code [défaut : hexagonal]
-    #[arg(long, value_enum)]
-    code: Option<CodeChoice>,
-    /// Ne pose aucune question : le nom est obligatoire, la base vaut sqlite par défaut
+    #[command(flatten)]
+    architecture: super::architecture::Preferences,
+    /// Ne pose aucune question : le nom est obligatoire, les autres réponses ont une valeur par défaut
     #[arg(long)]
     no_input: bool,
     /// Dossier local contenant les crates du framework
@@ -31,21 +30,6 @@ pub struct Arguments {
     /// N'initialise pas de dépôt Git
     #[arg(long)]
     no_git: bool,
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
-enum CodeChoice {
-    NTiers,
-    Hexagonal,
-}
-
-impl From<CodeChoice> for CodeStyle {
-    fn from(choice: CodeChoice) -> Self {
-        match choice {
-            CodeChoice::NTiers => Self::NTiers,
-            CodeChoice::Hexagonal => Self::Hexagonal,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -74,6 +58,7 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         None if interactive => ask_name()?,
         None => bail!("indiquer le nom du projet : fw new <projet>"),
     };
+    let (code, deployment) = arguments.architecture.choose(interactive)?;
     let database = match arguments.database {
         Some(database) => database.into(),
         None if interactive => ask_database()?,
@@ -83,7 +68,8 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
     let destination = PathBuf::from(&name);
     let options = Options {
         name,
-        code: arguments.code.map_or(CodeStyle::Hexagonal, Into::into),
+        code,
+        deployment,
         database,
         runtime,
     };
