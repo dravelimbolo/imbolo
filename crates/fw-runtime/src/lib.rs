@@ -1,5 +1,6 @@
 //! Briques communes aux applications : erreurs, transactions et serveur.
 
+pub mod access;
 mod error;
 pub mod protection;
 #[cfg(feature = "remote")]
