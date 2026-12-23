@@ -22,6 +22,7 @@ flowchart LR
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw serve` | Lancer l'application et la recharger après une modification |
+| `fw openapi` | Écrire la documentation OpenAPI |
 | `fw doctor` | Diagnostiquer le projet et l'environnement |
 | `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
 | `fw evolve --plan` | Simuler l'extraction d'un module |

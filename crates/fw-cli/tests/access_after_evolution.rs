@@ -24,6 +24,13 @@ async fn login(client: &Client, url: &str, email: &str, password: &str) -> Strin
     cookie.split(';').next().unwrap().to_owned()
 }
 
+async fn register(client: &Client, url: &str, email: &str) -> String {
+    let request = client.post(format!("{url}/auth/inscription"));
+    let request = request.json(&json!({ "email": email, "password": PASSWORD }));
+    assert_eq!(request.send().await.unwrap().status(), StatusCode::CREATED);
+    login(client, url, email, PASSWORD).await
+}
+
 fn extract_catalogue(root: &Path) {
     succeeds(&fw(root, &["add", "auth"]));
     let resource = [
@@ -100,12 +107,7 @@ async fn chaque_processus_verifie_les_droits() {
     assert_ne!(application, service);
 
     let client = Client::new();
-    let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
-    let request = client
-        .post(format!("{application}/auth/inscription"))
-        .json(&account);
-    assert_eq!(request.send().await.unwrap().status(), StatusCode::CREATED);
-    let reader = login(&client, &application, "ada@exemple.fr", PASSWORD).await;
+    let reader = register(&client, &application, "ada@exemple.fr").await;
     let admin = login(
         &client,
         &application,
