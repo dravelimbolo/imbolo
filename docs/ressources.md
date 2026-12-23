@@ -57,7 +57,7 @@ clients = ["serveur"]
 fuseau = "Europe/Paris"
 ```
 
-Lancer ensuite `fw generate wiring`. Un [client séparé](clients.md) emploie le fuseau du navigateur.
+Lancer ensuite `fw generate wiring`. Avec des comptes, chaque personne peut [choisir le sien](langues.md#choix-gardé-dans-le-compte). Un [client séparé](clients.md) emploie le fuseau du navigateur.
 
 Au changement d'heure, une heure n'existe pas et une autre existe deux fois. La saisie est alors refusée avec une explication, plutôt que devinée. L'API permet de la préciser avec son décalage.
 
@@ -89,5 +89,4 @@ Si une étape échoue, le projet retrouve son état initial.
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
 3. Les relations entre ressources restent à écrire.
-4. Le fuseau est commun à toutes les personnes : elles ne peuvent pas choisir le leur dans les pages du serveur.
-5. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
+4. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
