@@ -12,7 +12,7 @@
   <header class="barre">
     <div class="barre-contenu">
       <a class="marque" href="/">{{name}}</a>
-      {% include "generated/navigation.html" %}
+      {% block navigation %}{% include "generated/navigation.html" %}{% endblock %}
     </div>
   </header>
   <main class="contenu" id="contenu" tabindex="-1">
@@ -20,6 +20,7 @@
       {% when "cree" %}{% call cadre::alerte("succes", "L'élément est créé.") %}{% endcall %}
       {% when "modifie" %}{% call cadre::alerte("succes", "Les modifications sont enregistrées.") %}{% endcall %}
       {% when "supprime" %}{% call cadre::alerte("succes", "L'élément est supprimé.") %}{% endcall %}
+      {% when "mot-de-passe" %}{% call cadre::alerte("succes", "Le mot de passe est changé. Connectez-vous avec le nouveau.") %}{% endcall %}
       {% when _ %}
     {% endmatch %}
     {% block contenu %}{% endblock %}

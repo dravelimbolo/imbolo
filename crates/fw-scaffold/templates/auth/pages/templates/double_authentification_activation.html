@@ -1,0 +1,24 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}Activer la double authentification{% endblock %}
+
+{% block contenu %}
+<h1>Activer la double authentification</h1>
+{% if qr_code.is_empty() %}
+<p>Étape 2 sur 2. Saisissez le code affiché maintenant par votre téléphone.</p>
+{% else %}
+<p>Étape 2 sur 2. Lisez ce code QR avec l'application du téléphone, puis saisissez le code qu'elle affiche.</p>
+{# Image produite par le serveur, sans contenu saisi par une personne. #}
+<div role="img" aria-label="Code QR à lire avec le téléphone">{{ qr_code|safe }}</div>
+<p>Lecture impossible ? Saisissez ce secret dans l'application : <strong>{{ secret }}</strong></p>
+{% endif %}
+<form class="formulaire" method="post" action="/auth/pages/double-authentification/activation">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", form.message()) %}{% endcall %}{% endif %}
+  {% call ui::champ(form, "code", "Code à 6 chiffres", remplissage="one-time-code") %}{% endcall %}
+  <div class="actions">
+    {% call ui::bouton("Activer la double authentification") %}{% endcall %}
+    {% call ui::lien_bouton("/auth/pages/double-authentification", "Recommencer", "secondaire") %}{% endcall %}
+  </div>
+</form>
+{% endblock %}

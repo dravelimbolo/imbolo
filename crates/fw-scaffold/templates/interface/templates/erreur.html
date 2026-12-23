@@ -3,6 +3,9 @@
 
 {% block titre %}Erreur {{ error.status }}{% endblock %}
 
+{# Une panne peut toucher les comptes : le menu ne saurait pas qui est connecté. #}
+{% block navigation %}{% endblock %}
+
 {% block contenu %}
 <h1>{% match error.status %}{% when 403 %}Accès refusé{% when 404 %}Page introuvable{% when 429 %}Trop de demandes{% when _ %}La page n'a pas pu être affichée{% endmatch %}</h1>
 <p class="message">{{ error.message }}</p>

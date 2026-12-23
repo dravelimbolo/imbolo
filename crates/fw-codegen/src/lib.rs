@@ -11,6 +11,7 @@ mod events;
 mod imports;
 mod ledger;
 mod module;
+mod navigation;
 mod topology;
 mod wiring;
 

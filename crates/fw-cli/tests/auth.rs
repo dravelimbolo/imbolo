@@ -10,8 +10,18 @@ use common::{fw, snapshot, succeeds};
 
 #[test]
 fn ajoute_des_comptes_prets_a_l_emploi() {
+    adds_accounts("aucun");
+}
+
+#[test]
+fn ajoute_des_comptes_et_leurs_pages() {
+    adds_accounts("serveur");
+}
+
+fn adds_accounts(interface: &str) {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    let create = ["new", "essai", "--no-git", "--interface", interface];
+    succeeds(&fw(parent.path(), &create));
     let root = parent.path().join("essai");
 
     // Un fichier déjà présent : rien n'est écrit.

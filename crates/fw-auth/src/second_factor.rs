@@ -3,6 +3,8 @@
 use std::net::IpAddr;
 
 use fw_runtime::{Error, ErrorKind, Result};
+use qrcode::QrCode;
+use qrcode::render::svg;
 use totp_rs::{Builder, Secret, Totp};
 
 use crate::accounts::{Accounts, now, unknown_account};
@@ -14,9 +16,27 @@ const RECOVERY_CODES: usize = 10;
 const RECOVERY_CODE_LENGTH: usize = 20;
 
 /// Informations à enregistrer dans l'application du téléphone.
-pub(crate) struct Enrolment {
-    pub(crate) secret: String,
+pub struct Enrolment {
+    /// Secret à saisir si le code QR ne peut pas être lu.
+    pub secret: String,
     pub(crate) url: String,
+}
+
+impl Enrolment {
+    /// Code QR en SVG, à placer dans une page.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si l'adresse du compte est trop longue pour un code QR.
+    pub fn qr_code(&self) -> Result<String> {
+        let code = QrCode::new(&self.url).map_err(|error| failure(&error))?;
+        let mut image = code.render::<svg::Color<'_>>();
+        let text = image.min_dimensions(200, 200).build();
+        // L'entête XML n'a pas sa place dans une page HTML.
+        Ok(text
+            .find("<svg")
+            .map_or_else(String::new, |start| text[start..].to_owned()))
+    }
 }
 
 impl Accounts {

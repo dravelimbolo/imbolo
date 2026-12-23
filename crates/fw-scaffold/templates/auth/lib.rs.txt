@@ -2,7 +2,7 @@
 //!
 //! Les règles sensibles viennent de `fw-auth`. Les choix de l'application se font ici.
 
-use std::sync::Arc;
+{{module}}use std::sync::Arc;
 
 use async_trait::async_trait;
 use auth_contract::{Auth, Identity};
@@ -23,7 +23,7 @@ pub struct Module {
 pub fn build(database: DatabaseConnection) -> Module {
     let accounts = Arc::new(Accounts::new(database, settings()));
     Module {
-        routes: fw_auth::routes(Arc::clone(&accounts)),
+        routes: fw_auth::routes(Arc::clone(&accounts)){{routes}},
         contract: Arc::new(LocalAuth(accounts)),
     }
 }

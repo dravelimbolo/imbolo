@@ -9,7 +9,7 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 
 use reqwest::redirect::Policy;
-use reqwest::{Client, Method, RequestBuilder};
+use reqwest::{Client, Method, RequestBuilder, Response};
 use serde_json::Value;
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -29,6 +29,8 @@ pub struct Page {
     /// Adresse d'une redirection, vide sinon.
     pub location: String,
     pub body: String,
+    /// Session ouverte ou fermée par la réponse.
+    cookie: Option<String>,
 }
 
 impl Drop for App {
@@ -92,9 +94,8 @@ impl App {
         let body = serde_json::json!({ "email": email, "password": password });
         let request = self.request(Method::POST, "/auth/connexion").json(&body);
         let response = request.send().await.unwrap();
-        if let Some(cookie) = response.headers().get("set-cookie") {
-            let cookie = cookie.to_str().unwrap().split(';').next();
-            self.cookie = cookie.map(ToOwned::to_owned);
+        if let Some(cookie) = cookie(&response) {
+            self.cookie = Some(cookie);
         }
         response.status().as_u16()
     }
@@ -126,8 +127,12 @@ impl App {
     }
 
     /// Envoie un formulaire comme un navigateur.
-    pub async fn submit(&self, path: &str, fields: &[(&str, &str)]) -> Page {
-        browse(self.request(Method::POST, path).form(fields)).await
+    pub async fn submit(&mut self, path: &str, fields: &[(&str, &str)]) -> Page {
+        let page = browse(self.request(Method::POST, path).form(fields)).await;
+        if page.cookie.is_some() {
+            self.cookie.clone_from(&page.cookie);
+        }
+        page
     }
 
     fn request(&self, method: Method, path: &str) -> RequestBuilder {
@@ -148,12 +153,19 @@ async fn send(request: RequestBuilder) -> (u16, Value) {
     (status, body)
 }
 
+fn cookie(response: &Response) -> Option<String> {
+    let cookie = response.headers().get("set-cookie")?.to_str().unwrap();
+    cookie.split(';').next().map(ToOwned::to_owned)
+}
+
 async fn browse(request: RequestBuilder) -> Page {
     let response = request.header("accept", "text/html").send().await.unwrap();
     let location = response.headers().get("location");
+    let cookie = cookie(&response);
     Page {
         status: response.status().as_u16(),
         location: location.map_or("", |url| url.to_str().unwrap()).to_owned(),
         body: response.text().await.unwrap(),
+        cookie,
     }
 }

@@ -2,18 +2,19 @@
 
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::{Extension, Json};
-use fw_runtime::access::{Access, Identity, Routes, cookie};
+use fw_runtime::access::{Access, Identity, Routes};
 use fw_runtime::input::{Input, Path, Query};
-use fw_runtime::protection::Client;
+use fw_runtime::page::NO_STORE;
 use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::{ADMINISTRATOR, Accounts, accounts, external};
+use crate::browser::{self, Browser, Cookies, PasswordChange};
+use crate::{ADMINISTRATOR, Accounts, Enrolment};
 
 const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -172,32 +173,25 @@ async fn register(
 
 async fn login(
     State(accounts): Service,
-    Extension(client): Extension<Client>,
-    headers: HeaderMap,
+    browser: Browser,
     Input(Login {
         email,
         password,
         code,
     }): Input<Login>,
-) -> Result<Response> {
-    let previous = cookie::SESSION.read(&headers);
-    let credentials = accounts::Credentials {
+) -> Result<(Cookies, Json<Identity>)> {
+    let credentials = browser::Credentials {
         email,
         password,
         code,
     };
-    let session = accounts
-        .login(credentials, client.network(), previous)
-        .await?;
-    let cookie = cookie::SESSION.open(&session.token, session.seconds);
-    with_cookie(cookie, Json(session.identity))
+    let (cookies, identity) = accounts.sign_in(browser, credentials).await?;
+    Ok((cookies, Json(identity)))
 }
 
-async fn logout(State(accounts): Service, headers: HeaderMap) -> Result<Response> {
-    if let Some(token) = cookie::SESSION.read(&headers) {
-        accounts.logout(&token).await?;
-    }
-    with_cookie(cookie::SESSION.close(), StatusCode::NO_CONTENT)
+async fn logout(State(accounts): Service, browser: Browser) -> Result<(StatusCode, Cookies)> {
+    let cookies = accounts.sign_out(browser).await?;
+    Ok((StatusCode::NO_CONTENT, cookies))
 }
 
 async fn me(identity: Identity) -> Json<Identity> {
@@ -206,23 +200,25 @@ async fn me(identity: Identity) -> Json<Identity> {
 
 async fn change_password(
     State(accounts): Service,
-    Extension(client): Extension<Client>,
+    browser: Browser,
     identity: Identity,
     Input(NewPassword { current, new, code }): Input<NewPassword>,
-) -> Result<Response> {
-    let changed = accounts.change_password(identity.id, current, new, code, client.network());
-    changed.await?;
-    with_cookie(cookie::SESSION.close(), StatusCode::NO_CONTENT)
+) -> Result<(StatusCode, Cookies)> {
+    let change = PasswordChange { current, new, code };
+    let changed = accounts.replace_password(browser, identity.id, change);
+    Ok((StatusCode::NO_CONTENT, changed.await?))
 }
 
 async fn providers(State(accounts): Service) -> Result<Json<Vec<String>>> {
     accounts.provider_names().map(Json)
 }
 
-async fn depart(State(accounts): Service, Path(provider): Path<String>) -> Result<Response> {
-    let departure = accounts.depart(&provider, None).await?;
-    let cookie = cookie::SIGN_IN.open(&departure.state, external::FLOW_SECONDS);
-    with_cookie(cookie, Redirect::to(&departure.url))
+async fn depart(
+    State(accounts): Service,
+    Path(provider): Path<String>,
+) -> Result<(Cookies, Redirect)> {
+    let (cookies, url) = accounts.leave(&provider, None).await?;
+    Ok((cookies, Redirect::to(&url)))
 }
 
 /// Une requête `POST` d'un autre site est refusée : seul le propriétaire peut relier son compte.
@@ -230,67 +226,54 @@ async fn link(
     State(accounts): Service,
     Path(provider): Path<String>,
     identity: Identity,
-) -> Result<Response> {
-    let departure = accounts.depart(&provider, Some(identity.id)).await?;
-    let cookie = cookie::SIGN_IN.open(&departure.state, external::FLOW_SECONDS);
-    with_cookie(cookie, Json(LinkResponse { url: departure.url }))
+) -> Result<(Cookies, Json<LinkResponse>)> {
+    let (cookies, url) = accounts.leave(&provider, Some(identity.id)).await?;
+    Ok((cookies, Json(LinkResponse { url })))
 }
 
 async fn arrive(
     State(accounts): Service,
     Path(provider): Path<String>,
     Query(Return { code, state }): Query<Return>,
-    headers: HeaderMap,
-) -> Result<Response> {
+    browser: Browser,
+) -> Result<(Cookies, Redirect)> {
     let (Some(code), Some(state)) = (code, state) else {
         return Err(Error::new(ErrorKind::Unauthenticated, "connexion annulée"));
     };
-    let cookie = cookie::SIGN_IN.read(&headers);
-    let session = accounts.arrive(&provider, &code, &state, cookie).await?;
-    if let Some(previous) = cookie::SESSION.read(&headers) {
-        accounts.logout(&previous).await?;
-    }
-    let opened = cookie::SESSION.open(&session.token, session.seconds);
-    let mut response = with_cookie(opened, Redirect::to("/"))?;
-    if let Some(finished) = cookie::SIGN_IN.close() {
-        response.headers_mut().append(header::SET_COOKIE, finished);
-    }
-    Ok(response)
+    let arrived = accounts.come_back(browser, &provider, &code, &state);
+    Ok((arrived.await?, Redirect::to("/")))
 }
 
 async fn enrol(
     State(accounts): Service,
-    Extension(client): Extension<Client>,
+    browser: Browser,
     identity: Identity,
     Input(Password { password }): Input<Password>,
 ) -> Result<Response> {
-    let enrolment = accounts
-        .enrol(identity.id, password, client.network())
-        .await?;
-    let (secret, url) = (enrolment.secret, enrolment.url);
+    let prepared = accounts.prepare_second_factor(&browser, identity.id, password);
+    let Enrolment { secret, url } = prepared.await?;
     Ok((NO_STORE, Json(EnrolmentResponse { secret, url })).into_response())
 }
 
 async fn activate(
     State(accounts): Service,
-    Extension(client): Extension<Client>,
+    browser: Browser,
     identity: Identity,
     Input(Code { code }): Input<Code>,
 ) -> Result<Response> {
-    let recovery_codes = accounts
-        .activate(identity.id, &code, client.network())
-        .await?;
+    let activated = accounts.activate_second_factor(&browser, identity.id, &code);
+    let recovery_codes = activated.await?;
     Ok((NO_STORE, Json(RecoveryCodes { recovery_codes })).into_response())
 }
 
 async fn deactivate(
     State(accounts): Service,
-    Extension(client): Extension<Client>,
+    browser: Browser,
     identity: Identity,
     Input(PasswordAndCode { password, code }): Input<PasswordAndCode>,
 ) -> Result<StatusCode> {
     accounts
-        .deactivate(identity.id, password, code, client.network())
+        .remove_second_factor(&browser, identity.id, password, code)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -315,13 +298,4 @@ async fn set_roles(
     Input(Roles { roles }): Input<Roles>,
 ) -> Result<Json<Identity>> {
     accounts.set_roles(author.id, id, roles).await.map(Json)
-}
-
-/// Une réponse liée à une session ou à un secret ne doit rester dans aucun cache.
-const NO_STORE: [(HeaderName, HeaderValue); 1] =
-    [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))];
-
-fn with_cookie(cookie: Option<HeaderValue>, response: impl IntoResponse) -> Result<Response> {
-    let cookie = cookie.ok_or_else(|| Error::new(ErrorKind::Internal, "erreur interne"))?;
-    Ok((NO_STORE, [(header::SET_COOKIE, cookie)], response).into_response())
 }

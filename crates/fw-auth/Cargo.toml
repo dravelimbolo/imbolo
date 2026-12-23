@@ -18,6 +18,7 @@ fw-data = { path = "../fw-data" }
 fw-runtime.workspace = true
 getrandom.workspace = true
 jsonwebtoken.workspace = true
+qrcode.workspace = true
 reqwest = { workspace = true, features = ["form", "rustls"] }
 serde.workspace = true
 sha2.workspace = true

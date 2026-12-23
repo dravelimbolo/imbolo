@@ -14,7 +14,7 @@ use crate::module::{self, Input};
 use crate::topology::{
     APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, certificates, deployment, events};
+use crate::{CodegenError, certificates, deployment, events, navigation};
 
 pub(crate) const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -61,8 +61,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         generator.write(&mut files)?;
     }
     if manifest.has_interface(InterfaceKind::Server) {
-        let path = "interface/templates/generated/navigation.html";
-        files.insert(path.into(), format!("{{# {HEADER} #}}\n"));
+        files.insert(navigation::PATH.into(), navigation::render(root));
     }
     migrations(root, manifest, &mut files)?;
     certificates::generate(root, &processes(manifest), &mut files)?;
@@ -405,10 +404,12 @@ impl Generator<'_> {
 
     /// Présentation des erreurs, identique dans l'application et dans un service.
     fn pages(&self) -> &'static str {
-        if self.has_pages() {
-            "Some(Pages { error: interface::error, sign_in: None })"
-        } else {
+        if !self.has_pages() {
             "None"
+        } else if navigation::has_accounts(self.root) {
+            "Some(Pages { error: interface::error, sign_in: Some(\"/auth/pages/connexion\") })"
+        } else {
+            "Some(Pages { error: interface::error, sign_in: None })"
         }
     }
 

@@ -51,3 +51,4 @@ Ce projet suit le versionnement sémantique.
 43. Une route peut servir une page ou un formulaire HTML, avec saisie conservée, erreurs par champ et retour à la connexion.
 44. `fw new --interface serveur` crée des pages rendues par le serveur, sans JavaScript.
 45. Thème neutre clair et sombre, composants et contrastes contrôlés par un test.
+46. `fw add auth` ajoute les pages d'inscription, de connexion et de compte aux projets qui ont une interface.

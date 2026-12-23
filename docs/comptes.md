@@ -22,6 +22,20 @@ fw migrate
 | `GET /auth/comptes` | Lister les comptes | Rôle `admin` |
 | `PUT /auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
 
+## Pages
+
+Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi les pages, qui fonctionnent sans JavaScript.
+
+| Page | Contenu |
+|---|---|
+| `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
+| `/auth/pages/inscription` | Création d'un compte |
+| `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
+| `/auth/pages/mot-de-passe` | Changement de mot de passe |
+| `/auth/pages/double-authentification` | Activation avec un code QR, puis codes de secours |
+
+Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est jamais réaffiché.
+
 ## Premier administrateur
 
 Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
@@ -80,7 +94,7 @@ Les règles sensibles sont dans la crate `fw-auth` : une correction profite au p
 
 ## Limites
 
-1. L'adresse électronique n'est pas confirmée, faute d'envoi de messages avant le jalon J6.
+1. L'adresse électronique n'est pas confirmée, faute d'envoi de messages.
 2. L'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
 3. Les échecs de connexion sont comptés en mémoire, par processus.
 4. Le secret du téléphone est lisible dans la base, car il faut le relire pour vérifier un code. Protéger les accès et les sauvegardes de la base.
