@@ -21,6 +21,12 @@ export function choose(
   return found ?? known[0] ?? "fr";
 }
 
+/** Recharge la page si une connexion a changé la langue : les textes sont fixés au chargement. */
+export function refreshLanguage(): void {
+  if (choose(document.cookie, navigator.languages) !== language)
+    window.location.reload();
+}
+
 /**
  * Traduit un texte écrit dans le code. Sans traduction, il reste tel quel.
  * `t("Modifier l'élément {id}", { id })` place une valeur. Ne jamais traduire une donnée.

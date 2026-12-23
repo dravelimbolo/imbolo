@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { nextPage, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, text } from "../../api/form";
-import { t } from "../../api/language";
+import { refreshLanguage, t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
 import { Alerte, Bouton, Champ } from "../../ui";
@@ -27,6 +27,7 @@ export function Connexion() {
       });
       queries.setQueryData(SESSION, session);
       await navigate(nextPage(search), { replace: true });
+      refreshLanguage();
     },
   });
   const errors = fieldsOf(enter.error);

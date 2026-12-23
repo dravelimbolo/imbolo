@@ -2,7 +2,7 @@ import { Component, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { injectMutation, QueryClient } from "@tanstack/angular-query";
 
-import { t } from "../api/language";
+import { refreshLanguage, t } from "../api/language";
 import { signOut } from "../api/session";
 import { Bouton } from "../ui";
 
@@ -35,6 +35,7 @@ export class Deconnexion {
       await this.router.navigateByUrl("/");
       // Rien de ce que cette personne a lu ne doit rester en mémoire.
       await this.queries.resetQueries();
+      refreshLanguage();
     },
   }));
 }
