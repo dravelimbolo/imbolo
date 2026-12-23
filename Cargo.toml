@@ -24,6 +24,7 @@ fw-certificates = { path = "crates/fw-certificates" }
 fw-codegen = { path = "crates/fw-codegen" }
 fw-evolve = { path = "crates/fw-evolve" }
 fw-manifest = { path = "crates/fw-manifest" }
+fw-mail = { path = "crates/fw-mail" }
 fw-runtime = { path = "crates/fw-runtime" }
 fw-scaffold = { path = "crates/fw-scaffold" }
 getrandom = "0.4"
@@ -31,6 +32,7 @@ governor = "0.10"
 jiff = "0.2"
 jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
 inquire = "0.9"
+lettre = { version = "0.11", default-features = false, features = ["aws-lc-rs", "builder", "hostname", "pool", "rustls-platform-verifier", "smtp-transport", "tokio1-rustls"] }
 notify = "8"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
