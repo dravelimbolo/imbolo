@@ -2,6 +2,7 @@
 
 mod connection;
 pub mod events;
+pub mod files;
 pub mod links;
 pub mod migration;
 mod retry;
