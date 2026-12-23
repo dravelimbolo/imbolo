@@ -15,6 +15,10 @@ fw migrate
 | `POST /auth/double-authentification` | Obtenir le secret à enregistrer dans le téléphone | Connecté |
 | `POST /auth/double-authentification/activation` | Activer avec un premier code, recevoir 10 codes de secours | Connecté |
 | `POST /auth/double-authentification/retrait` | Retirer la protection, avec mot de passe et code | Connecté |
+| `GET /auth/externe` | Lister les fournisseurs externes | Public |
+| `GET /auth/externe/{fournisseur}` | Partir vers le fournisseur | Public |
+| `POST /auth/externe/{fournisseur}/liaison` | Relier le fournisseur au compte ouvert, rend l'adresse à ouvrir | Connecté |
+| `GET /auth/externe/{fournisseur}/retour` | Terminer la connexion au retour | Public |
 | `GET /auth/comptes` | Lister les comptes | Rôle `admin` |
 | `PUT /auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
 
@@ -25,6 +29,26 @@ Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces val
 ## Double authentification
 
 La connexion demande alors un champ `code` : celui du téléphone, ou un code de secours. Un code ne sert qu'une fois, même si deux connexions arrivent ensemble. Les codes de secours sont affichés une seule fois et seule leur empreinte est stockée.
+
+## Connexion par un fournisseur externe
+
+`google`, `gitlab` et `github` sont connus. Tout autre nom désigne un fournisseur OpenID Connect, dont il faut donner l'émetteur.
+
+| Variable | Rôle |
+|---|---|
+| `FW_AUTH_PROVIDERS` | Noms séparés par des virgules, par exemple `google,entreprise` |
+| `FW_PUBLIC_URL` | Adresse de l'application vue par les navigateurs |
+| `FW_AUTH_<NOM>_CLIENT_ID` | Identifiant donné par le fournisseur |
+| `FW_AUTH_<NOM>_CLIENT_SECRET` | Secret donné par le fournisseur |
+| `FW_AUTH_<NOM>_ISSUER` | Émetteur, pour un fournisseur inconnu |
+
+L'adresse de retour à déclarer chez le fournisseur est `<FW_PUBLIC_URL>/auth/externe/<nom>/retour`.
+
+Un compte existant n'est jamais relié sur la seule foi de son adresse électronique. La personne se connecte d'abord à son compte, puis demande la liaison. Suivre un simple lien ne relie jamais rien.
+
+Le fournisseur doit placer `email` et `email_verified` dans le jeton d'identité pour créer un compte. Certains ne le font pas : la création est alors refusée.
+
+La connexion externe ne demande pas le code de double authentification : cette vérification revient au fournisseur. Un compte créé ainsi n'a pas de mot de passe connu, donc il ne peut ni le changer ni activer la double authentification ici.
 
 ## Où est vérifiée l'identité
 
