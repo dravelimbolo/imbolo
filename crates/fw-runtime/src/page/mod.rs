@@ -18,7 +18,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 
-use crate::access::{Guard, Identity};
+use crate::access::{Access, Guard, Identity};
 use crate::input::FormState;
 use crate::{Error, ErrorKind, Result};
 
@@ -67,6 +67,16 @@ impl Frame {
     pub fn has_role(&self, role: &str) -> bool {
         let visitor = self.visitor.as_ref();
         visitor.is_some_and(|identity| identity.has_role(role))
+    }
+
+    /// Indique si la personne passerait cette règle. Sert à montrer ou non une action.
+    #[must_use]
+    pub fn allows(&self, access: Access) -> bool {
+        match access {
+            Access::Public => true,
+            Access::Authenticated => self.is_signed_in(),
+            Access::Role(role) => self.has_role(role),
+        }
     }
 
     /// Indique si la page ouverte est `path` ou l'une de ses pages.

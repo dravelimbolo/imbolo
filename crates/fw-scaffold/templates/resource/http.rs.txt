@@ -18,9 +18,9 @@ use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 pub const PATH: &str = "/{{plural}}";
 
 /// Règle des lectures.
-const READ: Access = {{read}};
+{{shared}}const READ: Access = {{read}};
 /// Règle des créations, des modifications et des suppressions.
-const WRITE: Access = {{write}};
+{{shared}}const WRITE: Access = {{write}};
 
 type Service = State<Arc<{{Name}}Service>>;
 
@@ -31,7 +31,7 @@ struct {{Name}}Response {
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-struct {{Name}}Request {
+{{shared}}struct {{Name}}Request {
 {{private_fields}}}
 
 #[derive(Deserialize, IntoParams)]

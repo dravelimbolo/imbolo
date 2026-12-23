@@ -1,0 +1,165 @@
+//! Pages de {{Name}}. Validation et droits sont ceux de l'API.
+
+use std::sync::Arc;
+
+use askama::Template;
+use axum::extract::State;
+use axum::response::{IntoResponse, Redirect, Response};
+use fw_runtime::Result;
+use fw_runtime::access::Routes;
+use fw_runtime::input::{Form, FormState, Path, Query};
+use fw_runtime::page::{Frame, Page, again, done};
+use serde::Deserialize;
+
+use super::{{name}}::{{{Name}}Request, READ, WRITE};
+use {{service}}::{{name}}::{{Name}}Service;
+use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
+
+/// Chemin des pages dans le module.
+pub const PATH: &str = "/pages/{{plural}}";
+/// Titre de la liste. Le menu le reprend après `fw generate wiring`.
+pub const TITLE: &str = "{{title}}";
+
+const LIST: &str = "/{{module}}/pages/{{plural}}";
+const PAGE_SIZE: u64 = 20;
+
+type Service = State<Arc<{{Name}}Service>>;
+
+#[derive(Template)]
+#[template(path = "{{name}}/liste.html")]
+struct ListPage {
+    frame: Frame,
+    items: Vec<{{Name}}>,
+    page: u64,
+    has_next: bool,
+    can_write: bool,
+}
+
+/// Sert à la création, sans identifiant, et à la modification.
+#[derive(Template)]
+#[template(path = "{{name}}/formulaire.html")]
+struct FormPage {
+    frame: Frame,
+    form: FormState,
+    id: Option<i64>,
+}
+
+#[derive(Template)]
+#[template(path = "{{name}}/suppression.html")]
+struct DeletePage {
+    frame: Frame,
+    item: {{Name}},
+}
+
+#[derive(Deserialize)]
+struct Position {
+    #[serde(default)]
+    page: u64,
+}
+
+pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
+    Routes::new()
+        .page("/", READ, list)
+        .action("/", WRITE, create)
+        .page("/ajout", WRITE, create_page)
+        .page("/{id}", WRITE, update_page)
+        .action("/{id}", WRITE, update)
+        .page("/{id}/suppression", WRITE, delete_page)
+        .action("/{id}/suppression", WRITE, delete)
+        .with_state(service)
+}
+
+async fn list(
+    State(service): Service,
+    frame: Frame,
+    Query(Position { page }): Query<Position>,
+) -> Result<Page<ListPage>> {
+    let items = service.list(page, PAGE_SIZE).await?;
+    // Un seul élément suffit pour savoir s'il existe une page suivante.
+    let following = page.saturating_add(1).saturating_mul(PAGE_SIZE);
+    let has_next = !service.list(following, 1).await?.is_empty();
+    let can_write = frame.allows(WRITE);
+    Ok(Page(ListPage {
+        frame,
+        items,
+        page,
+        has_next,
+        can_write,
+    }))
+}
+
+async fn create_page(frame: Frame) -> Page<FormPage> {
+    Page(FormPage {
+        frame,
+        form: FormState::default(),
+        id: None,
+    })
+}
+
+async fn create(
+    State(service): Service,
+    frame: Frame,
+    Form { state, content }: Form<{{Name}}Request>,
+) -> Result<Response> {
+    let saved = match content {
+        Ok(request) => service.create(request.into()).await,
+        Err(error) => Err(error),
+    };
+    match saved {
+        Ok(_) => Ok(done(LIST, "cree")?.into_response()),
+        Err(error) => again(state, error, |form| FormPage {
+            frame,
+            form,
+            id: None,
+        }),
+    }
+}
+
+async fn update_page(
+    State(service): Service,
+    frame: Frame,
+    Path(id): Path<i64>,
+) -> Result<Page<FormPage>> {
+    let form = fill(service.find(id).await?.content);
+    let id = Some(id);
+    Ok(Page(FormPage { frame, form, id }))
+}
+
+async fn update(
+    State(service): Service,
+    frame: Frame,
+    Path(id): Path<i64>,
+    Form { state, content }: Form<{{Name}}Request>,
+) -> Result<Response> {
+    let saved = match content {
+        Ok(request) => service.update(id, request.into()).await,
+        Err(error) => Err(error),
+    };
+    match saved {
+        Ok(_) => Ok(done(LIST, "modifie")?.into_response()),
+        Err(error) => {
+            let id = Some(id);
+            again(state, error, |form| FormPage { frame, form, id })
+        }
+    }
+}
+
+async fn delete_page(
+    State(service): Service,
+    frame: Frame,
+    Path(id): Path<i64>,
+) -> Result<Page<DeletePage>> {
+    let item = service.find(id).await?;
+    Ok(Page(DeletePage { frame, item }))
+}
+
+async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<Redirect> {
+    service.delete(id).await?;
+    done(LIST, "supprime")
+}
+
+/// Valeurs enregistrées, telles que le formulaire les affiche.
+fn fill(content: {{Name}}Content) -> FormState {
+    FormState::filled([
+{{form_values}}    ])
+}

@@ -105,4 +105,14 @@ impl Field {
             FieldType::Boolean => "true",
         }
     }
+
+    /// Valeur d'exemple, telle qu'un navigateur l'envoie.
+    pub(super) fn form_sample(&self) -> &'static str {
+        match (self.kind, self.optional) {
+            (FieldType::Text, _) => "Exemple",
+            (FieldType::Integer, _) => "42",
+            (FieldType::Boolean, false) => "on",
+            (FieldType::Boolean, true) => "true",
+        }
+    }
 }

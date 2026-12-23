@@ -30,8 +30,8 @@ fn application() -> Router {
     let visitor = async |frame: Frame| {
         Page(format!(
             "{} {}",
-            frame.is_signed_in(),
-            frame.has_role("redacteur")
+            frame.allows(Access::Authenticated),
+            frame.allows(Access::Role("redacteur"))
         ))
     };
     let position = async |frame: Frame| {

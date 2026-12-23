@@ -95,7 +95,8 @@
   font-weight: 400;
 }
 
-.champ input:not([type="checkbox"]) {
+.champ input:not([type="checkbox"]),
+.champ select {
   width: 100%;
   min-height: var(--cible);
   padding: var(--espace-2) var(--espace-3);
@@ -144,6 +145,12 @@
   background: var(--couleur-surface);
   border: 1px solid var(--couleur-separateur);
   border-radius: var(--arrondi);
+}
+
+/* Liste de valeurs. */
+dt {
+  color: var(--couleur-texte-discret);
+  font-size: var(--texte-petit);
 }
 
 /* Tableau : il défile dans son cadre, la page reste à la largeur de l'écran. */

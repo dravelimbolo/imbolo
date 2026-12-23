@@ -30,6 +30,18 @@
 </div>
 {% endmacro %}
 
+{# Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. #}
+{% macro oui_non(form, nom, libelle) %}
+<div class="champ">
+  <label for="{{ nom }}">{{ libelle }} <span class="champ-option">(facultatif)</span></label>
+  <select id="{{ nom }}" name="{{ nom }}">
+    <option value="">Non renseigné</option>
+    <option value="true"{% if form.value(nom) == "true" %} selected{% endif %}>Oui</option>
+    <option value="false"{% if form.value(nom) == "false" %} selected{% endif %}>Non</option>
+  </select>
+</div>
+{% endmacro %}
+
 {# Le contenu se place entre call et endcall. #}
 {% macro carte(titre) %}
 <section class="carte">

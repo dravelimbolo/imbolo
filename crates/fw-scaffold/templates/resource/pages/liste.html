@@ -1,0 +1,45 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ TITLE }}{% endblock %}
+
+{% block contenu %}
+<div class="entete">
+  <h1>{{ TITLE }}</h1>
+  {% if can_write && !items.is_empty() %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", "Ajouter un élément") %}{% endcall %}{% endif %}
+</div>
+{% if items.is_empty() %}
+{% call ui::etat_vide("Aucun élément", "Les éléments ajoutés apparaîtront ici.") %}
+  {% if page > 0 %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}", "Revenir au début de la liste", "secondaire") %}{% endcall %}
+  {% elif can_write %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", "Ajouter un élément") %}{% endcall %}{% endif %}
+{% endcall %}
+{% else %}
+{% call ui::tableau(TITLE ~ ", page " ~ (page + 1)) %}
+  <thead>
+    <tr>
+{{headers}}      {% if can_write %}<th scope="col">Actions</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+{{cells}}      {% if can_write %}
+      <td>
+        <div class="actions">
+          <a href="/{{module}}/pages/{{plural}}/{{ item.id }}" aria-label="Modifier l'élément {{ item.id }}">Modifier</a>
+          <a href="/{{module}}/pages/{{plural}}/{{ item.id }}/suppression" aria-label="Supprimer l'élément {{ item.id }}">Supprimer</a>
+        </div>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+{% endcall %}
+{% endif %}
+{% if !items.is_empty() && (page > 0 || has_next) %}
+<nav class="actions" aria-label="Pages de la liste">
+  {% if page > 0 %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page - 1), "Page précédente", "secondaire") %}{% endcall %}{% endif %}
+  {% if has_next %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}?page=" ~ (page + 1), "Page suivante", "secondaire") %}{% endcall %}{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

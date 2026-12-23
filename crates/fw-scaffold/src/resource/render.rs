@@ -2,7 +2,7 @@
 
 use fw_manifest::CodeStyle;
 
-use super::{Field, FieldType, Resource};
+use super::{Field, FieldType, Resource, pages};
 
 macro_rules! template {
     ($name:literal) => {
@@ -34,6 +34,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .into_iter()
         .chain(field_lines(&resource.fields))
         .chain(field_tests(resource))
+        .chain(pages::values(resource))
         .chain(access(resource.is_public))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {
