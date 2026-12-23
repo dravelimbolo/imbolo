@@ -82,6 +82,42 @@ impl Manifest {
         *item = Item::Value(new);
     }
 
+    /// Ajoute une ressource, et son module s'il n'existe pas encore.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si la ressource est déjà présente ou si le résultat est invalide.
+    pub fn add_resource(
+        &mut self,
+        module: &str,
+        resource: &str,
+        database: Database,
+    ) -> Result<(), ManifestError> {
+        let known = self.content.modules.get(module);
+        if known.is_some_and(|m| m.resources.iter().any(|name| name == resource)) {
+            return Err(ManifestError::DuplicateResource(resource.to_owned()));
+        }
+        let mut document = self.document.clone();
+        let modules = document.entry("modules").or_insert_with(|| {
+            let mut table = Table::new();
+            table.set_implicit(true);
+            Item::Table(table)
+        });
+        if known.is_none() {
+            modules[module] = Item::Table(Table::new());
+            modules[module]["database"] = value(database.as_str());
+        }
+        let resources = &mut modules[module]["resources"];
+        if resources.is_none() {
+            *resources = value(toml_edit::Array::new());
+        }
+        if let Some(list) = resources.as_array_mut() {
+            list.push(resource);
+        }
+        *self = Self::parse(&document.to_string())?;
+        Ok(())
+    }
+
     /// Enregistre la décision prise pour une transaction partagée.
     ///
     /// # Errors
