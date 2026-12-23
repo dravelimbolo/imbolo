@@ -16,6 +16,6 @@ Une connexion WebSocket peut durer des heures. Vérifier la session seulement à
 ## Conséquences
 
 1. Une déconnexion ferme le flux en 30 secondes au plus, délai réglable.
-2. Si le module `auth` est injoignable, les flux se ferment. Le navigateur se reconnecte ensuite.
+2. Si le module `auth` est injoignable, les flux se ferment avec le code 1013. Le navigateur se reconnecte ensuite. Une session terminée donne le code 1008, sans nouvelle tentative.
 3. Les messages ne sont pas enregistrés : une personne absente ne les reçoit pas.
 4. Avec plusieurs exemplaires d'un même processus, chacun prévient seulement ses propres connexions.

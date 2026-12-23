@@ -223,6 +223,25 @@ async fn une_session_fermee_coupe_une_connexion_calme() {
     assert_eq!(end(&mut browser).await, Some(close_code::POLICY));
 }
 
+/// Le module `auth` injoignable : le navigateur doit pouvoir revenir ensuite.
+#[tokio::test]
+async fn invite_a_revenir_si_les_droits_ne_sont_pas_verifiables() {
+    let is_reachable = Arc::new(AtomicBool::new(true));
+    let state = Arc::clone(&is_reachable);
+    let guard = Guard::new(move |token| {
+        let is_reachable = state.load(Ordering::SeqCst);
+        async move {
+            let roles = vec![token];
+            let identity = is_reachable.then_some(Identity { id: 7, roles });
+            identity.ok_or_else(|| Error::new(ErrorKind::Unavailable, "arrêté"))
+        }
+    });
+    let address = serve(routes(&Hub::new()).into_router(guard)).await;
+    let mut browser = enter(address, "/echo").await;
+    is_reachable.store(false, Ordering::SeqCst);
+    assert_eq!(end(&mut browser).await, Some(close_code::AGAIN));
+}
+
 #[tokio::test]
 async fn une_session_fermee_coupe_un_client_qui_inonde() {
     let (address, _, is_open) = start().await;

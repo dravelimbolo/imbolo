@@ -40,6 +40,24 @@ pub struct Upgrade {
     interval: Duration,
 }
 
+/// Raison donnée au client quand la règle n'est plus respectée.
+#[derive(Clone, Copy)]
+enum Ending {
+    /// Se reconnecter ne servirait à rien.
+    Revoked,
+    /// Les droits n'ont pas pu être vérifiés : le client peut revenir.
+    Unverified,
+}
+
+impl From<ErrorKind> for Ending {
+    fn from(kind: ErrorKind) -> Self {
+        match kind {
+            ErrorKind::Unauthenticated | ErrorKind::Forbidden => Self::Revoked,
+            _ => Self::Unverified,
+        }
+    }
+}
+
 /// De quoi vérifier de nouveau la règle.
 struct Session {
     guard: Guard,
@@ -49,15 +67,15 @@ struct Session {
 
 impl Session {
     /// Se termine quand la règle n'est plus respectée, quoi que fasse le client ou la route.
-    async fn ended(self, interval: Duration, revoked: watch::Sender<bool>) {
-        loop {
+    async fn ended(self, interval: Duration, ending: watch::Sender<Option<Ending>>) {
+        let error = loop {
             tokio::time::sleep(interval).await;
             let admitted = admit(&self.guard, self.access, &self.headers).await;
-            if admitted.is_err() {
-                break;
+            if let Err(error) = admitted {
+                break error;
             }
-        }
-        revoked.send_replace(true);
+        };
+        ending.send_replace(Some(Ending::from(error.kind)));
         tokio::time::sleep(FAREWELL).await;
     }
 }
@@ -110,10 +128,10 @@ impl Upgrade {
             .max_frame_size(MESSAGE_LIMIT);
         request.on_upgrade(move |stream| async move {
             let _permit = permit;
-            let (sender, revoked) = watch::channel(false);
+            let (sender, ending) = watch::channel(None);
             let socket = Socket {
                 stream,
-                revoked,
+                ending,
                 interval,
                 next_check: Instant::now() + interval,
                 presence: Presence::Confirmed,
@@ -139,7 +157,7 @@ enum Presence {
 /// Connexion ouverte. Les messages sont en JSON.
 pub struct Socket {
     stream: WebSocket,
-    revoked: watch::Receiver<bool>,
+    ending: watch::Receiver<Option<Ending>>,
     interval: Duration,
     next_check: Instant,
     presence: Presence,
@@ -160,13 +178,13 @@ impl Socket {
             self.check_presence().await?;
             let message = tokio::select! {
                 biased;
-                _ = self.revoked.wait_for(|revoked| *revoked) => None,
+                _ = self.ending.wait_for(Option::is_some) => None,
                 message = tokio::time::timeout_at(self.next_check, self.stream.recv()) => {
                     Some(message)
                 }
             };
             let Some(message) = message else {
-                self.close(close_code::POLICY, "session terminée").await;
+                self.say_goodbye().await;
                 return None;
             };
             let Ok(message) = message else { continue };
@@ -218,8 +236,7 @@ impl Socket {
     /// Renvoie une erreur si le client est parti, ne lit plus ses messages ou n'a plus le droit
     /// de les recevoir.
     pub async fn send(&mut self, message: &impl Serialize) -> Result<()> {
-        if *self.revoked.borrow() {
-            self.close(close_code::POLICY, "session terminée").await;
+        if self.say_goodbye().await {
             return Err(Error::new(ErrorKind::Unauthenticated, "session terminée"));
         }
         let text = serde_json::to_string(message).map_err(|error| {
@@ -227,6 +244,19 @@ impl Socket {
             Error::new(ErrorKind::Internal, "erreur interne")
         })?;
         self.write(Message::Text(text.into())).await
+    }
+
+    /// Annonce la fin décidée par la vérification des droits. Rend `false` si elle n'a pas eu lieu.
+    async fn say_goodbye(&mut self) -> bool {
+        let ending = *self.ending.borrow();
+        match ending {
+            None => return false,
+            Some(Ending::Revoked) => self.close(close_code::POLICY, "session terminée").await,
+            Some(Ending::Unverified) => {
+                self.close(close_code::AGAIN, "droits non vérifiés").await;
+            }
+        }
+        true
     }
 
     async fn write(&mut self, message: Message) -> Result<()> {
