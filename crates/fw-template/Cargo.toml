@@ -1,0 +1,19 @@
+[package]
+name = "fw-template"
+description = "Gabarits à la syntaxe de Vue, traduits pour Askama pendant la compilation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+proc-macro = true
+
+[dev-dependencies]
+askama = "0.16"
+
+[lints]
+workspace = true

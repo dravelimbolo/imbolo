@@ -1,0 +1,10 @@
+<template>
+  <Page :titre="nom">
+    <Carte :titre="nom">
+      <p v-for="(prix, rang) in prix" :title="nom">{{ rang + 1 }} : {{ prix }}</p>
+      <p v-if="prix.len() > 2">Beaucoup</p>
+      <p v-else>Peu</p>
+    </Carte>
+    <Bouton genre="danger">Retirer {{ nom }}</Bouton>
+  </Page>
+</template>
