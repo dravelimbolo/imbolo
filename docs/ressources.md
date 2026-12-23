@@ -93,7 +93,7 @@ La ressource visée se crée en premier. Le lien `categorie` est enregistré dan
 | `DELETE` d'une catégorie encore employée | 409 |
 | `GET /catalogue/articles/choix/categorie_id?current=3` | Éléments à proposer, 500 au plus, avec l'élément 3 |
 
-Le nom affiché est le premier texte obligatoire de la ressource visée, sinon son identifiant. Il se change dans le fichier de stockage, fonction `categorie_name`. Une page de la liste demande une seule requête par lien.
+Le nom affiché est le premier texte obligatoire de la ressource visée, sinon son identifiant. Il se change dans le fichier de stockage, constante `CATEGORIE_LINK`. Une page de la liste demande une seule requête par lien.
 
 Les choix suivent la règle `READ` de la ressource, car ils servent aussi à filtrer sa liste. Si la ressource visée est réservée à moins de personnes, changer la règle de cette route.
 
@@ -132,6 +132,7 @@ Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi le
 | `/catalogue/pages/produits/ajout` | Formulaire vide | Règle `WRITE` de l'API |
 | `/catalogue/pages/produits/{id}` | Formulaire rempli | Règle `WRITE` de l'API |
 | `/catalogue/pages/produits/{id}/suppression` | Confirmation | Règle `WRITE` de l'API |
+| `/catalogue/pages/produits/{id}/photo` | Le fichier joint, son envoi et son retrait | `READ`, puis `WRITE` pour envoyer |
 
 Avec un [client séparé](clients.md), elle crée les mêmes écrans dans `client/src/pages`.
 
