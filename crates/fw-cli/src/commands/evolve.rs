@@ -48,6 +48,8 @@ struct Change {
 enum Target {
     /// Sépare les contrats des modules d'un monolithe
     MonolitheModulaire,
+    /// Passe l'organisation du code du N-tiers à l'hexagonal
+    Hexagonal,
     /// Extrait le module dans un service séparé
     Microservices,
 }
@@ -79,8 +81,9 @@ fn evolve(project: &Project, change: Change) -> anyhow::Result<()> {
             decisions: change.decisions.into_iter().collect(),
         },
         (Target::MonolitheModulaire, None) if change.decisions.is_empty() => Request::Modularize,
-        (Target::MonolitheModulaire, _) => {
-            bail!("--to monolithe-modulaire transforme tout le projet, sans --module ni --decision")
+        (Target::Hexagonal, None) if change.decisions.is_empty() => Request::Hexagonal,
+        (Target::MonolitheModulaire | Target::Hexagonal, _) => {
+            bail!("cette évolution transforme tout le projet, sans --module ni --decision")
         }
         (Target::Microservices, None) => bail!("préciser --module"),
     };
