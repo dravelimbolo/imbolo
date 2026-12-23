@@ -5,9 +5,6 @@ use std::collections::BTreeMap;
 use super::target::Target;
 use super::{Field, Resource, files, sample};
 
-/// Un index PostgreSQL a un nom de 63 caractères au plus, unique dans la base.
-const MAXIMUM_INDEX_NAME: usize = 60;
-
 /// Un champ et la ressource qu'il vise.
 pub(super) struct Link<'a> {
     pub(super) field: &'a Field,
@@ -30,8 +27,9 @@ impl Link<'_> {
         format!("super::{}", self.target.snake_name())
     }
 
-    fn row_name(&self) -> String {
-        format!("{}_name", self.target.snake_name())
+    /// Constante qui décrit la ressource visée, dans le stockage.
+    fn constant(&self) -> String {
+        format!("{}_LINK", self.target.snake_name().to_ascii_uppercase())
     }
 
     /// Identifiant enregistré, sous la forme d'une option.
@@ -204,37 +202,38 @@ fn refused_link(link: &Link<'_>) -> String {
 fn storage(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     let mut values = stored(resource, links);
     // Deux champs peuvent viser la même ressource.
-    let targets: BTreeMap<_, _> = links.iter().map(|link| (link.row_name(), link)).collect();
-    let names = targets.into_iter().map(|(function, link)| {
-        let shown = link.target.shown();
-        let shown = shown.map_or_else(|| "row.id.to_string()".to_owned(), |field| format!("row.{}", field.name));
+    let targets: BTreeMap<_, _> = links.iter().map(|link| (link.constant(), link)).collect();
+    let names = targets.into_iter().map(|(constant, link)| {
+        let table = link.table();
+        let (order, shown) = link.target.shown().map_or_else(
+            || ("Id".to_owned(), "row.id.to_string()".to_owned()),
+            |field| (pascal(&field.name), format!("row.{}", field.name)),
+        );
         format!(
-            "/// Nom affiché pour un élément de {}.\nfn {function}(row: {}::Model) -> (i64, String) {{\n    (row.id, {shown})\n}}\n\n",
-            link.target.name,
-            link.table()
+            "/// Lien vers {}, avec le nom affiché pour chaque élément.\nconst {constant}: Target<{table}::Entity> = Target {{\n    id: {table}::Column::Id,\n    order: {table}::Column::{order},\n    name: |row| (row.id, {shown}),\n}};\n\n",
+            link.target.name
         )
     });
     let names = names.collect();
     let keys = each(links, |link| {
         let target = link.resource();
         format!(
-            "\n.foreign_key(ForeignKey::create().from(Alias::new(TABLE), Alias::new(\"{}\")).to(Alias::new(\"{}_{}\"), Alias::new(\"id\")))",
+            "\n.foreign_key(&mut links::key(TABLE, \"{}\", \"{}_{}\"))",
             link.field.name, target.module, target.plural
         )
     });
     let indexes = each(links, |link| {
-        let name = format!(
-            "idx_{}_{}_{}",
-            resource.module, resource.plural, link.field.name
-        );
-        let name = &name[name.len().saturating_sub(MAXIMUM_INDEX_NAME)..];
         format!(
-            "?;\n        let mut index = Index::create();\n        index.name(\"{name}\").table(Alias::new(TABLE)).col(Alias::new(\"{}\"));\n        manager.create_index(index).await",
+            "?;\n        links::create_index(manager, TABLE, \"{}\").await",
             link.field.name
         )
     });
     values.extend([
         ("{{links_names}}", names),
+        (
+            "{{target_import}}",
+            when(links, "use fw_data::links::{self, Target};\n"),
+        ),
         ("{{keys}}", keys),
         ("{{indexes}}", indexes),
     ]);
@@ -251,10 +250,9 @@ fn completed(resource: &Resource, links: &[Link<'_>]) -> (&'static str, String) 
             format!("map(|row| row.{field})")
         };
         format!(
-            "let {}_names = fw_data::links::names::<{1}::Entity>(&self.database, {1}::Column::Id, rows.iter().{ids}.collect(), {2}).await?;\n",
+            "let {}_names = {}.names(&self.database, rows.iter().{ids}).await?;\n",
             link.name(),
-            link.table(),
-            link.row_name()
+            link.constant()
         )
     });
     let placed = each(links, |link| {
@@ -289,23 +287,17 @@ fn completed(resource: &Resource, links: &[Link<'_>]) -> (&'static str, String) 
 fn reading(links: &[Link<'_>]) -> (&'static str, String) {
     let one = each(links, |link| {
         format!(
-            "{}: fw_data::links::name::<{1}::Entity>(&self.database, {1}::Column::Id, {2}, {3}).await?,\n",
+            "{}: {}.name(&self.database, {}).await?,\n",
             link.name(),
-            link.table(),
-            link.wanted("content"),
-            link.row_name()
+            link.constant(),
+            link.wanted("content")
         )
     });
     let choices = each(links, |link| {
-        let table = link.table();
-        let order = link
-            .target
-            .shown()
-            .map_or_else(|| "Id".to_owned(), |field| pascal(&field.name));
         format!(
-            "\n    async fn {}_choices(&self, current: Option<i64>) -> fw_runtime::Result<Vec<fw_runtime::input::Choice>> {{\n        let columns = [{table}::Column::Id, {table}::Column::{order}];\n        fw_data::links::choices::<{table}::Entity>(&self.database, columns, current, {}).await\n    }}\n",
+            "\n    async fn {}_choices(&self, current: Option<i64>) -> fw_runtime::Result<Vec<fw_runtime::input::Choice>> {{\n        {}.choices(&self.database, current).await\n    }}\n",
             link.name(),
-            link.row_name()
+            link.constant()
         )
     });
     (
