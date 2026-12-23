@@ -136,16 +136,20 @@ pub enum Theme {
     /// Material Design 3, avec la bibliothèque de chaque client.
     #[serde(rename = "material")]
     Material,
+    /// Tailwind CSS dans les clients.
+    #[serde(rename = "tailwind")]
+    Tailwind,
 }
 
 impl Theme {
     /// Tous les thèmes.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Neutral,
         Self::Register,
         Self::Pebble,
         Self::Bootstrap,
         Self::Material,
+        Self::Tailwind,
     ];
 
     /// Nom employé dans le manifeste.
@@ -157,6 +161,7 @@ impl Theme {
             Self::Pebble => "galet",
             Self::Bootstrap => "bootstrap",
             Self::Material => "material",
+            Self::Tailwind => "tailwind",
         }
     }
 }

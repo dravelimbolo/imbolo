@@ -15,6 +15,7 @@ La première commande choisit le thème à la création. La deuxième le change 
 | `galet` | Pilules, coins très arrondis et page blanche, pour un service grand public |
 | `bootstrap` | Bootstrap 5, pour une équipe qui le connaît déjà |
 | `material` | Material Design 3, avec la bibliothèque de chaque client |
+| `tailwind` | Classes de Tailwind CSS dans un client |
 
 Un thème vaut pour les pages du serveur et pour le [client séparé](clients.md). Le changer ne modifie aucun écran.
 
@@ -38,6 +39,14 @@ Les composants fournis, comme `Bouton` ou `Champ`, emploient la bibliothèque. L
 Ce thème change les paquets npm : `fw theme` indique la commande à lancer. Ceux que l'équipe a ajoutés restent en place.
 
 Ces bibliothèques créent des styles pendant la visite. L'application les autorise avec une valeur à usage unique, différente à chaque chargement. Les styles et les scripts d'une autre origine restent bloqués.
+
+## Tailwind
+
+Dans un client, toutes les classes de Tailwind sont disponibles. Les couleurs de `tokens.css` y portent leur nom : `bg-action`, `text-discret`, `border-separateur`. Elles changent seules en mode sombre.
+
+Les pages du serveur reprennent les couleurs et les formes, mais pas les classes : Tailwind a besoin de Node, que ces pages évitent.
+
+Ce thème change aussi les paquets npm.
 
 ## Personnaliser
 

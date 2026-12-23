@@ -175,6 +175,12 @@ fn verify(kind: &str) {
     run("npm", &ui);
     run("npm", &["run", "build", "--prefix", "client"]);
     run("npm", &["audit", "--prefix", "client"]);
+    succeeds(&fw(root, &["check", "--only", "client"]));
+    succeeds(&fw(root, &["theme", "tailwind"]));
+    run("npm", &["install", "--prefix", "client", "--no-fund"]);
+    run("npm", &ui);
+    run("npm", &["run", "build", "--prefix", "client"]);
+    run("npm", &["audit", "--prefix", "client"]);
 
     let manifest = root.join("fw.toml");
     let text = fs::read_to_string(&manifest).unwrap();
