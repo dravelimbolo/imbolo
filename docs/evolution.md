@@ -4,7 +4,7 @@
 
 | Élément | Convention |
 |---|---|
-| Module | `modules/<nom>`, avec une fonction publique `build` rendant `router`, et `contract` si d'autres modules en dépendent |
+| Module | `modules/<nom>`, avec une fonction publique `build` rendant `routes`, et `contract` si d'autres modules en dépendent |
 | Paramètres de `build` | `Transactions` et `Arc<dyn Contrat>` |
 | Contrat | Un seul trait public dans `contracts/<nom>`, dont le paquet se nomme `<nom>-contract` |
 | Opération | `async fn(&self, ...) -> Result<T>`, sans référence ni type générique, avec des types sérialisables |

@@ -5,20 +5,20 @@ mod application;
 mod domain;
 mod resources;
 
-use axum::Router;
 use fw_data::migration::Migrations;
 use fw_data::sea_orm::DatabaseConnection;
+use fw_runtime::access::Routes;
 
 /// Ce que le module fournit au câblage.
 pub struct Module {
-    pub router: Router,
+    pub routes: Routes,
 }
 
 /// Assemble le module.
 #[must_use]
 pub fn build(database: DatabaseConnection) -> Module {
     Module {
-        router: resources::router(&database),
+        routes: resources::routes(&database),
     }
 }
 

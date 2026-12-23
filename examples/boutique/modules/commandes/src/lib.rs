@@ -6,13 +6,13 @@ mod domain;
 
 use std::sync::Arc;
 
-use axum::Router;
 use catalogue_contract::Catalogue;
+use fw_runtime::access::Routes;
 use fw_runtime::transaction::Transactions;
 
 /// Ce que le module fournit au câblage.
 pub struct Module {
-    pub router: Router,
+    pub routes: Routes,
 }
 
 /// Assemble le module à partir des contrats dont il dépend.
@@ -21,6 +21,6 @@ pub fn build(transactions: Transactions, catalogue: Arc<dyn Catalogue>) -> Modul
     let orders = Arc::new(adapters::memory::MemoryOrders::default());
     let service = application::OrderService::new(orders, catalogue, transactions);
     Module {
-        router: adapters::http::router(Arc::new(service)),
+        routes: adapters::http::routes(Arc::new(service)),
     }
 }

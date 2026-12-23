@@ -7,17 +7,17 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 const MODULE: &str = r#"
-use axum::Router;
+use fw_runtime::access::{Access, Routes};
 use fw_data::migration::{Migrations, prelude::*, schema};
 use fw_data::sea_orm::DatabaseConnection;
 
 pub struct Module {
-    pub router: Router,
+    pub routes: Routes,
 }
 
 pub fn build(database: DatabaseConnection) -> Module {
-    let router = Router::new().fallback(async move || format!("{:?}", database.ping().await.is_ok()));
-    Module { router }
+    let check = async move || format!("{:?}", database.ping().await.is_ok());
+    Module { routes: Routes::new().get("/{id}", Access::Public, check) }
 }
 
 pub fn migrations() -> Migrations {
@@ -78,7 +78,7 @@ fn applique_consulte_et_annule() {
 
     fs::create_dir_all(root.join("modules/notes/src")).unwrap();
     fs::write(root.join("modules/notes/src/lib.rs"), MODULE).unwrap();
-    let cargo = "[package]\nname = \"notes\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[dependencies]\nasync-trait.workspace = true\naxum.workspace = true\nfw-data.workspace = true\n";
+    let cargo = "[package]\nname = \"notes\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[dependencies]\nasync-trait.workspace = true\nfw-runtime.workspace = true\nfw-data.workspace = true\n";
     fs::write(root.join("modules/notes/Cargo.toml"), cargo).unwrap();
     let append = |file: &str, from: &str, to: &str| {
         let text = fs::read_to_string(root.join(file)).unwrap();
