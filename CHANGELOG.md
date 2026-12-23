@@ -30,3 +30,5 @@ Ce projet suit le versionnement sémantique.
 22. Protection contre les requêtes d'autres sites.
 23. Comptes, sessions et rôles avec `fw add auth`.
 24. Ressources protégées par défaut, y compris après extraction en service.
+25. Requêtes JSON ou formulaires, avec toutes les erreurs rattachées à leur champ.
+26. Documentation OpenAPI et interface Swagger, réunies après extraction.

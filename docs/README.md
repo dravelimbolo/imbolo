@@ -6,6 +6,7 @@
 | [Créer un projet](creer-un-projet.md) | Commande `fw new` et rôle de chaque dossier |
 | [Manifeste](manifeste.md) | Champs de `fw.toml` et règles de validation |
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
+| [API](api.md) | Documentation OpenAPI, formulaires et erreurs par champ |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |
 | [Sécurité](securite.md) | Protections par défaut et réglages |
 | [Ressources](ressources.md) | CRUD complet avec `fw generate resource` |
