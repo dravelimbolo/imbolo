@@ -32,8 +32,9 @@ async fn applique_les_droits_de_l_api() {
     assert!(refused.location.starts_with("/auth/pages/connexion?suite="));
 
     let email = App::unique_email();
-    let account = [("email", email.as_str()), ("password", "une phrase assez longue")];
-    app.submit("/auth/pages/inscription", &account).await;
+    let password = "une phrase assez longue";
+    app.register(&email, password).await;
+    assert_eq!(app.login(&email, password).await, 200);
     let list = app.page(PAGES).await;
     assert_eq!(list.status, 200);
     assert!(!list.body.contains("Ajouter un élément"));

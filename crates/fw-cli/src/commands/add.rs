@@ -13,11 +13,16 @@ pub enum Addition {
     Auth,
     /// Page qui réunit les ressources du projet
     Dashboard,
+    /// Envoi de messages, adresses confirmées et mot de passe oublié
+    Mail,
 }
 
 const AUTH: &str = "Comptes disponibles sur /auth/inscription et /auth/connexion\n\
     Préparer la base : fw migrate\n\
     Premier administrateur : définir FW_ADMIN_EMAIL et FW_ADMIN_PASSWORD, puis se connecter";
+const MAIL: &str = "En développement, les messages sont écrits dans le dossier messages\n\
+    En production : définir FW_MAIL_URL, FW_MAIL_FROM et FW_PUBLIC_URL\n\
+    Un module envoie un message en ajoutant `mailer: fw_mail::Mailer` à sa fonction build";
 const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
     Les ressources qui ont des pages s'y ajoutent seules";
 
@@ -29,6 +34,10 @@ pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
             let files = fw_scaffold::auth::add(&project.root, &project.manifest, database)?;
             (files, AUTH)
         }
+        Addition::Mail => (
+            fw_scaffold::mail::add(&project.root, &project.manifest)?,
+            MAIL,
+        ),
         Addition::Dashboard => {
             let files = fw_scaffold::dashboard::add(&project.root, &project.manifest)?;
             (files, DASHBOARD)

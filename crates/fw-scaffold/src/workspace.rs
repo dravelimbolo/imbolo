@@ -49,7 +49,7 @@ impl<'a> Workspace<'a> {
         }
     }
 
-    fn read(&self, path: &Path) -> Result<String, ScaffoldError> {
+    pub(crate) fn read(&self, path: &Path) -> Result<String, ScaffoldError> {
         fs::read_to_string(self.root.join(path)).map_err(|source| ScaffoldError::Io {
             path: path.to_owned(),
             source,
@@ -143,6 +143,39 @@ impl<'a> Workspace<'a> {
             }
             Ok(())
         })
+    }
+
+    /// Indique si le projet déclare déjà cette crate.
+    pub(crate) fn has_dependency(&self, name: &str) -> Result<bool, ScaffoldError> {
+        let document = self.read(Path::new("Cargo.toml"))?.parse();
+        let document: DocumentMut =
+            document.map_err(|error: toml_edit::TomlError| invalid(&error.to_string()))?;
+        let dependencies = &document["workspace"]["dependencies"];
+        Ok(dependencies.get(name).is_some())
+    }
+
+    /// Remplace un texte présent une seule fois. Le reste du fichier ne change pas.
+    pub(crate) fn replace(
+        &mut self,
+        path: &Path,
+        from: &str,
+        to: &str,
+    ) -> Result<(), ScaffoldError> {
+        let text = self.read(path)?;
+        if text.matches(from).count() != 1 {
+            return Err(ScaffoldError::Customized {
+                path: path.to_owned(),
+                line: to.trim().to_owned(),
+            });
+        }
+        let text = text.replace(from, to);
+        let is_rust = path.extension().is_some_and(|extension| extension == "rs");
+        let text = if is_rust {
+            fw_codegen::format_rust(self.root, &text)?
+        } else {
+            text
+        };
+        self.save(path, &text)
     }
 
     /// Déclare une crate du framework, prise au même endroit que `fw-runtime`.

@@ -10,12 +10,12 @@ use common::{fw, snapshot, succeeds};
 
 #[test]
 fn ajoute_des_comptes_prets_a_l_emploi() {
-    adds_accounts("aucun");
+    adds_accounts("aucun", &["mail", "auth"]);
 }
 
 #[test]
 fn ajoute_des_comptes_et_leurs_pages() {
-    adds_accounts("serveur");
+    adds_accounts("serveur", &["auth", "mail"]);
 }
 
 #[test]
@@ -31,7 +31,8 @@ fn refuse_un_tableau_de_bord_sans_pages() {
     assert_eq!(snapshot(&root), before);
 }
 
-fn adds_accounts(interface: &str) {
+/// Les messages s'ajoutent avant ou après les comptes, avec le même résultat.
+fn adds_accounts(interface: &str, additions: &[&str]) {
     let parent = tempfile::tempdir().unwrap();
     let create = ["new", "essai", "--no-git", "--interface", interface];
     succeeds(&fw(parent.path(), &create));
@@ -45,9 +46,30 @@ fn adds_accounts(interface: &str) {
     assert_eq!(snapshot(&root), before);
     fs::remove_file(&test).unwrap();
 
-    succeeds(&fw(&root, &["add", "auth"]));
+    for addition in additions {
+        succeeds(&fw(&root, &["add", addition]));
+    }
+    let module = fs::read_to_string(root.join("modules/auth/src/lib.rs")).unwrap();
+    assert!(module.contains("with_mailer(mailer)"), "{module}");
     succeeds(&fw(&root, &["check", "--skip", "audit"]));
     let before = snapshot(&root);
     assert_eq!(fw(&root, &["add", "auth"]).status.code(), Some(2));
+    assert_eq!(snapshot(&root), before);
+}
+
+#[test]
+fn ne_modifie_pas_un_module_personnalise() {
+    let parent = tempfile::tempdir().unwrap();
+    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    let root = parent.path().join("essai");
+    succeeds(&fw(&root, &["add", "auth"]));
+    let path = root.join("modules/auth/src/lib.rs");
+    let module = fs::read_to_string(&path).unwrap();
+    fs::write(&path, module.replace("settings())", "mine())")).unwrap();
+    let before = snapshot(&root);
+    let refused = fw(&root, &["add", "mail"]);
+    assert_eq!(refused.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(message.contains("with_mailer(mailer)"), "{message}");
     assert_eq!(snapshot(&root), before);
 }

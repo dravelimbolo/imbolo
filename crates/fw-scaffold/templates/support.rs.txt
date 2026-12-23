@@ -6,7 +6,9 @@
 #![allow(dead_code)]
 
 use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 use reqwest::redirect::Policy;
 use reqwest::{Client, Method, RequestBuilder, Response};
@@ -20,6 +22,8 @@ pub struct App {
     administrator: (String, String),
     cookie: Option<String>,
     process: Option<Child>,
+    /// Dossier où l'application écrit ses messages, au lieu de les envoyer.
+    messages: PathBuf,
     data: Option<TempDir>,
 }
 
@@ -54,6 +58,7 @@ impl App {
                 administrator: (variable("FW_ADMIN_EMAIL"), variable("FW_ADMIN_PASSWORD")),
                 cookie: None,
                 process: None,
+                messages: Path::new(&variable("FW_DATA_DIR")).join("messages"),
                 data: None,
             };
         }
@@ -67,6 +72,9 @@ impl App {
             .env("FW_DEVELOPMENT", "1")
             .env("FW_ADMIN_EMAIL", &administrator.0)
             .env("FW_ADMIN_PASSWORD", &administrator.1)
+            // Aucun message réel ne part d'un test.
+            .env_remove("FW_MAIL_URL")
+            .env_remove("FW_PUBLIC_URL")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
@@ -80,6 +88,7 @@ impl App {
             administrator,
             cookie: None,
             process: Some(process),
+            messages: data.path().join("messages"),
             data: Some(data),
         }
     }
@@ -87,6 +96,38 @@ impl App {
     /// Adresse jamais utilisée, même si la base est conservée entre deux tests.
     pub fn unique_email() -> String {
         format!("{}@exemple.test", Uuid::new_v4().simple())
+    }
+
+    /// Crée un compte. Si l'application envoie des messages, suit le lien reçu.
+    pub async fn register(&self, email: &str, password: &str) {
+        let account = serde_json::json!({ "email": email, "password": password });
+        if self.post("/auth/inscription", account).await.0 == 201 {
+            return;
+        }
+        let address = serde_json::json!({ "email": email });
+        assert_eq!(self.post("/auth/inscription", address).await.0, 202);
+        let token = self.token(email).await;
+        let choice = serde_json::json!({ "token": token, "password": password });
+        assert_eq!(self.post("/auth/mot-de-passe/choix", choice).await.0, 204);
+    }
+
+    /// Attend un message adressé à `to`, le retire et rend le jeton de son lien.
+    pub async fn token(&self, to: &str) -> String {
+        for _ in 0..500 {
+            for file in std::fs::read_dir(&self.messages).into_iter().flatten() {
+                let path = file.unwrap().path();
+                // D'autres tests peuvent utiliser la même application.
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                let is_complete = path.extension().is_some_and(|name| name == "txt");
+                if is_complete && text.contains(to) {
+                    std::fs::remove_file(path).unwrap();
+                    let token = text.split_once("?jeton=").unwrap().1;
+                    return token.split_whitespace().next().unwrap().to_owned();
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("aucun message pour {to}");
     }
 
     /// Ouvre une session, conservée pour les requêtes suivantes. Rend le code de la réponse.

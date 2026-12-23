@@ -44,7 +44,7 @@ Relancer la commande de l'étape 4. Les migrations passent d'abord ; si l'une é
 | `FW_IMAGE` | `.env` | Nom de l'image, par exemple dans un registre privé |
 | `FW_HTTP_PORT`, `FW_HTTPS_PORT` | `.env` | Ports publics, 80 et 443 par défaut |
 | `FW_PROXY_SUBNET`, `FW_PROXY_ADDRESS` | `.env` | Réseau du serveur frontal, si la plage par défaut est déjà prise |
-| Les autres `FW_...` | `.env.application` | Réglages lus par l'application, comme les [fournisseurs externes](comptes.md) |
+| Les autres `FW_...` | `.env.application` | Réglages lus par l'application, comme les [fournisseurs externes](comptes.md) ou l'[envoi de messages](messages.md) |
 
 ## Certificats internes
 

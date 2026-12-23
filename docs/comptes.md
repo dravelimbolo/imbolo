@@ -22,6 +22,13 @@ fw migrate
 | `GET /auth/comptes` | Lister les comptes | Rôle `admin` |
 | `PUT /auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
 
+Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
+
+| Requête | Effet | Accès |
+|---|---|---|
+| `POST /auth/mot-de-passe/oubli` | Recevoir un lien | Tous |
+| `POST /auth/mot-de-passe/choix` | Choisir un mot de passe avec le jeton du lien | Porteur du lien |
+
 ## Pages
 
 Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi les pages, qui fonctionnent sans JavaScript.
@@ -32,6 +39,7 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 | `/auth/pages/inscription` | Création d'un compte |
 | `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
 | `/auth/pages/mot-de-passe` | Changement de mot de passe |
+| `/auth/pages/mot-de-passe/oubli` et `/choix` | Mot de passe oublié, avec l'envoi de messages |
 | `/auth/pages/double-authentification` | Activation avec un code QR, puis codes de secours |
 
 Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est jamais réaffiché.
@@ -94,7 +102,7 @@ Les règles sensibles sont dans la crate `fw-auth` : une correction profite au p
 
 ## Limites
 
-1. L'adresse électronique n'est pas confirmée, faute d'envoi de messages.
-2. L'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
+1. Sans `fw add mail`, l'adresse électronique n'est pas confirmée et un mot de passe oublié est perdu.
+2. Sans `fw add mail`, l'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
 3. Les échecs de connexion sont comptés en mémoire, par processus.
 4. Le secret du téléphone est lisible dans la base, car il faut le relire pour vérifier un code. Protéger les accès et les sauvegardes de la base.

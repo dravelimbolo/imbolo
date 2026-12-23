@@ -10,6 +10,7 @@
 | [Interface](interface.md) | Écrans, composants et apparence |
 | [Pages](pages.md) | Pages et formulaires HTML, sans JavaScript |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |
+| [Messages](messages.md) | Envoi de messages, adresses confirmées et mot de passe oublié |
 | [Sécurité](securite.md) | Protections par défaut et réglages |
 | [Ressources](ressources.md) | CRUD complet avec `fw generate resource` |
 | [Bases de données](base-de-donnees.md) | Connexion, migrations et conventions |

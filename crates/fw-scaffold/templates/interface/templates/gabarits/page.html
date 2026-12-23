@@ -21,7 +21,7 @@
       {% when "cree" %}{% call cadre::alerte("succes", "L'élément est créé.") %}{% endcall %}
       {% when "modifie" %}{% call cadre::alerte("succes", "Les modifications sont enregistrées.") %}{% endcall %}
       {% when "supprime" %}{% call cadre::alerte("succes", "L'élément est supprimé.") %}{% endcall %}
-      {% when "mot-de-passe" %}{% call cadre::alerte("succes", "Le mot de passe est changé. Connectez-vous avec le nouveau.") %}{% endcall %}
+      {% when "mot-de-passe" %}{% call cadre::alerte("succes", "Le mot de passe est enregistré. Connectez-vous avec lui.") %}{% endcall %}
       {% when _ %}
     {% endmatch %}
     {% block contenu %}{% endblock %}
