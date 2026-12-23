@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use fw_manifest::{CodeStyle, Database, Deployment, Manifest};
+use fw_manifest::{CodeStyle, Database, Deployment, InterfaceKind, Manifest};
 use fw_scaffold::{Options, RuntimeSource, ScaffoldError, create, validate_name};
 
 fn options(name: &str) -> Options {
@@ -16,16 +16,30 @@ fn options(name: &str) -> Options {
         code: CodeStyle::Hexagonal,
         deployment: Deployment::ModularMonolith,
         database: Database::Postgres,
+        interface: None,
         runtime: RuntimeSource::Path(runtime.canonicalize().unwrap()),
     }
 }
 
 #[test]
 fn le_projet_compile_et_ses_tests_passent() {
+    compiles("projet", None);
+}
+
+#[test]
+fn le_projet_avec_des_pages_compile_et_ses_tests_passent() {
+    compiles("pages", Some(InterfaceKind::Server));
+}
+
+fn compiles(target: &str, interface: Option<InterfaceKind>) {
     let parent = tempfile::tempdir().unwrap();
     let root = parent.path().join("ma-boutique");
     fs::create_dir(&root).unwrap();
-    create(&root, &options("ma-boutique")).unwrap();
+    let options = Options {
+        interface,
+        ..options("ma-boutique")
+    };
+    create(&root, &options).unwrap();
     assert_eq!(fs::read_dir(parent.path()).unwrap().count(), 1);
     let manifest = Manifest::parse(&fs::read_to_string(root.join("fw.toml")).unwrap()).unwrap();
     assert_eq!(manifest.defaults().database, Some(Database::Postgres));
@@ -36,7 +50,7 @@ fn le_projet_compile_et_ses_tests_passent() {
             .current_dir(&root)
             .env(
                 "CARGO_TARGET_DIR",
-                concat!(env!("CARGO_TARGET_TMPDIR"), "/projet"),
+                Path::new(env!("CARGO_TARGET_TMPDIR")).join(target),
             )
             .env_remove("BASE_URL")
             .output()

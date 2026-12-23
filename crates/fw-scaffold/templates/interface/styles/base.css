@@ -1,0 +1,153 @@
+/* Mise en page commune. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--couleur-fond);
+  color: var(--couleur-texte);
+  font-family: var(--police);
+  font-size: var(--texte-courant);
+  line-height: var(--interligne);
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+h1,
+h2 {
+  line-height: var(--interligne-titre);
+}
+
+h1 {
+  font-size: var(--texte-titre);
+}
+
+h2 {
+  font-size: var(--texte-section);
+}
+
+p {
+  max-width: var(--largeur-lecture);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--couleur-focus);
+  outline-offset: 2px;
+}
+
+summary {
+  padding-block: var(--espace-3);
+  cursor: pointer;
+}
+
+/* Les messages de l'application commencent par une minuscule. */
+.message::first-letter {
+  text-transform: uppercase;
+}
+
+.evitement {
+  position: absolute;
+  left: var(--espace-4);
+  top: var(--espace-2);
+  padding: var(--espace-3) var(--espace-4);
+  background: var(--couleur-surface);
+  z-index: 1;
+}
+
+.evitement:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.barre {
+  background: var(--couleur-surface);
+  border-bottom: 1px solid var(--couleur-separateur);
+}
+
+.barre-contenu,
+.contenu {
+  width: 100%;
+  max-width: var(--largeur-page);
+  margin-inline: auto;
+  padding-inline: var(--espace-4);
+}
+
+.barre-contenu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--espace-4);
+}
+
+.barre a,
+.barre button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+}
+
+.marque {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  /* Trop large pour tenir à côté du nom, le menu prend sa propre ligne. */
+  flex: 1 1 auto;
+  gap: 0 var(--espace-4);
+}
+
+.navigation .compte {
+  margin-inline-start: auto;
+}
+
+.navigation a {
+  text-decoration: none;
+}
+
+.navigation a:hover,
+.navigation a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.contenu {
+  display: grid;
+  gap: var(--espace-6);
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  padding-block: var(--espace-8) var(--espace-12);
+}
+
+@media (min-width: 48rem) {
+  .barre-contenu,
+  .contenu {
+    padding-inline: var(--espace-6);
+  }
+}

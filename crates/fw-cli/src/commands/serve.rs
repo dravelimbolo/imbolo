@@ -16,7 +16,7 @@ use crate::project::Project;
 /// Attente après une modification, pour regrouper les enregistrements rapprochés.
 const QUIET_PERIOD: Duration = Duration::from_millis(200);
 /// `target` n'est pas surveillé : la compilation y écrit sans cesse.
-const WATCHED: [&str; 4] = ["app", "contracts", "generated", "modules"];
+const WATCHED: [&str; 5] = ["app", "contracts", "generated", "interface", "modules"];
 
 #[derive(Debug, Args)]
 pub struct Arguments {
@@ -95,8 +95,11 @@ fn watch(root: &Path, sender: Sender<Event>) -> anyhow::Result<impl Watcher + us
 }
 
 fn is_source(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|extension| extension == "rs" || extension == "toml")
+    path.extension().is_some_and(|extension| {
+        ["css", "html", "rs", "toml"]
+            .iter()
+            .any(|e| extension == *e)
+    })
 }
 
 /// Attend une modification puis un moment de calme. Rend `false` pour un arrêt.

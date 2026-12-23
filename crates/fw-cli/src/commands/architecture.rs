@@ -57,7 +57,7 @@ impl ValueEnum for Choice<Deployment> {
     }
 }
 
-fn described(name: &'static str) -> PossibleValue {
+pub(super) fn described(name: &'static str) -> PossibleValue {
     let suited = guide::find(name).map_or("", |guide| guide.suited);
     PossibleValue::new(name).help(suited)
 }
@@ -180,7 +180,11 @@ fn select<T: Named>(question: &str, values: &[T], recommended: T) -> anyhow::Res
     pick(question, values.iter().map(label).collect(), start).map(|index| values[index])
 }
 
-fn pick(question: &str, labels: Vec<String>, start: Option<usize>) -> anyhow::Result<usize> {
+pub(super) fn pick(
+    question: &str,
+    labels: Vec<String>,
+    start: Option<usize>,
+) -> anyhow::Result<usize> {
     let question = Select::new(question, labels)
         .with_starting_cursor(start.unwrap_or_default())
         .with_help_message("Flèches pour choisir, Entrée pour valider");

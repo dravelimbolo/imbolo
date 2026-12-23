@@ -14,11 +14,12 @@ pub struct Guide {
     pub notice: Option<&'static str>,
 }
 
-/// Les deux choix indépendants d'un projet.
+/// Les choix indépendants d'un projet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Axis {
     Code,
     Deployment,
+    Interface,
 }
 
 impl Axis {
@@ -26,11 +27,12 @@ impl Axis {
         match self {
             Self::Code => "Organisation du code",
             Self::Deployment => "Déploiement",
+            Self::Interface => "Interface",
         }
     }
 }
 
-pub const GUIDES: [Guide; 6] = [
+pub const GUIDES: [Guide; 8] = [
     Guide {
         name: "n-tiers",
         axis: Axis::Code,
@@ -118,6 +120,30 @@ pub const GUIDES: [Guide; 6] = [
             "S'obtient à partir d'un projet existant : fw evolve --module <nom> --to microservices",
         ),
     },
+    Guide {
+        name: "serveur",
+        axis: Axis::Interface,
+        summary: "Le serveur rend des pages HTML, avec des composants et des styles fournis.",
+        suited: "Gestion, formulaires, équipe Rust sans client séparé",
+        advantages: &[
+            "Aucun JavaScript à écrire ni à construire",
+            "Un gabarit incorrect est refusé à la compilation",
+            "Les écrans suivent leur module quand il devient un service",
+        ],
+        constraints: &["Chaque action recharge la page"],
+        evolutions: "un client séparé peut s'ajouter à côté",
+        notice: Some("Les gabarits utilisent la syntaxe Jinja, avec Askama"),
+    },
+    Guide {
+        name: "aucun",
+        axis: Axis::Interface,
+        summary: "Le projet fournit seulement des API et leur documentation.",
+        suited: "Application mobile, client existant, services",
+        advantages: &["Rien à maintenir en dehors de l'API"],
+        constraints: &["Les écrans restent à créer et à relier"],
+        evolutions: "serveur, en l'ajoutant à la main",
+        notice: None,
+    },
 ];
 
 /// Retrouve une architecture par son nom.
@@ -127,7 +153,7 @@ pub fn find(name: &str) -> Option<&'static Guide> {
 
 #[cfg(test)]
 mod tests {
-    use fw_manifest::{CodeStyle, Deployment};
+    use fw_manifest::{CodeStyle, Deployment, InterfaceKind};
 
     use super::*;
 
@@ -135,7 +161,9 @@ mod tests {
     fn explique_chaque_valeur_du_manifeste() {
         let codes = CodeStyle::ALL.map(CodeStyle::as_str);
         let deployments = Deployment::ALL.map(Deployment::as_str);
-        let names: Vec<_> = codes.into_iter().chain(deployments).collect();
+        let interfaces = InterfaceKind::ALL.map(InterfaceKind::as_str);
+        let names = codes.into_iter().chain(deployments).chain(interfaces);
+        let names: Vec<_> = names.chain(["aucun"]).collect();
         assert_eq!(names, GUIDES.map(|guide| guide.name));
     }
 }

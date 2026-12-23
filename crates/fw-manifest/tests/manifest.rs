@@ -1,7 +1,8 @@
 //! Comportement public du manifeste.
 
 use fw_manifest::{
-    CodeStyle, Database, Deployment, Execution, Manifest, ManifestError, TransactionStrategy,
+    CodeStyle, Database, Deployment, Execution, InterfaceKind, Manifest, ManifestError, Theme,
+    TransactionStrategy,
 };
 
 const VALID: &str = r#"# Projet de démonstration
@@ -178,4 +179,29 @@ fn un_service_ne_prend_pas_la_place_d_un_autre_processus() {
     assert!(manifest.set_execution("stock", Execution::Service).is_ok());
     let written = text.replace("application]\n", "application]\nexecution = \"service\"\n");
     assert!(matches!(error(&written), ManifestError::ReservedService(_)));
+}
+
+#[test]
+fn ajoute_une_interface_sans_toucher_au_reste() {
+    let text = "# à garder\n[architecture]\ncode = \"hexagonal\"\ndeploiement = \"monolithe\"\n";
+    let mut manifest = Manifest::parse(text).unwrap();
+    assert!(manifest.interface().is_none());
+    manifest
+        .add_interface(InterfaceKind::Server, Theme::Neutral)
+        .unwrap();
+    let added = "\n[interface]\nclients = [\"serveur\"]\ntheme = \"neutre\"\n";
+    assert_eq!(manifest.to_string(), format!("{text}{added}"));
+    assert!(manifest.has_interface(InterfaceKind::Server));
+    let again = manifest.add_interface(InterfaceKind::Server, Theme::Neutral);
+    assert!(matches!(again, Err(ManifestError::DuplicateInterface(_))));
+}
+
+#[test]
+fn refuse_une_interface_vide_repetee_ou_inconnue() {
+    for clients in ["", "\"serveur\", \"serveur\"", "\"inconnu\""] {
+        let text = format!(
+            "[architecture]\ncode = \"hexagonal\"\ndeploiement = \"monolithe\"\n[interface]\nclients = [{clients}]\n"
+        );
+        assert!(Manifest::parse(&text).is_err(), "{clients}");
+    }
 }

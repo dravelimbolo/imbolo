@@ -27,6 +27,7 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
     if content.schema != SCHEMA_VERSION {
         return Err(ManifestError::UnsupportedSchema(content.schema));
     }
+    check_interfaces(content)?;
     for (name, module) in &content.modules {
         if !is_valid_name(name) {
             return Err(ManifestError::InvalidName(name.clone()));
@@ -36,6 +37,18 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
         check_events(name, module, content)?;
     }
     check_cycles(&content.modules)
+}
+
+fn check_interfaces(content: &Content) -> Result<(), ManifestError> {
+    let Some(interface) = &content.interface else {
+        return Ok(());
+    };
+    let clients = &interface.clients;
+    let is_repeated = |index: usize| clients[..index].contains(&clients[index]);
+    if clients.is_empty() || (0..clients.len()).any(is_repeated) {
+        return Err(ManifestError::InvalidInterfaces);
+    }
+    Ok(())
 }
 
 fn is_valid_name(name: &str) -> bool {

@@ -9,7 +9,7 @@ use crate::guide::{self, Axis, GUIDES, Guide};
 
 #[derive(Debug, Args)]
 pub struct Arguments {
-    /// Architecture à expliquer. Sans nom, toutes sont comparées
+    /// Architecture ou interface à expliquer. Sans nom, toutes sont comparées
     #[arg(value_parser = PossibleValuesParser::new(GUIDES.map(|guide| guide.name)))]
     architecture: Option<String>,
 }
@@ -41,12 +41,12 @@ fn list(title: &str, items: &[&str]) {
 }
 
 fn compare() {
-    println!("Un projet combine une organisation du code et un déploiement.");
-    for axis in [Axis::Code, Axis::Deployment] {
+    println!("Un projet combine une organisation du code, un déploiement et une interface.");
+    for axis in [Axis::Code, Axis::Deployment, Axis::Interface] {
         println!("\n{}", axis.label());
         for guide in GUIDES.iter().filter(|guide| guide.axis == axis) {
             println!("  {:<21}{}", guide.name, guide.suited);
         }
     }
-    println!("\nDétail : fw explain <architecture>");
+    println!("\nDétail : fw explain <nom>");
 }

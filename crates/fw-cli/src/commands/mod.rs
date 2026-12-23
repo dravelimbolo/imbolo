@@ -7,6 +7,7 @@ pub mod doctor;
 pub mod evolve;
 pub mod explain;
 pub mod generate;
+mod interface;
 pub mod migrate;
 pub mod new;
 pub mod openapi;
