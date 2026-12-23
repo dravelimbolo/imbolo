@@ -31,7 +31,7 @@ struct ListPage {
     frame: Frame,
     items: Vec<{{Name}}>,
     page: u64,
-    has_next: bool,
+    pages: u64,
     can_write: bool,
 }
 
@@ -75,15 +75,13 @@ async fn list(
     Query(Position { page }): Query<Position>,
 ) -> Result<Page<ListPage>> {
     let items = service.list(page, PAGE_SIZE).await?;
-    // Un seul élément suffit pour savoir s'il existe une page suivante.
-    let following = page.saturating_add(1).saturating_mul(PAGE_SIZE);
-    let has_next = !service.list(following, 1).await?.is_empty();
+    let pages = service.count().await?.div_ceil(PAGE_SIZE);
     let can_write = frame.allows(WRITE);
     Ok(Page(ListPage {
         frame,
         items,
         page,
-        has_next,
+        pages,
         can_write,
     }))
 }

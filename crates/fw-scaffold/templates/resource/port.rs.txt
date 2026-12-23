@@ -2,6 +2,7 @@
 #[async_trait]
 pub trait {{Name}}Repository: Send + Sync {
     async fn list(&self, page: u64, size: u64) -> fw_runtime::Result<Vec<{{Name}}>>;
+    async fn count(&self) -> fw_runtime::Result<u64>;
     async fn find(&self, id: i64) -> fw_runtime::Result<Option<{{Name}}>>;
     async fn insert(&self, content: {{Name}}Content) -> fw_runtime::Result<{{Name}}>;
     /// Rend `None` si l'élément n'existe pas.

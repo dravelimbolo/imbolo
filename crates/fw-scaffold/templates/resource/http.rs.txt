@@ -9,6 +9,7 @@ use fw_runtime::Result;
 use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::access::{Access, Routes};
 use fw_runtime::input::{Input, Path, Query};
+use fw_runtime::page::Total;
 use serde::{Deserialize, Serialize};
 
 use {{service}}::{{name}}::{{{Name}}Service, MAXIMUM_PAGE_SIZE};
@@ -82,9 +83,10 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
 async fn list(
     State(service): Service,
     Query(Page { page, size }): Query<Page>,
-) -> Result<Json<Vec<{{Name}}Response>>> {
+) -> Result<(Total, Json<Vec<{{Name}}Response>>)> {
+    let total = Total(service.count().await?);
     let items = service.list(page, size).await?;
-    Ok(Json(items.into_iter().map(Into::into).collect()))
+    Ok((total, Json(items.into_iter().map(Into::into).collect())))
 }
 
 async fn find(State(service): Service, Path(id): Path<i64>) -> Result<Json<{{Name}}Response>> {
