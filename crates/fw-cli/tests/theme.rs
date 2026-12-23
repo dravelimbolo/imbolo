@@ -33,7 +33,7 @@ fn change_le_theme_sans_toucher_aux_ecrans() {
         let tokens = root.join("interface/styles/tokens.css");
         assert!(fs::read_to_string(&tokens).unwrap().contains("Galet"));
 
-        for theme in ["material", "bootstrap", "registre", "neutre"] {
+        for theme in ["tailwind", "material", "bootstrap", "registre", "neutre"] {
             succeeds(&fw(root, &["theme", theme]));
             assert_eq!(screens(root), before, "{kind} {theme}");
             let manifest = fs::read_to_string(root.join("fw.toml")).unwrap();

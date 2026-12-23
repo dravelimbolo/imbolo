@@ -62,3 +62,4 @@ Ce projet suit le versionnement sémantique.
 54. Thèmes `registre` et `galet`, choisis avec `--theme` ou changés avec `fw theme` sans toucher aux écrans.
 55. Thème `bootstrap`, pour les pages du serveur et les trois clients.
 56. Thème `material`, avec MUI, Vuetify ou Angular Material selon le client.
+57. Thème `tailwind`, dont les classes suivent `tokens.css` dans les trois clients.

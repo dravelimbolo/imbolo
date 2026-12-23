@@ -134,6 +134,33 @@ fn overrides(theme: Theme) -> Overrides {
             client: files!["bootstrap": "client/src/ui/classes.ts" from "client/classes.ts"],
             ..Overrides::default()
         },
+        Theme::Tailwind => Overrides {
+            styles: files!["tailwind": "interface/styles/tokens.css" from "tokens.css"],
+            client: files![
+                "tailwind/client":
+                "client/src/ui/classes.ts" from "classes.ts",
+                "client/src/ui/styles.css" from "styles.css",
+            ],
+            react: files![
+                "tailwind/react":
+                "client/package.json" from "package.json",
+                "client/package-lock.json" from "package-lock.json",
+                "client/vite.config.ts" from "vite.config.ts",
+            ],
+            vue: files![
+                "tailwind/vue":
+                "client/package.json" from "package.json",
+                "client/package-lock.json" from "package-lock.json",
+                "client/vite.config.ts" from "vite.config.ts",
+            ],
+            angular: files![
+                "tailwind/angular":
+                "client/package.json" from "package.json",
+                "client/package-lock.json" from "package-lock.json",
+                "client/.postcssrc.json" from "postcssrc.json",
+            ],
+            ..Overrides::default()
+        },
         Theme::Material => Overrides {
             styles: files![
                 "material":

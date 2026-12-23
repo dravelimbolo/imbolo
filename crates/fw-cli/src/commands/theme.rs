@@ -11,12 +11,13 @@ use fw_manifest::Theme;
 use super::architecture::pick;
 use crate::project::Project;
 
-const CHOICES: [Choice; 5] = [
+const CHOICES: [Choice; 6] = [
     Choice(Theme::Neutral),
     Choice(Theme::Register),
     Choice(Theme::Pebble),
     Choice(Theme::Bootstrap),
     Choice(Theme::Material),
+    Choice(Theme::Tailwind),
 ];
 
 #[derive(Debug, Args)]
@@ -40,6 +41,7 @@ impl Choice {
             Theme::Pebble => "pilules et coins arrondis, pour un service grand public",
             Theme::Bootstrap => "Bootstrap 5, pour une équipe qui le connaît déjà",
             Theme::Material => "MUI, Vuetify ou Angular Material selon le client",
+            Theme::Tailwind => "classes de Tailwind CSS dans un client",
         }
     }
 }
