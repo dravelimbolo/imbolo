@@ -1,0 +1,100 @@
+//! Migrations d'un module, suivies dans une table qui lui est propre.
+
+use sea_orm::sea_query::{Alias, IntoIden};
+use sea_orm::{DatabaseConnection, DbErr, DynIden};
+use sea_orm_migration::{MigrationStatus, MigrationTrait, MigratorTraitSelf};
+
+use crate::Kind;
+
+pub use sea_orm_migration::{prelude, schema};
+
+pub mod cli;
+
+/// Liste ordonnée des migrations d'un module.
+pub type Migrations = Vec<Box<dyn MigrationTrait>>;
+
+/// État d'une migration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    /// Nom du fichier de migration.
+    pub name: String,
+    /// Vrai si elle est déjà appliquée.
+    pub applied: bool,
+}
+
+/// Applique et annule les migrations d'un module.
+///
+/// Deux modules peuvent partager une base : chacun garde sa table de suivi.
+#[derive(Debug, Clone)]
+pub struct Migrator {
+    module: String,
+    kind: Kind,
+    migrations: fn() -> Migrations,
+}
+
+impl Migrator {
+    /// Prépare les migrations d'un module.
+    #[must_use]
+    pub fn new(module: &str, kind: Kind, migrations: fn() -> Migrations) -> Self {
+        Self {
+            module: module.to_owned(),
+            kind,
+            migrations,
+        }
+    }
+
+    pub(crate) fn module(&self) -> &str {
+        &self.module
+    }
+
+    pub(crate) fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// Applique toutes les migrations en attente et rend leur nombre.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie l'erreur de la première migration en échec.
+    pub async fn apply(&self, database: &DatabaseConnection) -> Result<usize, DbErr> {
+        let pending = self.status(database).await?;
+        let pending = pending.iter().filter(|status| !status.applied).count();
+        if pending > 0 {
+            self.up(database, None).await?;
+        }
+        Ok(pending)
+    }
+
+    /// Annule les dernières migrations appliquées.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie l'erreur de la première annulation en échec.
+    pub async fn revert(&self, database: &DatabaseConnection, steps: u32) -> Result<(), DbErr> {
+        self.down(database, Some(steps)).await
+    }
+
+    /// Lit l'état des migrations sans rien créer dans la base.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si la base est illisible.
+    pub async fn status(&self, database: &DatabaseConnection) -> Result<Vec<Status>, DbErr> {
+        let list = self.get_migration_with_status_read_only(database).await?;
+        let list = list.iter().map(|migration| Status {
+            name: migration.name().to_owned(),
+            applied: migration.status() == MigrationStatus::Applied,
+        });
+        Ok(list.collect())
+    }
+}
+
+impl MigratorTraitSelf for Migrator {
+    fn migrations(&self) -> Migrations {
+        (self.migrations)()
+    }
+
+    fn migration_table_name(&self) -> DynIden {
+        Alias::new(format!("fw_migrations_{}", self.module)).into_iden()
+    }
+}
