@@ -13,6 +13,7 @@ use std::fmt::{self, Display, Formatter};
 use std::str::FromStr;
 
 use axum::Extension;
+use axum::http::{Extensions, HeaderMap};
 pub use jiff;
 use jiff::civil::{self, DateTime};
 use jiff::tz::TimeZone;
@@ -20,7 +21,25 @@ use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::access::cookie;
 use crate::{Error, ErrorKind, Result};
+
+/// Cookie qui retient le fuseau choisi par la personne. Il ne contient rien de secret.
+pub const COOKIE: &str = "fuseau";
+
+/// Régions des fuseaux proposés. Les autres noms sont d'anciens synonymes.
+const REGIONS: [&str; 10] = [
+    "Africa",
+    "America",
+    "Antarctica",
+    "Arctic",
+    "Asia",
+    "Atlantic",
+    "Australia",
+    "Europe",
+    "Indian",
+    "Pacific",
+];
 
 /// Années que toutes les bases enregistrent.
 const YEARS: std::ops::RangeInclusive<i16> = 1000..=9999;
@@ -236,6 +255,28 @@ impl Zone {
             .map_err(std::io::Error::other)
     }
 
+    /// Fuseau d'une demande : celui de la personne, sinon celui du projet.
+    pub(crate) fn of(headers: &HeaderMap, extensions: &Extensions) -> Self {
+        let chosen = cookie::find(headers, COOKIE).and_then(|name| Self::named(&name).ok());
+        chosen
+            .or_else(|| extensions.get::<Self>().cloned())
+            .unwrap_or_default()
+    }
+
+    /// Noms à proposer à une personne, dans l'ordre alphabétique.
+    #[must_use]
+    pub fn names() -> Vec<String> {
+        let names = jiff::tz::db().available().map(|name| name.to_string());
+        let is_offered = |name: &String| {
+            let region = name.split_once('/').map(|(region, _)| region);
+            name == "UTC" || region.is_some_and(|region| REGIONS.contains(&region))
+        };
+        let mut names: Vec<_> = names.filter(is_offered).collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
     /// Nom du fuseau.
     #[must_use]
     pub fn name(&self) -> &str {
@@ -285,6 +326,31 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
+
+    #[test]
+    fn prefere_le_fuseau_de_la_personne() {
+        let mut extensions = Extensions::new();
+        let mut headers = HeaderMap::new();
+        assert_eq!(Zone::of(&headers, &extensions).name(), "UTC");
+        extensions.insert(paris());
+        for (cookie, expected) in [
+            ("fuseau=Asia/Tokyo", "Asia/Tokyo"),
+            ("fuseau=../../etc/passwd", "Europe/Paris"),
+            ("fuseau=", "Europe/Paris"),
+        ] {
+            headers.insert("cookie", cookie.parse().unwrap());
+            assert_eq!(Zone::of(&headers, &extensions).name(), expected);
+        }
+    }
+
+    #[test]
+    fn propose_des_fuseaux_connus() {
+        let names = Zone::names();
+        for name in ["UTC", "Europe/Paris", "Africa/Libreville"] {
+            assert!(names.iter().any(|found| found == name), "{name}");
+        }
+        assert!(names.iter().all(|name| Zone::named(name).is_ok()));
+    }
 
     fn paris() -> Zone {
         Zone::named("Europe/Paris").unwrap()

@@ -54,6 +54,18 @@ impl Cookie {
     }
 }
 
+/// En-tête qui retient une préférence d'affichage, lisible par les écrans du client.
+///
+/// Sans valeur, le cookie est effacé. Il ne doit rien contenir de secret. Rend `None` si la
+/// valeur contient un caractère interdit dans un en-tête.
+#[must_use]
+pub fn preference(name: &str, value: Option<&str>, seconds: u64) -> Option<HeaderValue> {
+    let secure = if is_development() { "" } else { "; Secure" };
+    let (value, seconds) = value.map_or(("", 0), |value| (value, seconds));
+    let text = format!("{name}={value}; Path=/; SameSite=Lax; Max-Age={seconds}{secure}");
+    HeaderValue::from_str(&text).ok()
+}
+
 pub(crate) fn find(headers: &HeaderMap, name: &str) -> Option<String> {
     let lines = headers.get_all(header::COOKIE).iter();
     lines

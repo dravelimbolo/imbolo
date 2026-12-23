@@ -41,10 +41,7 @@ fn source(headers: &HeaderMap, extensions: &Extensions) -> Result<Source> {
     let essence = content_type.unwrap_or_default().split(';').next();
     match essence.unwrap_or_default().trim().to_lowercase().as_str() {
         "application/json" => Ok(Source::Json),
-        "application/x-www-form-urlencoded" => {
-            let zone = extensions.get::<Zone>().cloned();
-            Ok(Source::Form(zone.unwrap_or_default()))
-        }
+        "application/x-www-form-urlencoded" => Ok(Source::Form(Zone::of(headers, extensions))),
         _ => Err(invalid("envoyer du JSON ou un formulaire")),
     }
 }
