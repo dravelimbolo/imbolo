@@ -321,6 +321,11 @@ fn write(element: &Element<'_>, found: &Directives<'_, '_>, output: &mut String)
                 "<Page> doit être placée directement dans <template>",
             );
         }
+        "component" | "slot" => {
+            let message =
+                format!("<{name}> n'existe pas ici : écrire une macro dans composants.html");
+            return refuse(offset, message);
+        }
         "script" | "style" => {
             return refuse(
                 offset,

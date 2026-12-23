@@ -149,6 +149,8 @@ fn refuse_ce_qui_demande_un_navigateur() {
     refuses("<p ^v-show=\"a\"></p>", "employer v-if");
     refuses("<p ^v-text=\"a\"></p>", "écrire {{ valeur }}");
     refuses("<p ^v-bind=\"a\"></p>", "nommer l'attribut");
+    refuses("<^slot />", "écrire une macro");
+    refuses("<^component :is='a' />", "écrire une macro");
     refuses("<p ^v-once></p>", "n'est pas accepté");
     refuses("<p ^:a.prop=\"b\"></p>", "n'est pas accepté");
 }
