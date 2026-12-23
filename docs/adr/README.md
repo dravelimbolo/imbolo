@@ -10,3 +10,4 @@
 | [006](006-evolution-sur-branche.md) | Exécuter une évolution sur une branche dédiée | Acceptée |
 | [007](007-donnees.md) | Traiter les données séparément du code | Acceptée |
 | [008](008-briques-techniques.md) | Choisir des briques Rust éprouvées | Acceptée |
+| [009](009-organisations-du-code.md) | Organisations du code et frontière du monolithe | Acceptée |
