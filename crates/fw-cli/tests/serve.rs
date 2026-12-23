@@ -101,3 +101,31 @@ fn recharge_survit_a_une_erreur_et_s_arrete_proprement() {
     eventually("arrêt", || get(port, "/sante").is_none());
     assert!(server.0.wait().unwrap().success());
 }
+
+#[test]
+fn refuse_un_port_occupe() {
+    let parent = tempfile::tempdir().unwrap();
+    let fw = |directory: &Path, arguments: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_fw"));
+        command.args(arguments).current_dir(directory);
+        command.stdin(Stdio::null()).output().unwrap()
+    };
+    let created = fw(parent.path(), &["new", "essai", "--no-git"]);
+    assert!(created.status.success());
+    // Une autre application, qui répond à la question « es-tu prête ? ».
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = other.local_addr().unwrap().port().to_string();
+    std::thread::spawn(move || {
+        for stream in other.incoming() {
+            let _ = stream.unwrap().write_all(b"HTTP/1.0 200 OK\r\n\r\nok");
+        }
+    });
+    let output = fw(&parent.path().join("essai"), &["serve", "--port", &port]);
+    let text = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success());
+    assert!(
+        text.contains(&format!("le port {port} est indisponible")),
+        "{text}"
+    );
+    assert!(output.stdout.is_empty());
+}
