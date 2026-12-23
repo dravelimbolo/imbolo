@@ -42,7 +42,7 @@ Le dossier courant ne change pas. La branche se relit puis se fusionne. L'outil 
 Les tests HTTP reçoivent l'adresse de l'application dans `BASE_URL`. Après une extraction, ils ont besoin de tous les processus. Cette commande les lance puis exécute les tests :
 
 ```bash
-fw check --tests
+fw check --only tests
 ```
 
 ## Revenir en arrière
