@@ -8,7 +8,7 @@
 | Paramètres de `build` | `Transactions` et `Arc<dyn Contrat>` |
 | Contrat | Un seul trait public dans `contracts/<nom>`, dont le paquet se nomme `<nom>-contract` |
 | Opération | `async fn(&self, ...) -> Result<T>`, sans référence ni type générique, avec des types sérialisables |
-| Câblage | Dossier `generated`, entièrement produit par `fw generate wiring` |
+| Câblage | Dossiers `generated` et `deploiement`, entièrement produits par `fw generate wiring` |
 
 Une opération impossible à transporter est refusée avec une explication.
 
