@@ -30,9 +30,9 @@ struct Change {
     /// Architecture visée
     #[arg(long, value_enum)]
     to: Target,
-    /// Module à transformer
-    #[arg(long, value_name = "NOM")]
-    module: String,
+    /// Module à extraire, seulement vers microservices
+    #[arg(long, value_name = "NOM", required_if_eq("to", "microservices"))]
+    module: Option<String>,
     /// Affiche les effets sans rien écrire
     #[arg(long)]
     plan: bool,
@@ -46,6 +46,8 @@ struct Change {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Target {
+    /// Sépare les contrats des modules d'un monolithe
+    MonolitheModulaire,
     /// Extrait le module dans un service séparé
     Microservices,
 }
@@ -71,11 +73,16 @@ pub fn run(project: &Project, arguments: Arguments) -> anyhow::Result<ExitCode> 
 }
 
 fn evolve(project: &Project, change: Change) -> anyhow::Result<()> {
-    let Target::Microservices = change.to;
-    let decisions = change.decisions.into_iter().collect();
-    let request = Request {
-        module: change.module,
-        decisions,
+    let request = match (change.to, change.module) {
+        (Target::Microservices, Some(module)) => Request::Extract {
+            module,
+            decisions: change.decisions.into_iter().collect(),
+        },
+        (Target::MonolitheModulaire, None) if change.decisions.is_empty() => Request::Modularize,
+        (Target::MonolitheModulaire, _) => {
+            bail!("--to monolithe-modulaire transforme tout le projet, sans --module ni --decision")
+        }
+        (Target::Microservices, None) => bail!("préciser --module"),
     };
     if !change.apply {
         let plan = Plan::compute(&project.root, &project.manifest, &request)?;
@@ -99,7 +106,7 @@ fn rollback(project: &Project) -> anyhow::Result<()> {
     );
     println!("Le travail ajouté depuis est conservé.");
     println!(
-        "Les données ne sont pas concernées : celles écrites par le service restent à reprendre."
+        "Les données ne sont pas concernées : celles écrites par un service extrait restent à reprendre."
     );
     Ok(())
 }

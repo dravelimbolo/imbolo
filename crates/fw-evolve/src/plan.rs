@@ -1,20 +1,42 @@
-//! Simulation d'une extraction, sans aucune écriture.
+//! Simulation d'une évolution, sans aucune écriture.
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::{Sources, modularize};
 use fw_arch::{AnalysisError, SharedTransaction, Violation};
 use fw_codegen::{Action, Changes, CodegenError, Contract, processes};
 use fw_manifest::{Deployment, Execution, FILE_NAME, Manifest, ManifestError, TransactionStrategy};
 
 /// Demande du développeur.
 #[derive(Debug, Clone)]
-pub struct Request {
-    /// Module à extraire en service.
-    pub module: String,
-    /// Stratégie choisie pour chaque transaction, par nom.
-    pub decisions: BTreeMap<String, TransactionStrategy>,
+pub enum Request {
+    /// Extraire un module d'un monolithe modulaire en service séparé.
+    Extract {
+        /// Module à extraire.
+        module: String,
+        /// Stratégie choisie pour chaque transaction, par nom.
+        decisions: BTreeMap<String, TransactionStrategy>,
+    },
+    /// Séparer les contrats des modules d'un monolithe.
+    Modularize,
+}
+
+impl Request {
+    pub(crate) fn branch(&self) -> String {
+        match self {
+            Self::Extract { module, .. } => format!("evolution/{module}-microservices"),
+            Self::Modularize => "evolution/monolithe-modulaire".to_owned(),
+        }
+    }
+
+    pub(crate) fn title(&self) -> String {
+        match self {
+            Self::Extract { module, .. } => format!("extraire {module} en service séparé"),
+            Self::Modularize => "séparer les contrats des modules".to_owned(),
+        }
+    }
 }
 
 /// Appel local qui deviendra un appel réseau.
@@ -54,6 +76,28 @@ pub enum PlanError {
         "dans un monolithe, les modules se connaissent directement. Passer d'abord en monolithe-modulaire"
     )]
     NeedsContracts,
+    /// Seul un monolithe peut être séparé en modules.
+    #[error("seul un monolithe peut être séparé en modules, ce projet est en {}", .0.as_str())]
+    NotMonolith(Deployment),
+    /// Code qu'aucune correction sûre ne permet d'adapter.
+    #[error("à corriger à la main avant d'évoluer, rien n'a été modifié :\n{}", list(.0))]
+    Blocked(Vec<Violation>),
+    /// `Cargo.toml` d'une forme inattendue.
+    #[error("{} : {message}", path.display())]
+    Cargo {
+        /// Fichier concerné.
+        path: PathBuf,
+        /// Détail de l'erreur.
+        message: String,
+    },
+    /// Fichier illisible ou impossible à écrire.
+    #[error("{} : {source}", path.display())]
+    Io {
+        /// Fichier concerné.
+        path: PathBuf,
+        /// Cause système.
+        source: std::io::Error,
+    },
     /// Décision sans objet.
     #[error("la transaction « {0} » n'est pas coupée par cette évolution")]
     UselessDecision(String),
@@ -76,15 +120,17 @@ fn list(violations: &[Violation]) -> String {
     lines.join("\n")
 }
 
-/// Effets d'une extraction.
+/// Effets d'une évolution.
 #[derive(Debug)]
 pub struct Plan {
-    /// Module extrait.
-    pub module: String,
+    /// Évolution demandée.
+    pub request: Request,
     /// Manifeste après l'évolution.
     pub manifest: Manifest,
     /// Fichiers générés à écrire.
     pub changes: Changes,
+    /// Corrections du code écrit à la main.
+    pub sources: Sources,
     /// Appels locaux qui deviendront distants.
     pub remote_calls: Vec<RemoteCall>,
     /// Transactions coupées.
@@ -98,10 +144,24 @@ impl Plan {
     ///
     /// Renvoie une erreur si le projet n'est pas sain ou si la demande est incohérente.
     pub fn compute(root: &Path, manifest: &Manifest, request: &Request) -> Result<Self, PlanError> {
+        match request {
+            Request::Extract { module, decisions } => {
+                Self::extract(root, manifest, module, decisions)
+            }
+            Request::Modularize => Self::modularize(root, manifest),
+        }
+    }
+
+    fn extract(
+        root: &Path,
+        manifest: &Manifest,
+        module: &str,
+        choices: &BTreeMap<String, TransactionStrategy>,
+    ) -> Result<Self, PlanError> {
         let mut target = manifest.clone();
-        target.set_execution(&request.module, Execution::Service)?;
-        if manifest.modules()[&request.module].execution == Execution::Service {
-            return Err(PlanError::AlreadyService(request.module.clone()));
+        target.set_execution(module, Execution::Service)?;
+        if manifest.modules()[module].execution == Execution::Service {
+            return Err(PlanError::AlreadyService(module.to_owned()));
         }
         if manifest.architecture().deployment == Deployment::Monolith {
             return Err(PlanError::NeedsContracts);
@@ -109,7 +169,7 @@ impl Plan {
         ensure_healthy(root, manifest)?;
         target.set_deployment(Deployment::Microservices);
 
-        let decisions = decisions(root, manifest, &target, request)?;
+        let decisions = decisions(root, manifest, &target, choices)?;
         for decision in &decisions {
             if let Some(strategy) = decision.strategy {
                 let SharedTransaction { owner, name, .. } = &decision.transaction;
@@ -117,10 +177,32 @@ impl Plan {
             }
         }
         Ok(Self {
-            module: request.module.clone(),
+            request: Request::Extract {
+                module: module.to_owned(),
+                decisions: choices.clone(),
+            },
             changes: Changes::compute(root, fw_codegen::generate(root, &target)?)?,
+            sources: Sources::new(root),
             remote_calls: remote_calls(root, manifest, &target)?,
             decisions,
+            manifest: target,
+        })
+    }
+
+    fn modularize(root: &Path, manifest: &Manifest) -> Result<Self, PlanError> {
+        let deployment = manifest.architecture().deployment;
+        if deployment != Deployment::Monolith {
+            return Err(PlanError::NotMonolith(deployment));
+        }
+        ensure_healthy(root, manifest)?;
+        let mut target = manifest.clone();
+        target.set_deployment(Deployment::ModularMonolith);
+        Ok(Self {
+            request: Request::Modularize,
+            sources: modularize::sources(root, &target)?,
+            changes: Changes::compute(root, fw_codegen::generate(root, &target)?)?,
+            remote_calls: Vec::new(),
+            decisions: Vec::new(),
             manifest: target,
         })
     }
@@ -137,6 +219,7 @@ impl Plan {
     #[must_use]
     pub fn files(&self) -> BTreeMap<PathBuf, Action> {
         let mut files = self.changes.actions().clone();
+        files.extend(self.sources.actions());
         files.insert(FILE_NAME.into(), Action::Update);
         files.insert(fw_codegen::LEDGER_PATH.into(), Action::Update);
         files.insert("Cargo.lock".into(), Action::Update);
@@ -172,7 +255,7 @@ fn decisions(
     root: &Path,
     before: &Manifest,
     after: &Manifest,
-    request: &Request,
+    choices: &BTreeMap<String, TransactionStrategy>,
 ) -> Result<Vec<Decision>, PlanError> {
     let crosses = |manifest: &Manifest, transaction: &SharedTransaction| {
         transaction
@@ -183,15 +266,14 @@ fn decisions(
     let mut found = Vec::new();
     for transaction in fw_arch::shared_transactions(root, before)? {
         if crosses(after, &transaction) && !crosses(before, &transaction) {
-            let strategy = request.decisions.get(&transaction.name).copied();
+            let strategy = choices.get(&transaction.name).copied();
             found.push(Decision {
                 transaction,
                 strategy,
             });
         }
     }
-    let useless = request
-        .decisions
+    let useless = choices
         .keys()
         .find(|name| !found.iter().any(|d| d.transaction.name == **name));
     match useless {
@@ -223,28 +305,22 @@ fn remote_calls(
 
 impl fmt::Display for Plan {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(
-            out,
-            "Évolution : extraire « {} » en service séparé\n\nFichiers",
-            self.module
-        )?;
+        writeln!(out, "Évolution : {}\n\nFichiers", self.request.title())?;
         for (path, action) in self.files() {
             writeln!(out, "  {action:<10} {}", path.display())?;
         }
+        match &self.request {
+            Request::Extract { module, .. } => self.write_extraction(out, module),
+            Request::Modularize => write_modularization(out),
+        }
+    }
+}
+
+impl Plan {
+    fn write_extraction(&self, out: &mut fmt::Formatter<'_>, module: &str) -> fmt::Result {
         writeln!(
             out,
-            "  Le code de app, modules et contracts reste inchangé."
-        )?;
-        writeln!(out, "\nDonnées")?;
-        writeln!(
-            out,
-            "  Aucune copie. Les données gardées en mémoire ne sont pas transférées."
-        )?;
-        writeln!(out, "\nRisques")?;
-        writeln!(
-            out,
-            "  Les URL /{0} passent par un relais vers le service.",
-            self.module
+            "  Le code de app, modules et contracts reste inchangé.\n\nDonnées\n  Aucune copie. Les données gardées en mémoire ne sont pas transférées.\n\nRisques\n  Les URL /{module} passent par un relais vers le service."
         )?;
         for RemoteCall {
             caller,
@@ -262,6 +338,13 @@ impl fmt::Display for Plan {
         }
         Ok(())
     }
+}
+
+fn write_modularization(out: &mut fmt::Formatter<'_>) -> fmt::Result {
+    writeln!(
+        out,
+        "  Seuls les imports et les dépendances changent dans le code écrit à la main.\n\nDonnées\n  Aucun changement.\n\nRisques\n  Un module ne pourra plus utiliser un autre module que par son contrat."
+    )
 }
 
 fn write_decision(out: &mut fmt::Formatter<'_>, decision: &Decision) -> fmt::Result {
