@@ -77,3 +77,4 @@ Ce projet suit le versionnement sémantique.
 69. Liens entre ressources d'un module avec `categorie:Categorie` : clé étrangère, contrôles, noms affichés et liste de choix dans les pages du serveur.
 70. Liste de choix et nom de l'élément lié dans les clients Angular, React et Vue, avec chaque thème.
 71. Recherche, ordre et filtres des listes, dans l'API et les pages du serveur.
+72. Recherche, ordre et filtres dans les écrans des clients Angular, React et Vue, avec chaque thème.
