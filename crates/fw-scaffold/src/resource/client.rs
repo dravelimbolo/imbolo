@@ -136,8 +136,8 @@ fn reader(field: &Field) -> &'static str {
     match (field.kind, field.optional) {
         (FieldType::Text | FieldType::Date, false) => "text",
         (FieldType::Text | FieldType::Date, true) => "optionalText",
-        (FieldType::Integer, false) => "integer",
-        (FieldType::Integer, true) => "optionalInteger",
+        (FieldType::Integer | FieldType::Link, false) => "integer",
+        (FieldType::Integer | FieldType::Link, true) => "optionalInteger",
         (FieldType::Boolean, false) => "flag",
         (FieldType::Boolean, true) => "optionalFlag",
         (FieldType::Instant, false) => "instant",
@@ -157,7 +157,7 @@ fn display(field: &Field) -> &'static str {
 /// Attribut propre au type d'un `Champ`.
 fn attributes(field: &Field) -> impl Iterator<Item = &'static str> {
     let attribute = match field.kind {
-        FieldType::Integer => Some("type=\"number\""),
+        FieldType::Integer | FieldType::Link => Some("type=\"number\""),
         FieldType::Date => Some("type=\"date\""),
         FieldType::Instant => Some("type=\"datetime-local\""),
         FieldType::Text | FieldType::Boolean => None,
@@ -192,7 +192,9 @@ fn fill(field: &Field) -> String {
     let target = format!("screen.getByLabelText(\"{}\")", full_label(field));
     match (field.kind, field.optional) {
         (FieldType::Text, _) => format!("  await user.type({target}, \"Exemple\");\n"),
-        (FieldType::Integer, _) => format!("  await user.type({target}, \"42\");\n"),
+        (FieldType::Integer | FieldType::Link, _) => {
+            format!("  await user.type({target}, \"42\");\n")
+        }
         (FieldType::Date, _) => format!("  await user.type({target}, \"2026-07-14\");\n"),
         (FieldType::Instant, _) => {
             format!(
@@ -214,5 +216,5 @@ fn fill(field: &Field) -> String {
 /// Libellé affiché, exact : « Nom » ne doit pas désigner aussi « Nom complet ».
 fn full_label(field: &Field) -> String {
     let suffix = if field.optional { " (facultatif)" } else { "" };
-    label(&field.name) + suffix
+    field.label() + suffix
 }

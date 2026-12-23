@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use fw_data::migration::{Migrations, prelude::*, schema};
 use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QueryOrder, QuerySelect, entity::prelude::*};
 
-{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
+{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content{{links_import}}};
 
 {{storage_port}}const TABLE: &str = "{{module}}_{{plural}}";
 
@@ -28,7 +28,7 @@ impl From<Model> for {{Name}} {
             id: row.id,
             content: {{Name}}Content {
 {{from_row}}            },
-        }
+{{links_empty}}        }
     }
 }
 
@@ -38,7 +38,7 @@ fn row(content: {{Name}}Content) -> ActiveModel {
     }
 }
 
-/// Ouvre le stockage sur la base du module.
+{{links_names}}/// Ouvre le stockage sur la base du module.
 pub fn repository(database: DatabaseConnection) -> Arc<dyn {{Name}}Repository> {
     Arc::new(Database{{Name}}Repository { database })
 }
@@ -46,14 +46,13 @@ pub fn repository(database: DatabaseConnection) -> Arc<dyn {{Name}}Repository> {
 struct Database{{Name}}Repository {
     database: DatabaseConnection,
 }
-
+{{links_complete}}
 #[async_trait]
 impl {{Name}}Repository for Database{{Name}}Repository {
     async fn list(&self, page: u64, size: u64) -> fw_runtime::Result<Vec<{{Name}}>> {
         let query = Entity::find().order_by_asc(Column::Id).offset(page * size).limit(size);
         let rows = query.all(&self.database).await.map_err(|e| fw_data::error(&e))?;
-        Ok(rows.into_iter().map(Into::into).collect())
-    }
+{{stored_list}}    }
 
     async fn count(&self) -> fw_runtime::Result<u64> {
         let total = Entity::find().count(&self.database).await;
@@ -62,19 +61,16 @@ impl {{Name}}Repository for Database{{Name}}Repository {
 
     async fn find(&self, id: i64) -> fw_runtime::Result<Option<{{Name}}>> {
         let found = Entity::find_by_id(id).one(&self.database).await;
-        Ok(found.map_err(|e| fw_data::error(&e))?.map(Into::into))
-    }
+{{stored_found}}    }
 
     async fn insert(&self, content: {{Name}}Content) -> fw_runtime::Result<{{Name}}> {
-        let saved = row(content).insert(&self.database).await;
-        saved.map(Into::into).map_err(|e| fw_data::error(&e))
-    }
+{{stored_insert}}    }
 
     async fn update(&self, id: i64, content: {{Name}}Content) -> fw_runtime::Result<Option<{{Name}}>> {
-        let mut row = row(content);
+{{links_before}}        let mut row = row(content);
         row.id = Set(id);
         match row.update(&self.database).await {
-            Ok(saved) => Ok(Some(saved.into())),
+            Ok(saved) => Ok(Some({{stored_update}})),
             Err(DbErr::RecordNotUpdated | DbErr::RecordNotFound(_)) => Ok(None),
             Err(error) => Err(fw_data::error(&error)),
         }
@@ -84,7 +80,7 @@ impl {{Name}}Repository for Database{{Name}}Repository {
         let deleted = Entity::delete_by_id(id).exec(&self.database).await;
         Ok(deleted.map_err(|e| fw_data::error(&e))?.rows_affected > 0)
     }
-}
+{{links_storage}}}
 
 /// Migrations de la table. Ajouter les suivantes à la fin, sans modifier celles déjà livrées.
 pub fn migrations() -> Migrations {
@@ -106,8 +102,8 @@ impl MigrationTrait for CreateTable {
         table
             .table(Alias::new(TABLE))
             .col(schema::big_pk_auto("id"))
-{{columns}};
-        manager.create_table(table).await
+{{columns}}{{keys}};
+        manager.create_table(table).await{{indexes}}
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {

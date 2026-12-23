@@ -45,12 +45,12 @@ impl {{Name}}Service {
 
     pub async fn create(&self, content: {{Name}}Content) -> Result<{{Name}}> {
         check(&content)?;
-        self.repository.insert(content).await
+{{links_check}}        self.repository.insert(content).await
     }
 
     pub async fn update(&self, id: i64, content: {{Name}}Content) -> Result<{{Name}}> {
         check(&content)?;
-        let updated = self.repository.update(id, content).await?;
+{{links_check}}        let updated = self.repository.update(id, content).await?;
         updated.ok_or_else(|| missing(id))
     }
 
@@ -61,7 +61,7 @@ impl {{Name}}Service {
             Err(missing(id))
         }
     }
-}
+{{links_service}}}
 
 fn check(content: &{{Name}}Content) -> Result<()> {
     let errors = content.errors();
@@ -104,28 +104,28 @@ mod tests {
 
         async fn find(&self, id: i64) -> Result<Option<{{Name}}>> {
             let content = self.rows.lock().unwrap().get(&id).cloned();
-            Ok(content.map(|content| {{Name}} { id, content }))
+            Ok(content.map(|content| {{Name}} { id, content{{links_default}} }))
         }
 
         async fn insert(&self, content: {{Name}}Content) -> Result<{{Name}}> {
             let mut rows = self.rows.lock().unwrap();
             let id = rows.keys().last().map_or(1, |last| last + 1);
             rows.insert(id, content.clone());
-            Ok({{Name}} { id, content })
+            Ok({{Name}} { id, content{{links_default}} })
         }
 
         async fn update(&self, id: i64, content: {{Name}}Content) -> Result<Option<{{Name}}>> {
             let mut rows = self.rows.lock().unwrap();
             Ok(rows.get_mut(&id).map(|row| {
                 row.clone_from(&content);
-                {{Name}} { id, content }
+                {{Name}} { id, content{{links_default}} }
             }))
         }
 
         async fn delete(&self, id: i64) -> Result<bool> {
             Ok(self.rows.lock().unwrap().remove(&id).is_some())
         }
-    }
+{{links_mock}}    }
 
     fn content() -> {{Name}}Content {
         {{Name}}Content {
@@ -154,4 +154,4 @@ mod tests {
         assert_eq!(*repository.requested_size.lock().unwrap(), MAXIMUM_PAGE_SIZE);
         assert_eq!(service.list(u64::MAX, 2).await, Ok(Vec::new()));
     }
-{{invalid_test}}}
+{{invalid_test}}{{links_test}}}

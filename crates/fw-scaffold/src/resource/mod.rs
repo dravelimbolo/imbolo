@@ -5,14 +5,18 @@
 mod client;
 mod existing;
 mod field;
+mod links;
 mod pages;
 mod render;
+mod sample;
+mod target;
 
 use std::path::{Path, PathBuf};
 
 use fw_manifest::{Database, Manifest};
 
 pub use field::{Field, FieldType};
+pub use target::Target;
 
 use crate::ScaffoldError;
 use crate::workspace::{Workspace, reversible};
@@ -71,6 +75,15 @@ impl Resource {
             {
                 return refuse(format!("le champ « {} » est répété", field.name));
             }
+            // Un lien ajoute aussi à la réponse le nom de l'élément lié.
+            let is_taken = |other: &Field| other.name == field.base();
+            if field.target.is_some() && self.fields.iter().any(is_taken) {
+                return refuse(format!(
+                    "le champ « {} » porte déjà le nom du lien {}",
+                    field.base(),
+                    field.name
+                ));
+            }
         }
         Ok(())
     }
@@ -115,7 +128,10 @@ pub fn add(
             "les URL seront réservées aux personnes connectées : lancer d'abord fw add auth, ou ajouter --public pour les ouvrir à tous".to_owned(),
         ));
     }
-    reversible(root, |workspace| write(workspace, manifest, resource, date))
+    let resource = target::resolve(root, manifest, resource)?;
+    reversible(root, |workspace| {
+        write(workspace, manifest, &resource, date)
+    })
 }
 
 fn write(

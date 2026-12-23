@@ -25,7 +25,7 @@ pub enum Target {
 pub struct Arguments {
     /// Nom au singulier, par exemple Produit
     name: String,
-    /// Champs nom:type avec text, int, bool, date ou datetime ; ajouter ? si la valeur est facultative
+    /// Champs nom:type avec text, int, bool, date, datetime ou une ressource du module, comme categorie:Categorie ; ajouter ? si la valeur est facultative
     #[arg(required = true, value_name = "CHAMP")]
     fields: Vec<Field>,
     /// Module qui reçoit la ressource, créé au besoin [défaut : nom au pluriel]

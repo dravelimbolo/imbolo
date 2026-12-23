@@ -10,6 +10,9 @@ use syn::{Expr, Item, Lit};
 use super::{Field, FieldType, Resource};
 use crate::ScaffoldError;
 
+/// Début de la description d'un lien dans la requête de l'API.
+pub(super) const LINK: &str = "Identifiant de ";
+
 impl Resource {
     /// Retrouve les champs dans la requête de l'API.
     ///
@@ -85,6 +88,9 @@ fn field(field: &syn::Field) -> Option<Field> {
     let inner = text
         .strip_prefix("Option<")
         .and_then(|text| text.strip_suffix('>'));
+    if let Some((name, target)) = link(field) {
+        return Field::link(&name, &target, inner.is_some()).ok();
+    }
     let kind = match inner.unwrap_or(&text) {
         "String" => FieldType::Text,
         "i64" => FieldType::Integer,
@@ -97,5 +103,22 @@ fn field(field: &syn::Field) -> Option<Field> {
         name: field.ident.as_ref()?.to_string(),
         kind,
         optional: inner.is_some(),
+        target: None,
     })
+}
+
+/// Un lien se reconnaît à sa description, publiée aussi dans la documentation de l'API.
+fn link(field: &syn::Field) -> Option<(String, String)> {
+    let name = field.ident.as_ref()?.to_string();
+    let name = name.strip_suffix("_id")?;
+    let target = field.attrs.iter().find_map(|attribute| {
+        let value = &attribute.meta.require_name_value().ok()?.value;
+        let Expr::Lit(value) = value else { return None };
+        let Lit::Str(text) = &value.lit else {
+            return None;
+        };
+        let text = text.value();
+        text.trim().strip_prefix(LINK).map(ToOwned::to_owned)
+    })?;
+    Some((name.to_owned(), target.trim_end_matches('.').to_owned()))
 }

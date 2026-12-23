@@ -47,7 +47,7 @@ async fn applique_les_droits_de_l_api() {
     let list = app.page(PAGES).await;
     assert_eq!(list.status, 200);
     assert!(!list.body.contains("Ajouter un élément"));
-    assert_eq!(app.submit(PAGES, FIELDS).await.status, 403);
+    assert_eq!(app.submit(PAGES, &[]).await.status, 403);
 }
 "#;
 
@@ -142,11 +142,11 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{form_fields}}", "    id: Option<i64>,\n".to_owned()),
         (
             "{{form_page}}",
-            "        Self { frame, form, id }\n".to_owned(),
+            "        Self { frame, form, {{choices_field}}id }\n".to_owned(),
         ),
         (
             "{{headers}}",
-            each(&|f| format!("      <th scope=\"col\">{}</th>\n", text(&f.name))),
+            each(&|f| format!("      <th scope=\"col\">{}</th>\n", text(f))),
         ),
         (
             "{{cells}}",
@@ -155,7 +155,7 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         (
             "{{details}}",
             each(&|f| {
-                let (label, value) = (text(&f.name), displayed(f));
+                let (label, value) = (text(f), displayed(f));
                 format!("  <div>\n    <dt>{label}</dt>\n    <dd>{value}</dd>\n  </div>\n")
             }),
         ),
@@ -167,10 +167,6 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     let fields = &resource.fields;
     let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
-    let sample: Vec<_> = fields
-        .iter()
-        .map(|field| format!("(\"{}\", \"{}\")", field.name, field.form_sample()))
-        .collect();
     let access_test = if resource.is_public { "" } else { ACCESS_TEST };
     let sign_in = if resource.is_public { "" } else { SIGN_IN };
     let has_instant = fields.iter().any(|field| field.kind == FieldType::Instant);
@@ -184,7 +180,6 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{zone_parameter}}", parameter.to_owned()),
         ("{{title}}", label(&resource.plural)),
         ("{{label}}", label(&resource.snake_name())),
-        ("{{form_sample}}", sample.join(", ")),
         ("{{form_values}}", each(&form_value)),
         ("{{invalid_page}}", invalid_page(fields)),
         ("{{access_page_test}}", access_test.to_owned()),
@@ -218,12 +213,15 @@ fn form_value(field: &Field) -> String {
 }
 
 /// Libellé traduit, dans une page.
-fn text(name: &str) -> String {
-    format!("{{{{ frame.t(\"{}\") }}}}", label(name))
+fn text(field: &Field) -> String {
+    format!("{{{{ frame.t(\"{}\") }}}}", field.label())
 }
 
 /// Valeur affichée. Un texte ou un nombre l'est tel quel : une donnée n'est pas traduite.
 fn displayed(field: &Field) -> String {
+    if field.target.is_some() {
+        return format!("{{{{ frame.shown(item.links.{}) }}}}", field.base());
+    }
     let path = format!("item.content.{}", field.name);
     if matches!(field.kind, FieldType::Text | FieldType::Integer) && !field.optional {
         format!("{{{{ {path} }}}}")
@@ -233,18 +231,21 @@ fn displayed(field: &Field) -> String {
 }
 
 fn input(field: &Field) -> String {
-    let (name, label) = (&field.name, label(&field.name));
+    let (name, label) = (&field.name, field.label());
     let label = format!("frame.t(\"{label}\")");
     let suffix = if field.optional { ", requis=false" } else { "" };
     let call = match (field.kind, field.optional) {
         (FieldType::Boolean, false) => format!("case(form, \"{name}\", {label})"),
         (FieldType::Boolean, true) => format!("oui_non(form, \"{name}\", {label})"),
+        (FieldType::Link, _) => {
+            format!("choix(form, \"{name}\", {label}, choices.{name}{suffix})")
+        }
         _ => {
             let kind = match field.kind {
                 FieldType::Integer => ", \"number\", aide=frame.t(\"Nombre entier\")",
                 FieldType::Date => ", \"date\"",
                 FieldType::Instant => ", \"datetime-local\", aide=frame.t(frame.zone.help())",
-                FieldType::Text | FieldType::Boolean => "",
+                FieldType::Text | FieldType::Boolean | FieldType::Link => "",
             };
             format!("champ(form, \"{name}\", {label}{kind}{suffix})")
         }
@@ -260,6 +261,6 @@ fn invalid_page(fields: &[Field]) -> String {
     };
     let name = &field.name;
     format!(
-        "\n#[tokio::test]\nasync fn reaffiche_une_saisie_refusee() {{\n    let mut app = App::start();\n{{{{sign_in}}}}    let fields = FIELDS.iter().map(|(name, value)| {{\n        let is_emptied = *name == \"{name}\";\n        (*name, if is_emptied {{ \"\" }} else {{ *value }})\n    }});\n    let refused = app.submit(PAGES, &fields.collect::<Vec<_>>()).await;\n    assert_eq!(refused.status, 422);\n    assert!(refused.body.contains(\"id=\\\"{name}-erreur\\\"\"), \"{{}}\", refused.body);\n}}\n"
+        "\n#[tokio::test]\nasync fn reaffiche_une_saisie_refusee() {{\n    let mut app = App::start();\n{{{{sign_in}}}}    {{{{fields_start}}}}    let fields = {{{{FIELDS}}}}.iter().map(|(name, value)| {{\n        let is_emptied = *name == \"{name}\";\n        (*name, if is_emptied {{ \"\" }} else {{ *value }})\n    }});\n    let refused = app.submit(PAGES, &fields.collect::<Vec<_>>()).await;\n    assert_eq!(refused.status, 422);\n    assert!(refused.body.contains(\"id=\\\"{name}-erreur\\\"\"), \"{{}}\", refused.body);\n}}\n"
     )
 }

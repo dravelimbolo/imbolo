@@ -8,7 +8,7 @@ use axum::Json;
 use fw_runtime::Result;
 use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::access::{Access, Routes};
-use fw_runtime::input::{Input, Path, Query};
+use fw_runtime::input::{ {{choice_import}}Input, Path, Query};
 use fw_runtime::page::Total;
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +28,7 @@ type Service = State<Arc<{{Name}}Service>>;
 #[derive(Serialize, ToSchema)]
 struct {{Name}}Response {
     id: i64,
-{{private_fields}}}
+{{private_fields}}{{links_response}}}
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -43,15 +43,15 @@ struct Page {
     size: u64,
 }
 
-fn default_size() -> u64 {
+{{current}}fn default_size() -> u64 {
     MAXIMUM_PAGE_SIZE
 }
 
 impl From<{{Name}}> for {{Name}}Response {
-    fn from({{Name}} { id, content }: {{Name}}) -> Self {
+    fn from({{Name}} { id, content{{links_name}} }: {{Name}}) -> Self {
         Self {
             id,
-{{from_content}}        }
+{{from_content}}{{from_links}}        }
     }
 }
 
@@ -78,7 +78,7 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
         .returns::<{{Name}}Response>(StatusCode::OK)
         .delete("/{id}", WRITE, delete)
         .answers(StatusCode::NO_CONTENT)
-        .with_state(service)
+{{choice_routes}}        .with_state(service)
 }
 
 async fn list(
@@ -114,3 +114,4 @@ async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<StatusCo
     service.delete(id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
+{{choice_handlers}}

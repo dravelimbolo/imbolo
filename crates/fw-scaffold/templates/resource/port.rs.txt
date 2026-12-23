@@ -9,4 +9,4 @@ pub trait {{Name}}Repository: Send + Sync {
     async fn update(&self, id: i64, content: {{Name}}Content) -> fw_runtime::Result<Option<{{Name}}>>;
     /// Rend `false` si l'élément n'existe pas.
     async fn delete(&self, id: i64) -> fw_runtime::Result<bool>;
-}
+{{links_port}}}
