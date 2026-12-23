@@ -34,6 +34,18 @@ expect() {
   echo "réussi : $label"
 }
 
+# Le serveur frontal démarre avant d'avoir obtenu son certificat. Toute réponse HTTPS convient.
+await_site() {
+  local deadline=$((SECONDS + 30))
+  until curl --silent --insecure --max-time 5 --output /dev/null "$site/sante"; do
+    if ((SECONDS >= deadline)); then
+      echo "échec : aucune réponse HTTPS après 30 secondes" >&2
+      return 1
+    fi
+    sleep 0.5
+  done
+}
+
 cd "$work"
 "$fw" new "$name" --database "$database" --interface serveur >/dev/null
 cd "$name"
@@ -57,6 +69,7 @@ FW_ADMIN_PASSWORD=$password
 FIN
 
 compose up --build --detach --wait --quiet-pull
+await_site
 [[ $(compose exec -T application id -u) == 10001 ]]
 echo "réussi : aucun droit administrateur"
 if compose exec -T application touch /usr/local/bin/essai 2>/dev/null; then
@@ -98,6 +111,7 @@ sed --in-place 's/^deploiement = .*/deploiement = "microservices"/; /^\[modules.
 "$fw" generate wiring >/dev/null
 cargo generate-lockfile --quiet
 compose up --build --detach --wait --quiet-pull
+await_site
 compose exec -T catalogue true
 echo "réussi : le module extrait est un service en bonne santé"
 for service in application catalogue; do
@@ -125,6 +139,7 @@ sed --in-place '/^\[modules.auth\]/a execution = "service"' fw.toml
 "$fw" generate wiring >/dev/null
 cargo generate-lockfile --quiet
 compose up --build --detach --wait --quiet-pull
+await_site
 compose exec -T auth true
 [[ $(certificate) == "$before" ]]
 echo "réussi : un second service garde les certificats existants"
