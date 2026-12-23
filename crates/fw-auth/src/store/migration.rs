@@ -11,6 +11,7 @@ const SECOND_FACTORS: &str = "auth_second_factors";
 const RECOVERY_CODES: &str = "auth_recovery_codes";
 const EXTERNAL_IDENTITIES: &str = "auth_external_identities";
 const EXTERNAL_FLOWS: &str = "auth_external_flows";
+const INVITATIONS: &str = "auth_invitations";
 
 /// Migrations des comptes, dans leur ordre d'application.
 #[must_use]
@@ -19,6 +20,7 @@ pub fn migrations() -> Migrations {
         Box::new(CreateTables),
         Box::new(CreateSecondFactors),
         Box::new(CreateExternalIdentities),
+        Box::new(CreateInvitations),
     ]
 }
 
@@ -170,5 +172,31 @@ impl MigrationTrait for CreateExternalIdentities {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         drop_tables(manager, &[EXTERNAL_FLOWS, EXTERNAL_IDENTITIES]).await
+    }
+}
+
+struct CreateInvitations;
+
+impl MigrationName for CreateInvitations {
+    fn name(&self) -> &'static str {
+        "m20261223_000004_ajouter_les_liens_par_message"
+    }
+}
+
+/// Le compte peut ne pas exister encore : la table ne désigne donc qu'une adresse.
+#[async_trait]
+impl MigrationTrait for CreateInvitations {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut invitations = Table::create();
+        invitations
+            .table(Alias::new(INVITATIONS))
+            .col(schema::string_len("digest", 64).primary_key())
+            .col(schema::string_len("email", 254))
+            .col(schema::big_integer("expires_at"));
+        manager.create_table(invitations).await
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        drop_tables(manager, &[INVITATIONS]).await
     }
 }

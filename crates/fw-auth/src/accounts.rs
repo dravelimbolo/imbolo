@@ -5,6 +5,7 @@ use std::net::IpAddr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use fw_data::sea_orm::DatabaseConnection;
+use fw_mail::Mailer;
 use fw_runtime::access::Identity;
 use fw_runtime::{Error, ErrorKind, Result};
 use tokio::sync::OnceCell;
@@ -32,6 +33,8 @@ pub struct Settings {
     pub issuer: &'static str,
     /// Durée d'une session, sans prolongation.
     pub session: Duration,
+    /// Page où choisir un mot de passe, ouverte par le lien d'un message.
+    pub password_page: &'static str,
 }
 
 impl Default for Settings {
@@ -40,6 +43,7 @@ impl Default for Settings {
             open_registration: true,
             issuer: "Application",
             session: Duration::from_hours(7 * 24),
+            password_page: "/auth/pages/mot-de-passe/choix",
         }
     }
 }
@@ -50,7 +54,8 @@ pub struct Accounts {
     pub(crate) settings: Settings,
     pub(crate) passwords: Passwords,
     pub(crate) providers: Providers,
-    throttle: Throttle,
+    pub(crate) throttle: Throttle,
+    pub(crate) mailer: Option<Mailer>,
     administrator: OnceCell<()>,
 }
 
@@ -85,8 +90,17 @@ impl Accounts {
             passwords: Passwords::new(),
             providers: Providers::default(),
             throttle: Throttle::default(),
+            mailer: None,
             administrator: OnceCell::new(),
         }
+    }
+
+    /// Active les messages : une adresse est confirmée avant la création du compte, et un
+    /// mot de passe oublié peut être remplacé.
+    #[must_use]
+    pub fn with_mailer(mut self, mailer: Mailer) -> Self {
+        self.mailer = Some(mailer);
+        self
     }
 
     /// Retrouve la personne liée à un jeton de session.
@@ -101,21 +115,27 @@ impl Accounts {
         self.identity(id).await
     }
 
-    /// Crée un compte.
+    /// Crée un compte sans confirmer l'adresse.
     ///
     /// # Errors
     ///
     /// Renvoie une erreur si l'adresse est déjà utilisée, si une valeur est refusée ou si
     /// les inscriptions sont fermées.
     pub async fn register(&self, email: &str, password: String) -> Result<Identity> {
-        if !self.settings.open_registration {
-            return Err(Error::new(
-                ErrorKind::Forbidden,
-                "les inscriptions sont fermées",
-            ));
-        }
+        self.ensure_open()?;
         let account = self.create(email, password, &[]).await?;
         self.identity(account.id).await
+    }
+
+    /// Refuse une inscription si l'application les a fermées.
+    pub(crate) fn ensure_open(&self) -> Result<()> {
+        if self.settings.open_registration {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorKind::Forbidden,
+            "les inscriptions sont fermées",
+        ))
     }
 
     async fn create(&self, email: &str, password: String, roles: &[String]) -> Result<Account> {
@@ -228,6 +248,7 @@ impl Accounts {
         self.verify(&account.email, current, code, client).await?;
         password::validate("new", &new)?;
         let hash = self.passwords.hash(new).await?;
+        self.store.forget_invitations(&account.email).await?;
         self.store.replace_password(id, hash).await
     }
 

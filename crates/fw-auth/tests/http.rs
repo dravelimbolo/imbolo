@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ use fw_auth::{Accounts, Settings};
 use fw_data::Kind;
 use fw_data::migration::Migrator;
 use fw_data::sea_orm::{ConnectionTrait, Database, DatabaseConnection, Statement};
+use fw_mail::Mailer;
 use fw_runtime::access::{Guard, Routes};
 use fw_runtime::protection::Client;
 use serde_json::{Value, json};
@@ -29,7 +31,11 @@ struct App {
 
 impl App {
     fn new(database: DatabaseConnection, settings: Settings) -> Self {
-        let accounts = Arc::new(Accounts::new(database, settings));
+        Self::serve(Accounts::new(database, settings))
+    }
+
+    fn serve(accounts: Accounts) -> Self {
+        let accounts = Arc::new(accounts);
         let verifier = Arc::clone(&accounts);
         let guard = Guard::new(move |token| {
             let accounts = Arc::clone(&verifier);
@@ -89,7 +95,8 @@ async fn scenario(kind: Kind, url: &str) {
     protects_with_a_code(&mut app).await;
     app.client = 4;
     changes_password(&mut app).await;
-    migrator.revert(&database, 3).await.unwrap();
+    confirms_addresses(&database).await;
+    migrator.revert(&database, 4).await.unwrap();
 }
 
 async fn register(app: &mut App) -> Value {
@@ -240,6 +247,85 @@ async fn changes_password(app: &mut App) {
     assert_eq!(app.call("GET", "/moi", Value::Null).await.0, 401);
 }
 
+/// Dossier où l'application écrit ses messages au lieu de les envoyer.
+struct Mailbox(tempfile::TempDir);
+
+impl Mailbox {
+    fn open(database: &DatabaseConnection, settings: Settings) -> (App, Self) {
+        let directory = tempfile::tempdir().unwrap();
+        let mailer = Mailer::to_directory(directory.path().to_owned()).unwrap();
+        let accounts = Accounts::new(database.clone(), settings).with_mailer(mailer);
+        (App::serve(accounts), Self(directory))
+    }
+
+    fn files(&self) -> Vec<PathBuf> {
+        let Ok(files) = std::fs::read_dir(self.0.path().join(fw_mail::DIRECTORY)) else {
+            return Vec::new();
+        };
+        let paths = files.map(|file| file.unwrap().path());
+        paths
+            .filter(|path| path.extension().is_some_and(|name| name == "txt"))
+            .collect()
+    }
+
+    /// Attend un message adressé à `to`, le retire et rend son jeton.
+    async fn token(&self, to: &str) -> String {
+        for _ in 0..500 {
+            for file in self.files() {
+                let message = std::fs::read_to_string(&file).unwrap();
+                if message.contains(to) {
+                    std::fs::remove_file(file).unwrap();
+                    let token = message.split_once("?jeton=").unwrap().1;
+                    return token.split_whitespace().next().unwrap().to_owned();
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("aucun message pour {to}");
+    }
+}
+
+/// Envoie un choix de mot de passe et rend le code de la réponse.
+async fn choose(app: &mut App, token: &str, password: &str) -> u16 {
+    let choice = json!({ "token": token, "password": password });
+    app.call("POST", "/mot-de-passe/choix", choice).await.0
+}
+
+/// Une adresse est prouvée avant la création du compte, et un lien ne sert qu'une fois.
+async fn confirms_addresses(database: &DatabaseConnection) {
+    let (mut app, mailbox) = Mailbox::open(database, Settings::default());
+    let address = json!({ "email": "eve@exemple.fr" });
+    let asked = app.call("POST", "/inscription", address).await;
+    assert_eq!(asked, (202, Value::Null));
+    let token = mailbox.token("eve@exemple.fr").await;
+    assert_eq!(app.login("eve@exemple.fr", PASSWORD).await, 401);
+    // Un mot de passe refusé n'use pas le lien.
+    for (token, password, expected) in [
+        (token.as_str(), "court", 422),
+        ("faux", PASSWORD, 404),
+        (&token, PASSWORD, 204),
+        (&token, PASSWORD, 404),
+    ] {
+        assert_eq!(choose(&mut app, token, password).await, expected);
+    }
+    assert_eq!(app.login("eve@exemple.fr", PASSWORD).await, 200);
+    replaces_a_forgotten_password(&mut app, &mailbox).await;
+}
+
+/// Le nouveau mot de passe ferme les sessions ouvertes.
+async fn replaces_a_forgotten_password(app: &mut App, mailbox: &Mailbox) {
+    let session = app.cookie.clone();
+    let address = json!({ "email": "eve@exemple.fr" });
+    app.call("POST", "/mot-de-passe/oubli", address).await;
+    let token = mailbox.token("eve@exemple.fr").await;
+    let new = "une phrase retrouvée";
+    assert_eq!(choose(app, &token, new).await, 204);
+    app.cookie = session;
+    assert_eq!(app.call("GET", "/moi", Value::Null).await.0, 401);
+    assert_eq!(app.login("eve@exemple.fr", PASSWORD).await, 401);
+    assert_eq!(app.login("eve@exemple.fr", new).await, 200);
+}
+
 async fn memory() -> DatabaseConnection {
     let mut options = fw_data::sea_orm::ConnectOptions::new("sqlite::memory:");
     options.max_connections(1);
@@ -329,4 +415,57 @@ async fn expire_et_ferme_les_inscriptions() {
     let mut app = App::new(database, closed);
     let account = json!({ "email": "bob@exemple.fr", "password": PASSWORD });
     assert_eq!(app.call("POST", "/inscription", account).await.0, 403);
+}
+
+#[tokio::test]
+async fn repond_pareil_que_le_compte_existe_ou_non() {
+    let database = memory().await;
+    let mut app = App::new(database.clone(), Settings::default());
+    let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
+    app.call("POST", "/inscription", account).await;
+
+    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    let known = json!({ "email": "ada@exemple.fr" });
+    let unknown = json!({ "email": "bob@exemple.fr" });
+    for path in ["/mot-de-passe/oubli", "/inscription"] {
+        let answer = app.call("POST", path, unknown.clone()).await;
+        assert_eq!(answer, (202, Value::Null), "{path}");
+        assert_eq!(app.call("POST", path, known.clone()).await, answer);
+        // La personne concernée l'apprend, elle seule.
+        mailbox.token("ada@exemple.fr").await;
+    }
+    // Une adresse inconnue ne reçoit que la réponse à son inscription.
+    mailbox.token("bob@exemple.fr").await;
+    assert_eq!(mailbox.files(), Vec::<PathBuf>::new());
+}
+
+#[tokio::test]
+async fn limite_les_messages_et_oublie_les_liens_apres_un_changement() {
+    let database = memory().await;
+    let mut app = App::new(database.clone(), Settings::default());
+    let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
+    app.call("POST", "/inscription", account).await;
+
+    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    let address = json!({ "email": "ada@exemple.fr" });
+    let path = "/mot-de-passe/oubli";
+    assert_eq!(app.call("POST", path, address.clone()).await.0, 202);
+    let token = mailbox.token("ada@exemple.fr").await;
+    app.login("ada@exemple.fr", PASSWORD).await;
+    let new = "une autre phrase longue";
+    let change = json!({ "current": PASSWORD, "new": new });
+    assert_eq!(app.call("PUT", "/mot-de-passe", change).await.0, 204);
+    let choice = json!({ "token": token, "password": PASSWORD });
+    let refused = app.call("POST", "/mot-de-passe/choix", choice).await;
+    assert_eq!(refused.0, 404);
+
+    for _ in 0..4 {
+        assert_eq!(app.call("POST", path, address.clone()).await.0, 202);
+    }
+    assert_eq!(app.call("POST", path, address.clone()).await.0, 429);
+    // Un autre client peut demander, sans remplir la boîte de la personne.
+    app.client = 2;
+    assert_eq!(app.call("POST", path, address).await.0, 202);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(mailbox.files().len() <= 2);
 }
