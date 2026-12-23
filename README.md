@@ -20,6 +20,7 @@ flowchart LR
 | `fw check` | Format, lint, règles, audit et tests |
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
+| `fw doctor` | Diagnostiquer le projet et l'environnement |
 | `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
 | `fw evolve --plan` | Simuler l'extraction d'un module |
 | `fw evolve --apply` | L'appliquer sur une branche dédiée |
