@@ -15,6 +15,7 @@ mod report;
 mod rewrite;
 mod rollback;
 mod sources;
+mod templates;
 mod verify;
 
 pub use apply::{Applied, apply};
@@ -23,4 +24,5 @@ pub use launch::{Administrator, Mode, Running, launch};
 pub use plan::{Decision, Plan, PlanError, RemoteCall, Request};
 pub use rollback::{RolledBack, rollback};
 pub use sources::Sources;
+pub use templates::locate as locate_templates;
 pub use verify::{build, target_directory, verify};
