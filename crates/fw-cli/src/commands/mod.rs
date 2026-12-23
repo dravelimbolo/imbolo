@@ -8,4 +8,5 @@ pub mod generate;
 pub mod migrate;
 pub mod new;
 pub mod openapi;
+pub mod sbom;
 pub mod serve;
