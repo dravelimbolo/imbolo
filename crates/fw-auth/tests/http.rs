@@ -154,6 +154,11 @@ async fn manages_roles(app: &mut App, database: &DatabaseConnection, id: i64) {
 
 /// Code de l'intervalle demandé, comme le ferait un téléphone.
 fn code(secret: &str, offset: i64) -> String {
+    let remaining = 30 - std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() % 30;
+    // Un code calculé juste avant un changement d'intervalle arriverait trop tard.
+    if remaining < 10 {
+        std::thread::sleep(std::time::Duration::from_secs(remaining));
+    }
     let secret = totp_rs::Secret::try_from_base32(secret).unwrap();
     let totp = totp_rs::Builder::new()
         .with_secret(secret)
