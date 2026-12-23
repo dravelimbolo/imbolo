@@ -1,11 +1,12 @@
 //! Menu des pages, déduit des écrans présents dans les modules.
 
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use fw_manifest::{Layout, Manifest};
+use fw_manifest::{CodeStyle, Manifest};
 use syn::{Expr, Item, Lit};
 
+use crate::module::layer_file;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
 use crate::{CodegenError, contract};
@@ -38,14 +39,14 @@ pub(crate) fn has_accounts(root: &Path) -> bool {
 pub(crate) fn screen(
     root: &Path,
     module: &str,
-    layout: Layout,
+    style: CodeStyle,
     resource: &str,
 ) -> Result<Option<Screen>, CodegenError> {
-    let directory = PathBuf::from(format!("modules/{module}/src/{}", layout.http));
-    let file = directory.join(format!("{resource}_pages.rs"));
-    if !root.join(&file).is_file() {
+    let find = |name: &str| layer_file(root, module, style, |layout| layout.http, name);
+    let pages = find(&format!("{resource}_pages"));
+    let (Some(file), Some(api)) = (pages, find(resource)) else {
         return Ok(None);
-    }
+    };
     let syntax = contract::parse(root, &file)?;
     let text = |name| {
         constant(&syntax, name).ok_or_else(|| CodegenError::Unsupported {
@@ -53,7 +54,7 @@ pub(crate) fn screen(
             message: format!("la constante {name} doit être un texte"),
         })
     };
-    let api = contract::parse(root, &directory.join(format!("{resource}.rs")))?;
+    let api = contract::parse(root, &api)?;
     Ok(Some(Screen {
         path: text("PATH")?,
         title: text("TITLE")?,
@@ -84,11 +85,11 @@ fn is_public(api: &syn::File) -> bool {
 }
 
 pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, CodegenError> {
-    let layout = manifest.architecture().code.layout();
+    let style = manifest.architecture().code;
     let mut links = String::new();
     for (module, content) in manifest.modules() {
         for resource in &content.resources {
-            if let Some(screen) = screen(root, module, layout, resource)? {
+            if let Some(screen) = screen(root, module, style, resource)? {
                 links += &link(module, &screen);
             }
         }

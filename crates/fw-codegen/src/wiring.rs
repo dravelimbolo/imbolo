@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fw_manifest::{Database, FILE_NAME, InterfaceKind, Layout, Manifest, TransactionStrategy};
+use fw_manifest::{CodeStyle, Database, FILE_NAME, InterfaceKind, Manifest, TransactionStrategy};
 
 use crate::contract::{Contract, Operation};
 use crate::imports::imports;
@@ -47,8 +47,8 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
     for (name, module) in manifest.modules() {
         if !module.resources.is_empty() {
             let path = PathBuf::from(format!("modules/{name}/src/resources.rs"));
-            let layout = manifest.architecture().code.layout();
-            files.insert(path, resources(root, name, &module.resources, layout)?);
+            let style = manifest.architecture().code;
+            files.insert(path, resources(root, name, &module.resources, style)?);
         }
     }
     for process in processes(manifest) {
@@ -79,8 +79,9 @@ fn resources(
     root: &Path,
     module: &str,
     names: &[String],
-    layout: Layout,
+    style: CodeStyle,
 ) -> Result<String, CodegenError> {
+    let layout = style.layout();
     let path = |directory: &str| format!("crate::{}", directory.replace('/', "::"));
     let (http, service, storage) = (
         path(layout.http),
@@ -92,8 +93,7 @@ fn resources(
     let mut migrations = String::new();
     let mut emits = false;
     for name in names {
-        let file = format!("modules/{module}/src/{}/{name}.rs", layout.storage);
-        let events = if module::repository_emits(root, Path::new(&file))? {
+        let events = if module::repository_emits(root, module, style, name)? {
             emits = true;
             ", events.clone()"
         } else {
@@ -102,7 +102,7 @@ fn resources(
         let built = format!(
             "{service}::{name}::service({storage}::{name}::repository(database.clone(){events}))"
         );
-        if navigation::screen(root, module, layout, name)?.is_some() {
+        if navigation::screen(root, module, style, name)?.is_some() {
             let _ = writeln!(services, "let {name} = {built};");
             let _ = write!(
                 routes,
