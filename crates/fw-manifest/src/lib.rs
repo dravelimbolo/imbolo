@@ -9,7 +9,8 @@ mod validation;
 
 pub use error::ManifestError;
 pub use model::{
-    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Module, TransactionStrategy,
+    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Limits, Module,
+    TransactionStrategy,
 };
 
 use std::collections::BTreeMap;
@@ -52,6 +53,12 @@ impl Manifest {
     #[must_use]
     pub fn defaults(&self) -> &Defaults {
         &self.content.defaults
+    }
+
+    /// Limites de taille et de complexité.
+    #[must_use]
+    pub fn limits(&self) -> &Limits {
+        &self.content.limits
     }
 
     /// Modules, triés par nom.

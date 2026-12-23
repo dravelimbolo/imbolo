@@ -4,6 +4,7 @@
 //! arguments sont examinés, pas le code qu'elles produisent.
 
 mod dependencies;
+mod limits;
 mod references;
 mod rules;
 mod sources;
@@ -80,6 +81,7 @@ pub fn check(root: &Path, manifest: &Manifest) -> Result<Vec<Violation>, Analysi
         }
     }
     violations.extend(transactions::check(root, manifest)?);
+    violations.extend(limits::check(root, manifest)?);
     violations.sort();
     violations.dedup();
     Ok(violations)

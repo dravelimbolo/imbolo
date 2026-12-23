@@ -171,3 +171,27 @@ fn distingue_une_analyse_impossible() {
         Err(AnalysisError::Read { .. })
     ));
 }
+
+#[test]
+fn applique_les_limites_du_manifeste() {
+    let source = "pub fn courte() {}\npub fn longue(a: bool) {\n    if a && !a {}\n    match a {\n        true => {}\n        false => {}\n    }\n}\n";
+    let (directory, _) = project(&[("modules/a/src/adapters/x.rs", source)]);
+    let count = |limits: &str| {
+        let manifest = Manifest::parse(&format!("{MANIFEST}[limits]\n{limits}\n")).unwrap();
+        let found = check(directory.path(), &manifest).unwrap();
+        found
+            .iter()
+            .map(|v| (v.line, v.message.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert!(count("").is_empty());
+    assert!(count("lignes_par_fichier = 8\nlignes_par_fonction = 7\ncomplexite = 4").is_empty());
+    assert_eq!(count("lignes_par_fichier = 7")[0].0, 1);
+    assert_eq!(count("lignes_par_fonction = 6")[0].0, 2);
+    let complexity = count("complexite = 3");
+    assert_eq!(complexity.len(), 1);
+    assert!(
+        complexity[0].1.contains("longue de complexité 4"),
+        "{complexity:?}"
+    );
+}
