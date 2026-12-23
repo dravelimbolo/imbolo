@@ -89,7 +89,7 @@ async fn scenario(kind: Kind, url: &str) {
     protects_with_a_code(&mut app).await;
     app.client = 4;
     changes_password(&mut app).await;
-    migrator.revert(&database, 2).await.unwrap();
+    migrator.revert(&database, 3).await.unwrap();
 }
 
 async fn register(app: &mut App) -> Value {

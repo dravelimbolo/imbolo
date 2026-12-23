@@ -3,6 +3,7 @@
 //! Le code sensible reste ici : une correction profite à toutes les applications.
 
 mod accounts;
+mod external;
 mod http;
 mod password;
 mod second_factor;
