@@ -453,6 +453,26 @@ impl Generator<'_> {
         )))
     }
 
+    /// Langues, avec les traductions du projet puis celles des modules du processus.
+    fn languages(&self) -> String {
+        let codes = self.manifest.languages();
+        if codes.is_empty() {
+            return "None".to_owned();
+        }
+        let mut text = format!("Some(Languages::new(&{codes:?})?");
+        let modules = self.process.modules.iter();
+        let directories = modules.map(|name| format!("modules/{name}/"));
+        for directory in [String::new()].into_iter().chain(directories) {
+            for code in codes {
+                let path = format!("{directory}traductions/{code}.toml");
+                if self.root.join(&path).is_file() {
+                    let _ = write!(text, ".with({code:?}, include_str!(\"../../../{path}\"))?");
+                }
+            }
+        }
+        text + ")"
+    }
+
     /// Fuseau des pages, posé sur toutes les routes, tableau de bord compris.
     fn zone(&self) -> String {
         self.manifest.zone().map_or_else(String::new, |zone| {
@@ -463,6 +483,7 @@ impl Generator<'_> {
     fn routers(&self, exposed: &[String]) -> Result<String, CodegenError> {
         let mut text = "let routes = Routes::new()".to_owned();
         let pages = self.pages();
+        let languages = self.languages();
         if self.has_pages() && self.process.service.is_none() {
             text += ".merge(interface::routes())";
         }
@@ -503,7 +524,7 @@ impl Generator<'_> {
         if exposed.is_empty() && receivers.is_empty() {
             return Ok(text
                 + &format!(
-                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation, pages: {pages} }})\n"
+                    "Ok(App {{ public, relay: {relay}, internal: None, background, documentation, pages: {pages}, languages: {languages} }})\n"
                 ));
         }
         text += "let internal = Router::new()";
@@ -519,7 +540,7 @@ impl Generator<'_> {
         let callers = self.process.callers(self.manifest);
         Ok(text
             + &format!(
-                ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: {pages} }})\n"
+                ";\nlet router = remote::protect(internal, remote::Token::from_env()?);\nlet internal = Some(Internal {{ router, callers: &{callers:?} }});\nOk(App {{ public, relay: {relay}, internal, background, documentation, pages: {pages}, languages: {languages} }})\n"
             ))
     }
 }

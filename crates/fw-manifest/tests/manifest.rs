@@ -261,3 +261,24 @@ fn verifie_le_fuseau_des_pages() {
     let refused = read("vue", "Europe/Paris");
     assert!(matches!(refused, Err(ManifestError::ZoneWithoutPages)));
 }
+
+#[test]
+fn verifie_les_langues() {
+    let read = |list: &str| Manifest::parse(&format!("langues = {list}\n{}", with_modules("")));
+    let manifest = read(r#"["fr", "en", "pt-BR"]"#).unwrap();
+    assert_eq!(manifest.languages(), ["fr", "en", "pt-BR"]);
+    assert!(read("[]").unwrap().languages().is_empty());
+    for list in [
+        r#"["FR"]"#,
+        r#"["fr", "fr"]"#,
+        r#"["../fr"]"#,
+        r#"["french"]"#,
+        r#"[""]"#,
+    ] {
+        let refused = read(list);
+        assert!(
+            matches!(refused, Err(ManifestError::InvalidLanguage(_))),
+            "{list}"
+        );
+    }
+}
