@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use fw_data::sea_orm::DatabaseConnection;
 use fw_runtime::Result;
 use fw_runtime::access::{Access, Routes};
+use fw_runtime::input::{Input, Path, Query};
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::persistence::{{name}}::Database{{Name}}Repository;
@@ -86,7 +87,7 @@ async fn find(State(service): Service, Path(id): Path<i64>) -> Result<Json<{{Nam
 
 async fn create(
     State(service): Service,
-    Json(request): Json<{{Name}}Request>,
+    Input(request): Input<{{Name}}Request>,
 ) -> Result<(StatusCode, Json<{{Name}}Response>)> {
     let created = service.create(request.into()).await?;
     Ok((StatusCode::CREATED, Json(created.into())))
@@ -95,7 +96,7 @@ async fn create(
 async fn update(
     State(service): Service,
     Path(id): Path<i64>,
-    Json(request): Json<{{Name}}Request>,
+    Input(request): Input<{{Name}}Request>,
 ) -> Result<Json<{{Name}}Response>> {
     Ok(Json(service.update(id, request.into()).await?.into()))
 }

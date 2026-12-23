@@ -81,7 +81,7 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
     let copy = |from: &str| each(&|f| format!("{0}: {from}.{0},\n", f.name));
     vec![
-        ("{{validation}}", each(&validation)),
+        ("{{validation}}", validation(fields)),
         (
             "{{fields}}",
             each(&|f| format!("pub {}: {},\n", f.name, f.rust_type())),
@@ -131,34 +131,42 @@ fn field_tests(resource: &Resource) -> Vec<(&'static str, String)> {
     ]
 }
 
-fn validation(field: &Field) -> String {
-    if field.kind != FieldType::Text {
-        return String::new();
+/// Contrôles de tous les champs, réunis dans une seule liste d'erreurs.
+fn validation(fields: &[Field]) -> String {
+    let texts = fields.iter().filter(|field| field.kind == FieldType::Text);
+    let checks: String = texts.map(text_validation).collect();
+    if checks.is_empty() {
+        return "Vec::new()\n".to_owned();
     }
+    format!("let mut errors = Vec::new();\n{checks}errors\n")
+}
+
+fn text_validation(field: &Field) -> String {
     let name = &field.name;
     let length = "chars().count() > MAXIMUM_TEXT_LENGTH";
-    let too_long =
-        format!("return Err(format!(\"{name} : {{MAXIMUM_TEXT_LENGTH}} caractères au maximum\"));");
+    let too_long = format!(
+        "errors.push((\"{name}\", format!(\"{{MAXIMUM_TEXT_LENGTH}} caractères au maximum\")));"
+    );
     if field.optional {
         return format!(
             "if self.{name}.as_ref().is_some_and(|text| text.{length}) {{ {too_long} }}\n"
         );
     }
     format!(
-        "if self.{name}.trim().is_empty() {{ return Err(\"{name} est obligatoire\".to_owned()); }}\nif self.{name}.{length} {{ {too_long} }}\n"
+        "if self.{name}.trim().is_empty() {{ errors.push((\"{name}\", \"est obligatoire\".to_owned())); }}\nif self.{name}.{length} {{ {too_long} }}\n"
     )
 }
 
 fn invalid_test(resource: &Resource, field: &Field) -> String {
     let (name, field) = (&resource.name, &field.name);
     format!(
-        "\n#[tokio::test]\nasync fn refuse_un_contenu_invalide() {{\nlet service = {name}Service::new(Arc::new(Mock{name}Repository::default()));\nfor text in [\" \".to_owned(), \"x\".repeat(256)] {{\nlet mut content = content();\ncontent.{field} = text;\nassert_eq!(service.create(content).await.unwrap_err().kind, ErrorKind::Invalid);\n}}\n}}\n"
+        "\n#[tokio::test]\nasync fn refuse_un_contenu_invalide() {{\nlet service = {name}Service::new(Arc::new(Mock{name}Repository::default()));\nfor text in [\" \".to_owned(), \"x\".repeat(256)] {{\nlet mut content = content();\ncontent.{field} = text;\nlet error = service.create(content).await.unwrap_err();\nassert_eq!(error.kind, ErrorKind::Invalid);\nassert!(error.fields.contains_key(\"{field}\"));\n}}\n}}\n"
     )
 }
 
 fn invalid_http(field: &Field) -> String {
     format!(
-        "let mut empty = body();\nempty[\"{}\"] = json!(\" \");\nassert_eq!(app.post(PATH, empty).await.0, 422);\n",
+        "let mut empty = body();\nempty[\"{0}\"] = json!(\" \");\nlet (status, error) = app.post(PATH, empty).await;\nassert_eq!((status, &error[\"fields\"][\"{0}\"]), (422, &json!(\"est obligatoire\")));\n",
         field.name
     )
 }

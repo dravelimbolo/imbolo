@@ -1,0 +1,92 @@
+//! Lecture des requêtes, avec des erreurs rattachées à leur champ.
+
+mod fields;
+
+use axum::body::Bytes;
+use axum::extract::rejection::{PathRejection, QueryRejection};
+use axum::extract::{FromRequest, FromRequestParts, Request};
+use axum::http::{HeaderMap, header};
+use axum::response::{IntoResponse, Response};
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+
+use crate::{Error, ErrorKind, Result};
+use fields::Source;
+
+/// Corps d'une requête, en JSON ou envoyé par un formulaire HTML.
+///
+/// Toutes les erreurs de lecture sont rendues ensemble, une par champ.
+#[derive(Debug, Clone, Copy)]
+pub struct Input<T>(pub T);
+
+impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Input<T> {
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &S) -> std::result::Result<Self, Response> {
+        let source = source(request.headers());
+        let bytes = Bytes::from_request(request, state).await;
+        // Un corps trop grand garde sa réponse 413.
+        let bytes = bytes.map_err(IntoResponse::into_response)?;
+        let parsed = source.and_then(|source| parse(source, &bytes));
+        parsed.map(Self).map_err(IntoResponse::into_response)
+    }
+}
+
+fn source(headers: &HeaderMap) -> Result<Source> {
+    let content_type = headers.get(header::CONTENT_TYPE);
+    let content_type = content_type.and_then(|value| value.to_str().ok());
+    let essence = content_type.unwrap_or_default().split(';').next();
+    match essence.unwrap_or_default().trim().to_lowercase().as_str() {
+        "application/json" => Ok(Source::Json),
+        "application/x-www-form-urlencoded" => Ok(Source::Form),
+        _ => Err(invalid("envoyer du JSON ou un formulaire")),
+    }
+}
+
+fn parse<T: DeserializeOwned>(source: Source, bytes: &[u8]) -> Result<T> {
+    let object = match source {
+        Source::Json => match serde_json::from_slice(bytes) {
+            Ok(Value::Object(object)) => object,
+            Ok(_) => return Err(invalid("un objet JSON est attendu")),
+            Err(_) => return Err(invalid("JSON incorrect")),
+        },
+        Source::Form => {
+            let pairs: Vec<(String, String)> =
+                serde_urlencoded::from_bytes(bytes).map_err(|_| invalid("formulaire incorrect"))?;
+            let pairs = pairs.into_iter();
+            pairs
+                .map(|(name, text)| (name, Value::String(text)))
+                .collect::<Map<_, _>>()
+        }
+    };
+    fields::read(object, source)
+}
+
+fn invalid(message: &str) -> Error {
+    Error::new(ErrorKind::Invalid, message)
+}
+
+/// Partie variable d'une adresse, comme `{id}`.
+#[derive(Debug, Clone, Copy, FromRequestParts)]
+#[from_request(via(axum::extract::Path), rejection(Error))]
+pub struct Path<T>(pub T);
+
+impl From<PathRejection> for Error {
+    fn from(_: PathRejection) -> Self {
+        invalid("adresse incorrecte")
+    }
+}
+
+/// Paramètres placés après `?`.
+#[derive(Debug, Clone, Copy, FromRequestParts)]
+#[from_request(via(axum::extract::Query), rejection(Error))]
+pub struct Query<T>(pub T);
+
+impl From<QueryRejection> for Error {
+    fn from(_: QueryRejection) -> Self {
+        invalid("paramètres incorrects")
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -2,6 +2,7 @@
 
 pub mod access;
 mod error;
+pub mod input;
 pub mod protection;
 #[cfg(feature = "remote")]
 pub mod remote;

@@ -1,5 +1,7 @@
 //! Erreur commune aux contrats, transportable entre deux services.
 
+use std::collections::BTreeMap;
+
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -38,6 +40,9 @@ pub struct Error {
     pub kind: ErrorKind,
     /// Explication lisible, sans détail interne.
     pub message: String,
+    /// Explication par champ, si la demande est incorrecte.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
 }
 
 impl Error {
@@ -46,6 +51,20 @@ impl Error {
         Self {
             kind,
             message: message.into(),
+            fields: BTreeMap::new(),
+        }
+    }
+
+    /// Réunit les erreurs de plusieurs champs.
+    pub fn invalid_fields<N: Into<String>, M: Into<String>>(
+        errors: impl IntoIterator<Item = (N, M)>,
+    ) -> Self {
+        let errors = errors.into_iter();
+        Self {
+            fields: errors
+                .map(|(name, message)| (name.into(), message.into()))
+                .collect(),
+            ..Self::new(ErrorKind::Invalid, "certains champs sont incorrects")
         }
     }
 }
