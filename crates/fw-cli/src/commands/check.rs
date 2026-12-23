@@ -159,5 +159,6 @@ fn cargo(project: &Project, arguments: &[&str]) -> Result<(), String> {
         return Ok(());
     }
     let text = [&output.stdout[..], &output.stderr[..]].concat();
-    Err(String::from_utf8_lossy(&text).into_owned())
+    let text = String::from_utf8_lossy(&text);
+    Err(fw_evolve::locate_templates(&project.root, &text))
 }

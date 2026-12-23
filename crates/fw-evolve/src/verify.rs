@@ -7,7 +7,7 @@ use std::process::Command;
 use fw_manifest::Manifest;
 
 use crate::git::require_success;
-use crate::{EvolveError, Mode, Running, launch, plan};
+use crate::{EvolveError, Mode, Running, launch, locate_templates, plan};
 
 /// Dossier de compilation du projet.
 #[must_use]
@@ -69,5 +69,12 @@ fn cargo(
         command.envs(administrator.flat_map(|account| account.environment()));
     }
     let output = command.output().map_err(EvolveError::io("cargo"))?;
-    require_success(&format!("cargo {}", arguments.join(" ")), &output)
+    let result = require_success(&format!("cargo {}", arguments.join(" ")), &output);
+    result.map_err(|error| match error {
+        EvolveError::Command { command, output } => EvolveError::Command {
+            command,
+            output: locate_templates(root, &output),
+        },
+        error => error,
+    })
 }
