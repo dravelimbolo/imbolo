@@ -11,6 +11,8 @@ export type Replies = Record<string, Reply>;
 /** Requête reçue par la fausse API. */
 export interface Sent {
   route: string;
+  /** Paramètres écrits après `?`. */
+  query: Record<string, string>;
   body: unknown;
 }
 
@@ -24,7 +26,8 @@ export function fakeApi(replies: Replies): Sent[] {
     const route = `${request.method} ${url.pathname}`;
     const text = await request.text();
     const body = text ? (JSON.parse(text) as unknown) : undefined;
-    sent.push({ route, body });
+    const query = Object.fromEntries(url.searchParams);
+    sent.push({ route, query, body });
     const [status, content, headers] = replies[route] ?? [
       404,
       { kind: "not_found", message: `sans réponse : ${route}` },
