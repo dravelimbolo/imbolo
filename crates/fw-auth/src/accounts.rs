@@ -9,6 +9,7 @@ use fw_runtime::access::Identity;
 use fw_runtime::{Error, ErrorKind, Result};
 use tokio::sync::OnceCell;
 
+use crate::external::Providers;
 use crate::password::{self, Passwords};
 use crate::store::{Account, Store};
 use crate::throttle::Throttle;
@@ -46,7 +47,8 @@ impl Default for Settings {
 pub struct Accounts {
     pub(crate) store: Store,
     pub(crate) settings: Settings,
-    passwords: Passwords,
+    pub(crate) passwords: Passwords,
+    pub(crate) providers: Providers,
     throttle: Throttle,
     administrator: OnceCell<()>,
 }
@@ -87,6 +89,7 @@ impl Accounts {
             store: Store(database),
             settings,
             passwords: Passwords::new(),
+            providers: Providers::default(),
             throttle: Throttle::default(),
             administrator: OnceCell::new(),
         }
@@ -140,18 +143,22 @@ impl Accounts {
         } = credentials;
         let email = normalize_email(&email).unwrap_or_default();
         let account = self.verify(&email, password, code, client).await?;
-        let now = now();
-        self.store.forget_expired_sessions(now).await?;
         if let Some(previous) = previous {
             self.logout(&previous).await?;
         }
+        self.open_session(account.id).await
+    }
+
+    pub(crate) async fn open_session(&self, id: i64) -> Result<Session> {
+        let now = now();
+        self.store.forget_expired_sessions(now).await?;
         let token = token::random()?;
         let seconds = self.settings.session.as_secs();
         let expires_at = now.saturating_add_unsigned(seconds);
         self.store
-            .open_session(token::digest(&token), account.id, expires_at)
+            .open_session(token::digest(&token), id, expires_at)
             .await?;
-        let identity = self.identity(account.id).await?;
+        let identity = self.identity(id).await?;
         Ok(Session {
             token,
             seconds,
@@ -304,7 +311,7 @@ pub(crate) fn now() -> i64 {
 }
 
 /// Seule la forme est contrôlée : un message de confirmation est l'unique preuve réelle.
-fn normalize_email(text: &str) -> Result<String> {
+pub(crate) fn normalize_email(text: &str) -> Result<String> {
     let email = text.trim().to_lowercase();
     let is_valid = email.split_once('@').is_some_and(|(name, domain)| {
         !name.is_empty() && domain.contains('.') && !domain.contains('@')

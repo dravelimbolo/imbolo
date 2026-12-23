@@ -9,11 +9,17 @@ const ROLES: &str = "auth_roles";
 const SESSIONS: &str = "auth_sessions";
 const SECOND_FACTORS: &str = "auth_second_factors";
 const RECOVERY_CODES: &str = "auth_recovery_codes";
+const EXTERNAL_IDENTITIES: &str = "auth_external_identities";
+const EXTERNAL_FLOWS: &str = "auth_external_flows";
 
 /// Migrations des comptes, dans leur ordre d'application.
 #[must_use]
 pub fn migrations() -> Migrations {
-    vec![Box::new(CreateTables), Box::new(CreateSecondFactors)]
+    vec![
+        Box::new(CreateTables),
+        Box::new(CreateSecondFactors),
+        Box::new(CreateExternalIdentities),
+    ]
 }
 
 struct CreateTables;
@@ -121,5 +127,48 @@ impl MigrationTrait for CreateSecondFactors {
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         drop_tables(manager, &[RECOVERY_CODES, SECOND_FACTORS]).await
+    }
+}
+
+struct CreateExternalIdentities;
+
+impl MigrationName for CreateExternalIdentities {
+    fn name(&self) -> &'static str {
+        "m20261223_000003_ajouter_les_connexions_externes"
+    }
+}
+
+#[async_trait]
+impl MigrationTrait for CreateExternalIdentities {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut identities = Table::create();
+        identities
+            .table(Alias::new(EXTERNAL_IDENTITIES))
+            .col(schema::string_len("provider", 40))
+            .col(schema::string_len("subject", 64))
+            .col(schema::big_integer("account_id"))
+            .primary_key(
+                Index::create()
+                    .col(Alias::new("provider"))
+                    .col(Alias::new("subject")),
+            )
+            .foreign_key(&mut owned_by_account(EXTERNAL_IDENTITIES));
+        manager.create_table(identities).await?;
+
+        let mut flows = Table::create();
+        flows
+            .table(Alias::new(EXTERNAL_FLOWS))
+            .col(schema::string_len("digest", 64).primary_key())
+            .col(schema::string_len("provider", 40))
+            .col(schema::string_len("nonce", 64))
+            .col(schema::string_len("verifier", 64))
+            .col(schema::big_integer_null("account_id"))
+            .col(schema::big_integer("expires_at"))
+            .foreign_key(&mut owned_by_account(EXTERNAL_FLOWS));
+        manager.create_table(flows).await
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        drop_tables(manager, &[EXTERNAL_FLOWS, EXTERNAL_IDENTITIES]).await
     }
 }

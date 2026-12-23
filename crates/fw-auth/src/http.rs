@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Extension, Json};
 use fw_runtime::access::{Access, Identity, Routes, cookie};
 use fw_runtime::input::{Input, Path, Query};
@@ -13,7 +13,7 @@ use fw_runtime::utoipa::{self, IntoParams, ToSchema};
 use fw_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::{ADMINISTRATOR, Accounts, accounts};
+use crate::{ADMINISTRATOR, Accounts, accounts, external};
 
 const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -62,6 +62,19 @@ struct Code {
 struct PasswordAndCode {
     password: String,
     code: String,
+}
+
+/// Paramètres ajoutés par le fournisseur au retour.
+#[derive(Deserialize, IntoParams)]
+struct Return {
+    code: Option<String>,
+    state: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct LinkResponse {
+    /// Page du fournisseur à ouvrir dans le navigateur.
+    url: String,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -131,6 +144,15 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         )
         .accepts::<PasswordAndCode>()
         .answers(StatusCode::NO_CONTENT)
+        .get("/externe", Access::Public, providers)
+        .returns_list::<String>(StatusCode::OK)
+        .get("/externe/{provider}", Access::Public, depart)
+        .answers(StatusCode::SEE_OTHER)
+        .post("/externe/{provider}/liaison", Access::Authenticated, link)
+        .returns::<LinkResponse>(StatusCode::OK)
+        .get("/externe/{provider}/retour", Access::Public, arrive)
+        .parameters::<Return>()
+        .answers(StatusCode::SEE_OTHER)
         .get("/comptes", administrator, list)
         .parameters::<Page>()
         .returns_list::<AccountResponse>(StatusCode::OK)
@@ -191,6 +213,49 @@ async fn change_password(
     let changed = accounts.change_password(identity.id, current, new, code, client.network());
     changed.await?;
     with_cookie(cookie::SESSION.close(), StatusCode::NO_CONTENT)
+}
+
+async fn providers(State(accounts): Service) -> Result<Json<Vec<String>>> {
+    accounts.provider_names().map(Json)
+}
+
+async fn depart(State(accounts): Service, Path(provider): Path<String>) -> Result<Response> {
+    let departure = accounts.depart(&provider, None).await?;
+    let cookie = cookie::SIGN_IN.open(&departure.state, external::FLOW_SECONDS);
+    with_cookie(cookie, Redirect::to(&departure.url))
+}
+
+/// Une requête `POST` d'un autre site est refusée : seul le propriétaire peut relier son compte.
+async fn link(
+    State(accounts): Service,
+    Path(provider): Path<String>,
+    identity: Identity,
+) -> Result<Response> {
+    let departure = accounts.depart(&provider, Some(identity.id)).await?;
+    let cookie = cookie::SIGN_IN.open(&departure.state, external::FLOW_SECONDS);
+    with_cookie(cookie, Json(LinkResponse { url: departure.url }))
+}
+
+async fn arrive(
+    State(accounts): Service,
+    Path(provider): Path<String>,
+    Query(Return { code, state }): Query<Return>,
+    headers: HeaderMap,
+) -> Result<Response> {
+    let (Some(code), Some(state)) = (code, state) else {
+        return Err(Error::new(ErrorKind::Unauthenticated, "connexion annulée"));
+    };
+    let cookie = cookie::SIGN_IN.read(&headers);
+    let session = accounts.arrive(&provider, &code, &state, cookie).await?;
+    if let Some(previous) = cookie::SESSION.read(&headers) {
+        accounts.logout(&previous).await?;
+    }
+    let opened = cookie::SESSION.open(&session.token, session.seconds);
+    let mut response = with_cookie(opened, Redirect::to("/"))?;
+    if let Some(finished) = cookie::SIGN_IN.close() {
+        response.headers_mut().append(header::SET_COOKIE, finished);
+    }
+    Ok(response)
 }
 
 async fn enrol(

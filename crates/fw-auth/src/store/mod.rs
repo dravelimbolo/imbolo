@@ -1,6 +1,7 @@
 //! Stockage des comptes, des rôles et des sessions.
 
 mod account;
+mod external;
 mod migration;
 mod role;
 mod second_factor;
@@ -16,6 +17,7 @@ use fw_runtime::Result;
 pub use migration::migrations;
 
 pub(crate) use account::Model as Account;
+pub(crate) use external::flow::Model as Flow;
 
 /// Accès aux tables. Les dates sont en secondes depuis 1970.
 pub(crate) struct Store(pub(crate) DatabaseConnection);

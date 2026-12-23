@@ -16,6 +16,8 @@ publish = false
 anyhow = "1"
 argon2 = "0.6"
 async-trait = "0.1"
+aws-lc-rs = "1"
+base64 = "0.22"
 axum = { version = "0.8", features = ["macros"] }
 fw-arch = { path = "crates/fw-arch" }
 fw-codegen = { path = "crates/fw-codegen" }
@@ -26,6 +28,7 @@ fw-scaffold = { path = "crates/fw-scaffold" }
 getrandom = "0.4"
 governor = "0.10"
 jiff = "0.2"
+jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
 inquire = "0.9"
 notify = "8"
 proc-macro2 = { version = "1", features = ["span-locations"] }
