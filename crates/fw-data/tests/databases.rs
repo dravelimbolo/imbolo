@@ -8,12 +8,16 @@
 use fw_data::Kind;
 use fw_data::migration::{Migrations, Migrator, prelude::*, schema};
 use fw_data::sea_orm::{
-    ActiveModelTrait, ActiveValue::Set, Database, DatabaseConnection, EntityTrait,
+    ActiveModelTrait, ActiveValue::Set, ColumnTrait, Database, DatabaseConnection, EntityTrait,
+    QueryFilter,
 };
+use fw_data::time::InstantColumn;
 use fw_runtime::ErrorKind;
+use fw_runtime::time::{Date, Instant};
 
 mod product {
     use fw_data::sea_orm::{self, entity::prelude::*};
+    use fw_data::time::{DateColumn, InstantColumn};
 
     #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
     #[sea_orm(table_name = "essai_produits")]
@@ -24,6 +28,8 @@ mod product {
         pub nom: String,
         pub prix: Option<i64>,
         pub actif: bool,
+        pub jour: Option<DateColumn>,
+        pub debut: Option<InstantColumn>,
     }
 
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -49,7 +55,9 @@ impl MigrationTrait for Create {
             .col(schema::big_pk_auto("id"))
             .col(schema::string_uniq("nom"))
             .col(schema::big_integer_null("prix"))
-            .col(schema::boolean("actif"));
+            .col(schema::boolean("actif"))
+            .col(schema::date_null("jour"))
+            .col(schema::date_time_null("debut"));
         manager.create_table(table).await
     }
 
@@ -100,6 +108,8 @@ async fn queries(database: &DatabaseConnection) {
         nom: Set(name.to_owned()),
         prix: Set(None),
         actif: Set(true),
+        jour: Set(None),
+        debut: Set(None),
         ..Default::default()
     };
     let saved = row("Été").insert(database).await.unwrap();
@@ -110,6 +120,25 @@ async fn queries(database: &DatabaseConnection) {
     assert_eq!(found, Some(saved));
     let duplicate = row("Été").insert(database).await.unwrap_err();
     assert_eq!(fw_data::error(&duplicate).kind, ErrorKind::Conflict);
+
+    // Valeurs extrêmes, avant 1970, au-delà de 2038 et au passage à l'heure d'été.
+    for (day, moment) in [
+        ("1000-01-01", "1000-01-01T00:00:00Z"),
+        ("1969-12-31", "1969-12-31T23:59:59Z"),
+        ("2024-02-29", "2026-03-29T01:30:07Z"),
+        ("9999-12-31", "9999-12-30T21:59:59Z"),
+    ] {
+        let (jour, debut): (Date, Instant) = (day.parse().unwrap(), moment.parse().unwrap());
+        let mut dated = row(day);
+        dated.jour = Set(Some(jour.into()));
+        dated.debut = Set(Some(debut.into()));
+        let id = dated.insert(database).await.unwrap().id;
+        let query = product::Entity::find_by_id(id)
+            .filter(product::Column::Debut.eq(InstantColumn::from(debut)));
+        let found = query.one(database).await.unwrap().unwrap();
+        assert_eq!(found.jour.map(Date::from), Some(jour));
+        assert_eq!(found.debut.map(Instant::from), Some(debut));
+    }
 }
 
 async fn server(variable: &str) {
