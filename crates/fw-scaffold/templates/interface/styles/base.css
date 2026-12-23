@@ -18,6 +18,11 @@ body {
   overflow-wrap: break-word;
 }
 
+/* Racine d'un client : elle n'a pas de boîte, comme si son contenu était dans body. */
+#application {
+  display: contents;
+}
+
 h1,
 h2,
 p,

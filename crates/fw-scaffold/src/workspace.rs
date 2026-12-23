@@ -25,6 +25,10 @@ impl<'a> Workspace<'a> {
         }
     }
 
+    pub(crate) fn root(&self) -> &'a Path {
+        self.root
+    }
+
     fn files(&self) -> Vec<PathBuf> {
         self.originals.keys().cloned().collect()
     }

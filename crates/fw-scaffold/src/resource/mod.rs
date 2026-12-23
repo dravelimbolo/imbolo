@@ -2,6 +2,8 @@
 //!
 //! Les fichiers créés appartiennent au développeur : ils ne sont jamais réécrits.
 
+mod client;
+mod existing;
 mod field;
 mod pages;
 mod render;
@@ -163,6 +165,10 @@ fn write(
         pages::write(workspace, resource, layout, |template| {
             render(template, resource, style, date)
         })?;
+    }
+    if manifest.client().is_some() {
+        let project = fw_codegen::application_name(workspace.root())?;
+        crate::client::write_resource(workspace, manifest, resource, &project)?;
     }
 
     let mut manifest = manifest.clone();
