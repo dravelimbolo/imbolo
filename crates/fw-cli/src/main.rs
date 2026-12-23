@@ -2,6 +2,7 @@
 
 mod brand;
 mod commands;
+mod guide;
 mod project;
 
 use std::path::PathBuf;
@@ -27,6 +28,8 @@ struct Cli {
 enum Command {
     /// Crée un projet
     New(commands::new::Arguments),
+    /// Explique une architecture : avantages, contraintes et évolutions
+    Explain(commands::explain::Arguments),
     /// Contrôle les règles d'architecture du projet
     Check(commands::check::Arguments),
     /// Génère du code sans jamais remplacer un fichier écrit à la main
@@ -66,6 +69,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let project = || project::Project::open(cli.project.as_deref());
     match cli.command {
         Command::New(arguments) => commands::new::run(arguments),
+        Command::Explain(arguments) => Ok(commands::explain::run(&arguments)),
         Command::Check(arguments) => Ok(commands::check::run(&project()?, &arguments)),
         Command::Generate(target) => commands::generate::run(&project()?, &target),
         Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),

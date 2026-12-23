@@ -113,3 +113,16 @@ fn new_cree_un_projet_conforme_sans_poser_de_question() {
         "le nom est obligatoire sans terminal"
     );
 }
+
+#[test]
+fn explain_presente_une_architecture_et_ses_limites() {
+    let output = fw(&["explain", "microservices"]);
+    assert!(output.status.success());
+    let text = String::from_utf8_lossy(&output.stdout);
+    for expected in ["Avantages", "Contraintes", "Évolutions", "fw evolve"] {
+        assert!(text.contains(expected), "{text}");
+    }
+    let unknown = fw(&["explain", "inconnue"]);
+    assert_eq!(unknown.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("monolithe-modulaire"));
+}

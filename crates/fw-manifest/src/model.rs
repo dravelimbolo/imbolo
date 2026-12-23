@@ -108,7 +108,17 @@ pub enum Database {
 }
 
 impl Deployment {
-    pub(crate) const fn as_str(self) -> &'static str {
+    /// Tous les déploiements.
+    pub const ALL: [Self; 4] = [
+        Self::Monolith,
+        Self::ModularMonolith,
+        Self::EventDriven,
+        Self::Microservices,
+    ];
+
+    /// Nom employé dans le manifeste.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Monolith => "monolithe",
             Self::ModularMonolith => "monolithe-modulaire",
