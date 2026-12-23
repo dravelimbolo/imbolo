@@ -4,6 +4,7 @@ pub mod add;
 pub mod check;
 pub mod doctor;
 pub mod evolve;
+pub mod explain;
 pub mod generate;
 pub mod migrate;
 pub mod new;

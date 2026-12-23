@@ -17,6 +17,7 @@ flowchart LR
 | Commande | Rôle |
 |---|---|
 | `fw new <projet>` | Créer un projet |
+| `fw explain <architecture>` | Comprendre une architecture avant de la choisir |
 | `fw check` | Format, lint, règles, audit et tests |
 | `fw add auth` | Ajouter comptes, sessions et rôles |
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
