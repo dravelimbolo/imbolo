@@ -93,6 +93,16 @@ impl App {
         }
     }
 
+    /// Adresse de l'application, sans barre finale.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    /// En-tête `Cookie` de la session ouverte, vide sans session.
+    pub fn session(&self) -> &str {
+        self.cookie.as_deref().unwrap_or_default()
+    }
+
     /// Adresse jamais utilisée, même si la base est conservée entre deux tests.
     pub fn unique_email() -> String {
         format!("{}@exemple.test", Uuid::new_v4().simple())

@@ -15,6 +15,8 @@ pub enum Addition {
     Dashboard,
     /// Envoi de messages, adresses confirmées et mot de passe oublié
     Mail,
+    /// Notifications envoyées aux navigateurs par WebSocket
+    Websocket,
 }
 
 const AUTH: &str = "Comptes disponibles sur /auth/inscription et /auth/connexion\n\
@@ -23,16 +25,24 @@ const AUTH: &str = "Comptes disponibles sur /auth/inscription et /auth/connexion
 const MAIL: &str = "En développement, les messages sont écrits dans le dossier messages\n\
     En production : définir FW_MAIL_URL, FW_MAIL_FROM et FW_PUBLIC_URL\n\
     Un module envoie un message en ajoutant `mailer: fw_mail::Mailer` à sa fonction build";
+const WEBSOCKET: &str = "Flux disponible sur /notifications/flux, pour les personnes connectées\n\
+    Essayer : POST /notifications avec le rôle admin\n\
+    Un module prévient une personne en ajoutant `depend_de = [\"notifications\"]` dans fw.toml\n\
+    et `notifications: Arc<dyn Notifications>` à sa fonction build";
 const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
     Les ressources qui ont des pages s'y ajoutent seules";
 
 pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
+    let database = project.manifest.defaults().database;
+    let database = database.unwrap_or(Database::Sqlite);
     let (files, next) = match addition {
         Addition::Auth => {
-            let database = project.manifest.defaults().database;
-            let database = database.unwrap_or(Database::Sqlite);
             let files = fw_scaffold::auth::add(&project.root, &project.manifest, database)?;
             (files, AUTH)
+        }
+        Addition::Websocket => {
+            let files = fw_scaffold::websocket::add(&project.root, &project.manifest, database)?;
+            (files, WEBSOCKET)
         }
         Addition::Mail => (
             fw_scaffold::mail::add(&project.root, &project.manifest)?,

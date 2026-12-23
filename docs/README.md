@@ -9,6 +9,7 @@
 | [API](api.md) | Documentation OpenAPI, formulaires et erreurs par champ |
 | [Interface](interface.md) | Écrans, composants et apparence |
 | [Pages](pages.md) | Pages et formulaires HTML, sans JavaScript |
+| [Notifications](notifications.md) | Messages envoyés aux navigateurs avec `fw add websocket` |
 | [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |
 | [Messages](messages.md) | Envoi de messages, adresses confirmées et mot de passe oublié |
 | [Sécurité](securite.md) | Protections par défaut et réglages |
