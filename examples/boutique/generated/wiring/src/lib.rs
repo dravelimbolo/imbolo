@@ -32,5 +32,6 @@ pub async fn application() -> io::Result<App> {
         background,
         documentation,
         pages: None,
+        languages: None,
     })
 }

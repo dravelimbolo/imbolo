@@ -26,6 +26,7 @@ pub use limits::Limits;
 use limits::Rate;
 use origin::TrustedOrigins;
 
+use crate::language::{self, Languages};
 use crate::page::{self, Pages};
 use crate::{Error, ErrorKind};
 
@@ -43,7 +44,12 @@ pub(crate) use sockets::is_socket;
 pub(crate) use sockets::{Connections, Permit};
 
 /// Protège les routes ouvertes aux utilisateurs.
-pub(crate) fn public(router: Router, limits: &Limits, pages: Option<Pages>) -> io::Result<Router> {
+pub(crate) fn public(
+    router: Router,
+    limits: &Limits,
+    pages: Option<Pages>,
+    languages: Option<Languages>,
+) -> io::Result<Router> {
     let origins = Origins::from_env()?;
     let trusted = TrustedOrigins::from_env()?;
     let mut router = bounded(router, limits)
@@ -53,8 +59,15 @@ pub(crate) fn public(router: Router, limits: &Limits, pages: Option<Pages>) -> i
         rate.forget_idle_clients();
         router = router.layer(middleware::from_fn_with_state(rate, limits::check_rate));
     }
+    // Après tous les refus, et avant la page qui les présente.
+    if languages.is_some() {
+        router = router.layer(middleware::from_fn(language::translate));
+    }
     if let Some(pages) = pages {
         router = router.layer(middleware::from_fn_with_state(pages, page::present));
+    }
+    if let Some(languages) = languages {
+        router = router.layer(middleware::from_fn_with_state(languages, language::choose));
     }
     Ok(router
         .layer(middleware::from_fn(log))
