@@ -84,3 +84,55 @@ async fn refuse_un_corps_illisible() {
         assert!(body.get("fields").is_none(), "{body}");
     }
 }
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Article {
+    title: String,
+    summary: Option<String>,
+    price: i64,
+    visible: bool,
+}
+
+async fn form(body: &str) -> Form<Article> {
+    let request = Request::post("/").header("content-type", FORM);
+    let request = request.body(Body::from(body.to_owned())).unwrap();
+    let form = Form::<Article>::from_request(request, &()).await;
+    form.unwrap_or_else(|response| panic!("{}", response.status()))
+}
+
+#[tokio::test]
+async fn garde_la_saisie_refusee() {
+    let Form { state, content } = form("title=Table&price=douze&visible=on").await;
+    assert_eq!(content.unwrap_err().kind, ErrorKind::Invalid);
+    assert_eq!((state.value("price"), state.value("absent")), ("douze", ""));
+    assert_eq!(state.error("price"), "valeur incorrecte");
+    assert_eq!(state.error("title"), "");
+    assert!(state.is_checked("visible"));
+    assert_eq!(state.message(), "certains champs sont incorrects");
+    let blank = form("title=&price=").await;
+    assert_eq!(blank.state.error("price"), "est obligatoire");
+}
+
+#[tokio::test]
+async fn un_texte_facultatif_vide_est_absent() {
+    let Form { state, content } = form("title=&summary=&price=1").await;
+    let expected = Article {
+        title: String::new(),
+        summary: None,
+        price: 1,
+        visible: false,
+    };
+    assert_eq!(content, Ok(expected));
+    assert_eq!(state.message(), "");
+}
+
+#[tokio::test]
+async fn une_page_n_accepte_pas_de_json() {
+    let request = Request::post("/").header("content-type", JSON);
+    let request = request.body(Body::from("{}")).unwrap();
+    let refused = Form::<Article>::from_request(request, &()).await;
+    assert_eq!(
+        refused.err().map(|response| response.status()),
+        Some(StatusCode::UNPROCESSABLE_ENTITY)
+    );
+}

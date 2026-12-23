@@ -35,7 +35,13 @@ pub(super) fn read<T: DeserializeOwned>(
     let mut errors = BTreeMap::new();
     for _ in 0..=MAXIMUM_FIELDS {
         let problem = match convert::<T>(&object) {
-            Ok(value) if errors.is_empty() => return Ok(value),
+            Ok(value) if errors.is_empty() => {
+                return Ok(if source == Source::Form {
+                    without_blanks(object, value)
+                } else {
+                    value
+                });
+            }
             Ok(_) => break,
             Err(problem) => problem.ok_or_else(|| invalid("contenu incorrect"))?,
         };
@@ -46,6 +52,9 @@ pub(super) fn read<T: DeserializeOwned>(
                 continue;
             }
             Problem::Missing(name) => (name, "est obligatoire"),
+            Problem::WrongType(name) if source == Source::Form && is_blank(&object, &name) => {
+                (name, "est obligatoire")
+            }
             Problem::WrongType(name) => (name, "valeur incorrecte"),
         };
         if source == Source::Form {
@@ -68,6 +77,29 @@ pub(super) fn read<T: DeserializeOwned>(
         }
     }
     Err(Error::invalid_fields(errors))
+}
+
+fn is_blank(object: &Map<String, Value>, name: &str) -> bool {
+    let text = object.get(name).and_then(Value::as_str);
+    text.is_some_and(|text| text.trim().is_empty())
+}
+
+/// Un texte facultatif laissé vide est absent. `value` est rendu si rien ne change.
+fn without_blanks<T: DeserializeOwned>(mut object: Map<String, Value>, mut value: T) -> T {
+    let names: Vec<_> = object.keys().cloned().collect();
+    for name in names {
+        if !is_blank(&object, &name) {
+            continue;
+        }
+        let text = object.insert(name.clone(), Value::Null);
+        match convert::<T>(&object) {
+            Ok(read) => value = read,
+            Err(_) => {
+                object.insert(name, text.unwrap_or_default());
+            }
+        }
+    }
+    value
 }
 
 /// Interprétations possibles d'une valeur de formulaire.

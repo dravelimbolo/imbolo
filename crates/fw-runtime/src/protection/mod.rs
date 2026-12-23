@@ -24,6 +24,7 @@ pub use limits::Limits;
 use limits::Rate;
 use origin::TrustedOrigins;
 
+use crate::page::{self, Pages};
 use crate::{Error, ErrorKind};
 
 /// Vrai pendant le développement et les tests, où HTTPS est absent.
@@ -36,7 +37,7 @@ pub fn is_development() -> bool {
 }
 
 /// Protège les routes ouvertes aux utilisateurs.
-pub(crate) fn public(router: Router, limits: &Limits) -> io::Result<Router> {
+pub(crate) fn public(router: Router, limits: &Limits, pages: Option<Pages>) -> io::Result<Router> {
     let origins = Origins::from_env()?;
     let trusted = TrustedOrigins::from_env()?;
     let mut router =
@@ -44,6 +45,9 @@ pub(crate) fn public(router: Router, limits: &Limits) -> io::Result<Router> {
     if let Some(rate) = Rate::new(limits.requests_per_second) {
         rate.forget_idle_clients();
         router = router.layer(middleware::from_fn_with_state(rate, limits::check_rate));
+    }
+    if let Some(pages) = pages {
+        router = router.layer(middleware::from_fn_with_state(pages, page::present));
     }
     Ok(router
         .layer(middleware::from_fn(log))

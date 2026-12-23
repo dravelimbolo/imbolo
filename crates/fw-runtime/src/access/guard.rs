@@ -37,7 +37,7 @@ impl Guard {
         Self(Some(Arc::new(move |token| Box::pin(verify(token)))))
     }
 
-    async fn identify(&self, headers: &HeaderMap) -> Result<Identity> {
+    pub(crate) async fn identify(&self, headers: &HeaderMap) -> Result<Identity> {
         let token = cookie::SESSION.read(headers).ok_or_else(unauthenticated)?;
         let verify = self.0.as_ref().ok_or_else(unauthenticated)?;
         verify(token).await

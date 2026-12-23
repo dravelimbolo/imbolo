@@ -34,7 +34,7 @@ fn application(limits: &Limits) -> Router {
             "/panne",
             get(|| async { panic!("mot de passe secret") as () }),
         );
-    public(router, limits).unwrap()
+    public(router, limits, None).unwrap()
 }
 
 async fn call(

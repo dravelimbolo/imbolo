@@ -1,7 +1,10 @@
 //! Routes d'un module, chacune avec sa règle d'accès.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use axum::handler::Handler;
-use axum::http::{Method, StatusCode};
+use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::response::IntoResponse;
 use axum::routing::{MethodFilter, MethodRouter, on};
 use axum::{Extension, Router, middleware};
 use utoipa::{IntoParams, ToSchema};
@@ -100,9 +103,41 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
         )
     }
 
-    fn add(mut self, method: Method, path: &str, access: Access, route: MethodRouter<S>) -> Self {
+    /// Ajoute une page HTML, absente de la documentation de l'API.
+    pub fn page<H: Handler<T, S>, T: 'static>(
+        self,
+        path: &str,
+        access: Access,
+        handler: H,
+    ) -> Self {
+        self.attach(path, access, on(MethodFilter::GET, handler))
+    }
+
+    /// Ajoute le traitement d'un formulaire HTML, absent de la documentation de l'API.
+    pub fn action<H: Handler<T, S>, T: 'static>(
+        self,
+        path: &str,
+        access: Access,
+        handler: H,
+    ) -> Self {
+        self.attach(path, access, on(MethodFilter::POST, handler))
+    }
+
+    /// Ajoute un fichier public, contenu dans le programme.
+    ///
+    /// Le navigateur le garde et demande seulement s'il a changé.
+    pub fn asset(self, path: &str, content_type: &'static str, content: &'static str) -> Self {
+        self.attach(path, Access::Public, asset(content_type, content))
+    }
+
+    fn attach(mut self, path: &str, access: Access, route: MethodRouter<S>) -> Self {
         let route = route.route_layer(middleware::from_fn_with_state(access, enforce));
         self.router = self.router.route(path, route);
+        self
+    }
+
+    fn add(mut self, method: Method, path: &str, access: Access, route: MethodRouter<S>) -> Self {
+        self = self.attach(path, access, route);
         self.document
             .operations
             .push(Operation::new(method, path, access));
@@ -179,4 +214,26 @@ impl Routes {
     pub fn into_router(self, guard: Guard) -> Router {
         self.router.layer(Extension(guard))
     }
+}
+
+fn asset<S: Clone + Send + Sync + 'static>(
+    content_type: &'static str,
+    content: &'static str,
+) -> MethodRouter<S> {
+    let mut hasher = DefaultHasher::new();
+    content.hash(&mut hasher);
+    let tag = format!("\"{:x}\"", hasher.finish());
+    let handler = move |headers: HeaderMap| async move {
+        let known = headers.get(header::IF_NONE_MATCH);
+        let is_known = known.is_some_and(|known| known.as_bytes() == tag.as_bytes());
+        let caching = [
+            (header::CACHE_CONTROL, "no-cache".to_owned()),
+            (header::ETAG, tag),
+        ];
+        if is_known {
+            return (StatusCode::NOT_MODIFIED, caching).into_response();
+        }
+        (caching, [(header::CONTENT_TYPE, content_type)], content).into_response()
+    };
+    on(MethodFilter::GET, handler)
 }

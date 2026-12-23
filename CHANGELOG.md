@@ -48,3 +48,4 @@ Ce projet suit le versionnement sémantique.
 40. Le déploiement `evenementiel` est disponible dans `fw new` et `fw evolve`.
 41. Les événements sont livrés entre deux services, avec les mêmes garanties que dans un seul processus.
 42. Les processus échangent en TLS mutuel, avec un certificat par processus et des appelants limités à ceux de `fw.toml`.
+43. Une route peut servir une page ou un formulaire HTML, avec saisie conservée, erreurs par champ et retour à la connexion.
