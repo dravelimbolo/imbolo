@@ -6,6 +6,7 @@ pub mod links;
 pub mod migration;
 mod retry;
 pub mod search;
+pub mod tasks;
 pub mod time;
 
 pub use connection::{
