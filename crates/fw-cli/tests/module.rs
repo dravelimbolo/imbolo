@@ -6,8 +6,16 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use common::{command, fw, snapshot, succeeds};
+
+/// Un seul test à la fois : pour Cargo, deux projets qui partagent leur dossier de compilation
+/// ont le même module `catalogue`, et le résultat de l'un servirait à l'autre.
+fn alone() -> MutexGuard<'static, ()> {
+    static COMPILATION: Mutex<()> = Mutex::new(());
+    COMPILATION.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn create(parent: &Path, name: &str, options: &[&str]) -> PathBuf {
     succeeds(&fw(parent, &[&["new", name, "--no-git"], options].concat()));
@@ -43,6 +51,7 @@ fn refuses(root: &Path, arguments: &[&str], reason: &str) {
 
 #[test]
 fn installe_un_module_depuis_un_depot() {
+    let _alone = alone();
     let parent = tempfile::tempdir().unwrap();
     let source = source(parent.path());
     let git = |arguments: &[&str]| {
@@ -59,6 +68,10 @@ fn installe_un_module_depuis_un_depot() {
     git(&["add", "."]);
     git(&["commit", "--quiet", "--no-verify", "-m", "module"]);
     git(&["tag", "v1"]);
+    let commit = command("git", &source, &["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    let commit = String::from_utf8(commit.stdout).unwrap();
     // La version demandée est installée, pas la dernière.
     append(&source.join("modules/catalogue/src/lib.rs"), "\nerreur\n");
     git(&["commit", "--quiet", "--no-verify", "-am", "suite"]);
@@ -71,7 +84,16 @@ fn installe_un_module_depuis_un_depot() {
     let address = format!("file://{}", source.display());
     let version = [&*address, "--version", "v1"];
     refuses(&root, &version, "modules/catalogue/src/domain/produit.rs");
-    refuses(&root, &version, "--yes");
+    refuses(
+        &root,
+        &version,
+        "client/src/pages/catalogue/produits/routes.ts (créé par fw)",
+    );
+    refuses(&root, &version, "Base de données : postgres");
+    // La commande proposée désigne le commit montré.
+    let proposed = format!("--version {} --yes", commit.trim());
+    refuses(&root, &version, &proposed);
+    let version = [&*address, "--version", commit.trim()];
 
     succeeds(&fw(
         &root,
@@ -94,6 +116,7 @@ fn installe_un_module_depuis_un_depot() {
 
 #[test]
 fn un_echec_rend_le_projet_a_son_etat_initial() {
+    let _alone = alone();
     let parent = tempfile::tempdir().unwrap();
     let source = source(parent.path());
     let module = source.join("modules/catalogue");
@@ -122,6 +145,7 @@ fn un_echec_rend_le_projet_a_son_etat_initial() {
 
 #[test]
 fn refuse_un_module_inadapte_avant_toute_ecriture() {
+    let _alone = alone();
     let parent = tempfile::tempdir().unwrap();
     let source = source(parent.path());
     let root = create(parent.path(), "cible", &[]);
@@ -166,4 +190,78 @@ fn refuse_un_module_inadapte_avant_toute_ecriture() {
         std::os::unix::fs::symlink("/etc/hostname", link).unwrap();
         refuses(&root, &install, "secret.rs est un lien");
     }
+}
+
+#[test]
+fn installe_un_module_et_son_contrat() {
+    let _alone = alone();
+    let parent = tempfile::tempdir().unwrap();
+    let source = create(parent.path(), "source", &[]);
+    succeeds(&fw(&source, &["add", "auth"]));
+    succeeds(&fw(&source, &["add", "websocket"]));
+    let source = source.to_str().unwrap();
+    let install = [source, "--module", "notifications", "--yes"];
+    for deployment in ["monolithe", "monolithe-modulaire"] {
+        let root = create(parent.path(), deployment, &["--deploiement", deployment]);
+        refuses(&root, &install[..3], "resteront fermées sans comptes");
+        succeeds(&fw(&root, &[&["add", "module"], &install[..]].concat()));
+        assert!(root.join("contracts/notifications/src/lib.rs").is_file());
+        succeeds(&fw(&root, &["check", "--only", "architecture"]));
+    }
+}
+
+#[test]
+fn refuse_un_contrat_range_autrement() {
+    let _alone = alone();
+    let parent = tempfile::tempdir().unwrap();
+    let source = source(parent.path());
+    let root = create(
+        parent.path(),
+        "cible",
+        &["--deploiement", "monolithe-modulaire"],
+    );
+    let contract = source.join("modules/catalogue/src/contract.rs");
+    fs::write(contract, "pub trait Catalogue {}\n").unwrap();
+    refuses(
+        &root,
+        &[source.to_str().unwrap(), "--yes"],
+        "vient d'un monolithe",
+    );
+}
+
+#[test]
+fn refuse_un_nom_qui_sort_du_projet() {
+    let _alone = alone();
+    let parent = tempfile::tempdir().unwrap();
+    let source = source(parent.path());
+    let root = create(parent.path(), "cible", &["--interface", "react"]);
+    let install = [source.to_str().unwrap()];
+    let manifest = source.join("fw.toml");
+    let valid = fs::read_to_string(&manifest).unwrap();
+    for name in ["../../fuite", "\\u001b[2J"] {
+        fs::write(
+            &manifest,
+            valid.replace("\"produit\"", &format!("\"{name}\"")),
+        )
+        .unwrap();
+        refuses(
+            &root,
+            &install,
+            "modules.catalogue.resources : nom invalide",
+        );
+    }
+    fs::write(&manifest, valid).unwrap();
+
+    let http = source.join("modules/catalogue/src/adapters/http/produit.rs");
+    let text = fs::read_to_string(&http).unwrap();
+    assert!(text.contains("\"/produits\""));
+    fs::write(
+        &http,
+        text.replace("\"/produits\"", "\"/../../../../fuite\""),
+    )
+    .unwrap();
+    let output = fw(&root, &["add", "module", install[0]]);
+    let shown = String::from_utf8(output.stdout).unwrap();
+    assert!(shown.contains("Fichiers ajoutés"), "{shown}");
+    assert!(!shown.contains("client/src/pages"), "{shown}");
 }

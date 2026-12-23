@@ -30,7 +30,11 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
     check_interfaces(content)?;
     for (name, module) in &content.modules {
         if !is_valid_name(name) {
-            return Err(ManifestError::InvalidName(name.clone()));
+            return Err(ManifestError::InvalidName(name.escape_debug().to_string()));
+        }
+        // Ces noms servent à construire des chemins.
+        if !module.resources.iter().all(|name| is_valid_name(name)) {
+            return Err(ManifestError::InvalidName(format!("{name}.resources")));
         }
         check_service_name(name, module.execution)?;
         check_dependencies(name, module, &content.modules)?;

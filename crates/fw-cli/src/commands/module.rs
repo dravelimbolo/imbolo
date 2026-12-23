@@ -6,6 +6,7 @@ use std::process::{Command, ExitCode};
 
 use anyhow::{Context, bail};
 use clap::Args;
+use fw_manifest::Manifest;
 use fw_scaffold::shared::SharedModule;
 use inquire::Confirm;
 
@@ -88,7 +89,7 @@ fn find(arguments: &Arguments) -> anyhow::Result<Found> {
 }
 
 /// Montre tout ce que l'installation apporte.
-fn show(found: &Found, source: &str) {
+fn show(found: &Found, source: &str, manifest: &Manifest) {
     let module = &found.module;
     println!("Module {}, pris dans {source}", module.name());
     if let Some(commit) = &found.commit {
@@ -103,11 +104,20 @@ fn show(found: &Found, source: &str) {
     for (title, names) in lists.into_iter().filter(|(_, names)| !names.is_empty()) {
         println!("{title} : {}", names.join(", "));
     }
+    if let Some(database) = manifest.modules()[module.name()].database {
+        println!("Base de données : {}", database.as_str());
+    }
     println!("\nFichiers ajoutés :");
     for (path, text) in module.files() {
         println!("  {} ({} lignes)", path.display(), text.lines().count());
     }
+    for path in module.screens(manifest) {
+        println!("  {} (créé par fw)", path.display());
+    }
     println!("\nCrates employées :");
+    for name in module.framework() {
+        println!("  {name}, fournie par fw");
+    }
     for (name, version) in module.crates() {
         println!("  {name} {version}");
     }
@@ -132,8 +142,8 @@ fn accept(arguments: &Arguments, commit: Option<&str>) -> anyhow::Result<bool> {
 
 pub fn run(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
     let found = find(arguments)?;
-    found.module.fit(&project.root, &project.manifest)?;
-    show(&found, &arguments.source);
+    let changed = found.module.fit(&project.root, &project.manifest)?;
+    show(&found, &arguments.source, &changed);
     if found.module.lacks_accounts(&project.manifest) {
         println!("Ses URL réservées à un rôle resteront fermées sans comptes : fw add auth");
     }

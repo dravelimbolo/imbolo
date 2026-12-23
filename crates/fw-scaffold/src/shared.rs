@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use fw_codegen::Ledger;
-use fw_manifest::{CodeStyle, FILE_NAME, InterfaceKind, Manifest, Module};
+use fw_manifest::{CodeStyle, Deployment, FILE_NAME, InterfaceKind, Manifest, Module};
 
 use self::crates::Crates;
 use crate::resource::Resource;
@@ -28,6 +28,7 @@ pub struct SharedModule {
     has_accounts: bool,
     files: BTreeMap<PathBuf, String>,
     crates: Crates,
+    resources: Vec<Resource>,
 }
 
 fn refused(message: impl Into<String>) -> ScaffoldError {
@@ -71,10 +72,26 @@ impl SharedModule {
         let ledger = Ledger::load(source)?;
         files.retain(|path, _| !ledger.contains(path));
         let workspace = files::text(source, Path::new("Cargo.toml"))?;
-        let crates = Crates::read(&name, &files, &workspace)?;
+        let content = manifest.modules()[&name].clone();
+        let others: Vec<_> = content
+            .depends_on
+            .iter()
+            .chain(&content.listens_to)
+            .collect();
+        let crates = Crates::read(&name, &others, &files, &workspace)?;
+        let code = manifest.architecture().code;
+        let http = Path::new("modules")
+            .join(&name)
+            .join("src")
+            .join(code.layout().http);
+        let resources = content.resources.iter().filter_map(|resource| {
+            let text = files.get(&http.join(format!("{resource}.rs")))?;
+            Resource::parse(text, &name, content.database)
+        });
         Ok(Self {
-            content: manifest.modules()[&name].clone(),
-            code: manifest.architecture().code,
+            resources: resources.collect(),
+            content,
+            code,
             has_accounts: manifest.modules().contains_key(fw_codegen::IDENTITY_MODULE),
             name,
             files,
@@ -98,6 +115,19 @@ impl SharedModule {
     #[must_use]
     pub fn files(&self) -> &BTreeMap<PathBuf, String> {
         &self.files
+    }
+
+    /// Écrans créés dans le client du projet, s'il en a un.
+    #[must_use]
+    pub fn screens(&self, manifest: &Manifest) -> Vec<PathBuf> {
+        let screens = self.resources.iter();
+        let screens = screens.flat_map(|resource| client::resource_files(manifest, resource));
+        screens.map(|(path, _)| path).collect()
+    }
+
+    /// Crates de `fw` dont le module a besoin.
+    pub fn framework(&self) -> impl Iterator<Item = &str> {
+        self.crates.framework()
     }
 
     /// Crates publiées dont le module a besoin, avec leur version.
@@ -146,10 +176,18 @@ impl SharedModule {
                 "ce module contient des pages : il demande un projet créé avec --interface serveur",
             ));
         }
+        let contract = Path::new("modules")
+            .join(&self.name)
+            .join("src/contract.rs");
+        let is_monolith = manifest.architecture().deployment == Deployment::Monolith;
+        let has_inner_contract = self.files.contains_key(&contract);
+        self.crates
+            .check_layout(root, &self.name, has_inner_contract, is_monolith)?;
         let mut changed = manifest.clone();
         changed.import_module(&self.name, &self.content)?;
-        match self.files.keys().find(|path| root.join(path).exists()) {
-            Some(path) => Err(ScaffoldError::FileExists(path.clone())),
+        let mut files = self.files.keys().cloned().chain(self.screens(&changed));
+        match files.find(|path| root.join(path).exists()) {
+            Some(path) => Err(ScaffoldError::FileExists(path)),
             None => Ok(changed),
         }
     }
@@ -194,11 +232,8 @@ impl SharedModule {
             return Ok(());
         }
         let project = fw_codegen::application_name(workspace.root())?;
-        for resource in &self.content.resources {
-            let found = Resource::read(workspace.root(), manifest, &self.name, resource)?;
-            if let Some(resource) = found {
-                client::write_resource(workspace, manifest, &resource, &project)?;
-            }
+        for resource in &self.resources {
+            client::write_resource(workspace, manifest, resource, &project)?;
         }
         Ok(())
     }
