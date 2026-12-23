@@ -19,3 +19,4 @@ Ce projet suit le versionnement sémantique.
 11. Retour arrière avec `fw evolve rollback`, sans perte du travail ajouté.
 12. Option `fw check --tests`, qui lance tous les processus puis les tests.
 13. Création d'un projet avec `fw new`, en mode interactif ou non.
+14. Bases SQLite, PostgreSQL et MySQL par module, avec `fw migrate`.

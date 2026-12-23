@@ -6,6 +6,7 @@
 | [Créer un projet](creer-un-projet.md) | Commande `fw new` et rôle de chaque dossier |
 | [Manifeste](manifeste.md) | Champs de `fw.toml` et règles de validation |
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
+| [Bases de données](base-de-donnees.md) | Connexion, migrations et conventions |
 | [Règles](regles-architecture.md) | Contrôles effectués par `fw check` |
 | [Fichiers générés](fichiers-generes.md) | Protection du code écrit à la main |
 | [Évolution](evolution.md) | Extraction d'un module avec `fw evolve` |
