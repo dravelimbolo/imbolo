@@ -5,6 +5,7 @@ pub mod documentation;
 mod error;
 pub mod event;
 pub mod input;
+pub mod job;
 pub mod language;
 pub mod page;
 pub mod protection;

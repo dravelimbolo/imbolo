@@ -370,6 +370,7 @@ dependencies = [
 name = "fw-runtime"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "axum",
  "governor",
  "jiff",
