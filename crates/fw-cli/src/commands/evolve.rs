@@ -30,7 +30,7 @@ struct Change {
     /// Architecture visée
     #[arg(long, value_enum)]
     to: Target,
-    /// Module à extraire, seulement vers microservices
+    /// Module à extraire, ou à replacer dans l'application
     #[arg(long, value_name = "NOM", required_if_eq("to", "microservices"))]
     module: Option<String>,
     /// Affiche les effets sans rien écrire
@@ -46,7 +46,7 @@ struct Change {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum Target {
-    /// Sépare les contrats des modules d'un monolithe
+    /// Sépare les contrats d'un monolithe, ou replace un service avec --module
     MonolitheModulaire,
     /// Passe l'organisation du code du N-tiers à l'hexagonal
     Hexagonal,
@@ -81,9 +81,14 @@ fn evolve(project: &Project, change: Change) -> anyhow::Result<()> {
             decisions: change.decisions.into_iter().collect(),
         },
         (Target::MonolitheModulaire, None) if change.decisions.is_empty() => Request::Modularize,
+        (Target::MonolitheModulaire, Some(module)) if change.decisions.is_empty() => {
+            Request::Regroup { module }
+        }
         (Target::Hexagonal, None) if change.decisions.is_empty() => Request::Hexagonal,
         (Target::MonolitheModulaire | Target::Hexagonal, _) => {
-            bail!("cette évolution transforme tout le projet, sans --module ni --decision")
+            bail!(
+                "cette évolution n'accepte pas --decision, et --to hexagonal n'accepte pas --module"
+            )
         }
         (Target::Microservices, None) => bail!("préciser --module"),
     };

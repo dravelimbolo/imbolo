@@ -16,7 +16,8 @@ pub use contract::{Contract, Operation, internal_path as internal_contract_path}
 pub use deployment::application_name;
 pub use ledger::{LEDGER_PATH, Ledger};
 pub use topology::{
-    IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
+    IDENTITY_MODULE, Process, database_url_variable, internal_url_variable, processes,
+    public_url_variable,
 };
 pub use wiring::{format_rust, generate};
 

@@ -18,6 +18,7 @@ impl fmt::Display for Plan {
                 out,
                 "Un module ne pourra plus utiliser un autre module que par son contrat.",
             ),
+            Request::Regroup { module } => self.write_regrouping(out, module),
             Request::Hexagonal => write_correction(
                 out,
                 "Les fichiers changent de dossier : les branches en cours devront être rebasées.",
@@ -45,6 +46,37 @@ impl Plan {
         }
         for decision in &self.decisions {
             write_decision(out, decision)?;
+        }
+        Ok(())
+    }
+}
+
+impl Plan {
+    fn write_regrouping(&self, out: &mut fmt::Formatter<'_>, module: &str) -> fmt::Result {
+        let has_database = self.manifest.modules()[module].database.is_some();
+        let data = if has_database {
+            format!(
+                "Aucune copie. Donner à l'application la base du service : {}.\n  Une base SQLite est un fichier à copier.",
+                fw_codegen::database_url_variable(module)
+            )
+        } else {
+            "Aucune base déclarée. Les données gardées en mémoire par le service sont perdues."
+                .to_owned()
+        };
+        writeln!(
+            out,
+            "  Le code de app, modules et contracts reste inchangé.\n\nDonnées\n  {data}\n\nRisques\n  Une panne de {module} touchera de nouveau toute l'application."
+        )?;
+        for RemoteCall {
+            caller,
+            provider,
+            operation,
+        } in &self.remote_calls
+        {
+            writeln!(
+                out,
+                "  {caller} -> {provider}.{operation} redevient un appel local."
+            )?;
         }
         Ok(())
     }

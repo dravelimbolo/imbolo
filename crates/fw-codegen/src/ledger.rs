@@ -143,12 +143,25 @@ pub(crate) fn write(root: &Path, path: &Path, content: &[u8]) -> Result<(), Code
     })
 }
 
+/// Supprime un fichier, puis ses dossiers devenus vides.
+///
+/// Un dossier vide dans `generated` serait pris par Cargo pour une crate.
 pub(crate) fn remove(root: &Path, path: &Path) -> Result<(), CodegenError> {
     match fs::remove_file(resolve(root, path)?) {
-        Err(source) if source.kind() != ErrorKind::NotFound => Err(CodegenError::Io {
-            path: path.to_owned(),
-            source,
-        }),
-        _ => Ok(()),
+        Err(source) if source.kind() != ErrorKind::NotFound => {
+            return Err(CodegenError::Io {
+                path: path.to_owned(),
+                source,
+            });
+        }
+        _ => {}
     }
+    let parents = path.ancestors().skip(1);
+    for parent in parents.take_while(|parent| !parent.as_os_str().is_empty()) {
+        // Échoue sans effet dès qu'un dossier contient encore quelque chose.
+        if fs::remove_dir(root.join(parent)).is_err() {
+            break;
+        }
+    }
+    Ok(())
 }
