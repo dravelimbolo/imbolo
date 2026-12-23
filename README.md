@@ -6,7 +6,17 @@ Le développeur choisit son architecture à la création du projet, comprend ses
 
 ## État du projet
 
-Le projet est au stade du prototype et aucune version n'est publiée. L'idée centrale fonctionne sur une application à deux modules : extraire un module en service séparé, avec les mêmes tests avant et après, puis revenir en arrière.
+Aucune version n'est publiée, et aucune application n'a encore été mise en ligne avec cet outil. Les commandes ci-dessous fonctionnent et sont testées à chaque changement.
+
+L'organisation du code, le déploiement et l'interface se choisissent séparément. Les deux premiers changent ensuite avec `fw evolve`, sans réécrire le métier.
+
+| Choix | Valeurs |
+|---|---|
+| Code | N-tiers ou hexagonal |
+| Déploiement | Monolithe, monolithe modulaire, événementiel ou microservices |
+| Interface | Pages du serveur, React, Vue, Angular ou API seule |
+| Apparence | `neutre`, `registre`, `galet`, `bootstrap`, `material` ou `tailwind` |
+| Base de données | SQLite, PostgreSQL ou MySQL |
 
 ```mermaid
 flowchart LR
@@ -23,14 +33,18 @@ flowchart LR
 | `fw add mail` | Envoyer des messages, confirmer les adresses, remplacer un mot de passe oublié |
 | `fw add websocket` | Prévenir les personnes connectées sans qu'elles rechargent la page |
 | `fw add dashboard` | Ajouter la page qui réunit les ressources |
+| `fw add react`, `vue` ou `angular` | Ajouter un client séparé, relié à l'API |
+| `fw add module <source>` | Reprendre un module d'un autre projet, montré avant d'être installé |
+| `fw theme <nom>` | Changer l'apparence sans toucher aux écrans |
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw serve` | Lancer l'application et la recharger après une modification |
 | `fw openapi` | Écrire la documentation OpenAPI |
 | `fw sbom` | Écrire l'inventaire des dépendances |
 | `fw doctor` | Diagnostiquer le projet et l'environnement |
+| `fw generate client` | Mettre les types du client à jour après un changement de l'API |
 | `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
-| `fw evolve --plan` | Simuler l'extraction d'un module |
+| `fw evolve --plan` | Simuler une évolution, comme l'extraction d'un module |
 | `fw evolve --apply` | L'appliquer sur une branche dédiée |
 | `fw evolve rollback` | L'annuler |
 
@@ -40,9 +54,17 @@ Rust 1.100 ou plus récent est nécessaire, avec rustfmt.
 
 ```bash
 cargo install --path crates/fw-cli
-cd examples/boutique
-fw evolve --to microservices --module commandes --plan
+fw new ma-boutique --interface serveur
+cd ma-boutique
+fw add auth
+fw generate resource Produit nom:text prix:int --module catalogue
+fw migrate
+fw serve
 ```
+
+L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` avant `fw serve`, puis se connecter avec ce compte sur `/auth/pages/connexion`. L'[application témoin](examples/boutique/README.md) montre l'extraction d'un module en service.
+
+Le projet créé utilise les crates de ce dépôt par leur chemin : garder le dépôt sur la machine.
 
 ## Documentation
 
