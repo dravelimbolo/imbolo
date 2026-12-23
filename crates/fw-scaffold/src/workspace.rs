@@ -39,7 +39,8 @@ impl<'a> Workspace<'a> {
             let path = self.root.join(path);
             let restored = match original {
                 Some(content) => fs::write(&path, content),
-                None => fs::remove_file(&path),
+                None if path.exists() => fs::remove_file(&path),
+                None => Ok(()),
             };
             if let Err(error) = restored {
                 eprintln!("{} : restauration impossible : {error}", path.display());
@@ -68,6 +69,12 @@ impl<'a> Workspace<'a> {
         let original = fs::read(self.root.join(path)).ok();
         self.originals.entry(path.to_owned()).or_insert(original);
         write(&self.root.join(path), content)
+    }
+
+    /// Retient l'état d'un fichier qu'un autre programme va modifier.
+    pub(crate) fn protect(&mut self, path: &Path) {
+        let original = fs::read(self.root.join(path)).ok();
+        self.originals.entry(path.to_owned()).or_insert(original);
     }
 
     /// Remplace un fichier fourni, dont l'appelant a vérifié le contenu.
@@ -168,6 +175,20 @@ impl<'a> Workspace<'a> {
         self.edit_dependencies(|dependencies| {
             if !dependencies.contains_key(name) {
                 dependencies.insert(name, value(version));
+            }
+            Ok(())
+        })
+    }
+
+    /// Déclare une crate avec ses réglages, sauf si le projet la connaît déjà.
+    pub(crate) fn add_missing_dependency(
+        &mut self,
+        name: &str,
+        item: &Item,
+    ) -> Result<(), ScaffoldError> {
+        self.edit_dependencies(|dependencies| {
+            if !dependencies.contains_key(name) {
+                dependencies.insert(name, item.clone());
             }
             Ok(())
         })

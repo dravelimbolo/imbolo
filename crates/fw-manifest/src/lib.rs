@@ -185,6 +185,36 @@ impl Manifest {
         Ok(())
     }
 
+    /// Reprend un module décrit dans un autre projet. Il s'exécute dans l'application.
+    ///
+    /// S'il a une base, elle est du type proposé par ce projet.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le nom est pris, ou si le résultat est invalide.
+    pub fn import_module(&mut self, name: &str, module: &Module) -> Result<(), ManifestError> {
+        if self.content.modules.contains_key(name) {
+            return Err(ManifestError::DuplicateModule(name.to_owned()));
+        }
+        let mut document = self.document.clone();
+        let mut table = Table::new();
+        if let Some(database) = module.database {
+            let database = self.defaults().database.unwrap_or(database);
+            table["database"] = value(database.as_str());
+        }
+        let lists = [
+            ("depend_de", &module.depends_on),
+            ("ecoute", &module.listens_to),
+            ("resources", &module.resources),
+        ];
+        for (key, names) in lists.into_iter().filter(|(_, names)| !names.is_empty()) {
+            table[key] = value(names.iter().collect::<toml_edit::Array>());
+        }
+        modules_table(&mut document)[name] = Item::Table(table);
+        *self = Self::parse(&document.to_string())?;
+        Ok(())
+    }
+
     /// Ajoute une ressource, et son module s'il n'existe pas encore.
     ///
     /// # Errors

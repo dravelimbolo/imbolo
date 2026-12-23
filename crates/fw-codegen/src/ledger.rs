@@ -45,6 +45,12 @@ impl Ledger {
         Ok(Self { files })
     }
 
+    /// Indique si ce fichier est généré.
+    #[must_use]
+    pub fn contains(&self, path: &Path) -> bool {
+        self.files.contains_key(path)
+    }
+
     pub(crate) fn hash_of(&self, path: &Path) -> Option<&str> {
         self.files.get(path).map(String::as_str)
     }

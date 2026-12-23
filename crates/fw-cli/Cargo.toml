@@ -26,11 +26,11 @@ inquire.workspace = true
 jiff.workspace = true
 notify.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 toml_edit.workspace = true
 
 [dev-dependencies]
 reqwest = { workspace = true, features = ["rustls"] }
-tempfile.workspace = true
 tokio.workspace = true
 
 [lints]
