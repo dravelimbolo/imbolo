@@ -15,6 +15,8 @@ interface Props {
   choix?: readonly Choice[];
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 // Un élément parmi d'autres. Celui déjà enregistré est toujours proposé.
@@ -28,7 +30,9 @@ const proposed = computed(() => withCurrent(choix, valeur, texte));
     <!-- La liste du navigateur reste la plus simple au clavier et sur un téléphone. -->
     <VField
       :id="nom"
-      :label="facultatif ? `${libelle} ${t('(facultatif)')}` : libelle"
+      :label="
+        facultatif && !filtre ? `${libelle} ${t('(facultatif)')}` : libelle
+      "
       :error="Boolean(erreur)"
       active
       variant="outlined"
@@ -39,12 +43,18 @@ const proposed = computed(() => withCurrent(choix, valeur, texte));
           :id="nom"
           v-model="chosen"
           :name="nom"
-          :required="!facultatif"
+          :required="!facultatif && !filtre"
           :aria-invalid="erreur ? true : undefined"
           :aria-describedby="erreur ? `${nom}-erreur` : undefined"
         >
           <option value="">
-            {{ facultatif ? t("Non renseigné") : t("Choisir") }}
+            {{
+              filtre
+                ? t("Tous")
+                : facultatif
+                  ? t("Non renseigné")
+                  : t("Choisir")
+            }}
           </option>
           <option
             v-for="{ id, label } in proposed"

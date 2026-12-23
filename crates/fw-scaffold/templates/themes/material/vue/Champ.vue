@@ -14,6 +14,8 @@ interface Props {
   /** Message de l'API pour ce champ. */
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 // Les autres attributs, comme autocomplete, vont sur la saisie.
@@ -29,10 +31,12 @@ const saisie = ref(valeur);
       v-model="saisie"
       :name="nom"
       :type="type"
-      :label="facultatif ? `${libelle} ${t('(facultatif)')}` : libelle"
+      :label="
+        facultatif && !filtre ? `${libelle} ${t('(facultatif)')}` : libelle
+      "
       :error="Boolean(erreur)"
       autocomplete="off"
-      :required="!facultatif"
+      :required="!facultatif && !filtre"
       :aria-invalid="erreur ? true : undefined"
       :aria-describedby="
         [aide && `${nom}-aide`, erreur && `${nom}-erreur`]

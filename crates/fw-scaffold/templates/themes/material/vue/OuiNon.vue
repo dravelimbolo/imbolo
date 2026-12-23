@@ -9,6 +9,8 @@ interface Props {
   libelle: string;
   /** Valeur de départ. */
   valeur?: boolean | null;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 // Oui, non ou aucune réponse : sans valeur, Vue donnerait faux à un booléen.
@@ -21,13 +23,15 @@ const choix = ref(valeur?.toString() ?? "");
     <!-- La liste du navigateur reste la plus simple au clavier et sur un téléphone. -->
     <VField
       :id="nom"
-      :label="`${libelle} ${t('(facultatif)')}`"
+      :label="filtre ? libelle : `${libelle} ${t('(facultatif)')}`"
       active
       variant="outlined"
     >
       <template #default="{ props }">
         <select v-bind="props" :id="nom" v-model="choix" :name="nom">
-          <option value="">{{ t("Non renseigné") }}</option>
+          <option value="">
+            {{ filtre ? t("Tous") : t("Non renseigné") }}
+          </option>
           <option value="true">{{ t("Oui") }}</option>
           <option value="false">{{ t("Non") }}</option>
         </select>

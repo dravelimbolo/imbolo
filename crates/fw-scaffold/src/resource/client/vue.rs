@@ -2,7 +2,7 @@
 
 use super::super::{Field, FieldType, Resource};
 use super::choices::{load_error, variable};
-use super::{attributes, component, displayed, help, start, when};
+use super::{attributes, component, displayed, help, search, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -14,15 +14,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         "const { data: session } = useSession();\nconst canWrite = computed(() => hasRole(session.value, \"admin\"));\n"
     };
     vec![
-        (
-            "{{vue_headers}}",
-            each(&|f| {
-                format!(
-                    "        <th scope=\"col\">{{{{ t(\"{}\") }}}}</th>\n",
-                    f.label()
-                )
-            }),
-        ),
+        ("{{vue_headers}}", each(&search::vue_header)),
         (
             "{{vue_cells}}",
             each(&|f| format!("        <td>{{{{ {} }}}}</td>\n", displayed(f))),

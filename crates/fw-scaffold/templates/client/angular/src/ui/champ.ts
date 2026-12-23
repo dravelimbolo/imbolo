@@ -29,7 +29,7 @@ export class Libelle {
       appLibelle
       [for]="nom()"
       [libelle]="libelle()"
-      [facultatif]="facultatif()"
+      [facultatif]="facultatif() && !filtre()"
     ></label>
     @if (aide()) {
       <p [class]="classes.aide" [id]="nom() + '-aide'">{{ aide() }}</p>
@@ -41,7 +41,7 @@ export class Libelle {
       [type]="type()"
       [autocomplete]="autocomplete()"
       [attr.value]="valeur()"
-      [required]="!facultatif()"
+      [required]="!facultatif() && !filtre()"
       [attr.aria-invalid]="erreur() ? true : null"
       [attr.aria-describedby]="descriptions()"
     />
@@ -64,6 +64,8 @@ export class Champ {
   /** Message de l'API pour ce champ. */
   readonly erreur = input<string>();
   readonly facultatif = input(false, { transform: booleanAttribute });
+  /** Saisie d'une recherche : jamais obligatoire. */
+  readonly filtre = input(false, { transform: booleanAttribute });
 
   protected readonly descriptions = computed(() => {
     const names = [
@@ -103,9 +105,14 @@ export class Case {
   imports: [Libelle],
   host: { "[class]": "classes.champ" },
   template: `
-    <label appLibelle [for]="nom()" [libelle]="libelle()" facultatif></label>
+    <label
+      appLibelle
+      [for]="nom()"
+      [libelle]="libelle()"
+      [facultatif]="!filtre()"
+    ></label>
     <select [class]="classes.choix" [id]="nom()" [name]="nom()">
-      <option value="">{{ t("Non renseigné") }}</option>
+      <option value="">{{ filtre() ? t("Tous") : t("Non renseigné") }}</option>
       <option value="true" [attr.selected]="valeur() === true ? '' : null">
         {{ t("Oui") }}
       </option>
@@ -123,6 +130,8 @@ export class OuiNon {
   readonly libelle = input.required<string>();
   /** Valeur de départ. */
   readonly valeur = input<boolean | null>();
+  /** Saisie d'une recherche : jamais obligatoire. */
+  readonly filtre = input(false, { transform: booleanAttribute });
 }
 
 /** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
@@ -135,18 +144,24 @@ export class OuiNon {
       appLibelle
       [for]="nom()"
       [libelle]="libelle()"
-      [facultatif]="facultatif()"
+      [facultatif]="facultatif() && !filtre()"
     ></label>
     <select
       [class]="classes.choix"
       [id]="nom()"
       [name]="nom()"
-      [required]="!facultatif()"
+      [required]="!facultatif() && !filtre()"
       [attr.aria-invalid]="erreur() ? true : null"
       [attr.aria-describedby]="erreur() ? nom() + '-erreur' : null"
     >
       <option value="">
-        {{ facultatif() ? t("Non renseigné") : t("Choisir") }}
+        {{
+          filtre()
+            ? t("Tous")
+            : facultatif()
+              ? t("Non renseigné")
+              : t("Choisir")
+        }}
       </option>
       @for (element of proposed(); track element.id) {
         <option
@@ -176,6 +191,8 @@ export class Choix {
   readonly choix = input<readonly Choice[]>();
   readonly erreur = input<string>();
   readonly facultatif = input(false, { transform: booleanAttribute });
+  /** Saisie d'une recherche : jamais obligatoire. */
+  readonly filtre = input(false, { transform: booleanAttribute });
 
   protected readonly proposed = computed(() =>
     withCurrent(this.choix(), this.valeur(), this.texte()),
