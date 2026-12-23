@@ -1,0 +1,173 @@
+//! Règles appliquées à de petits projets écrits dans un dossier temporaire.
+
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use fw_arch::{AnalysisError, check, shared_transactions};
+use fw_manifest::Manifest;
+use tempfile::TempDir;
+
+const MANIFEST: &str = "[architecture]\ncode = \"hexagonal\"\ndeploiement = \"monolithe-modulaire\"\n[modules.a]\ndepend_de = [\"b\"]\n[modules.b]\n[modules.c]\n";
+
+fn write(root: &Path, path: &str, text: &str) {
+    let path = root.join(path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+/// Projet correct, dans lequel chaque test glisse un seul défaut.
+fn project(files: &[(&str, &str)]) -> (TempDir, Manifest) {
+    let directory = tempfile::tempdir().unwrap();
+    for name in ["a", "b", "c"] {
+        write(
+            directory.path(),
+            &format!("modules/{name}/Cargo.toml"),
+            "[dependencies]\n",
+        );
+        write(directory.path(), &format!("modules/{name}/src/lib.rs"), "");
+    }
+    for (path, text) in files {
+        write(directory.path(), path, text);
+    }
+    (directory, Manifest::parse(MANIFEST).unwrap())
+}
+
+fn violations(path: &str, text: &str) -> Vec<(PathBuf, usize)> {
+    let (directory, manifest) = project(&[(path, text)]);
+    let found = check(directory.path(), &manifest).unwrap();
+    found.into_iter().map(|v| (v.file, v.line)).collect()
+}
+
+#[track_caller]
+fn refused(path: &str, text: &str, line: usize) {
+    assert_eq!(
+        violations(path, text),
+        [(PathBuf::from(path), line)],
+        "{text}"
+    );
+}
+
+#[track_caller]
+fn accepted(path: &str, text: &str) {
+    assert!(violations(path, text).is_empty(), "{text}");
+}
+
+#[test]
+fn accepte_l_application_temoin() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/boutique");
+    let manifest = Manifest::parse(&fs::read_to_string(root.join("fw.toml")).unwrap()).unwrap();
+    assert_eq!(check(&root, &manifest).unwrap(), []);
+    let found = shared_transactions(&root, &manifest).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].name, "passer_commande");
+    assert_eq!(
+        (found[0].owner.as_str(), found[0].modules.as_slice()),
+        ("commandes", &["catalogue".to_owned()][..])
+    );
+}
+
+#[test]
+fn protege_les_couches_internes() {
+    refused(
+        "modules/a/src/domain/mod.rs",
+        "\nuse crate::application::Service;",
+        2,
+    );
+    refused(
+        "modules/a/src/domain/mod.rs",
+        "fn f() { crate::adapters::run(); }",
+        1,
+    );
+    refused(
+        "modules/a/src/domain/order.rs",
+        "use super::super::adapters::Db;",
+        1,
+    );
+    refused(
+        "modules/a/src/application/mod.rs",
+        "use crate::{domain::Order,\n adapters::Db};",
+        2,
+    );
+    refused("modules/a/src/application/mod.rs", "use axum::Router;", 1);
+    refused(
+        "modules/a/src/domain/mod.rs",
+        "mod x { use super::super::adapters::Db; }",
+        1,
+    );
+    accepted(
+        "modules/a/src/application/mod.rs",
+        "use crate::domain::Order;",
+    );
+    accepted(
+        "modules/a/src/adapters/http.rs",
+        "use crate::application::Service; use axum::Router;",
+    );
+    accepted("modules/a/src/domain/mod.rs", "mod x { use super::Order; }");
+}
+
+#[test]
+fn inspecte_les_arguments_des_macros() {
+    refused(
+        "modules/a/src/domain/mod.rs",
+        "fn f() { vec![crate::adapters::X]; }",
+        1,
+    );
+    accepted(
+        "modules/a/src/domain/mod.rs",
+        "fn f() { println!(\"{}\", crate::domain::X); }",
+    );
+}
+
+#[test]
+fn protege_les_frontieres_entre_modules() {
+    refused("modules/a/src/adapters/x.rs", "use b::Service;", 1);
+    refused("modules/a/src/adapters/x.rs", "use c_contract::C;", 1);
+    accepted("modules/a/src/adapters/x.rs", "use b_contract::B;");
+    refused("modules/a/Cargo.toml", "[dependencies]\nb = \"1\"\n", 2);
+    refused(
+        "modules/a/Cargo.toml",
+        "[dependencies]\nautre = { package = \"b\", version = \"1\" }\n",
+        2,
+    );
+    refused(
+        "modules/a/Cargo.toml",
+        "[target.'cfg(unix)'.dependencies]\nc-contract = \"1\"\n",
+        2,
+    );
+}
+
+#[test]
+fn garde_les_contrats_sans_technique() {
+    let cargo = ("contracts/b/Cargo.toml", "[dependencies]\n");
+    let source = (
+        "contracts/b/src/lib.rs",
+        "pub trait B { fn f(&self, t: &sea_orm::DatabaseTransaction); }",
+    );
+    let (directory, manifest) = project(&[cargo, source]);
+    assert_eq!(check(directory.path(), &manifest).unwrap().len(), 1);
+}
+
+#[test]
+fn exige_des_transactions_explicites() {
+    let file = "modules/a/src/application/mod.rs";
+    accepted(file, "fn f(t: T) { t.begin_shared(\"x\", &[\"b\"]); }");
+    refused(file, "fn f(t: T) { t.begin_shared(\"x\", &[\"c\"]); }", 1);
+    refused(file, "fn f(t: T) {\n t.begin_shared(\"x\", modules); }", 2);
+}
+
+#[test]
+fn distingue_une_analyse_impossible() {
+    let (directory, manifest) = project(&[("modules/a/src/x.rs", "\nfn {")]);
+    let error = check(directory.path(), &manifest).unwrap_err();
+    assert!(
+        matches!(error, AnalysisError::Syntax { line: 2, .. }),
+        "{error}"
+    );
+    fs::remove_dir_all(directory.path().join("modules/a")).unwrap();
+    assert!(matches!(
+        check(directory.path(), &manifest),
+        Err(AnalysisError::Read { .. })
+    ));
+}
