@@ -72,3 +72,4 @@ Ce projet suit le versionnement sémantique.
 64. Champs `date` et `datetime` dans les ressources, enregistrés en UTC et affichés dans le fuseau `interface.fuseau`.
 65. Erreurs traduites dans les langues du réglage `langues`, avec les messages d'Imbolo fournis en anglais.
 66. Pages du serveur traduites, avec les textes d'Imbolo fournis en anglais, et contrôle des traductions manquantes dans `fw check`.
+67. Écrans des clients Angular, React et Vue traduits, thèmes compris, avec les mêmes fichiers que le serveur.

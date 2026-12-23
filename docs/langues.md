@@ -48,7 +48,24 @@ Les pages créées par `fw` sont déjà prêtes. Dans les vôtres, `frame` donne
 
 La syntaxe de Vue s'écrit de la même façon : `:titre="frame.t('Accueil')"`. Avant un `~`, entourer l'appel de parenthèses : `(frame.t(TITLE)) ~ " : "`. Ne jamais traduire une donnée enregistrée : afficher `{{ item.content.nom }}`.
 
-`fw check` cherche les textes de page sans traduction :
+## Dans un client Angular, React ou Vue
+
+Les trois clients emploient la même fonction et les mêmes fichiers `traductions/<langue>.toml` :
+
+```ts
+import { t } from "../api/language";
+
+t("Ajouter un élément");
+t("Modifier l'élément {id}", { id: item.id });
+```
+
+Le nom entre accolades est le même dans le code et dans la traduction. Dans un composant Angular, ajouter `protected readonly t = t;` pour employer `t` dans son gabarit.
+
+Après un changement dans `traductions/`, lancer `fw generate wiring` : les textes sont copiés dans `client/src/generated/translations.ts`. La langue est choisie comme sur le serveur, au chargement de la page. Pour en changer, écrire le cookie `langue`, puis recharger la page.
+
+## Trouver les textes oubliés
+
+`fw check` cherche les textes de page et d'écran sans traduction :
 
 ```text
 modules/catalogue/templates/produit/liste.html:22 : « Prix » n'est pas traduit dans modules/catalogue/traductions/en.toml
@@ -58,7 +75,7 @@ L'ordre du jour et du mois se traduit aussi, avec les clés `%d/%m/%Y` et `%d/%m
 
 ## Limites
 
-1. Les clients Angular, React et Vue et les courriels restent en français.
+1. Les courriels restent en français.
 2. Les données enregistrées ne sont pas traduites. Un message d'erreur nomme une ressource comme dans le code.
 3. Une autre langue que l'anglais demande de traduire aussi les messages d'Imbolo, listés dans `crates/fw-runtime/traductions/en.toml`.
 
