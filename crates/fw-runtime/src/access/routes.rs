@@ -168,6 +168,16 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
         self
     }
 
+    pub(crate) fn accepts_file(mut self) -> Self {
+        self.document.accepts_file();
+        self
+    }
+
+    pub(crate) fn returns_file(mut self) -> Self {
+        self.document.returns_file();
+        self
+    }
+
     /// Décrit la réponse de la dernière route ajoutée.
     pub fn returns<B: ToSchema>(mut self, status: StatusCode) -> Self {
         self.document.returns::<B>(status, false);

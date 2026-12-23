@@ -4,6 +4,7 @@ pub mod access;
 pub mod documentation;
 mod error;
 pub mod event;
+pub mod file;
 pub mod input;
 pub mod job;
 pub mod language;

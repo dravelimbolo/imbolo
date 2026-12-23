@@ -547,6 +547,29 @@ mod tests {
         assert_eq!(send(2).await, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
+    /// Les deux processus appliquent la même limite, plus grande pour un fichier.
+    #[tokio::test]
+    async fn relaie_un_fichier_de_trois_mebioctets() {
+        let limits = crate::protection::Limits::default();
+        let protect = |router| crate::protection::internal(router, &limits);
+        let size = |body: Bytes| async move { body.len().to_string() };
+        let target = Target {
+            http: http(),
+            url: start(protect(Router::new().fallback(size))).await,
+            token: Token::new(SECRET).unwrap(),
+        };
+        let url = start(protect(Router::new().fallback(forward).with_state(target))).await;
+        let send = async |media_type: &str, mebibytes: usize| {
+            let request = http().put(&url).header(header::CONTENT_TYPE, media_type);
+            let request = request.body(vec![0_u8; mebibytes * 1024 * 1024]);
+            request.send().await.unwrap()
+        };
+        let sent = send("application/octet-stream", 3).await;
+        assert_eq!(sent.text().await.unwrap(), "3145728");
+        assert_eq!(send("application/octet-stream", 6).await.status(), 413);
+        assert_eq!(send("application/json", 3).await.status(), 413);
+    }
+
     mod sockets {
         use std::net::SocketAddr;
         use std::sync::atomic::{AtomicBool, Ordering};

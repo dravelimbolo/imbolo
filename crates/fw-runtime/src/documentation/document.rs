@@ -10,6 +10,14 @@ use crate::page::Total;
 
 use super::schemas::{self, Schemas, reference};
 
+const BINARY: &str = "application/octet-stream";
+const FORM: &str = "application/x-www-form-urlencoded";
+
+/// Contenu d'un fichier.
+fn binary() -> Value {
+    json!({ "type": "string", "format": "binary" })
+}
+
 /// Description d'une URL.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Operation {
@@ -65,7 +73,7 @@ impl Operation {
         };
         let mut success = json!({ "description": "Succès" });
         if let Some(schema) = content {
-            success["content"] = json!({ "application/json": { "schema": schema } });
+            success["content"] = content_of(schema, &["application/json"]);
         }
         if self.is_counted {
             success["headers"] = json!({
@@ -107,17 +115,25 @@ impl Operation {
             operation["security"] = json!([{ "session": [] }]);
         }
         if let Some(schema) = &self.request {
-            let content = json!({ "schema": schema });
-            operation["requestBody"] = json!({
-                "required": true,
-                "content": {
-                    "application/json": content,
-                    "application/x-www-form-urlencoded": content,
-                },
-            });
+            let content = content_of(schema, &["application/json", FORM]);
+            operation["requestBody"] = json!({ "required": true, "content": content });
         }
         operation
     }
+}
+
+/// Un fichier a son propre type, quel que soit celui des autres contenus.
+fn content_of(schema: &Value, media_types: &[&str]) -> Value {
+    let media_types = if *schema == binary() {
+        &[BINARY]
+    } else {
+        media_types
+    };
+    let types = media_types.iter();
+    types
+        .map(|name| ((*name).to_owned(), json!({ "schema": schema })))
+        .collect::<Map<_, _>>()
+        .into()
 }
 
 fn access(access: Access) -> String {
@@ -160,6 +176,16 @@ impl Document {
         if let Some(operation) = self.operations.last_mut() {
             operation.request = Some(schema);
         }
+    }
+
+    pub(crate) fn accepts_file(&mut self) {
+        if let Some(operation) = self.operations.last_mut() {
+            operation.request = Some(binary());
+        }
+    }
+
+    pub(crate) fn returns_file(&mut self) {
+        self.answers(StatusCode::OK, Some(binary()));
     }
 
     pub(crate) fn returns<T: ToSchema>(&mut self, status: StatusCode, is_list: bool) {

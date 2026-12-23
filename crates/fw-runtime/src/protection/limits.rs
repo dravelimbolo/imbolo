@@ -8,11 +8,13 @@ use std::time::Duration;
 use std::{env, io};
 
 use axum::Extension;
+use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
+use http_body_util::Limited;
 
 use super::Client;
 use crate::{Error, ErrorKind};
@@ -22,6 +24,8 @@ use crate::{Error, ErrorKind};
 pub struct Limits {
     /// Taille maximale reçue, en octets.
     pub body: usize,
+    /// Taille maximale d'un envoi de fichier, en octets.
+    pub file: usize,
     /// Durée maximale de traitement.
     pub duration: Duration,
     /// Requêtes par seconde et par client. Zéro désactive cette limite.
@@ -38,6 +42,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             body: 1024 * 1024,
+            file: 5 * 1024 * 1024,
             duration: Duration::from_secs(30),
             requests_per_second: 50,
             sockets: 1000,
@@ -48,7 +53,7 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// Lit `FW_BODY_LIMIT`, `FW_TIMEOUT`, `FW_RATE_LIMIT`, `FW_SOCKET_LIMIT`,
+    /// Lit `FW_BODY_LIMIT`, `FW_FILE_LIMIT`, `FW_TIMEOUT`, `FW_RATE_LIMIT`, `FW_SOCKET_LIMIT`,
     /// `FW_SOCKET_LIMIT_PER_CLIENT` et `FW_SOCKET_INTERVAL`.
     ///
     /// # Errors
@@ -58,6 +63,7 @@ impl Limits {
         let default = Self::default();
         Ok(Self {
             body: number("FW_BODY_LIMIT", default.body)?,
+            file: number("FW_FILE_LIMIT", default.file)?,
             duration: Duration::from_secs(number("FW_TIMEOUT", default.duration.as_secs())?),
             requests_per_second: number("FW_RATE_LIMIT", default.requests_per_second)?,
             sockets: number("FW_SOCKET_LIMIT", default.sockets)?,
@@ -67,6 +73,34 @@ impl Limits {
             ),
         })
     }
+}
+
+/// Types sous lesquels un fichier est envoyé. Les autres demandes gardent la limite commune.
+const FILE_TYPES: [&str; 2] = ["application/octet-stream", "multipart/form-data"];
+
+/// Borne la taille reçue, qu'elle soit annoncée ou non.
+///
+/// L'application relaie les demandes d'un service sans connaître ses routes : la limite
+/// ne peut dépendre que du type envoyé.
+pub(super) async fn check_size(
+    State(limits): State<Limits>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let headers = request.headers();
+    let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
+    let media_type = text(header::CONTENT_TYPE).and_then(|value| value.split(';').next());
+    let is_file = media_type.is_some_and(|value| {
+        let mut types = FILE_TYPES.iter();
+        types.any(|name| name.eq_ignore_ascii_case(value.trim()))
+    });
+    let limit = if is_file { limits.file } else { limits.body };
+    let announced = text(header::CONTENT_LENGTH).and_then(|value| value.parse::<usize>().ok());
+    if announced.is_some_and(|size| size > limit) {
+        return Error::too_large().into_response();
+    }
+    let request = request.map(|body| Body::new(Limited::new(body, limit)));
+    next.run(request).await
 }
 
 fn number<T: FromStr>(variable: &str, default: T) -> io::Result<T> {
