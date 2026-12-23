@@ -1,0 +1,11 @@
+# Journal des modifications
+
+Ce projet suit le versionnement sémantique.
+
+## Non publié
+
+### Ajouté
+
+1. Workspace Rust et commande `fw` minimale.
+2. Contrôles automatiques : format, lint, tests et audit des dépendances.
+3. Décisions d'architecture et guide de contribution.

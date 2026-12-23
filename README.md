@@ -8,6 +8,10 @@ Le développeur choisit son architecture à la création du projet, comprend ses
 
 Le projet démarre. Aucune version n'est encore publiée. Le premier jalon est un prototype à deux modules, dont un est extrait en service séparé pour valider `fw evolve`.
 
+## Documentation
+
+Le point d'entrée est [docs/README.md](docs/README.md). Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 Projet distribué sous licence MIT. Voir le fichier [LICENSE](LICENSE).
