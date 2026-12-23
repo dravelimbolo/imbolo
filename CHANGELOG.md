@@ -68,3 +68,4 @@ Ce projet suit le versionnement sémantique.
 60. `fw serve` refuse un port occupé, au lieu d'annoncer comme prête l'application d'un autre projet.
 61. Tests fournis avec une ressource : ils réussissent aussi avec le thème Bootstrap.
 62. Pages du serveur à la syntaxe de Vue avec `fw new --gabarits vue`, traduites et vérifiées pendant la compilation.
+63. Gabarits à la syntaxe de Vue : `===`, `.length` et `a ? b : c` acceptés, et ligne du gabarit donnée pour un nom inconnu.

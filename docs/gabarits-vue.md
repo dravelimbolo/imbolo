@@ -68,9 +68,11 @@ Elles suivent les règles d'Askama, proches de Rust.
 
 | JavaScript | Ici |
 |---|---|
-| `items.length === 0` | `items.is_empty()` |
+| `a === b`, `a !== b` | Accepté, traduit en `a == b`, `a != b` |
+| `items.length` | Accepté pour une liste. Refusé pour un texte, que Rust mesure autrement |
+| `actif ? 'Oui' : 'Non'` | Accepté dans `{{ }}` et dans un attribut. Dans une propriété de composant, entre deux textes fixes |
 | `` `Page ${page}` `` | `'Page ' ~ page` |
-| `actif ? 'Oui' : 'Non'` | `v-if` et `v-else`, ou un texte préparé en Rust |
+| `if (texte)` | `v-if="!texte.is_empty()"` : une condition est vraie ou fausse, jamais un texte |
 | `note ?? 'Non renseigné'` | Un texte préparé en Rust |
 
 Les pages créées par `fw` préparent ces textes dans la structure `Row`.
@@ -81,7 +83,8 @@ Les pages créées par `fw` préparent ces textes dans la structure `Row`.
 |---|---|
 | Directive ou balise refusée | Fichier, ligne, colonne et remplacement conseillé |
 | Expression mal écrite | Ligne du gabarit |
-| Variable inconnue | Nom de la variable et structure de la page, sans la ligne |
+| Variable absente de la page, comme `titel` | Fichier, ligne, colonne et variables disponibles |
+| Champ inconnu, comme `item.notte` | Nom du champ et structure de la page. `fw check` et `fw serve` ajoutent la ligne du gabarit |
 
 `v-html`, `<script>`, `<style>`, `style`, les attributs comme `onclick` et les filtres d'Askama sont refusés, car ils contourneraient la protection de la page.
 
