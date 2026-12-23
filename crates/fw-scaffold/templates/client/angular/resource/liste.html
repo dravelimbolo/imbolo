@@ -4,18 +4,27 @@
     <a appLienBouton [routerLink]="path + '/ajout'">{{ t("Ajouter un élément") }}</a>
   }
 </div>
-@if (list.error(); as error) {
+{{angular_form}}@if (list.error(); as error) {
   <app-alerte genre="erreur">{{ error.message }}</app-alerte>
 } @else if (!list.data()) {
   <p role="status">{{ t("Chargement…") }}</p>
 }
-@if (list.data() && items().length === 0) {
+@if (list.data() && pages() === 0 && criteria().isFiltered) {
+  <app-etat-vide
+    [titre]="t('Aucun résultat')"
+    [message]="t('Aucun élément ne correspond à cette recherche.')"
+  >
+    <a appLienBouton [routerLink]="path" genre="secondaire">
+      {{ t("Effacer la recherche") }}
+    </a>
+  </app-etat-vide>
+} @else if (list.data() && items().length === 0) {
   <app-etat-vide
     [titre]="t('Aucun élément')"
     [message]="t('Les éléments ajoutés apparaîtront ici.')"
   >
     @if (page() > 0) {
-      <a appLienBouton [routerLink]="path" genre="secondaire">
+      <a appLienBouton [routerLink]="path" [queryParams]="criteria().at(0)" genre="secondaire">
         {{ t("Revenir au début de la liste") }}
       </a>
     } @else if (canWrite()) {
@@ -66,7 +75,7 @@
       <a
         appLienBouton
         [routerLink]="path"
-        [queryParams]="{ page: page() - 1 }"
+        [queryParams]="criteria().at(page() - 1)"
         genre="secondaire"
       >
         {{ t("Page précédente") }}
@@ -76,7 +85,7 @@
       <a
         appLienBouton
         [routerLink]="path"
-        [queryParams]="{ page: page() + 1 }"
+        [queryParams]="criteria().at(page() + 1)"
         genre="secondaire"
       >
         {{ t("Page suivante") }}

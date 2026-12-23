@@ -16,6 +16,8 @@ interface Props {
   choix?: readonly Choice[];
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 // Un élément parmi d'autres. Celui déjà enregistré est toujours proposé.
@@ -26,18 +28,24 @@ const proposed = computed(() => withCurrent(choix, valeur, texte));
 
 <template>
   <div :class="classes.champ">
-    <Libelle :nom="nom" :libelle="libelle" :facultatif="facultatif" />
+    <Libelle
+      :nom="nom"
+      :libelle="libelle"
+      :facultatif="facultatif && !filtre"
+    />
     <select
       :id="nom"
       v-model="chosen"
       :class="classes.choix"
       :name="nom"
-      :required="!facultatif"
+      :required="!facultatif && !filtre"
       :aria-invalid="erreur ? true : undefined"
       :aria-describedby="erreur ? `${nom}-erreur` : undefined"
     >
       <option value="">
-        {{ facultatif ? t("Non renseigné") : t("Choisir") }}
+        {{
+          filtre ? t("Tous") : facultatif ? t("Non renseigné") : t("Choisir")
+        }}
       </option>
       <option
         v-for="{ id, label } in proposed"

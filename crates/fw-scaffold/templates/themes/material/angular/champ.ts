@@ -30,7 +30,9 @@ import { t } from "../api/language";
     >
       <mat-label
         >{{ libelle()
-        }}{{ facultatif() ? " " + t("(facultatif)") : "" }}</mat-label
+        }}{{
+          facultatif() && !filtre() ? " " + t("(facultatif)") : ""
+        }}</mat-label
       >
       <input
         matInput
@@ -39,7 +41,7 @@ import { t } from "../api/language";
         [type]="type()"
         [autocomplete]="autocomplete()"
         [attr.value]="valeur()"
-        [required]="!facultatif()"
+        [required]="!facultatif() && !filtre()"
       />
       @if (aide()) {
         <mat-hint>{{ aide() }}</mat-hint>
@@ -67,6 +69,8 @@ export class Champ {
   /** Message de l'API pour ce champ. */
   readonly erreur = input<string>();
   readonly facultatif = input(false, { transform: booleanAttribute });
+  /** Saisie d'une recherche : jamais obligatoire. */
+  readonly filtre = input(false, { transform: booleanAttribute });
 
   private readonly saisie = viewChild.required(MatInput);
 
@@ -106,9 +110,13 @@ export class Case {
       floatLabel="always"
       subscriptSizing="dynamic"
     >
-      <mat-label>{{ libelle() }} {{ t("(facultatif)") }}</mat-label>
+      <mat-label
+        >{{ libelle() }}{{ filtre() ? "" : " " + t("(facultatif)") }}</mat-label
+      >
       <select matNativeControl [id]="nom()" [name]="nom()">
-        <option value="">{{ t("Non renseigné") }}</option>
+        <option value="">
+          {{ filtre() ? t("Tous") : t("Non renseigné") }}
+        </option>
         <option value="true" [attr.selected]="valeur() === true ? '' : null">
           {{ t("Oui") }}
         </option>
@@ -126,6 +134,8 @@ export class OuiNon {
   readonly libelle = input.required<string>();
   /** Valeur de départ. */
   readonly valeur = input<boolean | null>();
+  /** Saisie d'une recherche : jamais obligatoire. */
+  readonly filtre = input(false, { transform: booleanAttribute });
 }
 
 /** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
@@ -141,18 +151,26 @@ export class OuiNon {
     >
       <mat-label
         >{{ libelle()
-        }}{{ facultatif() ? " " + t("(facultatif)") : "" }}</mat-label
+        }}{{
+          facultatif() && !filtre() ? " " + t("(facultatif)") : ""
+        }}</mat-label
       >
       <select
         matNativeControl
         [id]="nom()"
         [name]="nom()"
-        [required]="!facultatif()"
+        [required]="!facultatif() && !filtre()"
         [attr.aria-invalid]="erreur() ? true : null"
         [attr.aria-describedby]="erreur() ? nom() + '-erreur' : null"
       >
         <option value="">
-          {{ facultatif() ? t("Non renseigné") : t("Choisir") }}
+          {{
+            filtre()
+              ? t("Tous")
+              : facultatif()
+                ? t("Non renseigné")
+                : t("Choisir")
+          }}
         </option>
         @for (element of proposed(); track element.id) {
           <option
@@ -180,6 +198,8 @@ export class Choix {
   readonly choix = input<readonly Choice[]>();
   readonly erreur = input<string>();
   readonly facultatif = input(false, { transform: booleanAttribute });
+  /** Saisie d'une recherche : jamais obligatoire. */
+  readonly filtre = input(false, { transform: booleanAttribute });
 
   protected readonly proposed = computed(() =>
     withCurrent(this.choix(), this.valeur(), this.texte()),

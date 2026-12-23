@@ -14,6 +14,8 @@ interface Props {
   /** Message de l'API pour ce champ. */
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 // Les autres attributs, comme autocomplete, vont sur la saisie.
@@ -24,7 +26,11 @@ const saisie = ref(valeur);
 
 <template>
   <div :class="classes.champ">
-    <Libelle :nom="nom" :libelle="libelle" :facultatif="facultatif" />
+    <Libelle
+      :nom="nom"
+      :libelle="libelle"
+      :facultatif="facultatif && !filtre"
+    />
     <p v-if="aide" :id="`${nom}-aide`" :class="classes.aide">{{ aide }}</p>
     <input
       :id="nom"
@@ -33,7 +39,7 @@ const saisie = ref(valeur);
       :name="nom"
       :type="type"
       autocomplete="off"
-      :required="!facultatif"
+      :required="!facultatif && !filtre"
       :aria-invalid="erreur ? true : undefined"
       :aria-describedby="
         [aide && `${nom}-aide`, erreur && `${nom}-erreur`]

@@ -1,4 +1,5 @@
 import { call, callList } from "../../../api/call";
+import type { Parameters } from "../../../api/criteria";
 import { {{form_imports}} } from "../../../api/form";
 import {
   delete{{Sdk}}ById,
@@ -17,9 +18,14 @@ export type ItemInput = Post{{Sdk}}Data["body"];
 
 export const PAGE_SIZE = 20;
 
-/** `page` commence à 0. */
-export const list = (page: number) =>
-  callList(get{{Sdk}}({ query: { page, size: PAGE_SIZE } }));
+/** Paramètres qui réduisent la liste. */
+export const FILTERS = [{{client_filters}}];
+
+/** `parameters` vient de l'adresse : l'API vérifie les valeurs. */
+export const list = (parameters: Parameters) => {
+  const query: object = { ...parameters, size: PAGE_SIZE };
+  return callList(get{{Sdk}}({ query }));
+};
 
 export const find = (id: string) =>
   call(get{{Sdk}}ById({ path: { id } }));

@@ -18,6 +18,8 @@ interface Props extends Omit<
   /** Message de l'API pour ce champ. */
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 const fullLabel = (libelle: string, facultatif: boolean) =>
@@ -30,6 +32,7 @@ export function Champ({
   aide,
   erreur,
   facultatif = false,
+  filtre = false,
   ...others
 }: Props) {
   const message = erreur && (
@@ -41,9 +44,9 @@ export function Champ({
     <TextField
       id={nom}
       name={nom}
-      label={fullLabel(libelle, facultatif)}
+      label={fullLabel(libelle, facultatif && !filtre)}
       defaultValue={valeur ?? undefined}
-      required={!facultatif}
+      required={!facultatif && !filtre}
       error={Boolean(erreur)}
       helperText={
         (aide ?? erreur) && (
@@ -83,21 +86,23 @@ interface OuiNonProps {
   nom: string;
   libelle: string;
   valeur?: boolean | null;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 /** Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. */
-export function OuiNon({ nom, libelle, valeur }: OuiNonProps) {
+export function OuiNon({ nom, libelle, valeur, filtre = false }: OuiNonProps) {
   return (
     <TextField
       id={nom}
       name={nom}
-      label={fullLabel(libelle, true)}
+      label={fullLabel(libelle, !filtre)}
       defaultValue={valeur?.toString() ?? ""}
       fullWidth
       select
       slotProps={{ inputLabel: { shrink: true }, select: { native: true } }}
     >
-      <option value="">{t("Non renseigné")}</option>
+      <option value="">{filtre ? t("Tous") : t("Non renseigné")}</option>
       <option value="true">{t("Oui")}</option>
       <option value="false">{t("Non")}</option>
     </TextField>
@@ -114,6 +119,8 @@ interface ChoixProps {
   choix?: readonly Choice[];
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 /** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
@@ -125,16 +132,17 @@ export function Choix({
   choix,
   erreur,
   facultatif = false,
+  filtre = false,
 }: ChoixProps) {
   const [chosen, setChosen] = useState(valeur?.toString() ?? "");
   return (
     <TextField
       id={nom}
       name={nom}
-      label={fullLabel(libelle, facultatif)}
+      label={fullLabel(libelle, facultatif && !filtre)}
       value={chosen}
       onChange={(event) => setChosen(event.target.value)}
-      required={!facultatif}
+      required={!facultatif && !filtre}
       error={Boolean(erreur)}
       helperText={
         erreur && (
@@ -150,7 +158,9 @@ export function Choix({
         select: { native: true },
       }}
     >
-      <option value="">{facultatif ? t("Non renseigné") : t("Choisir")}</option>
+      <option value="">
+        {filtre ? t("Tous") : facultatif ? t("Non renseigné") : t("Choisir")}
+      </option>
       {withCurrent(choix, valeur, texte).map(({ id, label }) => (
         <option key={id} value={id}>
           {label}

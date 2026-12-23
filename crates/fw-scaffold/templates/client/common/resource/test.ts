@@ -44,7 +44,18 @@ test("montre l'erreur de chaque champ, puis enregistre", async () => {
   expect(creation?.body).toEqual({ {{json_sample}} });
 });
 
-{{links_test}}test("supprime après confirmation", async () => {
+test("garde l'ordre et la page dans l'adresse", async () => {
+  const { address, sent, user } = open(`${PATH}?sort=-id&page=1`, {
+    "GET /auth/moi": [200, ADMIN],
+{{choices_replies}}    [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "50" }],
+  });
+  const next = await screen.findByRole("link", { name: "Page suivante" });
+  await user.click(next);
+  await waitFor(() => expect(address().search).toBe("?sort=-id&page=2"));
+  expect(sent.some(({ route }) => route === `GET ${PATH}`)).toBe(true);
+});
+
+{{search_client_test}}{{links_test}}test("supprime après confirmation", async () => {
   const { sent, user } = open(`${PATH}/3/suppression`, {
     "GET /auth/moi": [200, ADMIN],
     [`GET ${PATH}/3`]: [200, ITEM],

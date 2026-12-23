@@ -15,6 +15,8 @@ interface Props extends Omit<
   /** Message de l'API pour ce champ. */
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 export function Champ({
@@ -24,6 +26,7 @@ export function Champ({
   aide,
   erreur,
   facultatif = false,
+  filtre = false,
   ...others
 }: Props) {
   const descriptions = [
@@ -32,7 +35,7 @@ export function Champ({
   ].filter(Boolean);
   return (
     <div className={classes.champ}>
-      <Libelle nom={nom} libelle={libelle} facultatif={facultatif} />
+      <Libelle nom={nom} libelle={libelle} facultatif={facultatif && !filtre} />
       {aide && (
         <p className={classes.aide} id={`${nom}-aide`}>
           {aide}
@@ -44,7 +47,7 @@ export function Champ({
         name={nom}
         defaultValue={valeur ?? undefined}
         autoComplete="off"
-        required={!facultatif}
+        required={!facultatif && !filtre}
         aria-invalid={erreur ? true : undefined}
         aria-describedby={descriptions.join(" ") || undefined}
         {...others}
@@ -99,20 +102,22 @@ interface OuiNonProps {
   nom: string;
   libelle: string;
   valeur?: boolean | null;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 /** Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. */
-export function OuiNon({ nom, libelle, valeur }: OuiNonProps) {
+export function OuiNon({ nom, libelle, valeur, filtre = false }: OuiNonProps) {
   return (
     <div className={classes.champ}>
-      <Libelle nom={nom} libelle={libelle} facultatif />
+      <Libelle nom={nom} libelle={libelle} facultatif={!filtre} />
       <select
         className={classes.choix}
         id={nom}
         name={nom}
         defaultValue={valeur?.toString() ?? ""}
       >
-        <option value="">{t("Non renseigné")}</option>
+        <option value="">{filtre ? t("Tous") : t("Non renseigné")}</option>
         <option value="true">{t("Oui")}</option>
         <option value="false">{t("Non")}</option>
       </select>
@@ -130,6 +135,8 @@ interface ChoixProps {
   choix?: readonly Choice[];
   erreur?: string;
   facultatif?: boolean;
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
 }
 
 /** Un élément parmi d'autres. Celui déjà enregistré est toujours proposé. */
@@ -141,23 +148,24 @@ export function Choix({
   choix,
   erreur,
   facultatif = false,
+  filtre = false,
 }: ChoixProps) {
   const [chosen, setChosen] = useState(valeur?.toString() ?? "");
   return (
     <div className={classes.champ}>
-      <Libelle nom={nom} libelle={libelle} facultatif={facultatif} />
+      <Libelle nom={nom} libelle={libelle} facultatif={facultatif && !filtre} />
       <select
         className={classes.choix}
         id={nom}
         name={nom}
         value={chosen}
         onChange={(event) => setChosen(event.target.value)}
-        required={!facultatif}
+        required={!facultatif && !filtre}
         aria-invalid={erreur ? true : undefined}
         aria-describedby={erreur ? `${nom}-erreur` : undefined}
       >
         <option value="">
-          {facultatif ? t("Non renseigné") : t("Choisir")}
+          {filtre ? t("Tous") : facultatif ? t("Non renseigné") : t("Choisir")}
         </option>
         {withCurrent(choix, valeur, texte).map(({ id, label }) => (
           <option key={id} value={id}>

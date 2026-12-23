@@ -2,7 +2,7 @@
 
 use super::super::{Field, Resource};
 use super::choices::variable;
-use super::{attributes, component, displayed, help, start, when};
+use super::{attributes, component, displayed, help, search, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -17,15 +17,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     vec![
         ("{{module_kebab}}", resource.module.replace('_', "-")),
         ("{{plural_kebab}}", resource.plural.replace('_', "-")),
-        (
-            "{{angular_headers}}",
-            each(&|f| {
-                format!(
-                    "        <th scope=\"col\">{{{{ t(\"{}\") }}}}</th>\n",
-                    f.label()
-                )
-            }),
-        ),
+        ("{{angular_headers}}", each(&search::angular_header)),
         (
             "{{angular_cells}}",
             each(&|f| format!("          <td>{{{{ {} }}}}</td>\n", displayed(f))),

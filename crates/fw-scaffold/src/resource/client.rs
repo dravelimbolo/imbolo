@@ -3,6 +3,7 @@
 mod angular;
 mod choices;
 mod react;
+mod search;
 mod vue;
 
 use super::pages::label;
@@ -51,7 +52,11 @@ impl Resource {
             ("{{label}}", label(&self.snake_name())),
             ("{{is_public}}", self.is_public.to_string()),
         ];
-        let values = self.lines().into_iter().chain(choices::values(self));
+        let values = self
+            .lines()
+            .into_iter()
+            .chain(search::values(self))
+            .chain(choices::values(self));
         let values = values
             .chain(react::values(self))
             .chain(vue::values(self))
