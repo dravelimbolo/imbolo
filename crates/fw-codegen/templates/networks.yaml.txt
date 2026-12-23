@@ -1,0 +1,14 @@
+
+networks:
+  frontal:
+    ipam:
+      config:
+        - subnet: ${FW_PROXY_SUBNET:-172.30.250.0/29}
+  interne:
+  # Sans accès à Internet : seules les bases et leurs clients y sont.
+  donnees:
+    internal: true
+
+volumes:
+  donnees:
+  certificats:

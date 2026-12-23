@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use fw_manifest::Manifest;
 use quote::ToTokens;
 use syn::{FnArg, Item, Visibility};
 
@@ -52,8 +53,22 @@ fn input(argument: &FnArg) -> Option<Input> {
     }
 }
 
+/// Modules qui déclarent des migrations.
+pub(crate) fn with_migrations(
+    root: &Path,
+    manifest: &Manifest,
+) -> Result<Vec<String>, CodegenError> {
+    let mut modules = Vec::new();
+    for name in manifest.modules().keys() {
+        if has_migrations(root, name)? {
+            modules.push(name.clone());
+        }
+    }
+    Ok(modules)
+}
+
 /// Indique si le module déclare une fonction publique `migrations`.
-pub(crate) fn has_migrations(root: &Path, module: &str) -> Result<bool, CodegenError> {
+fn has_migrations(root: &Path, module: &str) -> Result<bool, CodegenError> {
     let path = PathBuf::from(format!("modules/{module}/src/lib.rs"));
     let syntax = contract::parse(root, &path)?;
     Ok(syntax.items.iter().any(|item| match item {

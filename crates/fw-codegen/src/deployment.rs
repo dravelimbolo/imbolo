@@ -1,0 +1,298 @@
+//! Image et démarrage en production, déduits de la répartition des processus.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use fw_manifest::{Database, Manifest};
+use toml_edit::DocumentMut;
+
+use crate::topology::{Process, internal_url_variable, processes, public_url_variable};
+use crate::{CodegenError, module};
+
+const DIRECTORY: &str = "deploiement";
+const HEADER: &str = "# Fichier généré par fw, ne pas modifier.\n";
+
+/// Produit l'image, le démarrage de tous les processus et l'exemple de réglages.
+pub(crate) fn generate(
+    root: &Path,
+    manifest: &Manifest,
+    files: &mut BTreeMap<PathBuf, String>,
+) -> Result<(), CodegenError> {
+    let project = Project {
+        manifest,
+        name: application_name(root)?,
+        framework: Framework::find(root)?,
+        processes: processes(manifest),
+        migrates: !module::with_migrations(root, manifest)?.is_empty(),
+    };
+    let directory = Path::new(DIRECTORY);
+    files.insert(directory.join("Dockerfile"), project.dockerfile());
+    let ignored = include_str!("../templates/dockerignore.txt");
+    files.insert(
+        directory.join("Dockerfile.dockerignore"),
+        format!("{HEADER}{ignored}"),
+    );
+    files.insert(directory.join("compose.yaml"), project.compose());
+    files.insert(directory.join(".env.example"), project.settings());
+    Ok(())
+}
+
+/// Nom du paquet qui démarre l'application principale.
+///
+/// # Errors
+///
+/// Renvoie une erreur si `app/Cargo.toml` est illisible ou sans nom.
+pub fn application_name(root: &Path) -> Result<String, CodegenError> {
+    let path = root.join("app/Cargo.toml");
+    let document = read(&path)?;
+    let name = document.get("package").and_then(|item| item.get("name"));
+    let name = name.and_then(|item| item.as_str());
+    name.map(ToOwned::to_owned)
+        .ok_or_else(|| CodegenError::Unsupported {
+            path,
+            message: "package.name est absent".to_owned(),
+        })
+}
+
+fn read(path: &Path) -> Result<DocumentMut, CodegenError> {
+    let text = fs::read_to_string(path).map_err(|source| CodegenError::Io {
+        path: path.to_owned(),
+        source,
+    })?;
+    text.parse().map_err(|error| CodegenError::Unsupported {
+        path: path.to_owned(),
+        message: format!("{error}"),
+    })
+}
+
+/// Sources locales du framework, à placer dans l'image au même endroit relatif.
+struct Framework {
+    /// Dossier donné à Docker, relatif au projet ou absolu.
+    source: PathBuf,
+    /// Emplacement dans l'image.
+    destination: PathBuf,
+    /// Emplacement du projet dans l'image.
+    project: PathBuf,
+}
+
+impl Framework {
+    /// Rend `None` quand le framework vient d'un dépôt Git : cargo le télécharge.
+    fn find(root: &Path) -> Result<Option<Self>, CodegenError> {
+        let document = read(&root.join("Cargo.toml"))?;
+        let path = document.get("workspace").and_then(|item| {
+            let runtime = item.get("dependencies")?.get("fw-runtime")?;
+            runtime.get("path")?.as_str()
+        });
+        // Les crates sont dans `<framework>/crates/<nom>`.
+        let source = path.and_then(|path| Path::new(path).parent()?.parent());
+        Ok(source.map(Self::at))
+    }
+
+    /// Garde le même chemin relatif entre le projet et le framework.
+    fn at(source: &Path) -> Self {
+        let parents = source.components();
+        let parents = parents.filter(|part| *part == Component::ParentDir).count();
+        let mut project = PathBuf::from("/depot");
+        project.extend(std::iter::repeat_n("n", parents.saturating_sub(1)));
+        project.push("projet");
+        let mut destination = project.clone();
+        for part in source.components() {
+            match part {
+                Component::ParentDir => {
+                    destination.pop();
+                }
+                Component::CurDir => {}
+                other => destination.push(other),
+            }
+        }
+        Self {
+            source: source.to_owned(),
+            destination,
+            project,
+        }
+    }
+}
+
+struct Project<'a> {
+    manifest: &'a Manifest,
+    name: String,
+    framework: Option<Framework>,
+    processes: Vec<Process>,
+    migrates: bool,
+}
+
+impl Project<'_> {
+    fn dockerfile(&self) -> String {
+        let mut packages = vec![self.name.clone()];
+        let services = self.processes.iter().filter_map(|p| p.service.as_ref());
+        packages.extend(services.map(|name| format!("{name}-service")));
+        if self.migrates {
+            packages.push("migrate".to_owned());
+        }
+        let selected: String = packages.iter().map(|name| format!(" -p {name}")).collect();
+        let binaries: String = packages
+            .iter()
+            .map(|name| format!(" target/release/{name}"))
+            .collect();
+        let (copy, directory) = match &self.framework {
+            Some(framework) => (
+                format!(
+                    "COPY --from=framework / {}/\n",
+                    framework.destination.display()
+                ),
+                framework.project.display().to_string(),
+            ),
+            None => (String::new(), "/depot/projet".to_owned()),
+        };
+        let template = include_str!("../templates/Dockerfile.txt");
+        let text = template
+            .replace("{{framework}}", &copy)
+            .replace("{{directory}}", &directory)
+            .replace("{{selected}}", &selected)
+            .replace("{{binaries}}", &binaries)
+            .replace("{{name}}", &self.name);
+        // La directive `syntax` doit rester la première ligne.
+        text.replacen('\n', &format!("\n{HEADER}"), 1)
+    }
+
+    fn uses(&self, database: Database) -> bool {
+        let mut modules = self.manifest.modules().values();
+        modules.any(|module| module.database == Some(database))
+    }
+
+    fn compose(&self) -> String {
+        let contexts = self.framework.as_ref().map_or_else(String::new, |found| {
+            // Un chemin relatif part de ce dossier, un cran sous la racine du projet.
+            let source = Path::new("..").join(&found.source);
+            format!(
+                "    additional_contexts:\n      framework: {:?}\n",
+                source.to_string_lossy()
+            )
+        });
+        let mut text = include_str!("../templates/compose.yaml.txt")
+            .replace("{{contexts}}", &contexts)
+            .replace("{{name}}", &self.name);
+        if self.migrates {
+            text += "\n  migrations:\n    <<: *processus\n    command: [\"migrate\", \"up\"]\n    restart: \"no\"\n    healthcheck: { disable: true }\n    networks: [interne, donnees]\n";
+            text += &self.waits_for_servers();
+            text += "    environment:\n";
+            text += &self.databases(self.manifest.modules().keys());
+            text += "      FW_DATA_DIR: /donnees\n";
+        }
+        for process in &self.processes {
+            text += &self.process(process);
+        }
+        if self.uses(Database::Postgres) {
+            text += include_str!("../templates/postgres.yaml.txt");
+        }
+        if self.uses(Database::Mysql) {
+            text += include_str!("../templates/mysql.yaml.txt");
+        }
+        text += include_str!("../templates/networks.yaml.txt");
+        if self.uses(Database::Postgres) {
+            text += "  postgres:\n";
+        }
+        if self.uses(Database::Mysql) {
+            text += "  mysql:\n";
+        }
+        text
+    }
+
+    fn waits_for_servers(&self) -> String {
+        let servers = [(Database::Postgres, "postgres"), (Database::Mysql, "mysql")];
+        let mut text = String::new();
+        for (_, name) in servers.iter().filter(|(kind, _)| self.uses(*kind)) {
+            let _ = writeln!(text, "      {name}: {{ condition: service_healthy }}");
+        }
+        if text.is_empty() {
+            text
+        } else {
+            format!("    depends_on:\n{text}")
+        }
+    }
+
+    fn process(&self, process: &Process) -> String {
+        let (name, command, networks) = match &process.service {
+            Some(module) => (
+                module.as_str(),
+                format!("{module}-service"),
+                "interne, donnees",
+            ),
+            None => (
+                "application",
+                self.name.clone(),
+                "frontal, interne, donnees",
+            ),
+        };
+        let mut text = format!(
+            "\n  {name}:\n    <<: *processus\n    command: [{command:?}]\n    networks: [{networks}]\n"
+        );
+        if self.migrates {
+            text += "    depends_on:\n      migrations: { condition: service_completed_successfully }\n";
+        }
+        text += "    environment:\n      <<: *reglages\n";
+        if process.service.is_none() {
+            text += "      FW_TRUSTED_PROXIES: ${FW_PROXY_ADDRESS:-172.30.250.6}\n";
+        }
+        text += &self.databases(process.modules.iter());
+        for other in &self.processes {
+            let host = other.service.as_deref().unwrap_or("application");
+            if let (None, Some(module)) = (&process.service, &other.service) {
+                let variable = public_url_variable(module);
+                let _ = writeln!(text, "      {variable}: http://{host}:3000");
+            }
+            for module in process.remote_dependencies(self.manifest) {
+                if other.modules.contains(&module) {
+                    let variable = internal_url_variable(&module);
+                    let _ = writeln!(text, "      {variable}: http://{host}:3100");
+                }
+            }
+        }
+        text
+    }
+
+    /// Adresse de la base de chaque module, remplaçable par une base externe.
+    fn databases<'m>(&self, modules: impl Iterator<Item = &'m String>) -> String {
+        let mut text = String::new();
+        for name in modules {
+            let default = match self.manifest.modules()[name].database {
+                Some(Database::Postgres) => {
+                    "postgres://fw:${FW_DATABASE_PASSWORD}@postgres:5432/fw"
+                }
+                Some(Database::Mysql) => "mysql://fw:${FW_DATABASE_PASSWORD}@mysql:3306/fw",
+                Some(Database::Sqlite) | None => continue,
+            };
+            let variable = format!("FW_{}_DATABASE_URL", name.to_uppercase());
+            let _ = writeln!(text, "      {variable}: ${{{variable}:-{default}}}");
+        }
+        text
+    }
+
+    fn settings(&self) -> String {
+        let mut text = format!("{HEADER}{}", include_str!("../templates/env.txt"));
+        if self.uses(Database::Postgres) || self.uses(Database::Mysql) {
+            text += "# Mot de passe de la base, sans caractère spécial : openssl rand -hex 32\nFW_DATABASE_PASSWORD=\n";
+        }
+        text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn garde_le_meme_chemin_relatif_dans_l_image() {
+        for (source, project, destination) in [
+            ("/home/x/fw", "/depot/projet", "/home/x/fw"),
+            ("../fw", "/depot/projet", "/depot/fw"),
+            ("../..", "/depot/n/projet", "/depot"),
+        ] {
+            let found = Framework::at(Path::new(source));
+            assert_eq!(found.project, Path::new(project), "{source}");
+            assert_eq!(found.destination, Path::new(destination), "{source}");
+        }
+    }
+}

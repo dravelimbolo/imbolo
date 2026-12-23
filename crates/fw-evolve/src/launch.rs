@@ -8,13 +8,15 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use fw_codegen::{Process, internal_url_variable, processes, public_url_variable};
+use fw_codegen::{
+    Process, application_name, internal_url_variable, processes, public_url_variable,
+};
 use fw_manifest::Manifest;
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use crate::EvolveError;
 use crate::error::tail;
+use crate::{EvolveError, PlanError};
 
 const START_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(25);
@@ -200,7 +202,7 @@ fn nodes(manifest: &Manifest, mode: &Mode) -> Result<Vec<Node>, EvolveError> {
 fn binary(root: &Path, target: &Path, process: &Process) -> Result<PathBuf, EvolveError> {
     let name = match &process.service {
         Some(module) => format!("{module}-service"),
-        None => application_name(root)?,
+        None => application_name(root).map_err(PlanError::from)?,
     };
     let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     Ok(target.join("debug").join(name))
@@ -265,19 +267,6 @@ fn free_addresses(count: usize) -> Result<Vec<SocketAddr>, EvolveError> {
         .map(TcpListener::local_addr)
         .collect::<std::io::Result<_>>();
     addresses.map_err(EvolveError::io("recherche d'un port libre"))
-}
-
-fn application_name(root: &Path) -> Result<String, EvolveError> {
-    let path = root.join("app/Cargo.toml");
-    let text = fs::read_to_string(&path).map_err(EvolveError::io(path.display().to_string()))?;
-    let document = text.parse::<toml_edit::DocumentMut>().ok();
-    let name = document
-        .as_ref()
-        .and_then(|d| d.get("package")?.get("name")?.as_str());
-    name.map(ToOwned::to_owned).ok_or_else(|| {
-        let source = std::io::Error::other("package.name est absent");
-        EvolveError::io(path.display().to_string())(source)
-    })
 }
 
 fn wait_until_ready(process: &mut RunningProcess) -> Result<(), EvolveError> {

@@ -25,6 +25,10 @@ impl Project {
         let project = Self { directory };
         let runtime = repository.join("crates/fw-runtime").display().to_string();
         project.edit("Cargo.toml", "../../crates/fw-runtime", &runtime);
+        // L'image contient les sources du framework : son fichier suit ce chemin.
+        let files = fw_codegen::generate(project.root(), &project.manifest()).unwrap();
+        let changes = fw_codegen::Changes::compute(project.root(), files).unwrap();
+        changes.apply(project.root()).unwrap();
         project
     }
 
