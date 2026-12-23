@@ -3,6 +3,8 @@
 use super::pages::label;
 use super::{Field, FieldType, Resource};
 
+const ERRORS_IMPORT: &str = "import { fieldsOf } from \"../../../api/call\";\n";
+
 impl Resource {
     /// Remplit un modèle d'écran.
     pub(crate) fn fill_client(&self, template: &str) -> String {
@@ -37,10 +39,14 @@ impl Resource {
         let mut components: Vec<_> = self.fields.iter().map(component).collect();
         components.sort_unstable();
         components.dedup();
-        let components = components.iter().map(|name| format!("{name}, "));
         // Seul `Champ` affiche une erreur : les autres saisies ne peuvent pas être incorrectes.
-        let has_errors = self.fields.iter().any(|f| component(f) == "Champ");
-        let errors = "  const errors = fieldsOf(send.error);\n";
+        let has_errors = components.contains(&"Champ");
+        let when_errors = |text: &str| if has_errors { text } else { "" }.to_owned();
+        let parameter = if has_errors {
+            "{ item, errors }"
+        } else {
+            "{ item }"
+        };
         vec![
             ("{{form_imports}}", readers.join(", ")),
             (
@@ -49,7 +55,7 @@ impl Resource {
             ),
             (
                 "{{headers}}",
-                each(&|f| format!("              <th scope=\"col\">{}</th>\n", label(&f.name))),
+                each(&|f| format!("      <th scope=\"col\">{}</th>\n", label(&f.name))),
             ),
             (
                 "{{cells}}",
@@ -57,23 +63,20 @@ impl Resource {
             ),
             ("{{details}}", each(&detail)),
             ("{{inputs}}", each(&input)),
-            ("{{fields_import}}", components.collect()),
+            ("{{fields_import}}", components.join(", ")),
             ("{{json_sample}}", samples.join(", ")),
             ("{{fill}}", each(&fill)),
             ("{{first_field}}", self.fields[0].name.clone()),
             (
-                "{{errors}}",
-                if has_errors { errors } else { "" }.to_owned(),
+                "{{errors_prop}}",
+                when_errors("  errors: Record<string, string>;\n"),
             ),
+            ("{{errors_parameter}}", parameter.to_owned()),
             (
-                "import { fieldsOf } from \"../../../api/call\";\n",
-                if has_errors {
-                    "import { fieldsOf } from \"../../../api/call\";\n"
-                } else {
-                    ""
-                }
-                .to_owned(),
+                "{{errors_attribute}}",
+                when_errors(" errors={fieldsOf(send.error)}"),
             ),
+            ("{{errors_import}}", when_errors(ERRORS_IMPORT)),
             ("{{field_error}}", self.field_error()),
         ]
     }
@@ -85,8 +88,8 @@ impl Resource {
             return String::new();
         }
         format!(
-            "  const field = screen.getByLabelText(/^{}/);\n  expect(field.getAttribute(\"aria-invalid\")).toBe(\"true\");\n",
-            label(&first.name)
+            "  const field = screen.getByLabelText(\"{}\");\n  expect(field.getAttribute(\"aria-invalid\")).toBe(\"true\");\n",
+            full_label(first)
         )
     }
 
@@ -155,7 +158,7 @@ fn component(field: &Field) -> &'static str {
 fn detail(field: &Field) -> String {
     let (name, label) = (&field.name, label(&field.name));
     format!(
-        "            <div>\n              <dt>{label}</dt>\n              <dd>{{shown(item.{name})}}</dd>\n            </div>\n"
+        "      <div>\n        <dt>{label}</dt>\n        <dd>{{shown(item.{name})}}</dd>\n      </div>\n"
     )
 }
 
@@ -163,7 +166,7 @@ fn input(field: &Field) -> String {
     let (name, label, component) = (&field.name, label(&field.name), component(field));
     if component != "Champ" {
         return format!(
-            "      <{component} nom=\"{name}\" libelle=\"{label}\" valeur={{item?.{name}}} />\n"
+            "      <{component} nom=\"{name}\" libelle=\"{label}\" valeur={{item.{name}}} />\n"
         );
     }
     let mut lines = vec![format!("nom=\"{name}\""), format!("libelle=\"{label}\"")];
@@ -173,8 +176,7 @@ fn input(field: &Field) -> String {
             "aide=\"Nombre entier\"".to_owned(),
         ]);
     }
-    let empty = if field.optional { " ?? undefined" } else { "" };
-    lines.push(format!("defaultValue={{item?.{name}{empty}}}"));
+    lines.push(format!("valeur={{item.{name}}}"));
     lines.push(format!("erreur={{errors.{name}}}"));
     if field.optional {
         lines.push("facultatif".to_owned());
@@ -185,8 +187,7 @@ fn input(field: &Field) -> String {
 
 /// Saisie d'un champ dans le test, comme le ferait une personne.
 fn fill(field: &Field) -> String {
-    let label = label(&field.name);
-    let target = format!("screen.getByLabelText(/^{label}/)");
+    let target = format!("screen.getByLabelText(\"{}\")", full_label(field));
     match (field.kind, field.optional) {
         (FieldType::Text, _) => format!("  await user.type({target}, \"Exemple\");\n"),
         (FieldType::Integer, _) => format!("  await user.type({target}, \"42\");\n"),
@@ -195,4 +196,10 @@ fn fill(field: &Field) -> String {
             format!("  await user.selectOptions({target}, \"true\");\n")
         }
     }
+}
+
+/// Libellé affiché, exact : « Nom » ne doit pas désigner aussi « Nom complet ».
+fn full_label(field: &Field) -> String {
+    let suffix = if field.optional { " (facultatif)" } else { "" };
+    label(&field.name) + suffix
 }

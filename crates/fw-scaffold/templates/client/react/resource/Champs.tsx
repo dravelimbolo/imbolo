@@ -1,0 +1,37 @@
+// Tout ce qui change quand la ressource gagne un champ, avec data.ts.
+import { shown } from "../../../api/display";
+import { {{fields_import}} } from "../../../ui";
+import type { Item } from "./data";
+
+interface SaisiesProps {
+  /** Vide pour un ajout. */
+  item: Partial<Item>;
+{{errors_prop}}}
+
+export function Saisies({{errors_parameter}}: SaisiesProps) {
+  return (
+    <>
+{{inputs}}    </>
+  );
+}
+
+export function Entetes() {
+  return (
+    <>
+{{headers}}    </>
+  );
+}
+
+export function Cellules({ item }: { item: Item }) {
+  return (
+    <>
+{{cells}}    </>
+  );
+}
+
+export function Details({ item }: { item: Item }) {
+  return (
+    <dl className="carte">
+{{details}}    </dl>
+  );
+}

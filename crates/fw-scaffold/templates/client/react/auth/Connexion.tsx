@@ -20,6 +20,10 @@ export function Connexion() {
         code: optionalText(form, "code"),
       }),
     onSuccess: async (session) => {
+      // Une session expirée a pu laisser les données d'une autre personne.
+      queries.removeQueries({
+        predicate: ({ queryKey }) => queryKey[0] !== SESSION[0],
+      });
       queries.setQueryData(SESSION, session);
       await navigate(nextPage(search), { replace: true });
     },

@@ -36,11 +36,6 @@ const WEBSOCKET: &str = "Flux disponible sur /notifications/flux, pour les perso
 const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
     Les ressources qui ont des pages s'y ajoutent seules";
 
-const CLIENT: &str = "Installer les outils : npm install --prefix client\n\
-    Mettre à jour les types : fw generate client\n\
-    Développer : fw serve, puis npm run dev --prefix client\n\
-    Écrans disponibles sur http://localhost:5173/app/";
-
 fn add_client(
     project: &Project,
     kind: InterfaceKind,
@@ -49,7 +44,7 @@ fn add_client(
     for resource in unread {
         eprintln!("{resource} : API écrite autrement que par fw, ses écrans restent à créer");
     }
-    Ok((files, CLIENT))
+    Ok((files, client::NEXT_STEPS))
 }
 
 pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {

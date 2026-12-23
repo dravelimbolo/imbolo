@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 
-import { fieldsOf } from "../../../api/call";
-import type { Notice } from "../../../app/screen";
-import { Alerte, Bouton, {{fields_import}}LienBouton } from "../../../ui";
-import { type {{Name}}, read, save } from "./data";
+{{errors_import}}import type { Notice } from "../../../app/screen";
+import { Alerte, Bouton, LienBouton } from "../../../ui";
+import { Saisies } from "./Champs";
+import { type Item, read, save } from "./data";
 import { itemOf, KEY } from "./queries";
 
 const PATH = "/{{module}}/{{plural}}";
@@ -28,7 +28,7 @@ export function Formulaire() {
   );
 }
 
-function Saisie({ id, item }: { id: string | undefined; item?: {{Name}} }) {
+function Saisie({ id, item }: { id: string | undefined; item?: Item }) {
   const queries = useQueryClient();
   const navigate = useNavigate();
   const send = useMutation({
@@ -42,7 +42,7 @@ function Saisie({ id, item }: { id: string | undefined; item?: {{Name}} }) {
       await navigate(PATH, { state: { notice } satisfies Notice });
     },
   });
-{{errors}}  return (
+  return (
     <form
       className="formulaire"
       onSubmit={(event) => {
@@ -51,7 +51,8 @@ function Saisie({ id, item }: { id: string | undefined; item?: {{Name}} }) {
       }}
     >
       {send.error && <Alerte genre="erreur">{send.error.message}</Alerte>}
-{{inputs}}      <div className="actions">
+      <Saisies item={item ?? {}}{{errors_attribute}} />
+      <div className="actions">
         <Bouton enCours={send.isPending}>Enregistrer l'élément</Bouton>
         <LienBouton to={PATH} genre="secondaire">
           Annuler

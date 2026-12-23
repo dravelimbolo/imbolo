@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 
-import { shown } from "../../../api/display";
 {{role_import}}import { Alerte, EtatVide, LienBouton, Tableau } from "../../../ui";
-import { type {{Name}}, PAGE_SIZE } from "./data";
+import { Cellules, Entetes } from "./Champs";
+import { type Item, PAGE_SIZE } from "./data";
 import { pageOf } from "./queries";
 
 const PATH = "/{{module}}/{{plural}}";
@@ -28,7 +28,8 @@ export function Liste() {
         <Tableau legende={`{{title}}, page ${page + 1} sur ${pages}`}>
           <thead>
             <tr>
-{{headers}}              {canWrite && <th scope="col">Actions</th>}
+              <Entetes />
+              {canWrite && <th scope="col">Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -65,14 +66,15 @@ function Vide({ page, canWrite }: { page: number; canWrite: boolean }) {
 }
 
 interface LigneProps {
-  item: {{Name}};
+  item: Item;
   canWrite: boolean;
 }
 
 function Ligne({ item, canWrite }: LigneProps) {
   return (
     <tr>
-{{cells}}      {canWrite && (
+      <Cellules item={item} />
+      {canWrite && (
         <td>
           <div className="actions">
             <Link

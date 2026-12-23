@@ -23,4 +23,9 @@ export default defineConfig([
       "max-lines-per-function": ["error", { max: 90, skipBlankLines: true }],
     },
   },
+  {
+    // Une liste de champs, sans logique : sa longueur suit la ressource.
+    files: ["**/Champs.tsx"],
+    rules: { "max-lines-per-function": "off" },
+  },
 ]);
