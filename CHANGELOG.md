@@ -35,3 +35,4 @@ Ce projet suit le versionnement sémantique.
 27. Double authentification par code à usage unique, avec codes de secours.
 28. Inventaire des dépendances au format CycloneDX avec `fw sbom`.
 29. Connexion par Google, GitLab, GitHub ou un autre fournisseur OpenID Connect.
+30. Image et démarrage en production générés dans `deploiement`, mis à jour après chaque évolution.
