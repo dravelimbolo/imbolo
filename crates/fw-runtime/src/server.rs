@@ -9,6 +9,7 @@ use tokio::net::TcpListener;
 use tokio::signal;
 use tracing::Level;
 
+use crate::documentation::{self, Documentation};
 use crate::protection::{self, Limits};
 
 /// Variable qui fixe l'adresse d'écoute.
@@ -25,6 +26,8 @@ pub struct App {
     pub public: Router,
     /// Routes réservées aux autres services, sur une adresse distincte.
     pub internal: Option<Router>,
+    /// Description des URL, publiée en développement ou sur demande.
+    pub documentation: Documentation,
 }
 
 /// Niveau du journal : `error`, `warn`, `info`, `debug` ou `trace`.
@@ -50,7 +53,12 @@ pub async fn serve(app: App) -> io::Result<()> {
     let listener = bind(ADDRESS_VARIABLE, "127.0.0.1:3000").await?;
     println!("{READY_PREFIX}{}", listener.local_addr()?);
     // La sonde reste disponible quand un client atteint sa limite.
-    let public = protection::public(app.public, &limits)?;
+    let public = if documentation::is_enabled() {
+        app.public.merge(app.documentation.router())
+    } else {
+        app.public
+    };
+    let public = protection::public(public, &limits)?;
     let public = Router::new()
         .route("/sante", get(|| async { "ok" }))
         .fallback_service(public);

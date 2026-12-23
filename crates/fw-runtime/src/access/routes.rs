@@ -1,23 +1,14 @@
 //! Routes d'un module, chacune avec sa règle d'accès.
 
 use axum::handler::Handler;
-use axum::http::Method;
+use axum::http::{Method, StatusCode};
 use axum::routing::{MethodFilter, MethodRouter, on};
 use axum::{Extension, Router, middleware};
+use utoipa::{IntoParams, ToSchema};
 
 use super::Access;
 use super::guard::{Guard, enforce};
-
-/// Description d'une URL.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Operation {
-    /// Méthode HTTP.
-    pub method: Method,
-    /// Chemin complet, préfixes compris.
-    pub path: String,
-    /// Règle appliquée.
-    pub access: Access,
-}
+use crate::documentation::{Document, Operation};
 
 /// Routes d'un module.
 ///
@@ -41,7 +32,7 @@ pub struct Operation {
 #[must_use]
 pub struct Routes<S = ()> {
     pub(super) router: Router<S>,
-    operations: Vec<Operation>,
+    document: Document,
 }
 
 impl<S: Clone + Send + Sync + 'static> Default for Routes<S> {
@@ -55,7 +46,7 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
     pub fn new() -> Self {
         Self {
             router: Router::new(),
-            operations: Vec::new(),
+            document: Document::default(),
         }
     }
 
@@ -112,30 +103,53 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
     fn add(mut self, method: Method, path: &str, access: Access, route: MethodRouter<S>) -> Self {
         let route = route.route_layer(middleware::from_fn_with_state(access, enforce));
         self.router = self.router.route(path, route);
-        self.operations.push(Operation {
-            method,
-            path: path.to_owned(),
-            access,
-        });
+        self.document
+            .operations
+            .push(Operation::new(method, path, access));
+        self
+    }
+
+    /// Décrit les paramètres placés après `?` de la dernière route ajoutée.
+    pub fn parameters<P: IntoParams>(mut self) -> Self {
+        self.document.parameters::<P>();
+        self
+    }
+
+    /// Décrit le contenu reçu par la dernière route ajoutée.
+    pub fn accepts<B: ToSchema>(mut self) -> Self {
+        self.document.accepts::<B>();
+        self
+    }
+
+    /// Décrit la réponse de la dernière route ajoutée.
+    pub fn returns<B: ToSchema>(mut self, status: StatusCode) -> Self {
+        self.document.returns::<B>(status, false);
+        self
+    }
+
+    /// Décrit une réponse qui contient une liste.
+    pub fn returns_list<B: ToSchema>(mut self, status: StatusCode) -> Self {
+        self.document.returns::<B>(status, true);
+        self
+    }
+
+    /// Décrit une réponse sans contenu.
+    pub fn answers(mut self, status: StatusCode) -> Self {
+        self.document.answers(status, None);
         self
     }
 
     /// Place des routes sous un préfixe.
     pub fn nest(mut self, prefix: &str, routes: Self) -> Self {
         self.router = self.router.nest(prefix, routes.router);
-        let operations = routes.operations.into_iter().map(|operation| Operation {
-            // Axum sert la racine d'un préfixe sans barre finale.
-            path: format!("{prefix}{}", operation.path.trim_end_matches('/')),
-            ..operation
-        });
-        self.operations.extend(operations);
+        self.document.extend(prefix, routes.document);
         self
     }
 
     /// Réunit deux listes.
     pub fn merge(mut self, routes: Self) -> Self {
         self.router = self.router.merge(routes.router);
-        self.operations.extend(routes.operations);
+        self.document.extend("", routes.document);
         self
     }
 
@@ -143,14 +157,20 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
     pub fn with_state<S2>(self, state: S) -> Routes<S2> {
         Routes {
             router: self.router.with_state(state),
-            operations: self.operations,
+            document: self.document,
         }
+    }
+
+    /// Description des routes, pour la documentation.
+    #[must_use]
+    pub fn document(&self) -> Document {
+        self.document.clone()
     }
 
     /// URL déclarées, dans l'ordre d'ajout.
     #[must_use]
     pub fn operations(&self) -> &[Operation] {
-        &self.operations
+        &self.document.operations
     }
 }
 

@@ -7,7 +7,7 @@ mod routes;
 use serde::{Deserialize, Serialize};
 
 pub use guard::Guard;
-pub use routes::{Operation, Routes};
+pub use routes::Routes;
 
 /// Règle d'accès d'une URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,7 +21,7 @@ pub enum Access {
 }
 
 /// Personne connectée, disponible en paramètre d'une fonction HTTP.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct Identity {
     /// Identifiant du compte.
     pub id: i64,

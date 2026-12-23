@@ -1,6 +1,7 @@
 //! Briques communes aux applications : erreurs, transactions et serveur.
 
 pub mod access;
+pub mod documentation;
 mod error;
 pub mod input;
 pub mod protection;
@@ -12,3 +13,5 @@ pub mod transaction;
 
 pub use error::{Error, ErrorKind, Result};
 pub use token::{TOKEN_VARIABLE, Token};
+/// Descriptions des types, pour la documentation.
+pub use utoipa;

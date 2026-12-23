@@ -116,6 +116,32 @@ fn unavailable(error: impl std::fmt::Display) -> Error {
     )
 }
 
+/// Service qui publie sa propre documentation.
+#[derive(Clone)]
+pub(crate) struct DocumentSource {
+    http: reqwest::Client,
+    url: String,
+}
+
+impl DocumentSource {
+    pub(crate) fn from_env(variable: &str) -> io::Result<Self> {
+        Ok(Self {
+            http: http_client()?,
+            url: required(variable)?,
+        })
+    }
+
+    pub(crate) async fn fetch(&self, path: &str) -> Result<serde_json::Value> {
+        let response = self.http.get(format!("{}{path}", self.url)).send().await;
+        let response = response.and_then(reqwest::Response::error_for_status);
+        response
+            .map_err(unavailable)?
+            .json()
+            .await
+            .map_err(unavailable)
+    }
+}
+
 #[derive(Clone)]
 struct Target {
     http: reqwest::Client,
