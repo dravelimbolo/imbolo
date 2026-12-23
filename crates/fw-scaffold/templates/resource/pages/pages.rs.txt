@@ -27,7 +27,7 @@ type Service = State<Arc<{{Name}}Service>>;
 {{template:liste}}
 struct ListPage {
     frame: Frame,
-    items: Vec<{{Item}}>,
+    items: Vec<{{Name}}>,
     page: u64,
     pages: u64,
     can_write: bool,
@@ -48,7 +48,7 @@ impl FormPage {
 {{template:suppression}}
 struct DeletePage {
     frame: Frame,
-    item: {{Item}},
+    item: {{Name}},
 }
 
 #[derive(Deserialize)]
@@ -74,7 +74,7 @@ async fn list(
     frame: Frame,
     Query(Position { page }): Query<Position>,
 ) -> Result<Page<ListPage>> {
-    let items = service.list(page, PAGE_SIZE).await?{{into_items}};
+    let items = service.list(page, PAGE_SIZE).await?;
     let pages = service.count().await?.div_ceil(PAGE_SIZE);
     let can_write = frame.allows(WRITE);
     Ok(Page(ListPage {
@@ -135,7 +135,7 @@ async fn delete_page(
     frame: Frame,
     Path(id): Path<i64>,
 ) -> Result<Page<DeletePage>> {
-    let item = service.find(id).await?{{into_item}};
+    let item = service.find(id).await?;
     Ok(Page(DeletePage { frame, item }))
 }
 
@@ -144,7 +144,7 @@ async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<Redirect
     done(LIST, "supprime")
 }
 
-{{row}}/// Valeurs enregistrées, telles que le formulaire les affiche.
+/// Valeurs enregistrées, telles que le formulaire les affiche.
 fn fill(content: {{Name}}Content{{zone_parameter}}) -> FormState {
     FormState::filled([
 {{form_values}}    ])

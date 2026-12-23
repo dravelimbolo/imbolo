@@ -1,4 +1,4 @@
-{# Composants. Dans une page : {% import "composants.html" as ui %} puis {% call ui::bouton("Créer le produit") %}{% endcall %} #}
+{# Composants, qui lisent la langue dans frame : la page a toujours ce champ. Dans une page : {% import "composants.html" as ui %} puis {% call ui::bouton("Créer le produit") %}{% endcall %} #}
 
 {# genre : principal, secondaire, danger ou discret. Un seul bouton principal par page. #}
 {% macro bouton(libelle, genre="principal") %}
@@ -13,20 +13,20 @@
 {# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe ou un code n'est jamais réaffiché. #}
 {% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off") %}
 <div>
-  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">(facultatif)</span>{% endif %}</label>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
   {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
   <input class="form-control" id="{{ nom }}" name="{{ nom }}" type="{{ genre }}" autocomplete="{{ remplissage }}"
     {%- if genre != "password" && remplissage != "one-time-code" %} value="{{ form.value(nom) }}"{% endif %}
     {%- if requis %} required{% endif %}
     {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
     {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
-  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ form.error(nom) }}</p>{% endif %}
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
 </div>
 {% endmacro %}
 
 {# Le gestionnaire de mots de passe sait ainsi quel compte est concerné. Rien n'est envoyé. #}
 {% macro identifiant(adresse) %}
-<input type="text" autocomplete="username" value="{{ adresse }}" aria-label="Compte" readonly hidden>
+<input type="text" autocomplete="username" value="{{ adresse }}" aria-label="{{ frame.t("Compte") }}" readonly hidden>
 {% endmacro %}
 
 {% macro case(form, nom, libelle) %}
@@ -38,11 +38,11 @@
 {# Oui, non ou aucune réponse. Une case ne distingue pas les deux derniers. #}
 {% macro oui_non(form, nom, libelle) %}
 <div>
-  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }} <span class="form-text fw-normal">(facultatif)</span></label>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span></label>
   <select class="form-select" id="{{ nom }}" name="{{ nom }}">
-    <option value="">Non renseigné</option>
-    <option value="true"{% if form.value(nom) == "true" %} selected{% endif %}>Oui</option>
-    <option value="false"{% if form.value(nom) == "false" %} selected{% endif %}>Non</option>
+    <option value="">{{ frame.t("Non renseigné") }}</option>
+    <option value="true"{% if form.value(nom) == "true" %} selected{% endif %}>{{ frame.t("Oui") }}</option>
+    <option value="false"{% if form.value(nom) == "false" %} selected{% endif %}>{{ frame.t("Non") }}</option>
   </select>
 </div>
 {% endmacro %}
@@ -68,7 +68,7 @@
 {# genre : erreur ou succes. #}
 {% macro alerte(genre, message) %}
 <div class="alert {% if genre == "erreur" %}alert-danger{% else %}alert-success{% endif %} mb-0" role="{% if genre == "erreur" %}alert{% else %}status{% endif %}">
-  <strong class="alert-heading">{% if genre == "erreur" %}À corriger{% else %}C'est fait{% endif %}</strong>
+  <strong class="alert-heading">{% if genre == "erreur" %}{{ frame.t("À corriger") }}{% else %}{{ frame.t("C'est fait") }}{% endif %}</strong>
   <p class="message">{{ message }}</p>
 </div>
 {% endmacro %}

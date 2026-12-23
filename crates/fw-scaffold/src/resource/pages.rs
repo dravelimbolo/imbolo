@@ -139,10 +139,6 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{template:liste}}", template("liste")),
         ("{{template:formulaire}}", template("formulaire")),
         ("{{template:suppression}}", template("suppression")),
-        ("{{Item}}", "{{Name}}".to_owned()),
-        ("{{into_items}}", String::new()),
-        ("{{into_item}}", String::new()),
-        ("{{row}}", String::new()),
         ("{{form_fields}}", "    id: Option<i64>,\n".to_owned()),
         (
             "{{form_page}}",
@@ -150,7 +146,7 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{headers}}",
-            each(&|f| format!("      <th scope=\"col\">{}</th>\n", label(&f.name))),
+            each(&|f| format!("      <th scope=\"col\">{}</th>\n", text(&f.name))),
         ),
         (
             "{{cells}}",
@@ -159,7 +155,7 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         (
             "{{details}}",
             each(&|f| {
-                let (label, value) = (label(&f.name), displayed(f));
+                let (label, value) = (text(&f.name), displayed(f));
                 format!("  <div>\n    <dt>{label}</dt>\n    <dd>{value}</dd>\n  </div>\n")
             }),
         ),
@@ -221,45 +217,37 @@ fn form_value(field: &Field) -> String {
     format!("(\"{name}\", {value}),\n")
 }
 
-/// Date ou heure, dans le fuseau du projet. Convient aussi à une valeur absente.
-fn time(path: &str) -> String {
-    format!("{{{{ frame.zone.shown({path}) }}}}")
+/// Libellé traduit, dans une page.
+fn text(name: &str) -> String {
+    format!("{{{{ frame.t(\"{}\") }}}}", label(name))
 }
 
+/// Valeur affichée. Un texte ou un nombre l'est tel quel : une donnée n'est pas traduite.
 fn displayed(field: &Field) -> String {
-    if field.kind.is_time() {
-        return time(&format!("item.content.{}", field.name));
-    }
-    let value = |name: &str| match field.kind {
-        FieldType::Boolean => format!("{{% if *{name} %}}Oui{{% else %}}Non{{% endif %}}"),
-        _ => format!("{{{{ {name} }}}}"),
-    };
     let path = format!("item.content.{}", field.name);
-    if field.optional {
-        let some = value("value");
-        return format!(
-            "{{% if let Some(value) = &{path} %}}{some}{{% else %}}Non renseigné{{% endif %}}"
-        );
+    if matches!(field.kind, FieldType::Text | FieldType::Integer) && !field.optional {
+        format!("{{{{ {path} }}}}")
+    } else {
+        format!("{{{{ frame.shown({path}) }}}}")
     }
-    value(&path).replace("*item", "item")
 }
 
 fn input(field: &Field) -> String {
     let (name, label) = (&field.name, label(&field.name));
+    let label = format!("frame.t(\"{label}\")");
     let suffix = if field.optional { ", requis=false" } else { "" };
     let call = match (field.kind, field.optional) {
-        (FieldType::Text, _) => format!("champ(form, \"{name}\", \"{label}\"{suffix})"),
-        (FieldType::Integer, _) => {
-            format!(
-                "champ(form, \"{name}\", \"{label}\", \"number\", aide=\"Nombre entier\"{suffix})"
-            )
+        (FieldType::Boolean, false) => format!("case(form, \"{name}\", {label})"),
+        (FieldType::Boolean, true) => format!("oui_non(form, \"{name}\", {label})"),
+        _ => {
+            let kind = match field.kind {
+                FieldType::Integer => ", \"number\", aide=frame.t(\"Nombre entier\")",
+                FieldType::Date => ", \"date\"",
+                FieldType::Instant => ", \"datetime-local\", aide=frame.t(frame.zone.help())",
+                FieldType::Text | FieldType::Boolean => "",
+            };
+            format!("champ(form, \"{name}\", {label}{kind}{suffix})")
         }
-        (FieldType::Date, _) => format!("champ(form, \"{name}\", \"{label}\", \"date\"{suffix})"),
-        (FieldType::Instant, _) => format!(
-            "champ(form, \"{name}\", \"{label}\", \"datetime-local\", aide=frame.zone.help(){suffix})"
-        ),
-        (FieldType::Boolean, false) => format!("case(form, \"{name}\", \"{label}\")"),
-        (FieldType::Boolean, true) => format!("oui_non(form, \"{name}\", \"{label}\")"),
     };
     format!("  {{% call ui::{call} %}}{{% endcall %}}\n")
 }

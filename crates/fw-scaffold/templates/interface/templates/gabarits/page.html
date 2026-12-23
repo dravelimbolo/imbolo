@@ -1,6 +1,6 @@
 {% import "composants.html" as cadre %}
 <!doctype html>
-<html lang="fr">
+<html lang="{{ frame.lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <a class="evitement" href="#contenu">{{ frame.t("Aller au contenu") }}</a>
   <header class="barre">
     <div class="barre-contenu">
       <a class="marque" href="/">{{name}}</a>
@@ -18,10 +18,10 @@
   </header>
   <main class="contenu" id="contenu" tabindex="-1">
     {% match frame.notice() %}
-      {% when "cree" %}{% call cadre::alerte("succes", "L'élément est créé.") %}{% endcall %}
-      {% when "modifie" %}{% call cadre::alerte("succes", "Les modifications sont enregistrées.") %}{% endcall %}
-      {% when "supprime" %}{% call cadre::alerte("succes", "L'élément est supprimé.") %}{% endcall %}
-      {% when "mot-de-passe" %}{% call cadre::alerte("succes", "Le mot de passe est enregistré. Connectez-vous avec lui.") %}{% endcall %}
+      {% when "cree" %}{% call cadre::alerte("succes", frame.t("L'élément est créé.")) %}{% endcall %}
+      {% when "modifie" %}{% call cadre::alerte("succes", frame.t("Les modifications sont enregistrées.")) %}{% endcall %}
+      {% when "supprime" %}{% call cadre::alerte("succes", frame.t("L'élément est supprimé.")) %}{% endcall %}
+      {% when "mot-de-passe" %}{% call cadre::alerte("succes", frame.t("Le mot de passe est enregistré. Connectez-vous avec lui.")) %}{% endcall %}
       {% when _ %}
     {% endmatch %}
     {% block contenu %}{% endblock %}
