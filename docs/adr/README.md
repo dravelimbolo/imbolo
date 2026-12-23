@@ -1,0 +1,12 @@
+# Décisions d'architecture
+
+| Numéro | Décision | Statut |
+|---|---|---|
+| [001](001-deux-axes.md) | Deux axes d'architecture indépendants | Acceptée |
+| [002](002-propriete-des-fichiers.md) | Séparer le code généré du code manuel | Acceptée |
+| [003](003-contrats-par-traits.md) | Relier les modules par des traits | Acceptée |
+| [004](004-transactions-entre-modules.md) | Rendre explicites les transactions entre modules | Acceptée |
+| [005](005-seaorm.md) | Utiliser SeaORM derrière les repositories | Acceptée |
+| [006](006-evolution-sur-branche.md) | Exécuter une évolution sur une branche dédiée | Acceptée |
+| [007](007-donnees.md) | Traiter les données séparément du code | Acceptée |
+| [008](008-briques-techniques.md) | Choisir des briques Rust éprouvées | Acceptée |
