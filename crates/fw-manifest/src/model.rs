@@ -133,11 +133,20 @@ pub enum Theme {
     /// Bootstrap 5, sans son JavaScript.
     #[serde(rename = "bootstrap")]
     Bootstrap,
+    /// Material Design 3, avec la bibliothèque de chaque client.
+    #[serde(rename = "material")]
+    Material,
 }
 
 impl Theme {
     /// Tous les thèmes.
-    pub const ALL: [Self; 4] = [Self::Neutral, Self::Register, Self::Pebble, Self::Bootstrap];
+    pub const ALL: [Self; 5] = [
+        Self::Neutral,
+        Self::Register,
+        Self::Pebble,
+        Self::Bootstrap,
+        Self::Material,
+    ];
 
     /// Nom employé dans le manifeste.
     #[must_use]
@@ -147,6 +156,7 @@ impl Theme {
             Self::Register => "registre",
             Self::Pebble => "galet",
             Self::Bootstrap => "bootstrap",
+            Self::Material => "material",
         }
     }
 }

@@ -1,0 +1,7 @@
+/* Les bibliothèques Material apportent leurs propres styles. Il ne manque que le contenu des cartes. */
+/* Le nom de l'élément l'emporte sur les styles qu'Angular ajoute plus tard. */
+:is(div, mat-card-content).carte-contenu {
+  display: grid;
+  justify-items: start;
+  gap: var(--espace-3);
+}

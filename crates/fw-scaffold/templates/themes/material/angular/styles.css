@@ -1,0 +1,38 @@
+/* L'ordre compte : le projet passe après la bibliothèque du thème. */
+@import "@angular/material/prebuilt-themes/azure-blue.css";
+@import "../../../interface/styles/theme.css";
+@import "../../../interface/styles/tokens.css";
+@import "../../../interface/styles/base.css";
+@import "../../../interface/styles/composants.css";
+
+/* Les couleurs et les formes viennent de tokens.css, mode sombre compris. */
+html {
+  --mat-sys-primary: var(--couleur-action);
+  --mat-sys-on-primary: var(--couleur-action-texte);
+  --mat-sys-error: var(--couleur-erreur);
+  --mat-sys-on-error: var(--couleur-erreur-texte);
+  --mat-sys-background: var(--couleur-fond);
+  --mat-sys-on-background: var(--couleur-texte);
+  --mat-sys-surface: var(--couleur-surface);
+  --mat-sys-on-surface: var(--couleur-texte);
+  --mat-sys-on-surface-variant: var(--couleur-texte-discret);
+  --mat-sys-outline: var(--couleur-bordure);
+  --mat-sys-outline-variant: var(--couleur-separateur);
+  --mat-sys-body-large-font: var(--police);
+  --mat-sys-body-medium-font: var(--police);
+  --mat-sys-body-small-font: var(--police);
+  --mat-sys-label-large-font: var(--police);
+  --mat-sys-corner-extra-small: var(--arrondi-champ);
+  --mat-sys-corner-medium: var(--arrondi);
+  --mat-form-field-outlined-outline-color: var(--couleur-bordure);
+}
+
+/* L'ondulation de Material reste dans les bords du bouton. */
+.bouton {
+  position: relative;
+  overflow: hidden;
+}
+
+.mat-mdc-form-field {
+  width: 100%;
+}

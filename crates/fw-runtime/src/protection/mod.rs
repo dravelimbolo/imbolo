@@ -21,6 +21,7 @@ pub use client::Client;
 use client::Origins;
 #[cfg(feature = "remote")]
 pub(crate) use client::{CLIENT_HEADER, RELAY_HEADER};
+pub(crate) use headers::CONTENT_POLICY;
 pub use limits::Limits;
 use limits::Rate;
 use origin::TrustedOrigins;

@@ -13,7 +13,11 @@ import { classes } from "./classes";
   },
   template: `
     <table [class]="classes.tableau">
-      <caption>{{ legende() }}</caption>
+      <caption>
+        {{
+          legende()
+        }}
+      </caption>
       <ng-content />
     </table>
   `,

@@ -5,8 +5,10 @@ import { classes } from "./classes";
 @Component({
   selector: "label[appLibelle]",
   host: { "[class]": "classes.libelle" },
-  template: `{{ libelle()
-    }}@if (facultatif()) {<span [class]="classes.option"> (facultatif)</span>}`,
+  template: `{{ libelle() }}
+    @if (facultatif()) {
+      <span [class]="classes.option"> (facultatif)</span>
+    }`,
 })
 export class Libelle {
   protected readonly classes = classes;

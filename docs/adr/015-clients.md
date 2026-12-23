@@ -17,7 +17,7 @@ Un client React, Vue ou Angular est souvent placé sur un autre domaine. Il faut
 
 ## Conséquences
 
-1. La politique de sécurité du navigateur reste stricte, sans exception pour le client.
+1. La politique de sécurité du navigateur reste stricte. Seul le thème `material` autorise des styles créés par le client, avec une valeur à usage unique, voir l'[ADR 016](016-themes.md).
 2. Extraire un module ne change ni `openapi.json` ni le client.
 3. Un projet a un seul client séparé.
 4. Les dépendances npm demandent leur propre audit, ajouté à `fw check` et à la CI.
