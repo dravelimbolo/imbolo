@@ -172,7 +172,7 @@ fn manifest(root: &Path) -> Manifest {
     Manifest::parse(&fs::read_to_string(root.join("fw.toml")).unwrap()).unwrap()
 }
 
-/// Les mêmes tests passent quand le module devient un service.
+/// Les mêmes tests passent quand le module devient un service, envoi de fichier compris.
 fn extract(root: &Path) {
     let request = Request::Extract {
         module: "catalogue".to_owned(),
@@ -197,7 +197,7 @@ fn un_module_fait_ses_taches_en_dehors_des_demandes() {
     run(
         fw,
         &root,
-        "generate resource Produit nom:text --module catalogue --public",
+        "generate resource Produit nom:text photo:file? --module catalogue --public",
     );
     write_tasks(&root);
     run(fw, &root, "generate wiring");
