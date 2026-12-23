@@ -23,6 +23,10 @@ const PROXIES_VARIABLE: &str = "FW_TRUSTED_PROXIES";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Client(pub IpAddr);
 
+/// Marque une requête déjà contrôlée par l'application principale.
+#[derive(Clone, Copy)]
+pub(super) struct Relayed;
+
 /// Intermédiaires autorisés à indiquer l'adresse du client.
 #[derive(Clone)]
 pub(super) struct Origins {
@@ -49,17 +53,17 @@ impl Origins {
         })
     }
 
+    /// Adresse du client donnée par l'application principale, si la preuve est valable.
+    fn relayed(&self, headers: &HeaderMap) -> Option<IpAddr> {
+        let proof = headers.get(RELAY_HEADER)?.as_bytes();
+        if !self.token.as_ref()?.matches(proof) {
+            return None;
+        }
+        headers.get(CLIENT_HEADER)?.to_str().ok()?.parse().ok()
+    }
+
     /// Un en-tête n'est cru que s'il vient d'un intermédiaire connu.
     fn client(&self, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
-        let proof = headers.get(RELAY_HEADER).map(|value| value.as_bytes());
-        if let (Some(token), Some(proof)) = (&self.token, proof)
-            && token.matches(proof)
-            && let Some(address) = headers
-                .get(CLIENT_HEADER)
-                .and_then(|v| v.to_str().ok()?.parse().ok())
-        {
-            return address;
-        }
         if !self.proxies.contains(&peer) {
             return peer;
         }
@@ -86,10 +90,15 @@ pub(super) async fn identify(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let client = Client(origins.client(peer.ip().to_canonical(), request.headers()));
+    let relayed = origins.relayed(request.headers());
+    let client =
+        relayed.unwrap_or_else(|| origins.client(peer.ip().to_canonical(), request.headers()));
+    if relayed.is_some() {
+        request.extensions_mut().insert(Relayed);
+    }
     request.headers_mut().remove(CLIENT_HEADER);
     request.headers_mut().remove(RELAY_HEADER);
-    request.extensions_mut().insert(client);
+    request.extensions_mut().insert(Client(client));
     next.run(request).await
 }
 
@@ -105,9 +114,11 @@ mod tests {
             .iter()
             .map(|(name, value)| (HeaderName::from_static(name), value.parse().unwrap()))
             .collect();
-        origins
-            .unwrap()
-            .client(peer.parse().unwrap(), &headers)
+        let origins = origins.unwrap();
+        let peer = peer.parse().unwrap();
+        let relayed = origins.relayed(&headers);
+        relayed
+            .unwrap_or_else(|| origins.client(peer, &headers))
             .to_string()
     }
 

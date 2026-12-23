@@ -127,3 +127,20 @@ async fn transmet_l_adresse_du_client() {
     let (_, _, body) = call(&application(&limits()), 7, Request::get("/client"), "").await;
     assert_eq!(body.parse::<IpAddr>().unwrap(), Ipv4Addr::new(10, 0, 0, 7));
 }
+
+#[tokio::test]
+async fn refuse_une_ecriture_venue_d_un_autre_site() {
+    let router = application(&limits());
+    let request = || Request::post("/corps").header("sec-fetch-site", "cross-site");
+    assert_eq!(
+        call(&router, 1, request(), "a").await.0,
+        StatusCode::FORBIDDEN
+    );
+    // Une preuve de relais fausse ne dispense pas du contrôle.
+    let forged = request()
+        .header("x-fw-relay", "x")
+        .header("x-fw-client", "1.1.1.1");
+    assert_eq!(call(&router, 1, forged, "a").await.0, StatusCode::FORBIDDEN);
+    let reading = Request::get("/").header("sec-fetch-site", "cross-site");
+    assert_eq!(call(&router, 1, reading, "").await.0, StatusCode::OK);
+}

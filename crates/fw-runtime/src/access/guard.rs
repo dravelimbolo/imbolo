@@ -4,11 +4,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::extract::{FromRequestParts, Request, State};
-use axum::http::{HeaderMap, header, request::Parts};
+use axum::http::{HeaderMap, request::Parts};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use super::{Access, Identity};
+use super::{Access, Identity, cookie};
 use crate::{Error, ErrorKind, Result};
 
 type Answer = Pin<Box<dyn Future<Output = Result<Identity>> + Send>>;
@@ -38,17 +38,10 @@ impl Guard {
     }
 
     async fn identify(&self, headers: &HeaderMap) -> Result<Identity> {
-        let token = bearer(headers).ok_or_else(unauthenticated)?;
+        let token = cookie::read(headers).ok_or_else(unauthenticated)?;
         let verify = self.0.as_ref().ok_or_else(unauthenticated)?;
         verify(token).await
     }
-}
-
-fn bearer(headers: &HeaderMap) -> Option<String> {
-    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
-    let (scheme, token) = value.split_once(' ')?;
-    let is_bearer = scheme.eq_ignore_ascii_case("bearer") && !token.trim().is_empty();
-    is_bearer.then(|| token.trim().to_owned())
 }
 
 fn unauthenticated() -> Error {
