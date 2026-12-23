@@ -12,8 +12,10 @@ publish.workspace = true
 [dependencies]
 fw-codegen.workspace = true
 fw-manifest.workspace = true
+syn.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
+toml_edit.workspace = true
 
 [lints]
 workspace = true

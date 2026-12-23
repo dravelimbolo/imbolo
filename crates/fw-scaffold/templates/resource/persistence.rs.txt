@@ -1,0 +1,113 @@
+//! Stockage de {{Name}} et ses migrations.
+
+use async_trait::async_trait;
+use fw_data::migration::{Migrations, prelude::*, schema};
+use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, QueryOrder, QuerySelect, entity::prelude::*};
+
+use crate::application::{{name}}::{{Name}}Repository;
+use crate::domain::{{name}}::{{{Name}}, {{Name}}Content};
+
+const TABLE: &str = "{{module}}_{{plural}}";
+
+#[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+#[sea_orm(table_name = "{{module}}_{{plural}}")]
+pub struct Model {
+    #[sea_orm(primary_key)]
+    pub id: i64,
+{{fields}}}
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {}
+
+impl ActiveModelBehavior for ActiveModel {}
+
+impl From<Model> for {{Name}} {
+    fn from(row: Model) -> Self {
+        Self {
+            id: row.id,
+            content: {{Name}}Content {
+{{from_row}}            },
+        }
+    }
+}
+
+fn row(content: {{Name}}Content) -> ActiveModel {
+    ActiveModel {
+{{to_row}}        ..Default::default()
+    }
+}
+
+/// Stockage en base de données.
+pub struct Database{{Name}}Repository {
+    database: DatabaseConnection,
+}
+
+impl Database{{Name}}Repository {
+    pub fn new(database: DatabaseConnection) -> Self {
+        Self { database }
+    }
+}
+
+#[async_trait]
+impl {{Name}}Repository for Database{{Name}}Repository {
+    async fn list(&self, page: u64, size: u64) -> fw_runtime::Result<Vec<{{Name}}>> {
+        let query = Entity::find().order_by_asc(Column::Id).offset(page * size).limit(size);
+        let rows = query.all(&self.database).await.map_err(|e| fw_data::error(&e))?;
+        Ok(rows.into_iter().map(Into::into).collect())
+    }
+
+    async fn find(&self, id: i64) -> fw_runtime::Result<Option<{{Name}}>> {
+        let found = Entity::find_by_id(id).one(&self.database).await;
+        Ok(found.map_err(|e| fw_data::error(&e))?.map(Into::into))
+    }
+
+    async fn insert(&self, content: {{Name}}Content) -> fw_runtime::Result<{{Name}}> {
+        let saved = row(content).insert(&self.database).await;
+        saved.map(Into::into).map_err(|e| fw_data::error(&e))
+    }
+
+    async fn update(&self, id: i64, content: {{Name}}Content) -> fw_runtime::Result<Option<{{Name}}>> {
+        let mut row = row(content);
+        row.id = Set(id);
+        match row.update(&self.database).await {
+            Ok(saved) => Ok(Some(saved.into())),
+            Err(DbErr::RecordNotUpdated | DbErr::RecordNotFound(_)) => Ok(None),
+            Err(error) => Err(fw_data::error(&error)),
+        }
+    }
+
+    async fn delete(&self, id: i64) -> fw_runtime::Result<bool> {
+        let deleted = Entity::delete_by_id(id).exec(&self.database).await;
+        Ok(deleted.map_err(|e| fw_data::error(&e))?.rows_affected > 0)
+    }
+}
+
+/// Migrations de la table. Ajouter les suivantes à la fin, sans modifier celles déjà livrées.
+pub fn migrations() -> Migrations {
+    vec![Box::new(CreateTable)]
+}
+
+struct CreateTable;
+
+impl MigrationName for CreateTable {
+    fn name(&self) -> &'static str {
+        "{{date}}_creer_{{plural}}"
+    }
+}
+
+#[async_trait]
+impl MigrationTrait for CreateTable {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut table = Table::create();
+        table
+            .table(Alias::new(TABLE))
+            .col(schema::big_pk_auto("id"))
+{{columns}};
+        manager.create_table(table).await
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut table = Table::drop();
+        manager.drop_table(table.table(Alias::new(TABLE)).to_owned()).await
+    }
+}

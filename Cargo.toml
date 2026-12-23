@@ -22,6 +22,7 @@ fw-evolve = { path = "crates/fw-evolve" }
 fw-manifest = { path = "crates/fw-manifest" }
 fw-runtime = { path = "crates/fw-runtime" }
 fw-scaffold = { path = "crates/fw-scaffold" }
+jiff = "0.2"
 inquire = "0.9"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
