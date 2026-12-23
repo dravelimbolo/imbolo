@@ -54,6 +54,7 @@ struct ListPage {
 | `Alerte` | `genre` | Texte |
 | `Champ` | `nom`, `libelle`, `type`, `aide`, `facultatif`, `autocomplete` | Aucun |
 | `Case`, `OuiNon` | `nom`, `libelle` | Aucun |
+| `Choix` | `nom`, `libelle`, `choix`, `facultatif` | Aucun |
 | `Carte` | `titre` | Éléments |
 | `Tableau` | `legende` | Éléments |
 | `EtatVide` | `titre`, `message` | Éléments |

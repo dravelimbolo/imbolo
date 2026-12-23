@@ -10,6 +10,7 @@ cargo test --workspace
 | Élément | Valeur |
 |---|---|
 | Types | `text` (255 caractères), `int` (64 bits), `bool`, `date`, `datetime` |
+| Lien | `categorie:Categorie`, vers une ressource du même module |
 | Champ facultatif | Ajouter `?` au type |
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
 | `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
@@ -39,6 +40,26 @@ La lecture demande une session et l'écriture le rôle `admin`. Ces deux règles
 L'en-tête `x-total-count` de la liste donne le nombre total d'éléments.
 
 Un élément absent donne 404 et un contenu refusé 422. Les tests du service utilisent un stockage simulé, ceux de `app/tests` une vraie base.
+
+## Relier deux ressources
+
+```bash
+fw generate resource Categorie nom:text --module catalogue
+fw generate resource Article titre:text categorie:Categorie --module catalogue
+```
+
+La ressource visée se crée en premier. Le lien `categorie` est enregistré dans `categorie_id`, avec une clé étrangère et un index.
+
+| Requête | Réponse |
+|---|---|
+| `GET /catalogue/articles/1` | `categorie_id`, et `categorie` : le nom de l'élément lié, en lecture seule |
+| `POST` ou `PUT` avec un `categorie_id` inconnu | 422, avec l'erreur dans `fields.categorie_id` |
+| `DELETE` d'une catégorie encore employée | 409 |
+| `GET /catalogue/articles/choix/categorie_id?current=3` | Éléments à proposer, 500 au plus, avec l'élément 3 |
+
+Le nom affiché est le premier texte obligatoire de la ressource visée, sinon son identifiant. Il se change dans le fichier de stockage, fonction `categorie_name`. Une page de la liste demande une seule requête par lien.
+
+Pour un lien vers un autre module, enregistrer l'identifiant dans un champ `int` et lire l'élément par le [contrat](regles-architecture.md) de ce module : chacun peut ainsi devenir un service. Voir la [décision](adr/023-relations.md).
 
 ## Dates et heures
 
@@ -88,5 +109,6 @@ Si une étape échoue, le projet retrouve son état initial.
 
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
-3. Les relations entre ressources restent à écrire.
-4. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
+3. Un lien va vers un seul élément. Un élément lié à plusieurs autres demande une ressource intermédiaire, et une ressource ne peut pas se viser elle-même.
+4. Les écrans Angular, React et Vue montrent et saisissent l'identifiant d'un lien, sans liste de choix.
+5. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
