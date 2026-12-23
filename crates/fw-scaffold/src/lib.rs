@@ -18,7 +18,8 @@ use std::path::{Path, PathBuf};
 
 use fw_codegen::{Changes, CodegenError};
 use fw_manifest::{
-    CodeStyle, Database, Deployment, FILE_NAME, InterfaceKind, Manifest, ManifestError, Theme,
+    CodeStyle, Database, Deployment, FILE_NAME, InterfaceKind, Manifest, ManifestError,
+    TemplateSyntax, Theme,
 };
 
 pub use name::validate as validate_name;
@@ -52,6 +53,8 @@ pub struct Options {
     pub interface: Option<InterfaceKind>,
     /// Apparence des écrans.
     pub theme: Theme,
+    /// Syntaxe des pages du serveur.
+    pub syntax: TemplateSyntax,
     /// Origine du runtime.
     pub runtime: RuntimeSource,
 }
@@ -214,7 +217,7 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
     }
     let mut manifest = Manifest::parse(&manifest)?;
     if let Some(kind) = options.interface {
-        interface::add(root, &mut manifest, kind, options.theme, &options.name)?;
+        interface::add(root, &mut manifest, kind, options)?;
     }
     let wiring = fw_codegen::generate(root, &manifest)?;
     Changes::compute(root, wiring)?.apply(root)?;

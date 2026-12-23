@@ -10,7 +10,7 @@ mod validation;
 pub use error::ManifestError;
 pub use model::{
     Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Interface, InterfaceKind,
-    Layout, Limits, Module, Theme, TransactionStrategy,
+    Layout, Limits, Module, TemplateSyntax, Theme, TransactionStrategy,
 };
 
 use std::collections::BTreeMap;
@@ -119,6 +119,28 @@ impl Manifest {
         }
         let mut document = self.document.clone();
         document["interface"]["theme"] = value(theme.as_str());
+        *self = Self::parse(&document.to_string())?;
+        Ok(())
+    }
+
+    /// Syntaxe des pages du serveur.
+    #[must_use]
+    pub fn template_syntax(&self) -> TemplateSyntax {
+        self.interface()
+            .map_or_else(TemplateSyntax::default, |interface| interface.syntax)
+    }
+
+    /// Choisit la syntaxe des prochaines pages du serveur.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le projet n'a pas de pages du serveur.
+    pub fn set_template_syntax(&mut self, syntax: TemplateSyntax) -> Result<(), ManifestError> {
+        if self.interface().is_none() {
+            return Err(ManifestError::SyntaxWithoutPages);
+        }
+        let mut document = self.document.clone();
+        document["interface"]["gabarits"] = value(syntax.as_str());
         *self = Self::parse(&document.to_string())?;
         Ok(())
     }

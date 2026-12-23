@@ -10,7 +10,7 @@ mod render;
 
 use std::path::{Path, PathBuf};
 
-use fw_manifest::{Database, InterfaceKind, Manifest};
+use fw_manifest::{Database, Manifest};
 
 pub use field::{Field, FieldType};
 
@@ -129,13 +129,13 @@ fn write(
     let source = module.join("src");
     let style = manifest.architecture().code;
     let layout = style.layout();
-    let has_pages = manifest.has_interface(InterfaceKind::Server);
-    let fill = |template| pages::share(&render(template, resource, style, date), has_pages);
+    let syntax = pages::syntax(workspace, manifest, &resource.module)?;
+    let fill = |template| pages::share(&render(template, resource, style, date), syntax);
     if !manifest.modules().contains_key(&resource.module) {
         workspace.create(&module.join("Cargo.toml"), &fill(render::CARGO))?;
         workspace.create(&source.join("lib.rs"), &fill(render::LIBRARY))?;
         workspace.add_dependency(&resource.module, &format!("modules/{}", resource.module))?;
-        if has_pages {
+        if syntax.is_some() {
             workspace.create(&module.join("askama.toml"), crate::auth::ASKAMA)?;
         }
     } else if manifest.modules()[&resource.module].resources.is_empty() {
@@ -161,8 +161,8 @@ fn write(
     }
     let test = format!("app/tests/{}_{}.rs", resource.module, resource.plural);
     workspace.create(Path::new(&test), &fill(render::TEST))?;
-    if has_pages {
-        pages::write(workspace, resource, layout, |template| {
+    if let Some(syntax) = syntax {
+        pages::write(workspace, resource, layout, syntax, |template| {
             render(template, resource, style, date)
         })?;
     }

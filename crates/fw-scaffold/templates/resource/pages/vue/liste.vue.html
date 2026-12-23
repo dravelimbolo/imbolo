@@ -1,0 +1,33 @@
+<template>
+  <Page :titre="TITLE">
+    <div class="entete">
+      <h1>{{ TITLE }}</h1>
+      <LienBouton v-if="can_write && !items.is_empty()" to="/{{module}}/pages/{{plural}}/ajout">Ajouter un élément</LienBouton>
+    </div>
+    <EtatVide v-if="items.is_empty()" titre="Aucun élément" message="Les éléments ajoutés apparaîtront ici.">
+      <LienBouton v-if="page > 0" to="/{{module}}/pages/{{plural}}" genre="secondaire">Revenir au début de la liste</LienBouton>
+      <LienBouton v-else-if="can_write" to="/{{module}}/pages/{{plural}}/ajout">Ajouter un élément</LienBouton>
+    </EtatVide>
+    <Tableau v-else :legende="TITLE ~ ', page ' ~ (page + 1) ~ ' sur ' ~ pages">
+      <thead>
+        <tr>
+{{headers}}          <th v-if="can_write" scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="item in items" :key="item.id">
+{{cells}}          <td v-if="can_write">
+            <div class="actions">
+              <a :href="'/{{module}}/pages/{{plural}}/' ~ item.id" :aria-label="'Modifier l\'élément ' ~ item.id">Modifier</a>
+              <a :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/suppression'" :aria-label="'Supprimer l\'élément ' ~ item.id">Supprimer</a>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </Tableau>
+    <nav v-if="!items.is_empty() && pages > 1" class="actions" aria-label="Pages de la liste">
+      <LienBouton v-if="page > 0" :to="'/{{module}}/pages/{{plural}}?page=' ~ (page - 1)" genre="secondaire">Page précédente</LienBouton>
+      <LienBouton v-if="page + 1 < pages" :to="'/{{module}}/pages/{{plural}}?page=' ~ (page + 1)" genre="secondaire">Page suivante</LienBouton>
+    </nav>
+  </Page>
+</template>

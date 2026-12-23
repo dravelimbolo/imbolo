@@ -34,7 +34,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .into_iter()
         .chain(field_lines(&resource.fields))
         .chain(field_tests(resource))
-        .chain(pages::values(resource))
+        .chain(pages::common(resource))
         .chain(access(resource.is_public))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {

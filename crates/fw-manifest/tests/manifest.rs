@@ -1,8 +1,8 @@
 //! Comportement public du manifeste.
 
 use fw_manifest::{
-    CodeStyle, Database, Deployment, Execution, InterfaceKind, Manifest, ManifestError, Theme,
-    TransactionStrategy,
+    CodeStyle, Database, Deployment, Execution, InterfaceKind, Manifest, ManifestError,
+    TemplateSyntax, Theme, TransactionStrategy,
 };
 
 const VALID: &str = r#"# Projet de démonstration
@@ -216,4 +216,29 @@ fn refuse_une_interface_vide_repetee_ou_inconnue() {
         );
         assert!(Manifest::parse(&text).is_err(), "{clients}");
     }
+}
+
+#[test]
+fn choisit_la_syntaxe_des_pages_du_serveur() {
+    let mut manifest = Manifest::parse(&with_modules("")).unwrap();
+    let refused = manifest.set_template_syntax(TemplateSyntax::Vue);
+    assert!(matches!(refused, Err(ManifestError::SyntaxWithoutPages)));
+
+    let mut client = manifest.clone();
+    client
+        .add_interface(InterfaceKind::Vue, Theme::Neutral)
+        .unwrap();
+    let refused = client.set_template_syntax(TemplateSyntax::Vue);
+    assert!(matches!(refused, Err(ManifestError::SyntaxWithoutPages)));
+
+    manifest
+        .add_interface(InterfaceKind::Server, Theme::Neutral)
+        .unwrap();
+    assert_eq!(manifest.template_syntax(), TemplateSyntax::Askama);
+    manifest.set_template_syntax(TemplateSyntax::Vue).unwrap();
+    manifest.set_theme(Theme::Bootstrap).unwrap();
+    manifest
+        .add_interface(InterfaceKind::React, Theme::Neutral)
+        .unwrap();
+    assert_eq!(manifest.template_syntax(), TemplateSyntax::Vue);
 }

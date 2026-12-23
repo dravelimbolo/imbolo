@@ -53,11 +53,39 @@ impl Runner {
     }
 }
 
-fn scenario(code: &str, database: &str, interface: &str, url: Option<String>) -> Api {
+/// Une donnée malveillante enregistrée reste du texte dans chaque page.
+const PROTECTION: &str = r##"//! Protection des pages.
+mod support;
+use serde_json::json;
+use support::App;
+
+#[tokio::test]
+async fn une_donnee_ne_devient_pas_du_code() {
+    let mut app = App::start();
+    app.login_as_administrator().await;
+    let name = "\"><script>alert(1)</script>{{ 1 }}";
+    let product = json!({ "nom": name, "prix": 3, "actif": true });
+    let (status, product) = app.post("/catalogue/produits", product).await;
+    assert_eq!(status, 201);
+    let pages = "/catalogue/pages/produits";
+    let page = format!("{pages}/{}", product["id"]);
+    let removal = format!("{page}/suppression");
+    for path in [pages, &page, &removal] {
+        let body = app.page(path).await.body;
+        assert!(body.contains("&#60;script&#62;alert(1)"), "{path} : {body}");
+        assert!(!body.contains("<script>alert"), "{path} : {body}");
+    }
+    let list = app.page(pages).await.body;
+    assert!(list.contains("Oui"), "{list}");
+    assert!(list.contains("Non renseigné"), "{list}");
+}
+"##;
+
+fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>) -> Api {
     let runner = Runner { url };
     let parent = tempfile::tempdir().unwrap();
     let options = ["--no-git", "--database", database, "--code", code];
-    let options = [&options[..], &["--interface", interface]].concat();
+    let options = [&options[..], &["--interface"], interface].concat();
     let create = [&["new", "essai"][..], &options].concat();
     runner.fw(parent.path(), &create);
     let root = parent.path().join("essai");
@@ -74,6 +102,9 @@ fn scenario(code: &str, database: &str, interface: &str, url: Option<String>) ->
     }
 
     let api = runner.verify(&root);
+    if interface.contains(&"serveur") {
+        fs::write(root.join("app/tests/protection.rs"), PROTECTION).unwrap();
+    }
     runner.run("cargo", &root, &["test", "--quiet", "--workspace"]);
     if code == "n-tiers" {
         become_hexagonal(&root);
@@ -98,10 +129,12 @@ fn become_hexagonal(root: &Path) {
 
 #[test]
 fn le_crud_fonctionne_sur_chaque_base() {
-    let hexagonal = scenario("hexagonal", "sqlite", "aucun", None);
-    let n_tiers = scenario("n-tiers", "sqlite", "serveur", None);
+    let hexagonal = scenario("hexagonal", "sqlite", &["aucun"], None);
+    let n_tiers = scenario("n-tiers", "sqlite", &["serveur"], None);
+    let vue = ["serveur", "--gabarits", "vue", "--theme", "bootstrap"];
+    let vue = scenario("n-tiers", "sqlite", &vue, None);
     assert!(
-        hexagonal == n_tiers,
+        hexagonal == n_tiers && n_tiers == vue,
         "l'API dépend de l'organisation ou des pages"
     );
     for (database, variable) in [
@@ -109,7 +142,7 @@ fn le_crud_fonctionne_sur_chaque_base() {
         ("mysql", "FW_TEST_MYSQL_URL"),
     ] {
         match std::env::var(variable) {
-            Ok(url) => drop(scenario("n-tiers", database, "aucun", Some(url))),
+            Ok(url) => drop(scenario("n-tiers", database, &["aucun"], Some(url))),
             Err(_) => assert!(
                 std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
                 "{variable}"

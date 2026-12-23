@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Content, Execution, Module};
+use crate::model::{Content, Execution, InterfaceKind, Module, TemplateSyntax};
 use crate::{ManifestError, SCHEMA_VERSION};
 
 /// Processus déjà présents dans un déploiement. Un service du même nom prendrait leur place.
@@ -54,6 +54,10 @@ fn check_interfaces(content: &Content) -> Result<(), ManifestError> {
     }
     if clients.iter().filter(|kind| kind.is_client()).count() > 1 {
         return Err(ManifestError::SeveralClients);
+    }
+    let has_pages = clients.contains(&InterfaceKind::Server);
+    if interface.syntax != TemplateSyntax::default() && !has_pages {
+        return Err(ManifestError::SyntaxWithoutPages);
     }
     Ok(())
 }

@@ -42,6 +42,9 @@ pub enum ManifestError {
     /// Interface sans aucun écran, ou répétée.
     #[error("interface.clients : indiquer chaque interface une seule fois, ou retirer la section")]
     InvalidInterfaces,
+    /// Syntaxe choisie pour des pages absentes.
+    #[error("interface.gabarits : la syntaxe de Vue demande des pages du serveur")]
+    SyntaxWithoutPages,
     /// Plusieurs clients séparés.
     #[error("interface.clients : un seul client séparé est possible, à côté de serveur")]
     SeveralClients,

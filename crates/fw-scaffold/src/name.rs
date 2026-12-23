@@ -1,7 +1,7 @@
 //! Noms acceptés pour un projet.
 
 /// Noms déjà pris par la structure du projet, Cargo ou ses dépendances.
-const RESERVED: [&str; 12] = [
+const RESERVED: [&str; 13] = [
     "app",
     "axum",
     "build",
@@ -9,6 +9,7 @@ const RESERVED: [&str; 12] = [
     "examples",
     "fw",
     "fw-runtime",
+    "fw-template",
     "std",
     "test",
     "tokio",
