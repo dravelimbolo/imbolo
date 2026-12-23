@@ -11,6 +11,8 @@ fw migrate
 | `POST /auth/connexion` | Ouvrir une session | Tous |
 | `POST /auth/deconnexion` | Fermer la session | Tous |
 | `GET /auth/moi` | Lire son identité | Connecté |
+| `GET /auth/preferences` | Lire sa langue et son fuseau | Connecté |
+| `PUT /auth/preferences` | Choisir sa langue et son fuseau | Connecté |
 | `PUT /auth/mot-de-passe` | Changer de mot de passe et fermer toutes ses sessions | Connecté |
 | `POST /auth/double-authentification` | Obtenir le secret à enregistrer dans le téléphone | Connecté |
 | `POST /auth/double-authentification/activation` | Activer avec un premier code, recevoir 10 codes de secours | Connecté |
@@ -38,6 +40,7 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 | `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
 | `/auth/pages/inscription` | Création d'un compte |
 | `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
+| `/auth/pages/preferences` | Langue et fuseau |
 | `/auth/pages/mot-de-passe` | Changement de mot de passe |
 | `/auth/pages/mot-de-passe/oubli` et `/choix` | Mot de passe oublié, avec l'envoi de messages |
 | `/auth/pages/double-authentification` | Activation avec un code QR, puis codes de secours |

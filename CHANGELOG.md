@@ -73,3 +73,4 @@ Ce projet suit le versionnement sémantique.
 65. Erreurs traduites dans les langues du réglage `langues`, avec les messages d'Imbolo fournis en anglais.
 66. Pages du serveur traduites, avec les textes d'Imbolo fournis en anglais, et contrôle des traductions manquantes dans `fw check`.
 67. Écrans des clients Angular, React et Vue traduits, thèmes compris, avec les mêmes fichiers que le serveur.
+68. Langue et fuseau choisis par chaque personne, gardés dans son compte, et courriels écrits dans sa langue.

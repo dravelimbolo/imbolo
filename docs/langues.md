@@ -11,11 +11,27 @@ Lancer ensuite `fw generate wiring`. La première langue est celle par défaut. 
 
 ```mermaid
 flowchart LR
-    C["Cookie langue"] -- absent --> N["Langue du navigateur"]
+    A["Langue du compte"] -- "copiée à la connexion" --> C["Cookie langue"]
+    C -- absent --> N["Langue du navigateur"]
     N -- non déclarée --> P["Première langue du projet"]
 ```
 
 Une langue que le projet ne déclare pas est ignorée.
+
+## Choix gardé dans le compte
+
+Avec `fw add auth`, chaque personne choisit sa langue et son fuseau dans « Mon compte », à l'adresse `/auth/pages/preferences`. Un client emploie l'API :
+
+| Adresse | Effet |
+|---|---|
+| `GET /auth/preferences` | Lire le choix |
+| `PUT /auth/preferences` | L'enregistrer, par exemple `{"language": "en", "zone": "Europe/Paris"}`. `null` le retire |
+
+Le choix vaut sur tous les appareils après la connexion. Il est effacé du navigateur à la déconnexion, pour ne pas s'appliquer à la personne suivante. Un compte sans choix suit le navigateur pour la langue, et le projet pour le fuseau.
+
+La connexion remplace aussi un cookie `langue` ou `fuseau` écrit par votre propre code.
+
+Un courriel suit la langue du compte. Une adresse encore inconnue reçoit la langue de sa demande.
 
 ## Traduire
 
@@ -75,7 +91,7 @@ L'ordre du jour et du mois se traduit aussi, avec les clés `%d/%m/%Y` et `%d/%m
 
 ## Limites
 
-1. Les courriels restent en français.
+1. Les clients Angular, React et Vue affichent les heures dans le fuseau de l'appareil, et n'ont pas encore d'écran pour ce choix.
 2. Les données enregistrées ne sont pas traduites. Un message d'erreur nomme une ressource comme dans le code.
 3. Une autre langue que l'anglais demande de traduire aussi les messages d'Imbolo, listés dans `crates/fw-runtime/traductions/en.toml`.
 
