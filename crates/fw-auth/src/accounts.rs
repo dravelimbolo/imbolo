@@ -1,0 +1,279 @@
+//! Règles des comptes et des sessions.
+
+use std::env;
+use std::net::IpAddr;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use fw_data::sea_orm::DatabaseConnection;
+use fw_runtime::access::Identity;
+use fw_runtime::{Error, ErrorKind, Result};
+use tokio::sync::OnceCell;
+
+use crate::password::{self, Passwords};
+use crate::store::{Account, Store};
+use crate::throttle::Throttle;
+use crate::{ADMIN_EMAIL_VARIABLE, ADMIN_PASSWORD_VARIABLE, ADMINISTRATOR, token};
+
+/// Échecs par minute pour un compte depuis une même adresse.
+const FAILURES_PER_ACCOUNT: u32 = 5;
+/// Échecs par minute depuis une même adresse, tous comptes confondus.
+const FAILURES_PER_CLIENT: u32 = 20;
+const MAXIMUM_EMAIL_LENGTH: usize = 254;
+const MAXIMUM_ROLE_LENGTH: usize = 40;
+
+/// Choix de l'application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Settings {
+    /// Autorise chacun à créer son compte.
+    pub open_registration: bool,
+    /// Durée d'une session, sans prolongation.
+    pub session: Duration,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            open_registration: true,
+            session: Duration::from_hours(7 * 24),
+        }
+    }
+}
+
+/// Comptes d'une application.
+pub struct Accounts {
+    store: Store,
+    settings: Settings,
+    passwords: Passwords,
+    throttle: Throttle,
+    administrator: OnceCell<()>,
+}
+
+/// Session qui vient d'être ouverte.
+pub(crate) struct Session {
+    pub(crate) token: String,
+    pub(crate) seconds: u64,
+    pub(crate) identity: Identity,
+}
+
+impl Accounts {
+    /// Prépare les comptes sur la base du module.
+    #[must_use]
+    pub fn new(database: DatabaseConnection, settings: Settings) -> Self {
+        Self {
+            store: Store(database),
+            settings,
+            passwords: Passwords::new(),
+            throttle: Throttle::default(),
+            administrator: OnceCell::new(),
+        }
+    }
+
+    /// Retrouve la personne liée à un jeton de session.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie [`ErrorKind::Unauthenticated`] si la session est inconnue ou expirée.
+    pub async fn authenticate(&self, token: &str) -> Result<Identity> {
+        let digest = token::digest(token);
+        let id = self.store.session_account(&digest, now()).await?;
+        let id = id.ok_or_else(|| Error::new(ErrorKind::Unauthenticated, "session expirée"))?;
+        self.identity(id).await
+    }
+
+    pub(crate) async fn register(&self, email: &str, password: String) -> Result<Identity> {
+        if !self.settings.open_registration {
+            return Err(Error::new(
+                ErrorKind::Forbidden,
+                "les inscriptions sont fermées",
+            ));
+        }
+        let account = self.create(email, password, &[]).await?;
+        self.identity(account.id).await
+    }
+
+    async fn create(&self, email: &str, password: String, roles: &[String]) -> Result<Account> {
+        let email = normalize_email(email)?;
+        password::validate(&password)?;
+        let hash = self.passwords.hash(password).await?;
+        self.store.create(&email, hash, roles, now()).await
+    }
+
+    /// Ouvre une session. `previous` est fermée : le jeton change à chaque connexion.
+    pub(crate) async fn login(
+        &self,
+        email: &str,
+        password: String,
+        client: IpAddr,
+        previous: Option<String>,
+    ) -> Result<Session> {
+        self.administrator
+            .get_or_try_init(|| self.create_administrator())
+            .await?;
+        // Une adresse mal écrite suit le même chemin qu'un compte absent.
+        let email = normalize_email(email).unwrap_or_default();
+        let account = self.verify(&email, password, client).await?;
+        let now = now();
+        self.store.forget_expired_sessions(now).await?;
+        if let Some(previous) = previous {
+            self.logout(&previous).await?;
+        }
+        let token = token::random()?;
+        let seconds = self.settings.session.as_secs();
+        let expires_at = now.saturating_add_unsigned(seconds);
+        self.store
+            .open_session(token::digest(&token), account.id, expires_at)
+            .await?;
+        let identity = self.identity(account.id).await?;
+        Ok(Session {
+            token,
+            seconds,
+            identity,
+        })
+    }
+
+    async fn verify(&self, email: &str, password: String, client: IpAddr) -> Result<Account> {
+        let client = client.to_string();
+        let pair = format!("{client} {email}");
+        let is_allowed = self.throttle.attempt(&client, FAILURES_PER_CLIENT)
+            && self.throttle.attempt(&pair, FAILURES_PER_ACCOUNT);
+        if !is_allowed {
+            return Err(Error::new(
+                ErrorKind::TooManyRequests,
+                "trop de tentatives, réessayer dans une minute",
+            ));
+        }
+        let account = self.store.find_by_email(email).await?;
+        let hash = account
+            .as_ref()
+            .map(|account| account.password_hash.clone());
+        let is_correct = self.passwords.verify(password, hash).await?;
+        match account {
+            Some(account) if is_correct => {
+                self.throttle.succeed(&client);
+                self.throttle.succeed(&pair);
+                Ok(account)
+            }
+            _ => Err(Error::new(
+                ErrorKind::Unauthenticated,
+                "adresse ou mot de passe incorrect",
+            )),
+        }
+    }
+
+    pub(crate) async fn logout(&self, token: &str) -> Result<()> {
+        self.store.close_session(&token::digest(token)).await
+    }
+
+    /// Remplace le mot de passe et ferme toutes les sessions du compte.
+    pub(crate) async fn change_password(
+        &self,
+        id: i64,
+        current: String,
+        new: String,
+        client: IpAddr,
+    ) -> Result<()> {
+        let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
+        self.verify(&account.email, current, client).await?;
+        password::validate(&new)?;
+        let hash = self.passwords.hash(new).await?;
+        self.store.replace_password(id, hash).await
+    }
+
+    pub(crate) async fn list(&self, page: u64, size: u64) -> Result<Vec<(String, Identity)>> {
+        let mut accounts = Vec::new();
+        for account in self.store.list(page, size).await? {
+            accounts.push((account.email, self.identity(account.id).await?));
+        }
+        Ok(accounts)
+    }
+
+    /// Remplace les rôles d'un compte. `author` ne peut pas se retirer l'administration.
+    pub(crate) async fn set_roles(
+        &self,
+        author: i64,
+        id: i64,
+        mut roles: Vec<String>,
+    ) -> Result<Identity> {
+        roles.sort();
+        roles.dedup();
+        if !roles.iter().all(|role| is_role(role)) {
+            return Err(Error::new(
+                ErrorKind::Invalid,
+                "un rôle s'écrit en minuscules, par exemple redacteur",
+            ));
+        }
+        if author == id && !roles.iter().any(|role| role == ADMINISTRATOR) {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                "un autre administrateur doit retirer ce rôle",
+            ));
+        }
+        self.store.find(id).await?.ok_or_else(unknown_account)?;
+        self.store.replace_roles(id, &roles).await?;
+        Ok(Identity { id, roles })
+    }
+
+    async fn identity(&self, id: i64) -> Result<Identity> {
+        let roles = self.store.roles(id).await?;
+        Ok(Identity { id, roles })
+    }
+
+    /// Crée le premier administrateur. Un compte existant n'est jamais modifié.
+    async fn create_administrator(&self) -> Result<()> {
+        let variables = (
+            env::var(ADMIN_EMAIL_VARIABLE),
+            env::var(ADMIN_PASSWORD_VARIABLE),
+        );
+        let (Ok(email), Ok(password)) = variables else {
+            return Ok(());
+        };
+        if self
+            .store
+            .find_by_email(&normalize_email(&email)?)
+            .await?
+            .is_some()
+        {
+            return Ok(());
+        }
+        match self
+            .create(&email, password, &[ADMINISTRATOR.to_owned()])
+            .await
+        {
+            // Un autre exemplaire de l'application vient de le créer.
+            Err(error) if error.kind == ErrorKind::Conflict => Ok(()),
+            created => created.map(|_| ()),
+        }
+    }
+}
+
+fn unknown_account() -> Error {
+    Error::new(ErrorKind::NotFound, "compte introuvable")
+}
+
+fn now() -> i64 {
+    let elapsed = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
+}
+
+/// Seule la forme est contrôlée : un message de confirmation est l'unique preuve réelle.
+fn normalize_email(text: &str) -> Result<String> {
+    let email = text.trim().to_lowercase();
+    let is_valid = email.split_once('@').is_some_and(|(name, domain)| {
+        !name.is_empty() && domain.contains('.') && !domain.contains('@')
+    });
+    let is_clean = !email.chars().any(|c| c.is_whitespace() || c.is_control());
+    if is_valid && is_clean && email.len() <= MAXIMUM_EMAIL_LENGTH {
+        return Ok(email);
+    }
+    Err(Error::new(
+        ErrorKind::Invalid,
+        "adresse électronique invalide",
+    ))
+}
+
+fn is_role(text: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+    !text.is_empty() && text.len() <= MAXIMUM_ROLE_LENGTH && text.chars().all(allowed)
+}

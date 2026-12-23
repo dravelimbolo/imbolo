@@ -90,21 +90,26 @@ impl Rate {
     }
 }
 
-/// Un abonné IPv6 dispose d'un réseau /64 entier : il compte pour un seul client.
-fn key(address: IpAddr) -> IpAddr {
-    match address {
-        IpAddr::V4(_) => address,
-        IpAddr::V6(address) => Ipv6Addr::from_bits(address.to_bits() >> 64 << 64).into(),
+impl Client {
+    /// Adresse qui sert à compter les requêtes d'un client.
+    ///
+    /// Un abonné IPv6 dispose d'un réseau /64 entier : il compte pour un seul client.
+    #[must_use]
+    pub fn network(self) -> IpAddr {
+        match self.0 {
+            IpAddr::V4(_) => self.0,
+            IpAddr::V6(address) => Ipv6Addr::from_bits(address.to_bits() >> 64 << 64).into(),
+        }
     }
 }
 
 pub(super) async fn check_rate(
     State(Rate(limiter)): State<Rate>,
-    Extension(Client(address)): Extension<Client>,
+    Extension(client): Extension<Client>,
     request: Request,
     next: Next,
 ) -> Response {
-    if limiter.check_key(&key(address)).is_ok() {
+    if limiter.check_key(&client.network()).is_ok() {
         return next.run(request).await;
     }
     let mut response = Error::new(
@@ -123,7 +128,7 @@ mod tests {
 
     #[test]
     fn regroupe_les_adresses_d_un_abonne() {
-        let parse = |text: &str| key(text.parse().unwrap());
+        let parse = |text: &str| Client(text.parse().unwrap()).network();
         assert_eq!(parse("2001:db8::1"), parse("2001:db8::ffff:1"));
         assert_ne!(parse("2001:db8::1"), parse("2001:db8:0:1::1"));
         assert_ne!(parse("1.1.1.1"), parse("1.1.1.2"));
