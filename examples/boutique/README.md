@@ -12,7 +12,7 @@ flowchart LR
 
 | Dossier | Rôle |
 |---|---|
-| `app/src/generated` | Câblage, seul code dépendant de l'architecture |
+| `generated` | Câblage produit par `fw`, seul code dépendant de l'architecture |
 | `contracts` | Traits visibles entre modules |
 | `modules` | Métier, cas d'usage et adaptateurs |
 | `app/tests` | Tests HTTP communs à toutes les architectures |

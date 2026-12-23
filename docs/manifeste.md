@@ -26,5 +26,6 @@ execution = "local"
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |
 | `modules.<nom>.execution` | `local`, `service` | `local` |
+| `modules.<nom>.transactions.<transaction>` | `saga` | Aucune décision |
 
 Un champ inconnu, une dépendance absente ou un cycle entre modules est refusé. `fw` modifie le manifeste en conservant les commentaires et la mise en forme.

@@ -1,0 +1,5 @@
+# Empreintes des fichiers générés. À versionner, ne pas modifier.
+
+[files]
+"generated/wiring/Cargo.toml" = "153415273745d0757e4df7b17300bebf20aef58c4a090b57ae6785f716fd0fc8"
+"generated/wiring/src/lib.rs" = "bab9feeab308738c50621ce13fca38dfec5c62aacb02f7af9d5dbd191cc6cc18"

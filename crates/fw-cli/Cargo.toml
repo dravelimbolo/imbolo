@@ -17,6 +17,8 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 fw-arch.workspace = true
+fw-codegen.workspace = true
+fw-evolve.workspace = true
 fw-manifest.workspace = true
 
 [dev-dependencies]
