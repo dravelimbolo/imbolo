@@ -15,7 +15,7 @@ async fn cree_lit_modifie_et_supprime() {
     assert_eq!(status, 201, "{created}");
     let id = created["id"].as_i64().unwrap();
     expected["id"] = json!(id);
-{{expected_links}}    assert_eq!(created, expected);
+{{expected_links}}{{files_expected}}    assert_eq!(created, expected);
 
     let url = format!("{PATH}/{id}");
     assert_eq!(app.get(&url).await, (200, expected.clone()));
@@ -37,4 +37,4 @@ async fn refuse_une_demande_incorrecte() {
     assert_eq!(app.post(PATH, unknown).await.0, 422);
     assert_eq!(app.post(PATH, json!({})).await.0, {{empty_status}});
 {{invalid_http}}}
-{{search_test}}{{links_http_test}}{{access_test}}
+{{search_test}}{{links_http_test}}{{files_test}}{{access_test}}

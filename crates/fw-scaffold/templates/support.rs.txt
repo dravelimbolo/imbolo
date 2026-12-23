@@ -172,6 +172,25 @@ impl App {
         send(self.request(Method::PUT, path).json(&body)).await
     }
 
+    /// Envoie un contenu qui n'est pas du JSON, comme un fichier.
+    pub async fn upload(
+        &self,
+        method: &str,
+        path: &str,
+        content_type: &str,
+        content: Vec<u8>,
+    ) -> (u16, Value) {
+        let request = self.request(method.parse().unwrap(), path);
+        send(request.header("content-type", content_type).body(content)).await
+    }
+
+    /// Lit un en-tête de la réponse, vide s'il est absent.
+    pub async fn header(&self, path: &str, name: &str) -> String {
+        let response = self.request(Method::GET, path).send().await.unwrap();
+        let value = response.headers().get(name);
+        value.map_or("", |value| value.to_str().unwrap()).to_owned()
+    }
+
     /// Ouvre une page comme un navigateur.
     pub async fn page(&self, path: &str) -> Page {
         browse(self.request(Method::GET, path)).await

@@ -1,6 +1,6 @@
 //! Pages d'une ressource à la syntaxe de Vue.
 
-use super::{Field, FieldType, Resource, displayed, search, text};
+use super::{Field, FieldType, Resource, displayed, files, files_line, search, text};
 
 const FORM_PAGE: &str = "        let (title, action) = match id {
             Some(id) => (frame.t(\"modification\"), format!(\"{LIST}/{id}\")),
@@ -56,6 +56,18 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         ("{{inputs}}", each(&input)),
         ("{{filter_form}}", filter_form(resource)),
+        files::page(resource, &template("fichier")),
+        (
+            "{{file_headers}}",
+            files_line(resource, "          <th scope=\"col\">{label}</th>\n"),
+        ),
+        (
+            "{{file_cells}}",
+            files_line(
+                resource,
+                "          <td><a :href=\"'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/{name}'\">{{ frame.file(item.{name}) }}</a></td>\n",
+            ),
+        ),
     ]
 }
 

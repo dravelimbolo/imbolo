@@ -14,12 +14,12 @@
     <Tableau v-else :legende="(frame.t(TITLE)) ~ ', ' ~ frame.t('page ' ~ (page + 1) ~ ' sur ' ~ pages)">
       <thead>
         <tr>
-{{headers}}          <th v-if="can_write" scope="col">{{ frame.t("Actions") }}</th>
+{{headers}}{{file_headers}}          <th v-if="can_write" scope="col">{{ frame.t("Actions") }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="item in items" :key="item.id">
-{{cells}}          <td v-if="can_write">
+{{cells}}{{file_cells}}          <td v-if="can_write">
             <div class="actions">
               <a :href="'/{{module}}/pages/{{plural}}/' ~ item.id" :aria-label="frame.t('Modifier l\'élément ' ~ item.id)">{{ frame.t("Modifier") }}</a>
               <a :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/suppression'" :aria-label="frame.t('Supprimer l\'élément ' ~ item.id)">{{ frame.t("Supprimer") }}</a>

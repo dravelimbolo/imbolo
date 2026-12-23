@@ -6,7 +6,7 @@ use std::path::Path;
 
 use fw_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
 
-use super::{Field, FieldType, Resource, search};
+use super::{Field, FieldType, Resource, files, search};
 use crate::ScaffoldError;
 use crate::interface::TRANSLATOR;
 use crate::workspace::Workspace;
@@ -24,6 +24,10 @@ const SCREENS: [(&str, &str); 3] = [
     ("formulaire", template!("formulaire.html")),
     ("suppression", template!("suppression.html")),
 ];
+
+/// Page d'un fichier joint, ajoutée si la ressource en a un.
+const FILE_SCREEN: (&str, &str) = ("fichier", template!("fichier.html"));
+const VUE_FILE_SCREEN: (&str, &str) = ("fichier", template!("vue/fichier.vue.html"));
 
 const VUE_SCREENS: [(&str, &str); 3] = [
     ("liste", template!("vue/liste.vue.html")),
@@ -110,18 +114,19 @@ pub(super) fn write(
         });
         fill(&text)
     };
-    let (screens, extension) = if is_vue {
-        (VUE_SCREENS, "vue.html")
+    let (screens, file, extension) = if is_vue {
+        (VUE_SCREENS, VUE_FILE_SCREEN, "vue.html")
     } else {
-        (SCREENS, "html")
+        (SCREENS, FILE_SCREEN, "html")
     };
+    let own_file = (!resource.files.is_empty()).then_some(file);
     let module = Path::new("modules").join(&resource.module);
     let directory = module.join("src").join(layout.http);
     let controller = format!("{name}_pages");
     let file = directory.join(format!("{controller}.rs"));
     workspace.create(&file, &fill(CONTROLLER))?;
     workspace.declare(&directory.join("mod.rs"), &controller, "URL publiques.")?;
-    for (screen, template) in screens {
+    for (screen, template) in screens.into_iter().chain(own_file) {
         let path = module.join(format!("templates/{name}/{screen}.{extension}"));
         workspace.create(&path, &fill(template))?;
     }
@@ -170,7 +175,29 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         ("{{inputs}}", each(&input)),
         ("{{filter_form}}", filter_form(resource)),
+        files::page(resource, &template("fichier")),
+        (
+            "{{file_headers}}",
+            files_line(resource, "      <th scope=\"col\">{label}</th>\n"),
+        ),
+        (
+            "{{file_cells}}",
+            files_line(
+                resource,
+                "      <td><a href=\"/{{module}}/pages/{{plural}}/{{ item.id }}/{name}\">{{ frame.file(item.{name}) }}</a></td>\n",
+            ),
+        ),
     ]
+}
+
+/// Une ligne par fichier joint. `{name}` et `{label}` sont remplis.
+fn files_line(resource: &Resource, line: &str) -> String {
+    let files = resource.files.iter();
+    let lines = files.map(|file| {
+        line.replace("{name}", &file.name)
+            .replace("{label}", &translated(&file.label()))
+    });
+    lines.collect()
 }
 
 /// Valeurs communes aux deux syntaxes. Elles contiennent des noms à remplir ensuite.
@@ -224,7 +251,11 @@ fn form_value(field: &Field) -> String {
 
 /// Libellé traduit, dans une page.
 fn text(field: &Field) -> String {
-    format!("{{{{ frame.t(\"{}\") }}}}", field.label())
+    translated(&field.label())
+}
+
+fn translated(label: &str) -> String {
+    format!("{{{{ frame.t(\"{label}\") }}}}")
 }
 
 /// Valeur affichée. Un texte ou un nombre l'est tel quel : une donnée n'est pas traduite.

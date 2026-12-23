@@ -1,0 +1,18 @@
+<template>
+  <Page :titre="title">
+    <h1>{{ title }}</h1>
+    <p v-if="name.is_empty()">{{ frame.t("Aucun fichier") }}</p>
+    <Apercu v-if="is_image" :adresse="content" :libelle="name" />
+    <p v-if="!name.is_empty()"><a :href="content">{{ name }}</a></p>
+    <form v-if="can_write" class="formulaire" method="post" :action="action" enctype="multipart/form-data">
+      <Fichier nom="fichier" :libelle="frame.t('Choisir un fichier')" />
+      <div class="actions">
+        <Bouton>{{ frame.t("Envoyer le fichier") }}</Bouton>
+        <LienBouton to="/{{module}}/pages/{{plural}}" genre="secondaire">{{ frame.t("Revenir à la liste") }}</LienBouton>
+      </div>
+    </form>
+    <form v-if="can_write && !name.is_empty()" class="actions" method="post" :action="action ~ '/suppression'">
+      <Bouton genre="danger">{{ frame.t("Retirer le fichier") }}</Bouton>
+    </form>
+  </Page>
+</template>

@@ -6,7 +6,7 @@ use anyhow::bail;
 use clap::{Args, Subcommand};
 use fw_codegen::Changes;
 use fw_manifest::Database;
-use fw_scaffold::resource::{self, Field, Resource};
+use fw_scaffold::resource::{self, Part, Resource};
 
 use crate::client;
 use crate::project::Project;
@@ -25,9 +25,9 @@ pub enum Target {
 pub struct Arguments {
     /// Nom au singulier, par exemple Produit
     name: String,
-    /// Champs nom:type avec text, int, bool, date, datetime ou une ressource du module, comme categorie:Categorie ; ajouter ? si la valeur est facultative
+    /// Champs nom:type avec text, int, bool, date, datetime ou une ressource du module, comme categorie:Categorie ; ajouter ? si la valeur est facultative. photo:file? joint un fichier
     #[arg(required = true, value_name = "CHAMP")]
-    fields: Vec<Field>,
+    fields: Vec<Part>,
     /// Module qui reçoit la ressource, créé au besoin [défaut : nom au pluriel]
     #[arg(long, value_name = "NOM")]
     module: Option<String>,
@@ -84,6 +84,13 @@ fn update_client(project: &Project) -> anyhow::Result<ExitCode> {
 fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
     let default = format!("{}s", resource::snake(&arguments.name));
     let plural = arguments.plural.clone().unwrap_or(default);
+    let (mut fields, mut files) = (Vec::new(), Vec::new());
+    for part in arguments.fields.iter().cloned() {
+        match part {
+            Part::Field(field) => fields.push(field),
+            Part::File(file) => files.push(file),
+        }
+    }
     let resource = Resource {
         name: arguments.name.clone(),
         module: arguments.module.clone().unwrap_or_else(|| plural.clone()),
@@ -94,7 +101,8 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
             .database
             .unwrap_or(Database::Sqlite),
         is_public: arguments.public,
-        fields: arguments.fields.clone(),
+        fields,
+        files,
     };
     let date = jiff::Timestamp::now()
         .strftime("m%Y%m%d_%H%M%S")

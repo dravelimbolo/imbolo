@@ -66,7 +66,7 @@ impl FromStr for Field {
             "datetime" => FieldType::Instant,
             _ => {
                 return Err(format!(
-                    "type « {kind} » inconnu : text, int, bool, date, datetime ou le nom d'une ressource comme Categorie, suivi de ? si facultatif"
+                    "type « {kind} » inconnu : text, int, bool, date, datetime, file? ou le nom d'une ressource comme Categorie, suivi de ? si facultatif"
                 ));
             }
         };

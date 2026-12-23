@@ -53,7 +53,7 @@ struct DeletePage {
     frame: Frame,
     item: {{Name}},
 }
-
+{{file_page}}
 pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
     Routes::new()
         .page("/", READ, list)
@@ -63,7 +63,7 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
         .action("/{id}", WRITE, update)
         .page("/{id}/suppression", WRITE, delete_page)
         .action("/{id}/suppression", WRITE, delete)
-        .with_state(service)
+{{file_page_routes}}        .with_state(service)
 }
 
 async fn list(
@@ -141,7 +141,7 @@ async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<Redirect
     done(LIST, "supprime")
 }
 
-/// Valeurs enregistrées, telles que le formulaire les affiche.
+{{file_page_handlers}}/// Valeurs enregistrées, telles que le formulaire les affiche.
 fn fill(content: {{Name}}Content{{zone_parameter}}) -> FormState {
     FormState::filled([
 {{form_values}}    ])
