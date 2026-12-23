@@ -64,3 +64,4 @@ Ce projet suit le versionnement sémantique.
 56. Thème `material`, avec MUI, Vuetify ou Angular Material selon le client.
 57. Thème `tailwind`, dont les classes suivent `tokens.css` dans les trois clients.
 58. `fw add module`, qui montre puis installe un module pris dans un autre projet, et remet tout en état après un échec.
+59. Images du thème Bootstrap rétablies si `fw theme` échoue.

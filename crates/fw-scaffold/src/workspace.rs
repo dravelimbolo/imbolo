@@ -38,7 +38,11 @@ impl<'a> Workspace<'a> {
         for (path, original) in &self.originals {
             let path = self.root.join(path);
             let restored = match original {
-                Some(content) => fs::write(&path, content),
+                // Le dossier a pu disparaître avec son dernier fichier.
+                Some(content) => path
+                    .parent()
+                    .map_or(Ok(()), fs::create_dir_all)
+                    .and_then(|()| fs::write(&path, content)),
                 None if path.exists() => fs::remove_file(&path),
                 None => Ok(()),
             };

@@ -98,3 +98,22 @@ fn demande_des_ecrans() {
     assert!(String::from_utf8_lossy(&refused.stderr).contains("fw add react"));
     succeeds(&fw(root, &["theme"]));
 }
+
+#[test]
+fn un_echec_rend_les_images_du_theme() {
+    let parent = tempfile::tempdir().unwrap();
+    let create = ["new", "essai", "--no-git", "--interface", "serveur"];
+    succeeds(&fw(
+        parent.path(),
+        &[&create[..], &["--theme", "bootstrap"]].concat(),
+    ));
+    let root = &parent.path().join("essai");
+    // Un fichier généré modifié à la main arrête la commande après le retrait des images.
+    let wiring = root.join("generated/wiring/src/lib.rs");
+    let text = fs::read_to_string(&wiring).unwrap();
+    fs::write(&wiring, text + "\n// à la main\n").unwrap();
+    let before = snapshot(root);
+    let output = fw(root, &["theme", "neutre"]);
+    assert!(!output.status.success());
+    assert!(snapshot(root) == before, "le projet a changé");
+}
