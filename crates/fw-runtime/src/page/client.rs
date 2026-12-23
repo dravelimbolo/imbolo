@@ -12,12 +12,18 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use tower_http::services::ServeDir;
+use uuid::Uuid;
 
+use crate::protection::CONTENT_POLICY;
 use crate::{Error, ErrorKind};
 
 /// Dossier des fichiers construits.
 pub const DIRECTORY_VARIABLE: &str = "FW_CLIENT_DIR";
 const DEFAULT_DIRECTORY: &str = "client/dist";
+
+/// Emplacement d'une valeur à usage unique, dans la page d'un client dont la bibliothèque
+/// crée des styles. Sans lui, la page garde la politique de sécurité la plus stricte.
+const NONCE_SLOT: &str = "__FW_NONCE__";
 
 type Directory = State<Arc<Path>>;
 
@@ -52,14 +58,14 @@ async fn page(State(directory): Directory, uri: Uri) -> Response {
         // Une page HTML à la place d'un script cacherait la vraie cause.
         return Error::new(ErrorKind::NotFound, "fichier absent").into_response();
     }
-    match tokio::fs::read(directory.join("index.html")).await {
+    match tokio::fs::read_to_string(directory.join("index.html")).await {
         Ok(content) => {
             let headers = [
                 (header::CONTENT_TYPE, "text/html; charset=utf-8"),
                 // Elle cite les fichiers de la version en cours.
                 (header::CACHE_CONTROL, "no-cache"),
             ];
-            (headers, content).into_response()
+            (headers, allow_styles(content)).into_response()
         }
         Err(error) => {
             tracing::warn!("client absent de {} : {error}", directory.display());
@@ -67,6 +73,18 @@ async fn page(State(directory): Directory, uri: Uri) -> Response {
             Error::new(ErrorKind::NotFound, message).into_response()
         }
     }
+}
+
+/// Autorise les styles créés par le client, et seulement eux, si sa page le demande.
+fn allow_styles(content: String) -> Response {
+    if !content.contains(NONCE_SLOT) {
+        return content.into_response();
+    }
+    // Tirée au hasard par le système à chaque réponse : une page injectée ne peut pas la prévoir.
+    let nonce = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let policy = format!("{CONTENT_POLICY}; style-src 'self' 'nonce-{nonce}'");
+    let headers = [(header::CONTENT_SECURITY_POLICY, policy)];
+    (headers, content.replace(NONCE_SLOT, &nonce)).into_response()
 }
 
 /// Le nom de ces fichiers contient une empreinte du contenu : ils ne changent jamais.
@@ -96,11 +114,15 @@ async fn keep_forever(request: Request, next: Next) -> Response {
 
 #[cfg(test)]
 mod tests {
+    use std::net::SocketAddr;
+
     use axum::body::Body;
+    use axum::extract::ConnectInfo;
     use axum::http::Request;
     use tower::ServiceExt;
 
     use super::*;
+    use crate::protection::Limits;
 
     async fn read(router: &Router, path: &str) -> (u16, String, String) {
         let request = Request::get(path).body(Body::empty()).unwrap();
@@ -163,6 +185,38 @@ mod tests {
         }
         assert_eq!(read(&router, "/").await.1, "/app/");
         assert_eq!(read(&routes(&directory, false), "/").await.0, 404);
+    }
+
+    #[tokio::test]
+    async fn autorise_les_styles_d_une_seule_reponse() {
+        let parent = tempfile::tempdir().unwrap();
+        let page = parent.path().join("index.html");
+        let read = async || {
+            let mut request = Request::get("/app/").body(Body::empty()).unwrap();
+            let client = SocketAddr::from(([127, 0, 0, 1], 4000));
+            request.extensions_mut().insert(ConnectInfo(client));
+            let router =
+                crate::protection::public(routes(parent.path(), true), &Limits::default(), None)
+                    .unwrap();
+            let response = router.oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let policy = response.headers()[header::CONTENT_SECURITY_POLICY].clone();
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX).await;
+            let body = String::from_utf8(body.unwrap().to_vec()).unwrap();
+            (policy.to_str().unwrap().to_owned(), body)
+        };
+        std::fs::write(&page, "page").unwrap();
+        assert_eq!(read().await.0, CONTENT_POLICY);
+
+        std::fs::write(&page, "<meta nonce=\"__FW_NONCE__\">").unwrap();
+        let (first, second) = (read().await, read().await);
+        for (policy, body) in [&first, &second] {
+            let nonce = body.split('"').nth(1).unwrap();
+            assert_eq!(nonce.len(), 64);
+            let expected = format!("{CONTENT_POLICY}; style-src 'self' 'nonce-{nonce}'");
+            assert_eq!(policy, &expected);
+        }
+        assert_ne!(first, second);
     }
 
     #[tokio::test]

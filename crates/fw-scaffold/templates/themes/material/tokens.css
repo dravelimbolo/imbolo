@@ -1,0 +1,80 @@
+/* Couleurs et formes de Material Design 3. Les tests du projet contrôlent les contrastes. */
+:root {
+  color-scheme: light dark;
+
+  /* Couleurs, une par rôle. */
+  --couleur-fond: #fef7ff;
+  --couleur-surface: #fffbff;
+  --couleur-texte: #1d1b20;
+  --couleur-texte-discret: #49454f;
+  --couleur-separateur: #cac4d0;
+  --couleur-bordure: #79747e;
+  --couleur-action: #6750a4;
+  --couleur-action-survol: #59438f;
+  --couleur-action-texte: #ffffff;
+  --couleur-secondaire: #fffbff;
+  --couleur-secondaire-survol: #f3edf7;
+  --couleur-secondaire-bordure: #79747e;
+  --couleur-barre: #f3edf7;
+  --couleur-barre-texte: #1d1b20;
+  --couleur-focus: #4f378b;
+  --couleur-erreur: #b3261e;
+  --couleur-erreur-survol: #8c1d18;
+  --couleur-erreur-texte: #ffffff;
+  --couleur-erreur-fond: #fceeed;
+  --couleur-succes: #1e6b34;
+  --couleur-succes-fond: #e6f4e8;
+
+  /* Espaces en base 4. */
+  --espace-1: 0.25rem;
+  --espace-2: 0.5rem;
+  --espace-3: 0.75rem;
+  --espace-4: 1rem;
+  --espace-6: 1.5rem;
+  --espace-8: 2rem;
+  --espace-12: 3rem;
+
+  /* Texte. */
+  --police: system-ui, "Segoe UI", Roboto, sans-serif;
+  --texte-petit: 0.875rem;
+  --texte-courant: 1rem;
+  --texte-section: 1.25rem;
+  --texte-titre: 1.75rem;
+  --interligne: 1.5;
+  --interligne-titre: 1.25;
+
+  /* Formes et tailles. */
+  --arrondi: 0.75rem;
+  --arrondi-champ: 0.25rem;
+  --arrondi-bouton: 999px;
+  --cible: 3rem;
+  --largeur-page: 64rem;
+  --largeur-formulaire: 30rem;
+  --largeur-lecture: 65ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --couleur-fond: #141218;
+    --couleur-surface: #211f26;
+    --couleur-texte: #e6e0e9;
+    --couleur-texte-discret: #cac4d0;
+    --couleur-separateur: #49454f;
+    --couleur-bordure: #938f99;
+    --couleur-action: #d0bcff;
+    --couleur-action-survol: #e0d2ff;
+    --couleur-action-texte: #381e72;
+    --couleur-secondaire: #211f26;
+    --couleur-secondaire-survol: #2b2930;
+    --couleur-secondaire-bordure: #938f99;
+    --couleur-barre: #211f26;
+    --couleur-barre-texte: #e6e0e9;
+    --couleur-focus: #e0d2ff;
+    --couleur-erreur: #f2b8b5;
+    --couleur-erreur-survol: #f9dedc;
+    --couleur-erreur-texte: #601410;
+    --couleur-erreur-fond: #4a1613;
+    --couleur-succes: #9ed6a8;
+    --couleur-succes-fond: #16351d;
+  }
+}

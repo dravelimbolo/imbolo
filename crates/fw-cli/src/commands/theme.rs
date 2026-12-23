@@ -1,5 +1,6 @@
 //! Commande `fw theme`.
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::bail;
@@ -10,11 +11,12 @@ use fw_manifest::Theme;
 use super::architecture::pick;
 use crate::project::Project;
 
-const CHOICES: [Choice; 4] = [
+const CHOICES: [Choice; 5] = [
     Choice(Theme::Neutral),
     Choice(Theme::Register),
     Choice(Theme::Pebble),
     Choice(Theme::Bootstrap),
+    Choice(Theme::Material),
 ];
 
 #[derive(Debug, Args)]
@@ -37,6 +39,7 @@ impl Choice {
             }
             Theme::Pebble => "pilules et coins arrondis, pour un service grand public",
             Theme::Bootstrap => "Bootstrap 5, pour une équipe qui le connaît déjà",
+            Theme::Material => "MUI, Vuetify ou Angular Material selon le client",
         }
     }
 }
@@ -69,9 +72,14 @@ pub fn run(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode>
     if current == Some(theme) {
         bail!("le projet emploie déjà le thème {}", theme.as_str());
     }
-    for file in fw_scaffold::theme::change(&project.root, &project.manifest, theme)? {
+    let files = fw_scaffold::theme::change(&project.root, &project.manifest, theme)?;
+    for file in &files {
         println!("{}", file.display());
     }
     println!("\nThème appliqué : {}", theme.as_str());
+    let package = Path::new(fw_scaffold::theme::PACKAGE);
+    if files.iter().any(|file| file == package) {
+        println!("Paquets à installer : npm install --prefix client");
+    }
     Ok(ExitCode::SUCCESS)
 }

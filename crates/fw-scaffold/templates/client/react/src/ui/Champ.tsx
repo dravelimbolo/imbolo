@@ -2,7 +2,10 @@ import type { ComponentProps } from "react";
 
 import { classes } from "./classes";
 
-interface Props extends Omit<ComponentProps<"input">, "name" | "required" | "defaultValue"> {
+interface Props extends Omit<
+  ComponentProps<"input">,
+  "name" | "required" | "defaultValue"
+> {
   nom: string;
   libelle: string;
   valeur?: string | number | null;

@@ -33,7 +33,7 @@ fn change_le_theme_sans_toucher_aux_ecrans() {
         let tokens = root.join("interface/styles/tokens.css");
         assert!(fs::read_to_string(&tokens).unwrap().contains("Galet"));
 
-        for theme in ["bootstrap", "registre", "neutre"] {
+        for theme in ["material", "bootstrap", "registre", "neutre"] {
             succeeds(&fw(root, &["theme", theme]));
             assert_eq!(screens(root), before, "{kind} {theme}");
             let manifest = fs::read_to_string(root.join("fw.toml")).unwrap();
@@ -42,6 +42,32 @@ fn change_le_theme_sans_toucher_aux_ecrans() {
         succeeds(&fw(root, &["theme", "galet"]));
         assert!(snapshot(root) == all, "{kind} : le projet a changé");
     }
+}
+
+#[test]
+fn garde_les_paquets_du_developpeur() {
+    let parent = tempfile::tempdir().unwrap();
+    let create = ["new", "essai", "--no-git", "--interface", "react"];
+    succeeds(&fw(parent.path(), &create));
+    let root = &parent.path().join("essai");
+    let package = root.join("client/package.json");
+    let own = "    \"zod\": \"^4.0.0\"";
+    let text = fs::read_to_string(&package).unwrap();
+    let text = text.replacen(
+        "\n  },\n  \"devDep",
+        &format!(",\n{own}\n  }},\n  \"devDep"),
+        1,
+    );
+    assert!(text.contains(own));
+    fs::write(&package, &text).unwrap();
+
+    let changed = fw(root, &["theme", "material"]);
+    succeeds(&changed);
+    assert!(String::from_utf8_lossy(&changed.stdout).contains("npm install --prefix client"));
+    let themed = fs::read_to_string(&package).unwrap();
+    assert!(themed.contains(own) && themed.contains("@mui/material"));
+    succeeds(&fw(root, &["theme", "neutre"]));
+    assert_eq!(fs::read_to_string(&package).unwrap(), text);
 }
 
 #[test]

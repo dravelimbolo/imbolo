@@ -25,7 +25,7 @@ execution = "local"
 | `architecture.deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel`, `microservices` | Obligatoire |
 | `defaults.database` | `postgres`, `mysql`, `sqlite` | Aucune base proposée |
 | `interface.clients` | Liste : `serveur`, `react`, `vue`, `angular` | Aucune interface |
-| `interface.theme` | `neutre`, `registre`, `galet`, `bootstrap` | `neutre` |
+| `interface.theme` | `neutre`, `registre`, `galet`, `bootstrap`, `material` | `neutre` |
 | `limits` | Voir les [règles](regles-architecture.md) | 400 lignes, 60 lignes, complexité 12 |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |

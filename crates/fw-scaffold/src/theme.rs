@@ -1,6 +1,9 @@
 //! Apparence du projet, changée sans toucher aux écrans.
 
+mod packages;
+
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use fw_manifest::{InterfaceKind, Manifest, Theme};
@@ -9,6 +12,10 @@ use crate::workspace::reversible;
 use crate::{ScaffoldError, client, interface};
 
 pub(crate) type Files = &'static [(&'static str, &'static str)];
+/// Paquets npm du client. Le développeur y ajoute les siens.
+pub const PACKAGE: &str = "client/package.json";
+const LOCK: &str = "client/package-lock.json";
+
 /// Contenu de chaque fichier, rangé par chemin dans le projet.
 pub(crate) type Contents = BTreeMap<&'static str, &'static str>;
 
@@ -30,6 +37,9 @@ struct Overrides {
     server: Files,
     /// Pour un client, quel que soit son framework.
     client: Files,
+    react: Files,
+    vue: Files,
+    angular: Files,
 }
 
 const BOOTSTRAP: Files = files![
@@ -57,6 +67,52 @@ const BOOTSTRAP: Files = files![
     "interface/styles/bootstrap/valide.svg" from "styles/bootstrap/valide.svg",
 ];
 
+const MATERIAL_REACT: Files = files![
+    "material/react":
+    "client/package.json" from "package.json",
+    "client/package-lock.json" from "package-lock.json",
+    "client/index.html" from "index.html",
+    "client/src/ui/Alerte.tsx" from "Alerte.tsx",
+    "client/src/ui/Bouton.tsx" from "Bouton.tsx",
+    "client/src/ui/Carte.tsx" from "Carte.tsx",
+    "client/src/ui/Champ.tsx" from "Champ.tsx",
+    "client/src/ui/EtatVide.tsx" from "EtatVide.tsx",
+    "client/src/ui/Tableau.tsx" from "Tableau.tsx",
+    "client/src/ui/Theme.tsx" from "Theme.tsx",
+];
+
+const MATERIAL_VUE: Files = files![
+    "material/vue":
+    "client/package.json" from "package.json",
+    "client/package-lock.json" from "package-lock.json",
+    "client/index.html" from "index.html",
+    "client/vite.config.ts" from "vite.config.ts",
+    "client/src/ui/Alerte.vue" from "Alerte.vue",
+    "client/src/ui/Bouton.vue" from "Bouton.vue",
+    "client/src/ui/Carte.vue" from "Carte.vue",
+    "client/src/ui/Case.vue" from "Case.vue",
+    "client/src/ui/Champ.vue" from "Champ.vue",
+    "client/src/ui/EtatVide.vue" from "EtatVide.vue",
+    "client/src/ui/LienBouton.vue" from "LienBouton.vue",
+    "client/src/ui/OuiNon.vue" from "OuiNon.vue",
+    "client/src/ui/Tableau.vue" from "Tableau.vue",
+    "client/src/ui/looks.ts" from "looks.ts",
+    "client/src/ui/styles.css" from "styles.css",
+    "client/src/ui/theme.ts" from "theme.ts",
+];
+
+const MATERIAL_ANGULAR: Files = files![
+    "material/angular":
+    "client/package.json" from "package.json",
+    "client/package-lock.json" from "package-lock.json",
+    "client/src/index.html" from "index.html",
+    "client/src/ui/bouton.ts" from "bouton.ts",
+    "client/src/ui/carte.ts" from "carte.ts",
+    "client/src/ui/champ.ts" from "champ.ts",
+    "client/src/ui/etat-vide.ts" from "etat-vide.ts",
+    "client/src/ui/styles.css" from "styles.css",
+];
+
 fn overrides(theme: Theme) -> Overrides {
     match theme {
         Theme::Neutral => Overrides::default(),
@@ -76,6 +132,18 @@ fn overrides(theme: Theme) -> Overrides {
                 "interface/templates/composants.html" from "serveur/composants.html",
             ],
             client: files!["bootstrap": "client/src/ui/classes.ts" from "client/classes.ts"],
+            ..Overrides::default()
+        },
+        Theme::Material => Overrides {
+            styles: files![
+                "material":
+                "interface/styles/theme.css" from "theme.css",
+                "interface/styles/tokens.css" from "tokens.css",
+            ],
+            react: MATERIAL_REACT,
+            vue: MATERIAL_VUE,
+            angular: MATERIAL_ANGULAR,
+            ..Overrides::default()
         },
     }
 }
@@ -88,18 +156,18 @@ pub(crate) fn style_files(theme: Theme) -> Contents {
 
 /// Fichiers d'une interface, sans les styles communs.
 pub(crate) fn interface_files(kind: InterfaceKind, theme: Theme) -> Contents {
-    let changes = overrides(theme);
-    match kind {
-        InterfaceKind::Server => {
-            let files = interface::SERVER.iter().chain(changes.server);
-            files.copied().collect()
-        }
-        InterfaceKind::Angular | InterfaceKind::React | InterfaceKind::Vue => {
-            let mut files = client::project_files(kind);
-            files.extend(changes.client.iter().copied());
-            files
-        }
+    let theme = overrides(theme);
+    let (mut files, own): (Contents, Files) = match kind {
+        InterfaceKind::Server => (interface::SERVER.iter().copied().collect(), theme.server),
+        InterfaceKind::React => (client::project_files(kind), theme.react),
+        InterfaceKind::Vue => (client::project_files(kind), theme.vue),
+        InterfaceKind::Angular => (client::project_files(kind), theme.angular),
+    };
+    if kind.is_client() {
+        files.extend(theme.client.iter().copied());
     }
+    files.extend(own.iter().copied());
+    files
 }
 
 /// Tous les fichiers dont le contenu peut dépendre du thème.
@@ -142,10 +210,17 @@ pub fn change(
     paths.dedup();
     let mut changed = manifest.clone();
     changed.set_theme(theme)?;
+    let original = |path: &str| old.get(path).copied().map(fill);
+    let has_own_packages = [PACKAGE, LOCK].iter().any(|path| {
+        paths.contains(path) && fs::read_to_string(root.join(path)).ok() != original(path)
+    });
+    if has_own_packages {
+        paths.retain(|path| ![PACKAGE, LOCK].contains(path));
+    }
     reversible(root, |workspace| {
         let is_customized = |path: &&&str| {
             let found = workspace.read(Path::new(path)).ok();
-            found != old.get(**path).copied().map(fill)
+            found != original(path)
         };
         let customized: Vec<_> = paths.iter().filter(is_customized).collect();
         if !customized.is_empty() {
@@ -158,6 +233,14 @@ pub fn change(
                 Some(content) => workspace.overwrite(path, &fill(content))?,
                 None => workspace.remove(path)?,
             }
+        }
+        if has_own_packages {
+            let path = Path::new(PACKAGE);
+            let package = workspace.read(path)?;
+            let package = packages::exchange(&package, old[PACKAGE], new[PACKAGE]);
+            let package =
+                package.ok_or_else(|| ScaffoldError::CustomizedTheme(vec![path.into()]))?;
+            workspace.overwrite(path, &package)?;
         }
         workspace.save_manifest(&changed)
     })

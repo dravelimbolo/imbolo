@@ -1,0 +1,99 @@
+/* Vuetify range ses styles dans des couches. Ceux du projet passent avant, pour ne pas les défaire. */
+@layer projet;
+@import "vuetify/styles/layers";
+@import "vuetify/styles/core";
+@import "../../../interface/styles/theme.css" layer(projet);
+@import "../../../interface/styles/tokens.css";
+@import "../../../interface/styles/base.css" layer(projet);
+@import "../../../interface/styles/composants.css" layer(projet);
+
+/* Hors des couches, ces règles l'emportent : les formes et les contrastes viennent de tokens.css. */
+.v-btn {
+  border-radius: var(--arrondi-bouton);
+  padding-inline: var(--espace-6);
+  font-size: var(--texte-courant);
+  letter-spacing: normal;
+  opacity: 1;
+}
+
+.v-btn--variant-outlined {
+  border-color: var(--couleur-secondaire-bordure);
+}
+
+.barre .v-btn {
+  min-width: 0;
+  padding-inline: 0;
+}
+
+.v-card,
+.v-table.tableau,
+.v-alert {
+  border-radius: var(--arrondi);
+}
+
+.v-card {
+  border-color: var(--couleur-separateur);
+  background: var(--couleur-surface);
+}
+
+.v-card .v-card-text {
+  color: inherit;
+  font-size: inherit;
+  letter-spacing: normal;
+  line-height: inherit;
+  opacity: 1;
+}
+
+.v-table.tableau {
+  color: inherit;
+}
+
+.v-table.tableau :is(th, td) {
+  color: inherit;
+  font-size: var(--texte-courant);
+}
+
+.v-table.tableau th {
+  font-weight: 700;
+}
+
+.v-alert.alerte-erreur {
+  background: var(--couleur-erreur-fond);
+  color: var(--couleur-erreur);
+}
+
+.v-alert.alerte-succes {
+  background: var(--couleur-succes-fond);
+  color: var(--couleur-succes);
+}
+
+.v-alert .v-alert-title {
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.v-field {
+  border-radius: var(--arrondi-champ);
+  background: var(--couleur-surface);
+}
+
+.v-field .v-field__outline {
+  --v-field-border-opacity: 1;
+}
+
+.v-field:not(.v-field--focused, .v-field--error) .v-field__outline {
+  color: var(--couleur-bordure);
+}
+
+.v-field:not(.v-field--focused, .v-field--error) .v-label {
+  color: var(--couleur-texte-discret);
+}
+
+.v-label {
+  opacity: 1;
+}
+
+/* Le cadre du champ montre déjà où se trouve le clavier. */
+.v-field :focus-visible {
+  outline: none;
+}

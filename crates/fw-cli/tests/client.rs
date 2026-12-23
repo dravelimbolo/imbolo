@@ -153,10 +153,26 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &[&public[..], &["--plural", "avis"]].concat()));
     succeeds(&fw(root, &WIDE_RESOURCE));
     run("npm", &["ci", "--prefix", "client", "--no-fund"]);
+    // Un composant que Prettier modifierait passerait ensuite pour personnalisé.
+    let ui = [
+        "exec",
+        "--prefix",
+        "client",
+        "--",
+        "prettier",
+        "--check",
+        "client/src/ui",
+    ];
+    run("npm", &ui);
     succeeds(&fw(root, &["generate", "client"]));
     succeeds(&fw(root, &["check", "--only", "client"]));
     // Prettier vient de passer : les fichiers du thème sont pourtant toujours reconnus.
     succeeds(&fw(root, &["theme", "bootstrap"]));
+    run("npm", &["run", "build", "--prefix", "client"]);
+    succeeds(&fw(root, &["check", "--only", "client"]));
+    succeeds(&fw(root, &["theme", "material"]));
+    run("npm", &["install", "--prefix", "client", "--no-fund"]);
+    run("npm", &ui);
     run("npm", &["run", "build", "--prefix", "client"]);
     run("npm", &["audit", "--prefix", "client"]);
 

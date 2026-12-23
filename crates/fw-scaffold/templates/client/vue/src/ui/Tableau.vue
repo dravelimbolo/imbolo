@@ -6,12 +6,7 @@ defineProps<{ legende: string }>();
 
 <template>
   <!-- Sur un petit écran, le tableau défile dans son cadre. -->
-  <div
-    :class="classes.cadre"
-    role="region"
-    :aria-label="legende"
-    tabindex="0"
-  >
+  <div :class="classes.cadre" role="region" :aria-label="legende" tabindex="0">
     <table :class="classes.tableau">
       <caption v-text="legende" />
       <!-- thead et tbody. -->

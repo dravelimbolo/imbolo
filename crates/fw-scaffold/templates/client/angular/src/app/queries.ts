@@ -1,4 +1,8 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/angular-query";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/angular-query";
 
 import { ApiError, isRefusal } from "../api/call";
 import { SESSION } from "./session";
