@@ -10,7 +10,7 @@ Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un scrip
 |---|---|
 | `--database <base>` | `sqlite`, `postgres` ou `mysql`, proposée aux nouveaux modules |
 | `--no-input` | Aucune question |
-| `--runtime <dossier>` | Copie locale de `fw-runtime` à utiliser |
+| `--runtime <dossier>` | Dossier local contenant les crates du framework |
 | `--no-git` | Aucun dépôt Git initialisé |
 
 La destination doit être absente ou vide. Le projet est préparé à côté, puis apparaît en une seule opération.
@@ -34,4 +34,4 @@ flowchart TB
 
 ## Limite
 
-Aucune version du framework n'est publiée. Le projet créé utilise donc la copie locale de `fw-runtime` d'où vient l'outil, par un chemin absolu.
+Aucune version du framework n'est publiée. Le projet créé utilise donc les crates locales d'où vient l'outil, par un chemin absolu.
