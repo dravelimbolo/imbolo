@@ -199,7 +199,7 @@ impl<S: Sync> FromRequestParts<S> for Frame {
         Ok(Self {
             visitor,
             language: parts.extensions.get::<Language>().cloned(),
-            zone: parts.extensions.get::<Zone>().cloned().unwrap_or_default(),
+            zone: Zone::of(&parts.headers, &parts.extensions),
             path: uri.path().to_owned(),
             notice: notice.map(|(_, value)| value).unwrap_or_default(),
         })

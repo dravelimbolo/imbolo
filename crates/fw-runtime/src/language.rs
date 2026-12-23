@@ -34,6 +34,17 @@ pub const COOKIE: &str = "langue";
 /// Messages d'Imbolo déjà traduits.
 const PROVIDED: [(&str, &str); 1] = [("en", include_str!("../traductions/en.toml"))];
 
+const NAMES: [(&str, &str); 8] = [
+    ("fr", "Français"),
+    ("en", "English"),
+    ("de", "Deutsch"),
+    ("es", "Español"),
+    ("it", "Italiano"),
+    ("pt", "Português"),
+    ("nl", "Nederlands"),
+    ("ar", "العربية"),
+];
+
 /// Langue d'une demande, avec ses traductions.
 #[derive(Clone)]
 pub struct Language {
@@ -61,6 +72,13 @@ impl Language {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         self.code
+    }
+
+    /// Nom de la langue, écrit dans cette langue. Son code si Imbolo ne le connaît pas.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        let known = NAMES.iter().find(|(code, _)| *code == self.code);
+        known.map_or(self.code, |(_, name)| name)
     }
 
     /// Traduit une phrase, ou la rend telle quelle.
@@ -120,15 +138,24 @@ impl Languages {
         Ok(self)
     }
 
+    /// Langues déclarées, dans l'ordre du projet.
+    pub fn iter(&self) -> impl Iterator<Item = &Language> {
+        self.0.iter()
+    }
+
+    /// Langue déclarée qui porte ce code.
+    #[must_use]
+    pub fn find(&self, code: &str) -> Option<&Language> {
+        self.iter()
+            .find(|language| language.code.eq_ignore_ascii_case(code))
+    }
+
     /// Choisit d'après le cookie, puis le navigateur, puis le projet.
     ///
     /// Seule une langue déclarée peut être rendue : les textes reçus ne sont jamais repris.
     #[must_use]
     pub fn choose(&self, chosen: Option<&str>, accepted: Option<&str>) -> Language {
-        let find = |code: &str| {
-            let mut languages = self.0.iter();
-            languages.find(|language| language.code.eq_ignore_ascii_case(code))
-        };
+        let find = |code: &str| self.find(code);
         let found = chosen.and_then(find).or_else(|| {
             let ranked = ranked(accepted.unwrap_or_default());
             ranked.into_iter().find_map(|name| {
@@ -171,6 +198,8 @@ pub(crate) async fn choose(
 ) -> Response {
     let language = languages.of(request.headers());
     request.extensions_mut().insert(language);
+    // Les comptes proposent ces langues et y écrivent leurs messages.
+    request.extensions_mut().insert(languages);
     next.run(request).await
 }
 
