@@ -87,15 +87,18 @@ async fn une_donnee_ne_devient_pas_du_code() {
 
     // Le nombre de pages suit la recherche, et ses liens la gardent.
     for number in 0..21 {
-        let product = json!({ "nom": format!("lot & {number}"), "prix": number, "actif": number > 0 });
+        let name = format!("lot & {number}");
+        let product = json!({ "nom": name, "prix": number, "actif": number > 0 });
         assert_eq!(app.post("/catalogue/produits", product).await.0, 201);
     }
     let found = "/catalogue/pages/produits?search=LOT+%26&sort=-prix";
     let first = app.page(found).await.body;
     assert!(first.contains("page 1 sur 2"), "{first}");
-    assert!(first.contains("?search=LOT+%26&#38;sort=-prix&#38;page=1"), "{first}");
+    let next = "?search=LOT+%26&#38;sort=-prix&#38;page=1";
+    assert!(first.contains(next), "{first}");
     let last = app.page(&format!("{found}&page=1")).await.body;
-    assert!(last.contains("lot &#38; 0<") && !last.contains("lot &#38; 1<"), "{last}");
+    assert!(last.contains("lot &#38; 0<"), "{last}");
+    assert!(!last.contains("lot &#38; 1<"), "{last}");
     let active = app.page(&format!("{found}&actif=true")).await.body;
     assert!(active.contains("page 1 sur 1"), "{active}");
 
