@@ -201,12 +201,20 @@ impl<'ast> Visit<'ast> for Blockers {
 }
 
 /// Noms présents dans un fichier, macros comprises.
+///
+/// Dans `crate::models::Article`, seul `crate` compte : les autres noms n'ont besoin d'aucun import.
 pub(crate) fn identifiers(syntax: &syn::File) -> BTreeSet<String> {
     fn collect(tokens: TokenStream, names: &mut BTreeSet<String>) {
+        let mut colons = 0;
         for token in tokens {
+            let is_after_path = colons == 2;
+            colons = match &token {
+                TokenTree::Punct(mark) if mark.as_char() == ':' => colons + 1,
+                _ => 0,
+            };
             match token {
                 TokenTree::Group(group) => collect(group.stream(), names),
-                TokenTree::Ident(ident) => {
+                TokenTree::Ident(ident) if !is_after_path => {
                     names.insert(ident.to_string());
                 }
                 _ => {}
