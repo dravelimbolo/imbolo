@@ -106,6 +106,9 @@ check_kept() {
   expect 200 "$1 : session toujours ouverte" "$site/auth/moi"
   expect 422 "$1 : erreur dans la langue demandée" --header 'accept-language: en' "${json[@]}" --data '{}' "$site/catalogue/produits"
   grep --quiet '"nom":"please fill in"' "$work/reponse"
+  expect 200 "$1 : page dans la langue demandée" --header 'accept-language: en' "$site/catalogue/pages/produits"
+  grep --quiet '<html lang="en">' "$work/reponse"
+  grep --quiet '2026-07-14 09:30' "$work/reponse"
 }
 
 if [[ $database != sqlite ]]; then
