@@ -25,10 +25,11 @@ fw-scaffold.workspace = true
 inquire.workspace = true
 jiff.workspace = true
 notify.workspace = true
+serde_json.workspace = true
+toml_edit.workspace = true
 
 [dev-dependencies]
 reqwest.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 
