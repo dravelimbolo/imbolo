@@ -2,7 +2,7 @@
 
 use fw_manifest::InterfaceKind;
 
-type Files = &'static [(&'static str, &'static str)];
+use crate::theme::Files;
 
 macro_rules! files {
     ($directory:literal: $($path:literal from $source:literal),* $(,)?) => {
@@ -26,6 +26,7 @@ pub(super) const COMMON: Files = files![
     "src/api/session.ts" from "src/api/session.ts",
     "src/app/app.test.ts" from "src/app/app.test.ts",
     "src/test/api.ts" from "src/test/api.ts",
+    "src/ui/styles.css" from "src/ui/styles.css",
 ];
 pub(super) const COMMON_ACCOUNTS: Files = files![
     "common":
@@ -61,6 +62,7 @@ const REACT: Files = files![
     "src/ui/Champ.tsx" from "src/ui/Champ.tsx",
     "src/ui/EtatVide.tsx" from "src/ui/EtatVide.tsx",
     "src/ui/Tableau.tsx" from "src/ui/Tableau.tsx",
+    "src/ui/Theme.tsx" from "src/ui/Theme.tsx",
 ];
 const REACT_ACCOUNTS: Files = files![
     "react":
@@ -121,6 +123,7 @@ const VUE: Files = files![
     "src/ui/OuiNon.vue" from "src/ui/OuiNon.vue",
     "src/ui/Tableau.vue" from "src/ui/Tableau.vue",
     "src/ui/genre.ts" from "src/ui/genre.ts",
+    "src/ui/theme.ts" from "src/ui/theme.ts",
     "src/ui/index.ts" from "src/ui/index.ts",
     "tsconfig.json" from "tsconfig.json",
     "vite.config.ts" from "vite.config.ts",
@@ -177,6 +180,7 @@ const ANGULAR: Files = files![
     "src/ui/etat-vide.ts" from "src/ui/etat-vide.ts",
     "src/ui/index.ts" from "src/ui/index.ts",
     "src/ui/tableau.ts" from "src/ui/tableau.ts",
+    "src/ui/theme.ts" from "src/ui/theme.ts",
     "tsconfig.json" from "tsconfig.json",
 ];
 const ANGULAR_ACCOUNTS: Files = files![

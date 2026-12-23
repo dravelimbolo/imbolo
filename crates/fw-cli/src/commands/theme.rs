@@ -1,0 +1,75 @@
+//! Commande `fw theme`.
+
+use std::process::ExitCode;
+
+use anyhow::bail;
+use clap::builder::PossibleValue;
+use clap::{Args, ValueEnum};
+use fw_manifest::Theme;
+
+use super::architecture::pick;
+use crate::project::Project;
+
+const CHOICES: [Choice; 3] = [
+    Choice(Theme::Neutral),
+    Choice(Theme::Register),
+    Choice(Theme::Pebble),
+];
+
+#[derive(Debug, Args)]
+pub struct Arguments {
+    /// Thème à appliquer [défaut : montre les thèmes et celui du projet]
+    #[arg(value_enum)]
+    name: Option<Choice>,
+}
+
+/// Thème accepté sur la ligne de commande.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Choice(pub Theme);
+
+impl Choice {
+    fn summary(self) -> &'static str {
+        match self.0 {
+            Theme::Neutral => "gris et formes simples, à personnaliser",
+            Theme::Register => {
+                "grands textes et bandeau foncé, pour un service ou une administration"
+            }
+            Theme::Pebble => "pilules et coins arrondis, pour un service grand public",
+        }
+    }
+}
+
+impl ValueEnum for Choice {
+    fn value_variants<'a>() -> &'a [Self] {
+        &CHOICES
+    }
+
+    fn to_possible_value(&self) -> Option<PossibleValue> {
+        Some(PossibleValue::new(self.0.as_str()).help(self.summary()))
+    }
+}
+
+/// Demande le thème d'un nouveau projet.
+pub fn ask() -> anyhow::Result<Theme> {
+    let label = |choice: Choice| format!("{} : {}", choice.0.as_str(), choice.summary());
+    pick("Thème", CHOICES.map(label).to_vec(), None).map(|index| CHOICES[index].0)
+}
+
+pub fn run(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
+    let current = project.manifest.interface().map(|found| found.theme);
+    let Some(Choice(theme)) = arguments.name else {
+        for choice in CHOICES {
+            let mark = if current == Some(choice.0) { "*" } else { " " };
+            println!("{mark} {:<10} {}", choice.0.as_str(), choice.summary());
+        }
+        return Ok(ExitCode::SUCCESS);
+    };
+    if current == Some(theme) {
+        bail!("le projet emploie déjà le thème {}", theme.as_str());
+    }
+    for file in fw_scaffold::theme::change(&project.root, &project.manifest, theme)? {
+        println!("{}", file.display());
+    }
+    println!("\nThème appliqué : {}", theme.as_str());
+    Ok(ExitCode::SUCCESS)
+}

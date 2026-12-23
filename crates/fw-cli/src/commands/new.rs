@@ -7,7 +7,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use anyhow::{Context, bail};
 use clap::{Args, ValueEnum};
-use fw_manifest::Database;
+use fw_manifest::{Database, Theme};
 use fw_scaffold::{Options, RuntimeSource, validate_name};
 use inquire::validator::Validation;
 use inquire::{Select, Text};
@@ -22,6 +22,9 @@ pub struct Arguments {
     /// Écrans fournis avec le projet [défaut : aucun]
     #[arg(long, value_enum)]
     interface: Option<super::interface::Choice>,
+    /// Apparence des écrans [défaut : neutre]
+    #[arg(long, value_enum, value_name = "NOM")]
+    theme: Option<super::theme::Choice>,
     #[command(flatten)]
     architecture: super::architecture::Preferences,
     /// Ne pose aucune question : le nom est obligatoire, les autres réponses ont une valeur par défaut
@@ -72,6 +75,12 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         None if interactive => super::interface::ask()?.0,
         None => None,
     };
+    let theme = match (arguments.theme, interface) {
+        (Some(_), None) => bail!("--theme demande des écrans : ajouter --interface"),
+        (Some(choice), Some(_)) => choice.0,
+        (None, Some(_)) if interactive => super::theme::ask()?,
+        (None, _) => Theme::default(),
+    };
     let runtime = runtime(arguments.runtime)?;
     let destination = PathBuf::from(&name);
     let options = Options {
@@ -80,6 +89,7 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         deployment,
         database,
         interface,
+        theme,
         runtime,
     };
     let has_client = options.interface.is_some_and(|kind| kind.is_client());

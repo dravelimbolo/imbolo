@@ -5,7 +5,7 @@ use std::path::Path;
 use fw_manifest::{InterfaceKind, Manifest, Theme};
 
 use crate::workspace::{Workspace, reversible};
-use crate::{ScaffoldError, client};
+use crate::{ScaffoldError, client, theme};
 
 macro_rules! files {
     ($($path:literal from $source:literal),* $(,)?) => {
@@ -16,7 +16,7 @@ macro_rules! files {
     };
 }
 
-const SERVER: [(&str, &str); 8] = files![
+pub(crate) const SERVER: [(&str, &str); 8] = files![
     "Cargo.toml" from "Cargo.toml.txt",
     "askama.toml" from "askama.toml",
     "src/lib.rs" from "src/lib.rs.txt",
@@ -27,7 +27,8 @@ const SERVER: [(&str, &str); 8] = files![
     "tests/contrastes.rs" from "tests/contrastes.rs.txt",
 ];
 /// Apparence, la même pour toutes les interfaces.
-const STYLES: [(&str, &str); 4] = files![
+pub(crate) const STYLES: [(&str, &str); 5] = files![
+    "styles/theme.css" from "styles/theme.css",
     "styles/tokens.css" from "styles/tokens.css",
     "styles/base.css" from "styles/base.css",
     "styles/composants.css" from "styles/composants.css",
@@ -46,14 +47,16 @@ pub(crate) fn add(
     root: &Path,
     manifest: &mut Manifest,
     kind: InterfaceKind,
+    theme: Theme,
     name: &str,
 ) -> Result<(), ScaffoldError> {
     let mut changed = manifest.clone();
-    changed.add_interface(kind, Theme::default())?;
+    changed.add_interface(kind, theme)?;
     reversible(root, |workspace| {
         match kind {
             InterfaceKind::Server => {
-                for (path, content) in SERVER.iter().chain(&STYLES) {
+                let files = theme::interface_files(kind).into_iter();
+                for (path, content) in files.chain(theme::style_files(theme)) {
                     workspace.create(Path::new(path), &content.replace("{{name}}", name))?;
                 }
                 workspace.create(Path::new("app/tests/pages.rs"), APPLICATION_TEST)?;
@@ -71,8 +74,11 @@ pub(crate) fn add(
 }
 
 /// Écrit les styles d'un projet sans écrans rendus par le serveur, avec leur test.
-pub(crate) fn write_styles(workspace: &mut Workspace<'_>) -> Result<(), ScaffoldError> {
-    for (path, content) in STYLES {
+pub(crate) fn write_styles(
+    workspace: &mut Workspace<'_>,
+    theme: Theme,
+) -> Result<(), ScaffoldError> {
+    for (path, content) in theme::style_files(theme) {
         workspace.create(Path::new(path), content)?;
     }
     let test = include_str!("../templates/interface/tests/contrastes.rs.txt");

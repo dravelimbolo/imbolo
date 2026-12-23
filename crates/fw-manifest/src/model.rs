@@ -124,14 +124,25 @@ pub enum Theme {
     #[default]
     #[serde(rename = "neutre")]
     Neutral,
+    /// Grands textes, angles discrets et bandeau foncé.
+    #[serde(rename = "registre")]
+    Register,
+    /// Pilules, coins très arrondis et page blanche.
+    #[serde(rename = "galet")]
+    Pebble,
 }
 
 impl Theme {
+    /// Tous les thèmes.
+    pub const ALL: [Self; 3] = [Self::Neutral, Self::Register, Self::Pebble];
+
     /// Nom employé dans le manifeste.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Neutral => "neutre",
+            Self::Register => "registre",
+            Self::Pebble => "galet",
         }
     }
 }

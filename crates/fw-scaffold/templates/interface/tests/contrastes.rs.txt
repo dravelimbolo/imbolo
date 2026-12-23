@@ -6,13 +6,16 @@ const TEXT: f64 = 4.5;
 const SHAPE: f64 = 3.0;
 
 /// Couleur, fond et contraste minimal.
-const PAIRS: [(&str, &str, f64); 20] = [
+const PAIRS: [(&str, &str, f64); 23] = [
     ("texte", "fond", TEXT),
     ("texte", "surface", TEXT),
     ("texte-discret", "fond", TEXT),
     ("texte-discret", "surface", TEXT),
     ("action-texte", "action", TEXT),
     ("action-texte", "action-survol", TEXT),
+    ("texte", "secondaire", TEXT),
+    ("texte", "secondaire-survol", TEXT),
+    ("barre-texte", "barre", TEXT),
     ("erreur-texte", "erreur", TEXT),
     ("erreur-texte", "erreur-survol", TEXT),
     ("erreur", "erreur-fond", TEXT),
@@ -54,15 +57,22 @@ fn contrast(first: &str, second: &str) -> f64 {
     (first.max(second) + 0.05) / (first.min(second) + 0.05)
 }
 
-#[test]
-fn les_couleurs_restent_lisibles() {
-    let css = include_str!("../styles/tokens.css");
+/// Vérifie chaque couple, en clair puis en sombre.
+pub fn check(css: &str) {
     let (light, dark) = css.split_once("@media").unwrap();
     for (mode, css) in [("clair", light), ("sombre", dark)] {
         let colors = colors(css);
         for (front, back, minimum) in PAIRS {
             let found = contrast(colors[front], colors[back]);
-            assert!(found >= minimum, "{mode} : {front} sur {back} : {found:.2}, minimum {minimum}");
+            assert!(
+                found >= minimum,
+                "{mode} : {front} sur {back} : {found:.2}, minimum {minimum}"
+            );
         }
     }
+}
+
+#[test]
+fn les_couleurs_restent_lisibles() {
+    check(include_str!("../styles/tokens.css"));
 }

@@ -7,6 +7,7 @@ mod interface;
 pub mod mail;
 mod name;
 pub mod resource;
+pub mod theme;
 pub mod websocket;
 mod workspace;
 
@@ -16,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use fw_codegen::{Changes, CodegenError};
 use fw_manifest::{
-    CodeStyle, Database, Deployment, FILE_NAME, InterfaceKind, Manifest, ManifestError,
+    CodeStyle, Database, Deployment, FILE_NAME, InterfaceKind, Manifest, ManifestError, Theme,
 };
 
 pub use name::validate as validate_name;
@@ -48,6 +49,8 @@ pub struct Options {
     pub database: Database,
     /// Écrans du projet, ou `None` pour ne fournir que des API.
     pub interface: Option<InterfaceKind>,
+    /// Apparence des écrans.
+    pub theme: Theme,
     /// Origine du runtime.
     pub runtime: RuntimeSource,
 }
@@ -78,6 +81,12 @@ pub enum ScaffoldError {
     /// Le projet ne fournit que des API.
     #[error("le tableau de bord est une page : il demande un projet créé avec --interface serveur")]
     MissingInterface,
+    /// Aucun écran à présenter autrement.
+    #[error("ce projet n'a pas d'écrans : lancer d'abord fw add react, vue ou angular")]
+    MissingScreens,
+    /// Fichiers du thème modifiés par le développeur.
+    #[error("rien n'a été modifié, car ces fichiers ont été personnalisés : {}", list(.0))]
+    CustomizedTheme(Vec<PathBuf>),
     /// Fichier du développeur déjà présent.
     #[error("{} existe déjà, rien n'a été modifié", .0.display())]
     FileExists(PathBuf),
@@ -95,6 +104,14 @@ pub enum ScaffoldError {
         /// Cause système.
         source: io::Error,
     },
+}
+
+fn list(paths: &[PathBuf]) -> String {
+    let names: Vec<_> = paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect();
+    names.join(", ")
 }
 
 /// Crée le projet dans `destination`, absente ou vide.
@@ -193,7 +210,7 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
     }
     let mut manifest = Manifest::parse(&manifest)?;
     if let Some(kind) = options.interface {
-        interface::add(root, &mut manifest, kind, &options.name)?;
+        interface::add(root, &mut manifest, kind, options.theme, &options.name)?;
     }
     let wiring = fw_codegen::generate(root, &manifest)?;
     Changes::compute(root, wiring)?.apply(root)?;

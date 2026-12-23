@@ -1,0 +1,5 @@
+/* L'ordre compte : le projet passe après la bibliothèque du thème. */
+@import "../../../interface/styles/theme.css";
+@import "../../../interface/styles/tokens.css";
+@import "../../../interface/styles/base.css";
+@import "../../../interface/styles/composants.css";

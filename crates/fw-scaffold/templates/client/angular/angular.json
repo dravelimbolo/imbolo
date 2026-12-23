@@ -18,11 +18,7 @@
             "baseHref": "/app/",
             "outputPath": { "base": "dist", "browser": "" },
             "loader": { ".svg": "file" },
-            "styles": [
-              "../interface/styles/tokens.css",
-              "../interface/styles/base.css",
-              "../interface/styles/composants.css"
-            ]
+            "styles": ["src/ui/styles.css"]
           },
           "configurations": {
             "production": {

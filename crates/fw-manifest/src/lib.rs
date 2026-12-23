@@ -108,6 +108,21 @@ impl Manifest {
         Ok(())
     }
 
+    /// Change l'apparence des écrans.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le projet n'a pas d'écrans.
+    pub fn set_theme(&mut self, theme: Theme) -> Result<(), ManifestError> {
+        if self.interface().is_none() {
+            return Err(ManifestError::InvalidInterfaces);
+        }
+        let mut document = self.document.clone();
+        document["interface"]["theme"] = value(theme.as_str());
+        *self = Self::parse(&document.to_string())?;
+        Ok(())
+    }
+
     /// Modules, triés par nom.
     #[must_use]
     pub fn modules(&self) -> &BTreeMap<String, Module> {

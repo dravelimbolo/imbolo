@@ -1,0 +1,80 @@
+/* Galet : pilules, coins très arrondis et page blanche, pour un service grand public. */
+:root {
+  color-scheme: light dark;
+
+  /* Couleurs, une par rôle. */
+  --couleur-fond: #ffffff;
+  --couleur-surface: #ffffff;
+  --couleur-texte: #1d1b24;
+  --couleur-texte-discret: #5d5966;
+  --couleur-separateur: #e2dfe8;
+  --couleur-bordure: #7d7888;
+  --couleur-action: #5b3cc4;
+  --couleur-action-survol: #472ca3;
+  --couleur-action-texte: #ffffff;
+  --couleur-secondaire: #e8e5ef;
+  --couleur-secondaire-survol: #dad6e4;
+  --couleur-secondaire-bordure: #e8e5ef;
+  --couleur-barre: #ffffff;
+  --couleur-barre-texte: #1d1b24;
+  --couleur-focus: #1d1b24;
+  --couleur-erreur: #b0203f;
+  --couleur-erreur-survol: #8c1530;
+  --couleur-erreur-texte: #ffffff;
+  --couleur-erreur-fond: #fdeaee;
+  --couleur-succes: #22644a;
+  --couleur-succes-fond: #e5f4ed;
+
+  /* Espaces en base 4. */
+  --espace-1: 0.25rem;
+  --espace-2: 0.5rem;
+  --espace-3: 0.75rem;
+  --espace-4: 1rem;
+  --espace-6: 1.5rem;
+  --espace-8: 2rem;
+  --espace-12: 3rem;
+
+  /* Texte. */
+  --police: system-ui, "Segoe UI", Roboto, sans-serif;
+  --texte-petit: 0.875rem;
+  --texte-courant: 1rem;
+  --texte-section: 1.25rem;
+  --texte-titre: 1.75rem;
+  --interligne: 1.5;
+  --interligne-titre: 1.25;
+
+  /* Formes et tailles. */
+  --arrondi: 1rem;
+  --arrondi-champ: 1rem;
+  --arrondi-bouton: 999px;
+  --cible: 3rem;
+  --largeur-page: 64rem;
+  --largeur-formulaire: 30rem;
+  --largeur-lecture: 65ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --couleur-fond: #141218;
+    --couleur-surface: #1f1c25;
+    --couleur-texte: #efecf5;
+    --couleur-texte-discret: #b6b0c1;
+    --couleur-separateur: #3b3745;
+    --couleur-bordure: #918b9e;
+    --couleur-action: #c0adff;
+    --couleur-action-survol: #d8ccff;
+    --couleur-action-texte: #1f1147;
+    --couleur-secondaire: #34303e;
+    --couleur-secondaire-survol: #423d4e;
+    --couleur-secondaire-bordure: #34303e;
+    --couleur-barre: #141218;
+    --couleur-barre-texte: #efecf5;
+    --couleur-focus: #efecf5;
+    --couleur-erreur: #ffa3b5;
+    --couleur-erreur-survol: #ffc5d0;
+    --couleur-erreur-texte: #3b0713;
+    --couleur-erreur-fond: #421c26;
+    --couleur-succes: #8fd6b5;
+    --couleur-succes-fond: #17332a;
+  }
+}
