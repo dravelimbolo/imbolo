@@ -2,7 +2,8 @@
 yanked = "deny"
 
 [licenses]
-allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0", "Zlib"]
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib"]
+exceptions = [{ allow = ["CC0-1.0"], crate = "notify" }]
 private = { ignore = true }
 
 [bans]

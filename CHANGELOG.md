@@ -23,3 +23,4 @@ Ce projet suit le versionnement sémantique.
 15. CRUD complet par couche avec `fw generate resource`, testé sur les trois bases.
 16. `fw check` complet : format, lint, architecture, limites, audit et tests.
 17. Diagnostic du projet et de l'environnement avec `fw doctor`.
+18. Serveur de développement avec rechargement : `fw serve`.

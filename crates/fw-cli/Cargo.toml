@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+ctrlc.workspace = true
 fw-arch.workspace = true
 fw-codegen.workspace = true
 fw-evolve.workspace = true
@@ -23,6 +24,7 @@ fw-manifest.workspace = true
 fw-scaffold.workspace = true
 inquire.workspace = true
 jiff.workspace = true
+notify.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
