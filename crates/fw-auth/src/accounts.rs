@@ -26,6 +26,8 @@ const MAXIMUM_ROLE_LENGTH: usize = 40;
 pub struct Settings {
     /// Autorise chacun à créer son compte.
     pub open_registration: bool,
+    /// Nom affiché par l'application de double authentification.
+    pub issuer: &'static str,
     /// Durée d'une session, sans prolongation.
     pub session: Duration,
 }
@@ -34,6 +36,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             open_registration: true,
+            issuer: "Application",
             session: Duration::from_hours(7 * 24),
         }
     }
@@ -41,11 +44,18 @@ impl Default for Settings {
 
 /// Comptes d'une application.
 pub struct Accounts {
-    store: Store,
-    settings: Settings,
+    pub(crate) store: Store,
+    pub(crate) settings: Settings,
     passwords: Passwords,
     throttle: Throttle,
     administrator: OnceCell<()>,
+}
+
+/// Demande de connexion. Elle contient un mot de passe : ce type n'est pas affichable.
+pub(crate) struct Credentials {
+    pub(crate) email: String,
+    pub(crate) password: String,
+    pub(crate) code: Option<String>,
 }
 
 /// Session qui vient d'être ouverte.
@@ -53,6 +63,20 @@ pub(crate) struct Session {
     pub(crate) token: String,
     pub(crate) seconds: u64,
     pub(crate) identity: Identity,
+}
+
+/// Tentative de connexion, comptée comme un échec tant qu'elle n'a pas réussi.
+pub(crate) struct Attempt<'a> {
+    throttle: &'a Throttle,
+    keys: [String; 2],
+}
+
+impl Attempt<'_> {
+    pub(crate) fn succeed(self) {
+        for key in &self.keys {
+            self.throttle.succeed(key);
+        }
+    }
 }
 
 impl Accounts {
@@ -101,8 +125,7 @@ impl Accounts {
     /// Ouvre une session. `previous` est fermée : le jeton change à chaque connexion.
     pub(crate) async fn login(
         &self,
-        email: &str,
-        password: String,
+        credentials: Credentials,
         client: IpAddr,
         previous: Option<String>,
     ) -> Result<Session> {
@@ -110,8 +133,13 @@ impl Accounts {
             .get_or_try_init(|| self.create_administrator())
             .await?;
         // Une adresse mal écrite suit le même chemin qu'un compte absent.
-        let email = normalize_email(email).unwrap_or_default();
-        let account = self.verify(&email, password, client).await?;
+        let Credentials {
+            email,
+            password,
+            code,
+        } = credentials;
+        let email = normalize_email(&email).unwrap_or_default();
+        let account = self.verify(&email, password, code, client).await?;
         let now = now();
         self.store.forget_expired_sessions(now).await?;
         if let Some(previous) = previous {
@@ -131,7 +159,8 @@ impl Accounts {
         })
     }
 
-    async fn verify(&self, email: &str, password: String, client: IpAddr) -> Result<Account> {
+    /// Compte la tentative, ou la refuse si la limite est atteinte.
+    pub(crate) fn attempt(&self, email: &str, client: IpAddr) -> Result<Attempt<'_>> {
         let client = client.to_string();
         let pair = format!("{client} {email}");
         let is_allowed = self.throttle.attempt(&client, FAILURES_PER_CLIENT)
@@ -142,22 +171,38 @@ impl Accounts {
                 "trop de tentatives, réessayer dans une minute",
             ));
         }
+        Ok(Attempt {
+            throttle: &self.throttle,
+            keys: [client, pair],
+        })
+    }
+
+    /// Vérifie le mot de passe, puis le code si le compte en exige un.
+    pub(crate) async fn verify(
+        &self,
+        email: &str,
+        password: String,
+        code: Option<String>,
+        client: IpAddr,
+    ) -> Result<Account> {
+        let attempt = self.attempt(email, client)?;
         let account = self.store.find_by_email(email).await?;
         let hash = account
             .as_ref()
             .map(|account| account.password_hash.clone());
         let is_correct = self.passwords.verify(password, hash).await?;
-        match account {
-            Some(account) if is_correct => {
-                self.throttle.succeed(&client);
-                self.throttle.succeed(&pair);
-                Ok(account)
-            }
-            _ => Err(Error::new(
+        let Some(account) = account.filter(|_| is_correct) else {
+            return Err(Error::new(
                 ErrorKind::Unauthenticated,
                 "adresse ou mot de passe incorrect",
-            )),
+            ));
+        };
+        let checked = self.check_second_factor(&account, code.as_deref()).await;
+        // Demander le code après le mot de passe est le parcours normal, pas un essai raté.
+        if checked.is_ok() || code.is_none() {
+            attempt.succeed();
         }
+        checked.map(|()| account)
     }
 
     pub(crate) async fn logout(&self, token: &str) -> Result<()> {
@@ -170,10 +215,11 @@ impl Accounts {
         id: i64,
         current: String,
         new: String,
+        code: Option<String>,
         client: IpAddr,
     ) -> Result<()> {
         let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
-        self.verify(&account.email, current, client).await?;
+        self.verify(&account.email, current, code, client).await?;
         password::validate(&new)?;
         let hash = self.passwords.hash(new).await?;
         self.store.replace_password(id, hash).await
@@ -246,11 +292,11 @@ impl Accounts {
     }
 }
 
-fn unknown_account() -> Error {
+pub(crate) fn unknown_account() -> Error {
     Error::new(ErrorKind::NotFound, "compte introuvable")
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     let elapsed = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();

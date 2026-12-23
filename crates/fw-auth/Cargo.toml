@@ -19,9 +19,11 @@ getrandom.workspace = true
 serde.workspace = true
 sha2.workspace = true
 tokio.workspace = true
+totp-rs.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+totp-rs.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tower.workspace = true

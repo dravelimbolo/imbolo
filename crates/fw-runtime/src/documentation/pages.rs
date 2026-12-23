@@ -33,7 +33,8 @@ impl Documentation {
     pub fn new(document: Document) -> Self {
         Self {
             document,
-            ..Self::default()
+            #[cfg(feature = "remote")]
+            services: Vec::new(),
         }
     }
 

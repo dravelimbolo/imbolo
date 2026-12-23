@@ -12,12 +12,19 @@ fw migrate
 | `POST /auth/deconnexion` | Fermer la session | Tous |
 | `GET /auth/moi` | Lire son identité | Connecté |
 | `PUT /auth/mot-de-passe` | Changer de mot de passe et fermer toutes ses sessions | Connecté |
+| `POST /auth/double-authentification` | Obtenir le secret à enregistrer dans le téléphone | Connecté |
+| `POST /auth/double-authentification/activation` | Activer avec un premier code, recevoir 10 codes de secours | Connecté |
+| `POST /auth/double-authentification/retrait` | Retirer la protection, avec mot de passe et code | Connecté |
 | `GET /auth/comptes` | Lister les comptes | Rôle `admin` |
 | `PUT /auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
 
 ## Premier administrateur
 
 Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
+
+## Double authentification
+
+La connexion demande alors un champ `code` : celui du téléphone, ou un code de secours. Un code ne sert qu'une fois, même si deux connexions arrivent ensemble. Les codes de secours sont affichés une seule fois et seule leur empreinte est stockée.
 
 ## Où est vérifiée l'identité
 
@@ -52,3 +59,4 @@ Les règles sensibles sont dans la crate `fw-auth` : une correction profite au p
 1. L'adresse électronique n'est pas confirmée, faute d'envoi de messages avant le jalon J6.
 2. L'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
 3. Les échecs de connexion sont comptés en mémoire, par processus.
+4. Le secret du téléphone est lisible dans la base, car il faut le relire pour vérifier un code. Protéger les accès et les sauvegardes de la base.

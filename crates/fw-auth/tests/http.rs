@@ -6,9 +6,9 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use axum::{Extension, Router};
 use fw_auth::{Accounts, Settings};
 use fw_data::Kind;
 use fw_data::migration::Migrator;
@@ -22,6 +22,8 @@ const PASSWORD: &str = "une phrase assez longue";
 
 struct App {
     router: Router,
+    /// Dernier nombre de l'adresse du client.
+    client: u8,
     cookie: String,
 }
 
@@ -34,19 +36,21 @@ impl App {
             async move { accounts.authenticate(&token).await }
         });
         let routes = Routes::new().nest("/auth", fw_auth::routes(accounts));
-        let client = Client(IpAddr::from([10, 0, 0, 1]));
         Self {
-            router: routes.into_router(guard).layer(Extension(client)),
+            router: routes.into_router(guard),
+            client: 1,
             cookie: String::new(),
         }
     }
 
     async fn call(&mut self, method: &str, path: &str, body: Value) -> (u16, Value) {
+        let client = Client(IpAddr::from([10, 0, 0, self.client]));
         let request = Request::builder()
             .method(method)
             .uri(format!("/auth{path}"))
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::COOKIE, &self.cookie)
+            .extension(client)
             .body(Body::from(body.to_string()))
             .unwrap();
         let response = self.router.clone().oneshot(request).await.unwrap();
@@ -82,8 +86,10 @@ async fn scenario(kind: Kind, url: &str) {
     let account = register(&mut app).await;
     replaces_sessions(&mut app, &database, &account).await;
     manages_roles(&mut app, &database, account["id"].as_i64().unwrap()).await;
+    protects_with_a_code(&mut app).await;
+    app.client = 4;
     changes_password(&mut app).await;
-    migrator.revert(&database, 1).await.unwrap();
+    migrator.revert(&database, 2).await.unwrap();
 }
 
 async fn register(app: &mut App) -> Value {
@@ -137,6 +143,83 @@ async fn manages_roles(app: &mut App, database: &DatabaseConnection, id: i64) {
         (status, &changed["roles"]),
         (200, &json!(["admin", "redacteur"]))
     );
+}
+
+/// Code de l'intervalle demandé, comme le ferait un téléphone.
+fn code(secret: &str, offset: i64) -> String {
+    let secret = totp_rs::Secret::try_from_base32(secret).unwrap();
+    let totp = totp_rs::Builder::new()
+        .with_secret(secret)
+        .with_account_name("x");
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let time = now.checked_add_signed(offset * 30).unwrap();
+    totp.build().unwrap().generate(time).to_string()
+}
+
+const SECOND_FACTOR: &str = "/double-authentification";
+
+fn login_with(code: &str) -> Value {
+    json!({ "email": "ada@exemple.fr", "password": PASSWORD, "code": code })
+}
+
+async fn protects_with_a_code(app: &mut App) {
+    let (secret, recovery) = enrol(app).await;
+    // Oublier le code n'est pas un essai raté : aucune limite n'est atteinte.
+    let without_code = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
+    for _ in 0..6 {
+        let (status, refused) = app.call("POST", "/connexion", without_code.clone()).await;
+        assert_eq!(
+            (status, &refused["fields"]["code"]),
+            (401, &json!("est obligatoire"))
+        );
+    }
+    app.client = 3;
+    for code in [code(&secret, 0), recovery] {
+        assert_eq!(
+            app.call("POST", "/connexion", login_with(&code)).await.0,
+            200
+        );
+        // Un code ne sert qu'une fois.
+        assert_eq!(
+            app.call("POST", "/connexion", login_with(&code)).await.0,
+            401
+        );
+    }
+    let removal = json!({ "password": PASSWORD, "code": code(&secret, 1) });
+    let path = format!("{SECOND_FACTOR}/retrait");
+    assert_eq!(app.call("POST", &path, removal).await.0, 204);
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+}
+
+/// Active la protection. Rend le secret et un code de secours.
+async fn enrol(app: &mut App) -> (String, String) {
+    app.client = 2;
+    let password = json!({ "password": PASSWORD });
+    let wrong = json!({ "password": "faux" });
+    assert_eq!(app.call("POST", SECOND_FACTOR, wrong).await.0, 401);
+    let (status, enrolment) = app.call("POST", SECOND_FACTOR, password.clone()).await;
+    assert_eq!(status, 200);
+    assert!(
+        enrolment["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("otpauth://totp/")
+    );
+    let secret = enrolment["secret"].as_str().unwrap().to_owned();
+
+    // Sans premier code valide, la connexion ne change pas.
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+    let activation = format!("{SECOND_FACTOR}/activation");
+    let wrong = json!({ "code": "abcdef" });
+    assert_eq!(app.call("POST", &activation, wrong).await.0, 401);
+    // L'intervalle précédent est accepté, pour tolérer une horloge en retard.
+    let first = json!({ "code": code(&secret, -1) });
+    let (status, codes) = app.call("POST", &activation, first).await;
+    assert_eq!(status, 200, "{codes}");
+    assert_eq!(app.call("POST", SECOND_FACTOR, password).await.0, 401);
+    // Un code recopié en majuscules reste valable.
+    let recovery = codes["recovery_codes"][0].as_str().unwrap().to_uppercase();
+    (secret, recovery)
 }
 
 /// Changer le mot de passe ferme toutes les sessions.
@@ -221,8 +304,8 @@ async fn freine_sans_reveler_les_comptes() {
 #[tokio::test]
 async fn expire_et_ferme_les_inscriptions() {
     let settings = Settings {
-        open_registration: true,
         session: Duration::ZERO,
+        ..Settings::default()
     };
     let database = memory().await;
     let mut app = App::new(database.clone(), settings);
