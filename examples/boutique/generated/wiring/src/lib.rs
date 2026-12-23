@@ -27,6 +27,7 @@ pub async fn application() -> io::Result<App> {
     let public = routes.into_router(guard);
     Ok(App {
         public,
+        relay: None,
         internal: None,
         background,
         documentation,

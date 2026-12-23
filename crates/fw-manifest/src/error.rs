@@ -49,4 +49,9 @@ pub enum ManifestError {
         /// Explication et correction.
         reason: &'static str,
     },
+    /// Nom pris par un autre processus du déploiement.
+    #[error(
+        "le module {0} ne peut pas devenir un service : ce nom désigne déjà un processus du déploiement"
+    )]
+    ReservedService(String),
 }

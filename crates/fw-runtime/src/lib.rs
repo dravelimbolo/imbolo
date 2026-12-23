@@ -9,6 +9,8 @@ pub mod protection;
 #[cfg(feature = "remote")]
 pub mod remote;
 pub mod server;
+#[cfg(feature = "remote")]
+mod tls;
 mod token;
 pub mod transaction;
 

@@ -127,8 +127,8 @@ L'idempotence seule ne suffit pas : elle évite de répéter une étape, sans d�
 ```mermaid
 flowchart LR
     U["Utilisateur"] --> A["Application : adresse publique"]
-    A -- "relais /commandes" --> S["Service commandes"]
-    S -- "contrat catalogue, jeton" --> I["Application : adresse interne"]
+    A -- "relais /commandes, TLS mutuel" --> S["Service commandes"]
+    S -- "contrat catalogue, TLS mutuel et jeton" --> I["Application : adresse interne"]
 ```
 
 | Variable | Processus | Rôle |
@@ -137,11 +137,13 @@ flowchart LR
 | `FW_INTERNAL_ADDRESS` | Processus exposant un contrat | Adresse réservée aux services, `127.0.0.1:3100` par défaut |
 | `FW_<MODULE>_URL` | Application | Adresse publique du service relayé |
 | `FW_<MODULE>_INTERNAL_URL` | Appelant | Adresse interne du processus qui exécute le module |
+| `FW_TLS_DIRECTORY` | Tous | Dossier du certificat, de la clé et de l'autorité du processus |
+| `FW_HEALTH_ADDRESS` | Service | Adresse locale de la sonde `/sante`, `127.0.0.1:3001` par défaut |
 | `FW_INTERNAL_TOKEN` | Tous | Jeton partagé, au moins 32 caractères |
 
 ## Limites
 
-1. Les échanges entre services ne sont pas chiffrés. Ils restent sur une adresse locale ou un réseau privé jusqu'à l'ajout de mTLS au jalon J5.
+1. Un service ne répond plus aux requêtes directes : il n'admet que l'application et les processus qui l'appellent. Voir la [décision](adr/011-tls-mutuel.md).
 2. Une compensation interrompue par l'arrêt du processus n'est pas reprise.
 3. Un appel entre modules suivi d'une écriture, sans `begin_shared`, n'est pas reconnu comme une transaction. Les appels devenus distants sont tous listés pour permettre cette vérification.
 4. Le projet doit être à la racine de son dépôt Git. Les dépendances locales situées hors du dépôt ne sont pas trouvées depuis l'espace de travail séparé, sauf avec un chemin absolu.

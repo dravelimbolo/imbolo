@@ -92,8 +92,34 @@ cargo generate-lockfile --quiet
 compose up --build --detach --wait --quiet-pull
 compose exec -T catalogue true
 echo "réussi : le module extrait est un service en bonne santé"
+for service in application catalogue; do
+  found=$(compose exec -T "$service" find /tls -type f | sort | xargs)
+  expected=$(printf "/tls/$service/%s " autorite.pem certificat.pem cle.pem expiration | xargs)
+  if [[ $found != "$expected" ]]; then
+    echo "échec : $service voit $found" >&2
+    exit 1
+  fi
+done
+echo "réussi : chaque processus voit seulement son certificat"
+if compose exec -T application bash -c "exec 3<>/dev/tcp/catalogue/3000 && printf 'GET /sante HTTP/1.0\r\n\r\n' >&3 && grep -aq HTTP <&3"; then
+  echo "échec : le service répond en clair" >&2
+  exit 1
+fi
+echo "réussi : le service refuse un échange en clair"
 check_kept "après extraction"
 expect 201 "après extraction : création avec session" "${product[@]}"
+
+# Un second service rejoint la même autorité, sans remplacer les certificats en place.
+certificate() { compose exec -T catalogue sha256sum /tls/catalogue/certificat.pem; }
+before=$(certificate)
+sed --in-place '/^\[modules.auth\]/a execution = "service"' fw.toml
+"$fw" generate wiring >/dev/null
+cargo generate-lockfile --quiet
+compose up --build --detach --wait --quiet-pull
+compose exec -T auth true
+[[ $(certificate) == "$before" ]]
+echo "réussi : un second service garde les certificats existants"
+check_kept "après la seconde extraction"
 rm "$work/cookies"
 expect 401 "après extraction : création refusée sans session" "${product[@]}"
 echo "déploiement vérifié avec $database"

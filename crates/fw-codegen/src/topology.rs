@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 
 use fw_manifest::{Execution, Manifest};
 
+/// Nom de l'application principale parmi les processus.
+pub const APPLICATION: &str = "application";
 /// Module qui vérifie l'identité, appelé par tous les processus.
 pub const IDENTITY_MODULE: &str = "auth";
 
@@ -27,6 +29,12 @@ pub struct Process {
 }
 
 impl Process {
+    /// Nom du processus, qui est aussi son identité dans son certificat.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.service.as_deref().unwrap_or(APPLICATION)
+    }
+
     fn runs(&self, module: &str) -> bool {
         self.modules.iter().any(|name| name == module)
     }
@@ -72,6 +80,20 @@ impl Process {
         let mut modules = self.remote_dependencies(manifest);
         modules.extend(self.remote_subscribers(manifest));
         modules.into_iter().collect()
+    }
+
+    /// Processus qui appellent un module de celui-ci ou lui livrent des événements.
+    #[must_use]
+    pub fn callers(&self, manifest: &Manifest) -> Vec<String> {
+        let reaches = |other: &Process| {
+            let reached = other.reached(manifest);
+            self.modules.iter().any(|name| reached.contains(name))
+        };
+        let others = processes(manifest).into_iter();
+        others
+            .filter(reaches)
+            .map(|other| other.name().to_owned())
+            .collect()
     }
 
     /// Modules de ce processus dont un autre processus appelle le contrat.
