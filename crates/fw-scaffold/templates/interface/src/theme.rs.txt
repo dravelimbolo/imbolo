@@ -1,0 +1,4 @@
+//! Images citées par `styles/theme.css`.
+
+/// Adresse et contenu de chaque image. Ce thème n'en a pas.
+pub const IMAGES: &[(&str, &str)] = &[];

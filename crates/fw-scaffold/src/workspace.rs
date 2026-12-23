@@ -86,7 +86,12 @@ impl<'a> Workspace<'a> {
         self.originals
             .entry(path.to_owned())
             .or_insert(Some(original));
-        fs::remove_file(&target).map_err(failed)
+        fs::remove_file(&target).map_err(failed)?;
+        // Un dossier qui contient encore des fichiers est gardé.
+        if let Some(directory) = target.parent() {
+            let _ = fs::remove_dir(directory);
+        }
+        Ok(())
     }
 
     pub(crate) fn create(&mut self, path: &Path, content: &str) -> Result<(), ScaffoldError> {

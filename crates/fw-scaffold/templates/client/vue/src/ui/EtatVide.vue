@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { classes } from "./classes";
+
 defineProps<{ titre: string; message: string }>();
 </script>
 
 <template>
-  <div class="etat-vide">
-    <h2>{{ titre }}</h2>
+  <div :class="classes.etatVide">
+    <h2 :class="classes.titre">{{ titre }}</h2>
     <p>{{ message }}</p>
     <!-- Action qui remplit la liste. -->
     <slot />

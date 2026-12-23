@@ -130,11 +130,14 @@ pub enum Theme {
     /// Pilules, coins très arrondis et page blanche.
     #[serde(rename = "galet")]
     Pebble,
+    /// Bootstrap 5, sans son JavaScript.
+    #[serde(rename = "bootstrap")]
+    Bootstrap,
 }
 
 impl Theme {
     /// Tous les thèmes.
-    pub const ALL: [Self; 3] = [Self::Neutral, Self::Register, Self::Pebble];
+    pub const ALL: [Self; 4] = [Self::Neutral, Self::Register, Self::Pebble, Self::Bootstrap];
 
     /// Nom employé dans le manifeste.
     #[must_use]
@@ -143,6 +146,7 @@ impl Theme {
             Self::Neutral => "neutre",
             Self::Register => "registre",
             Self::Pebble => "galet",
+            Self::Bootstrap => "bootstrap",
         }
     }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import { classes } from "./classes";
 import Libelle from "./Libelle.vue";
 
 interface Props {
@@ -16,9 +17,9 @@ const choix = ref(valeur?.toString() ?? "");
 </script>
 
 <template>
-  <div class="champ">
+  <div :class="classes.champ">
     <Libelle :nom="nom" :libelle="libelle" facultatif />
-    <select :id="nom" v-model="choix" :name="nom">
+    <select :id="nom" v-model="choix" :class="classes.choix" :name="nom">
       <option value="">Non renseigné</option>
       <option value="true">Oui</option>
       <option value="false">Non</option>

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { classes } from "./classes";
+
 interface Props {
   titre: string;
   message: string;
@@ -9,8 +11,8 @@ interface Props {
 
 export function EtatVide({ titre, message, children }: Props) {
   return (
-    <div className="etat-vide">
-      <h2>{titre}</h2>
+    <div className={classes.etatVide}>
+      <h2 className={classes.titre}>{titre}</h2>
       <p>{message}</p>
       {children}
     </div>

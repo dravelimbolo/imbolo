@@ -1,10 +1,10 @@
 import type { ComponentProps } from "react";
 import { Link } from "react-router";
 
-type Genre = "principal" | "secondaire" | "danger" | "discret";
+import { classes, type Genre } from "./classes";
 
-const classes = (genre: Genre, others = "") =>
-  `bouton bouton-${genre} ${others}`.trim();
+const look = (genre: Genre, others = "") =>
+  `${classes.bouton[genre]} ${others}`.trim();
 
 interface Props extends ComponentProps<"button"> {
   /** Un seul bouton principal par page. */
@@ -22,7 +22,7 @@ export function Bouton({
   return (
     <button
       type="submit"
-      className={classes(genre, className)}
+      className={look(genre, className)}
       disabled={enCours}
       aria-busy={enCours}
       {...others}
@@ -40,5 +40,5 @@ export function LienBouton({
   className,
   ...others
 }: LinkProps) {
-  return <Link className={classes(genre, className)} {...others} />;
+  return <Link className={look(genre, className)} {...others} />;
 }

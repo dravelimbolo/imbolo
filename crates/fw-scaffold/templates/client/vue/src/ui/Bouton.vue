@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Genre } from "./genre";
+import { classes, type Genre } from "./classes";
 
 interface Props {
   genre?: Genre;
@@ -13,7 +13,7 @@ const { genre = "principal", type = "submit" } = defineProps<Props>();
 
 <template>
   <button
-    :class="`bouton bouton-${genre}`"
+    :class="classes.bouton[genre]"
     :type="type"
     :disabled="enCours"
     :aria-busy="enCours"

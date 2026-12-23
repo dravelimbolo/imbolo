@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { classes } from "./classes";
+
 interface Props {
   titre: string;
   children: ReactNode;
@@ -7,8 +9,8 @@ interface Props {
 
 export function Carte({ titre, children }: Props) {
   return (
-    <section className="carte">
-      <h2>{titre}</h2>
+    <section className={classes.carte}>
+      <h2 className={classes.titre}>{titre}</h2>
       {children}
     </section>
   );

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import { classes } from "./classes";
 import Libelle from "./Libelle.vue";
 
 interface Props {
@@ -22,12 +23,13 @@ const saisie = ref(valeur);
 </script>
 
 <template>
-  <div class="champ">
+  <div :class="classes.champ">
     <Libelle :nom="nom" :libelle="libelle" :facultatif="facultatif" />
-    <p v-if="aide" :id="`${nom}-aide`" class="champ-aide">{{ aide }}</p>
+    <p v-if="aide" :id="`${nom}-aide`" :class="classes.aide">{{ aide }}</p>
     <input
       :id="nom"
       v-model="saisie"
+      :class="classes.saisie"
       :name="nom"
       :type="type"
       autocomplete="off"
@@ -40,7 +42,7 @@ const saisie = ref(valeur);
       "
       v-bind="$attrs"
     />
-    <p v-if="erreur" :id="`${nom}-erreur`" class="champ-erreur message">
+    <p v-if="erreur" :id="`${nom}-erreur`" :class="classes.erreur">
       {{ erreur }}
     </p>
   </div>

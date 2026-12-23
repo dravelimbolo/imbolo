@@ -12,36 +12,92 @@ pub(crate) type Files = &'static [(&'static str, &'static str)];
 /// Contenu de chaque fichier, rangé par chemin dans le projet.
 pub(crate) type Contents = BTreeMap<&'static str, &'static str>;
 
-macro_rules! tokens {
-    ($theme:literal) => {
-        &[(
-            "interface/styles/tokens.css",
-            include_str!(concat!("../templates/themes/", $theme, "/tokens.css")),
-        )]
+macro_rules! files {
+    ($directory:literal: $($path:literal from $source:literal),* $(,)?) => {
+        &[$((
+            $path,
+            include_str!(concat!("../templates/themes/", $directory, "/", $source)),
+        )),*]
     };
 }
 
-/// Styles d'un thème, les mêmes pour toutes les interfaces.
-fn styles(theme: Theme) -> Files {
+/// Ce qu'un thème remplace. Tout le reste est commun.
+#[derive(Default)]
+struct Overrides {
+    /// Pour toutes les interfaces.
+    styles: Files,
+    /// Pour les pages du serveur.
+    server: Files,
+    /// Pour un client, quel que soit son framework.
+    client: Files,
+}
+
+const BOOTSTRAP: Files = files![
+    "bootstrap":
+    "interface/styles/theme.css" from "styles/theme.css",
+    "interface/styles/tokens.css" from "tokens.css",
+    "interface/styles/bootstrap/accordeon-ouvert.svg" from "styles/bootstrap/accordeon-ouvert.svg",
+    "interface/styles/bootstrap/accordeon-sombre.svg" from "styles/bootstrap/accordeon-sombre.svg",
+    "interface/styles/bootstrap/accordeon.svg" from "styles/bootstrap/accordeon.svg",
+    "interface/styles/bootstrap/bascule-active.svg" from "styles/bootstrap/bascule-active.svg",
+    "interface/styles/bootstrap/bascule-focus.svg" from "styles/bootstrap/bascule-focus.svg",
+    "interface/styles/bootstrap/bascule-sombre.svg" from "styles/bootstrap/bascule-sombre.svg",
+    "interface/styles/bootstrap/bascule.svg" from "styles/bootstrap/bascule.svg",
+    "interface/styles/bootstrap/coche.svg" from "styles/bootstrap/coche.svg",
+    "interface/styles/bootstrap/fermer.svg" from "styles/bootstrap/fermer.svg",
+    "interface/styles/bootstrap/incorrect.svg" from "styles/bootstrap/incorrect.svg",
+    "interface/styles/bootstrap/menu-sombre.svg" from "styles/bootstrap/menu-sombre.svg",
+    "interface/styles/bootstrap/menu.svg" from "styles/bootstrap/menu.svg",
+    "interface/styles/bootstrap/partiel.svg" from "styles/bootstrap/partiel.svg",
+    "interface/styles/bootstrap/point.svg" from "styles/bootstrap/point.svg",
+    "interface/styles/bootstrap/precedent.svg" from "styles/bootstrap/precedent.svg",
+    "interface/styles/bootstrap/select-sombre.svg" from "styles/bootstrap/select-sombre.svg",
+    "interface/styles/bootstrap/select.svg" from "styles/bootstrap/select.svg",
+    "interface/styles/bootstrap/suivant.svg" from "styles/bootstrap/suivant.svg",
+    "interface/styles/bootstrap/valide.svg" from "styles/bootstrap/valide.svg",
+];
+
+fn overrides(theme: Theme) -> Overrides {
     match theme {
-        Theme::Neutral => &[],
-        Theme::Register => tokens!("registre"),
-        Theme::Pebble => tokens!("galet"),
+        Theme::Neutral => Overrides::default(),
+        Theme::Register => Overrides {
+            styles: files!["registre": "interface/styles/tokens.css" from "tokens.css"],
+            ..Overrides::default()
+        },
+        Theme::Pebble => Overrides {
+            styles: files!["galet": "interface/styles/tokens.css" from "tokens.css"],
+            ..Overrides::default()
+        },
+        Theme::Bootstrap => Overrides {
+            styles: BOOTSTRAP,
+            server: files![
+                "bootstrap":
+                "interface/src/theme.rs" from "serveur/theme.rs.txt",
+                "interface/templates/composants.html" from "serveur/composants.html",
+            ],
+            client: files!["bootstrap": "client/src/ui/classes.ts" from "client/classes.ts"],
+        },
     }
 }
 
 /// Styles communs, avec ceux du thème.
 pub(crate) fn style_files(theme: Theme) -> Contents {
-    let files = interface::STYLES.iter().chain(styles(theme));
+    let files = interface::STYLES.iter().chain(overrides(theme).styles);
     files.copied().collect()
 }
 
 /// Fichiers d'une interface, sans les styles communs.
-pub(crate) fn interface_files(kind: InterfaceKind) -> Contents {
+pub(crate) fn interface_files(kind: InterfaceKind, theme: Theme) -> Contents {
+    let changes = overrides(theme);
     match kind {
-        InterfaceKind::Server => interface::SERVER.iter().copied().collect(),
+        InterfaceKind::Server => {
+            let files = interface::SERVER.iter().chain(changes.server);
+            files.copied().collect()
+        }
         InterfaceKind::Angular | InterfaceKind::React | InterfaceKind::Vue => {
-            client::project_files(kind)
+            let mut files = client::project_files(kind);
+            files.extend(changes.client.iter().copied());
+            files
         }
     }
 }
@@ -52,7 +108,7 @@ fn themed_files(manifest: &Manifest, theme: Theme) -> Contents {
     let kinds = interface.into_iter().flat_map(|found| &found.clients);
     let mut files = style_files(theme);
     for kind in kinds {
-        files.extend(interface_files(*kind));
+        files.extend(interface_files(*kind, theme));
     }
     files
 }
