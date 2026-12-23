@@ -1,0 +1,15 @@
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_USER: fw
+      MYSQL_DATABASE: fw
+      MYSQL_PASSWORD: ${FW_DATABASE_PASSWORD:?à définir dans .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: ["mysql:/var/lib/mysql"]
+    networks: [donnees]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=fw --password=$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      retries: 30

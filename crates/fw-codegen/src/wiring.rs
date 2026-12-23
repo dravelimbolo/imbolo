@@ -8,12 +8,12 @@ use std::process::{Command, Stdio};
 
 use fw_manifest::{Database, FILE_NAME, Manifest};
 
-use crate::CodegenError;
 use crate::contract::{Contract, Operation};
 use crate::module::{self, Input};
 use crate::topology::{
     IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
+use crate::{CodegenError, deployment};
 
 const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -58,6 +58,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         generator.write(&mut files)?;
     }
     migrations(root, manifest, &mut files)?;
+    deployment::generate(root, manifest, &mut files)?;
     for (path, content) in &mut files {
         if path.extension().is_some_and(|extension| extension == "rs") {
             *content = format_rust(root, content)?;
@@ -84,18 +85,13 @@ fn resources(names: &[String]) -> String {
 
 /// Programme qui applique les migrations de tous les modules, lancé par `fw migrate`.
 fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(), CodegenError> {
-    let mut modules = Vec::new();
-    for name in manifest.modules().keys() {
-        if module::has_migrations(root, name)? {
-            modules.push(name);
-        }
-    }
+    let modules = module::with_migrations(root, manifest)?;
     if modules.is_empty() {
         return Ok(());
     }
     let mut cargo = package("migrate");
     let mut list = String::new();
-    for name in modules {
+    for name in &modules {
         let _ = writeln!(cargo, "{name}.workspace = true");
         let _ = writeln!(list, "{},", migrator(manifest, name)?);
     }

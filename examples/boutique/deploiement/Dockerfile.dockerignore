@@ -1,0 +1,6 @@
+# Fichier généré par fw, ne pas modifier.
+**/target
+**/.git
+**/.env*
+**/*.sqlite*
+deploiement

@@ -48,6 +48,7 @@ fn extrait_commandes_sans_toucher_au_metier() {
     let changed = project.git(&["diff", "--name-only", "main", &applied.branch]);
     let technical = |path: &str| {
         path.starts_with("generated/")
+            || path.starts_with("deploiement/")
             || ["fw.toml", "Cargo.lock", ".fw/generated.toml"].contains(&path)
     };
     assert!(changed.lines().all(technical), "{changed}");

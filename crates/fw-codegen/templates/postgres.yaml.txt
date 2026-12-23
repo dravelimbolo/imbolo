@@ -1,0 +1,14 @@
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fw
+      POSTGRES_DB: fw
+      POSTGRES_PASSWORD: ${FW_DATABASE_PASSWORD:?à définir dans .env}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    networks: [donnees]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "fw"]
+      interval: 3s
+      retries: 20

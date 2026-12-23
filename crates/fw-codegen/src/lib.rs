@@ -5,6 +5,7 @@
 
 mod changes;
 mod contract;
+mod deployment;
 mod ledger;
 mod module;
 mod topology;
@@ -12,6 +13,7 @@ mod wiring;
 
 pub use changes::{Action, Changes, Conflict, ConflictReason};
 pub use contract::{Contract, Operation};
+pub use deployment::application_name;
 pub use ledger::{LEDGER_PATH, Ledger};
 pub use topology::{
     IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
