@@ -39,4 +39,14 @@ pub enum ManifestError {
     /// Module demandé mais absent.
     #[error("le module « {0} » n'existe pas dans fw.toml")]
     UnknownModule(String),
+    /// Abonnement impossible.
+    #[error("modules.{module}.ecoute « {emitter} » : {reason}")]
+    InvalidListener {
+        /// Module abonné.
+        module: String,
+        /// Module écouté.
+        emitter: String,
+        /// Explication et correction.
+        reason: &'static str,
+    },
 }

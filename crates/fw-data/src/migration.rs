@@ -5,6 +5,7 @@ use sea_orm::{DatabaseConnection, DbErr, DynIden};
 use sea_orm_migration::{MigrationStatus, MigrationTrait, MigratorTraitSelf};
 
 use crate::Kind;
+use crate::events::EventMigrator;
 
 pub use sea_orm_migration::{prelude, schema};
 
@@ -30,6 +31,7 @@ pub struct Migrator {
     module: String,
     kind: Kind,
     migrations: fn() -> Migrations,
+    has_events: bool,
 }
 
 impl Migrator {
@@ -40,7 +42,15 @@ impl Migrator {
             module: module.to_owned(),
             kind,
             migrations,
+            has_events: false,
         }
+    }
+
+    /// Ajoute les tables des événements, suivies à part de celles du module.
+    #[must_use]
+    pub fn with_events(mut self) -> Self {
+        self.has_events = true;
+        self
     }
 
     pub(crate) fn module(&self) -> &str {
@@ -57,12 +67,11 @@ impl Migrator {
     ///
     /// Renvoie l'erreur de la première migration en échec.
     pub async fn apply(&self, database: &DatabaseConnection) -> Result<usize, DbErr> {
-        let pending = self.status(database).await?;
-        let pending = pending.iter().filter(|status| !status.applied).count();
-        if pending > 0 {
-            self.up(database, None).await?;
+        let mut applied = up(self, database).await?;
+        if self.has_events {
+            applied += up(&EventMigrator, database).await?;
         }
-        Ok(pending)
+        Ok(applied)
     }
 
     /// Annule les dernières migrations appliquées.
@@ -80,13 +89,38 @@ impl Migrator {
     ///
     /// Renvoie une erreur si la base est illisible.
     pub async fn status(&self, database: &DatabaseConnection) -> Result<Vec<Status>, DbErr> {
-        let list = self.get_migration_with_status_read_only(database).await?;
-        let list = list.iter().map(|migration| Status {
-            name: migration.name().to_owned(),
-            applied: migration.status() == MigrationStatus::Applied,
-        });
-        Ok(list.collect())
+        let mut list = status(self, database).await?;
+        if self.has_events {
+            list.extend(status(&EventMigrator, database).await?);
+        }
+        Ok(list)
     }
+}
+
+async fn status(
+    migrator: &impl MigratorTraitSelf,
+    database: &DatabaseConnection,
+) -> Result<Vec<Status>, DbErr> {
+    let list = migrator
+        .get_migration_with_status_read_only(database)
+        .await?;
+    let list = list.iter().map(|migration| Status {
+        name: migration.name().to_owned(),
+        applied: migration.status() == MigrationStatus::Applied,
+    });
+    Ok(list.collect())
+}
+
+async fn up(
+    migrator: &impl MigratorTraitSelf,
+    database: &DatabaseConnection,
+) -> Result<usize, DbErr> {
+    let pending = status(migrator, database).await?;
+    let pending = pending.iter().filter(|status| !status.applied).count();
+    if pending > 0 {
+        migrator.up(database, None).await?;
+    }
+    Ok(pending)
 }
 
 impl MigratorTraitSelf for Migrator {

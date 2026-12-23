@@ -1,6 +1,7 @@
 //! Accès aux bases de données : connexion et migrations par module.
 
 mod connection;
+pub mod events;
 pub mod migration;
 
 pub use connection::{

@@ -14,6 +14,7 @@
 | [Règles](regles-architecture.md) | Contrôles effectués par `fw check` |
 | [Fichiers générés](fichiers-generes.md) | Protection du code écrit à la main |
 | [Évolution](evolution.md) | Extraction d'un module avec `fw evolve` |
+| [Événements](evenements.md) | Annoncer un fait et y réagir dans un autre module |
 | [Déploiement](deploiement.md) | Image, HTTPS, bases et mise à jour |
 | [Application témoin](../examples/boutique/README.md) | Boutique à deux modules |
 | [Contribution](../CONTRIBUTING.md) | Branches, contrôles et conventions |

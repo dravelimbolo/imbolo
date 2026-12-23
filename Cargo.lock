@@ -1288,10 +1288,13 @@ dependencies = [
  "fw-runtime",
  "sea-orm",
  "sea-orm-migration",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

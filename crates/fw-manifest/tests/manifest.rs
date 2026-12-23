@@ -142,3 +142,27 @@ fn enregistre_une_evolution_en_gardant_les_commentaires() {
         TransactionStrategy::Saga
     );
 }
+
+#[test]
+fn encadre_les_abonnements() {
+    let parse = |deployment: &str, base: &str, emitter: &str| {
+        Manifest::parse(&format!(
+            "[architecture]\ncode = \"hexagonal\"\ndeploiement = \"{deployment}\"\n[modules.a]\ndatabase = \"sqlite\"\ndepend_de = [\"b\"]\n[modules.b]\n{base}\necoute = [\"{emitter}\"]\n"
+        ))
+    };
+    let database = "database = \"sqlite\"";
+    // `a` appelle `b`, qui l'écoute : ce n'est pas un cycle.
+    for deployment in ["evenementiel", "microservices"] {
+        let manifest = parse(deployment, database, "a").unwrap();
+        assert_eq!(manifest.modules()["b"].listens_to, ["a"]);
+    }
+    for (deployment, base, emitter, expected) in [
+        ("monolithe-modulaire", database, "a", "fw evolve"),
+        ("evenementiel", "", "a", "base"),
+        ("evenementiel", database, "b", "lui-même"),
+        ("evenementiel", database, "z", "n'existe pas"),
+    ] {
+        let error = parse(deployment, base, emitter).unwrap_err().to_string();
+        assert!(error.contains(expected), "{error}");
+    }
+}

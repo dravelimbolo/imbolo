@@ -27,6 +27,7 @@ execution = "local"
 | `limits` | Voir les [règles](regles-architecture.md) | 400 lignes, 60 lignes, complexité 12 |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |
+| `modules.<nom>.ecoute` | Liste de modules dont il reçoit les événements | Aucun |
 | `modules.<nom>.resources` | Ressources créées par `fw generate resource` | Liste vide |
 | `modules.<nom>.execution` | `local`, `service` | `local` |
 | `modules.<nom>.transactions.<transaction>` | `saga` | Aucune décision |

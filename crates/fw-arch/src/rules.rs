@@ -64,6 +64,11 @@ impl<'a> Scope<'a> {
         let target = used
             .strip_suffix("_contract")
             .filter(|m| modules.contains_key(*m))?;
+        // Un abonné lit les événements dans la crate de contrat de l'émetteur.
+        let listened = &modules[self.name].listens_to;
+        if listened.iter().any(|name| name == target) {
+            return None;
+        }
         self.refuse_undeclared(target)
     }
 

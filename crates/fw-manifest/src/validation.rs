@@ -14,6 +14,7 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
             return Err(ManifestError::InvalidName(name.clone()));
         }
         check_dependencies(name, module, &content.modules)?;
+        check_events(name, module, content)?;
     }
     check_cycles(&content.modules)
 }
@@ -37,6 +38,38 @@ fn check_dependencies(
         }),
         None => Ok(()),
     }
+}
+
+/// Écouter un module qu'on appelle est permis : ce n'est pas un cycle de dépendances.
+fn check_events(name: &str, module: &Module, content: &Content) -> Result<(), ManifestError> {
+    let refuse = |emitter: &String, reason| {
+        Err(ManifestError::InvalidListener {
+            module: name.to_owned(),
+            emitter: emitter.clone(),
+            reason,
+        })
+    };
+    for emitter in &module.listens_to {
+        let Some(found) = content.modules.get(emitter) else {
+            return refuse(emitter, "ce module n'existe pas");
+        };
+        if emitter == name {
+            return refuse(emitter, "un module ne s'écoute pas lui-même");
+        }
+        if !content.architecture.deployment.allows_events() {
+            return refuse(
+                emitter,
+                "passer d'abord en événementiel : fw evolve --to evenementiel",
+            );
+        }
+        if module.database.is_none() || found.database.is_none() {
+            return refuse(
+                emitter,
+                "les deux modules doivent déclarer une base, où les événements sont écrits avec les données",
+            );
+        }
+    }
+    Ok(())
 }
 
 fn check_cycles(modules: &BTreeMap<String, Module>) -> Result<(), ManifestError> {
