@@ -15,7 +15,34 @@ pub(crate) struct Content {
     #[serde(default)]
     pub defaults: Defaults,
     #[serde(default)]
+    pub limits: Limits,
+    #[serde(default)]
     pub modules: BTreeMap<String, Module>,
+}
+
+/// Limites contrôlées par `fw check`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Limits {
+    /// Lignes par fichier.
+    #[serde(rename = "lignes_par_fichier")]
+    pub lines_per_file: usize,
+    /// Lignes par fonction.
+    #[serde(rename = "lignes_par_fonction")]
+    pub lines_per_function: usize,
+    /// Complexité cyclomatique par fonction.
+    #[serde(rename = "complexite")]
+    pub complexity: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            lines_per_file: 400,
+            lines_per_function: 60,
+            complexity: 12,
+        }
+    }
 }
 
 /// Choix repris par les nouveaux modules.
