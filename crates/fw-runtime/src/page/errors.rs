@@ -20,6 +20,8 @@ pub struct ErrorView {
     pub status: u16,
     /// Explication, sans détail interne.
     pub message: String,
+    /// Langue de la personne.
+    pub language: Option<Language>,
 }
 
 /// Pages communes à toute l'application.
@@ -89,6 +91,7 @@ fn render(pages: Pages, response: Response, language: Option<&Language>) -> Resp
     let view = ErrorView {
         status: parts.status.as_u16(),
         message,
+        language: language.cloned(),
     };
     parts.headers.remove(header::CONTENT_LENGTH);
     parts.headers.insert(

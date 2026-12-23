@@ -5,7 +5,7 @@
 //!
 //! let start: Instant = "2026-07-14T09:30:00+02:00".parse()?;
 //! assert_eq!(start.to_string(), "2026-07-14T07:30:00Z");
-//! assert_eq!(Zone::named("Europe/Paris")?.shown(&start), "14/07/2026 09:30");
+//! assert_eq!(Zone::named("Europe/Paris")?.input(start), "2026-07-14T09:30");
 //! # Ok::<(), fw_runtime::Error>(())
 //! ```
 
@@ -248,16 +248,16 @@ impl Zone {
         format!("Fuseau : {}", self.name())
     }
 
-    /// Texte affiché pour une date ou une heure, facultative ou non.
+    /// Heure locale de ce moment.
     #[must_use]
-    pub fn shown(&self, value: &impl Shown) -> String {
-        value.shown(self)
+    pub fn local(&self, moment: Instant) -> jiff::Zoned {
+        moment.0.to_zoned(self.0.clone())
     }
 
     /// Valeur d'une saisie `datetime-local`.
     #[must_use]
     pub fn input(&self, moment: Instant) -> String {
-        let local = moment.0.to_zoned(self.0.clone()).datetime();
+        let local = self.local(moment).datetime();
         // Sans secondes, le navigateur ne les demande pas.
         let format = if local.second() == 0 {
             "%Y-%m-%dT%H:%M"
@@ -277,38 +277,6 @@ impl Zone {
             Ok(moment) => moment.timestamp().try_into().map_err(|_| INSTANT),
             Err(_) => Err(CLOCK_CHANGE),
         })
-    }
-}
-
-/// Valeur qu'une page peut montrer dans un fuseau.
-pub trait Shown {
-    /// Texte affiché.
-    fn shown(&self, zone: &Zone) -> String;
-}
-
-impl Shown for Date {
-    fn shown(&self, _: &Zone) -> String {
-        self.0.strftime("%d/%m/%Y").to_string()
-    }
-}
-
-impl Shown for Instant {
-    fn shown(&self, zone: &Zone) -> String {
-        let local = self.0.to_zoned(zone.0.clone());
-        local.strftime("%d/%m/%Y %H:%M").to_string()
-    }
-}
-
-impl<T: Shown> Shown for Option<T> {
-    fn shown(&self, zone: &Zone) -> String {
-        let value = self.as_ref();
-        value.map_or_else(|| "Non renseigné".to_owned(), |value| value.shown(zone))
-    }
-}
-
-impl<T: Shown + ?Sized> Shown for &T {
-    fn shown(&self, zone: &Zone) -> String {
-        (**self).shown(zone)
     }
 }
 
@@ -383,10 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn montre_une_valeur_facultative() {
-        let date: Option<Date> = Some("2026-07-04".parse().unwrap());
-        assert_eq!(paris().shown(&date), "04/07/2026");
-        assert_eq!(paris().shown(&None::<Instant>), "Non renseigné");
+    fn nomme_le_fuseau() {
         assert!(Zone::named("Europe/Pari").is_err());
         assert_eq!(
             (paris().name(), Zone::default().name()),

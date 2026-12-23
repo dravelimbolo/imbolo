@@ -11,6 +11,7 @@
 
 pub mod client;
 mod errors;
+mod shown;
 mod site;
 mod total;
 
@@ -23,11 +24,13 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 
 use crate::access::{Access, Guard, Identity};
 use crate::input::FormState;
+use crate::language::Language;
 use crate::time::Zone;
 use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
+pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
 pub use total::Total;
 
@@ -59,11 +62,52 @@ pub struct Frame {
     pub visitor: Option<Identity>,
     /// Fuseau des heures affichées.
     pub zone: Zone,
+    /// Langue de la page. `None` si le projet n'en déclare pas.
+    pub language: Option<Language>,
     path: String,
     notice: String,
 }
 
 impl Frame {
+    /// Contexte d'une page d'erreur : une panne peut empêcher de savoir qui est connecté.
+    #[must_use]
+    pub fn of_error(error: &ErrorView) -> Self {
+        Self {
+            language: error.language.clone(),
+            ..Self::default()
+        }
+    }
+
+    /// Code de la langue, pour l'attribut `lang`.
+    #[must_use]
+    pub fn lang(&self) -> &'static str {
+        self.language.as_ref().map_or("fr", Language::code)
+    }
+
+    /// Texte écrit dans la page, traduit. Ne jamais lui donner une donnée enregistrée.
+    #[must_use]
+    pub fn t(&self, text: impl Display) -> String {
+        let text = text.to_string();
+        match &self.language {
+            Some(language) => language.translate(&text).into_owned(),
+            None => text,
+        }
+    }
+
+    /// Nom accordé avec un nombre, puis traduit.
+    #[must_use]
+    pub fn count(&self, number: &u64, one: &str, several: &str) -> String {
+        // Zéro est au singulier en français et au pluriel en anglais.
+        let is_one = *number == 1 || *number == 0 && matches!(self.lang(), "fr" | "pt-BR");
+        self.t(if is_one { one } else { several })
+    }
+
+    /// Valeur telle qu'une personne la lit : date, oui ou non, valeur absente.
+    #[must_use]
+    pub fn shown(&self, value: impl Shown) -> String {
+        value.shown(self)
+    }
+
     /// Indique si la personne est connectée.
     #[must_use]
     pub fn is_signed_in(&self) -> bool {
@@ -154,6 +198,7 @@ impl<S: Sync> FromRequestParts<S> for Frame {
         let notice = pairs.into_iter().find(|(name, _)| name == NOTICE);
         Ok(Self {
             visitor,
+            language: parts.extensions.get::<Language>().cloned(),
             zone: parts.extensions.get::<Zone>().cloned().unwrap_or_default(),
             path: uri.path().to_owned(),
             notice: notice.map(|(_, value)| value).unwrap_or_default(),
