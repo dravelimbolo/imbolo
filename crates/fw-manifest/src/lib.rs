@@ -9,7 +9,7 @@ mod validation;
 
 pub use error::ManifestError;
 pub use model::{
-    Architecture, CodeStyle, Database, Deployment, Execution, Module, TransactionStrategy,
+    Architecture, CodeStyle, Database, Defaults, Deployment, Execution, Module, TransactionStrategy,
 };
 
 use std::collections::BTreeMap;
@@ -46,6 +46,12 @@ impl Manifest {
     #[must_use]
     pub fn architecture(&self) -> &Architecture {
         &self.content.architecture
+    }
+
+    /// Choix repris par les nouveaux modules.
+    #[must_use]
+    pub fn defaults(&self) -> &Defaults {
+        &self.content.defaults
     }
 
     /// Modules, triés par nom.

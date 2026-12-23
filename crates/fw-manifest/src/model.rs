@@ -13,7 +13,17 @@ pub(crate) struct Content {
     pub schema: u32,
     pub architecture: Architecture,
     #[serde(default)]
+    pub defaults: Defaults,
+    #[serde(default)]
     pub modules: BTreeMap<String, Module>,
+}
+
+/// Choix repris par les nouveaux modules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Defaults {
+    /// Base de données proposée.
+    pub database: Option<Database>,
 }
 
 fn current_schema() -> u32 {
@@ -77,6 +87,21 @@ impl Deployment {
             Self::ModularMonolith => "monolithe-modulaire",
             Self::EventDriven => "evenementiel",
             Self::Microservices => "microservices",
+        }
+    }
+}
+
+impl Database {
+    /// Toutes les bases prises en charge.
+    pub const ALL: [Self; 3] = [Self::Sqlite, Self::Postgres, Self::Mysql];
+
+    /// Nom employé dans le manifeste.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Postgres => "postgres",
+            Self::Mysql => "mysql",
+            Self::Sqlite => "sqlite",
         }
     }
 }
