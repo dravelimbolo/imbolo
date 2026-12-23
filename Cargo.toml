@@ -24,10 +24,12 @@ fw-runtime = { path = "crates/fw-runtime" }
 fw-scaffold = { path = "crates/fw-scaffold" }
 jiff = "0.2"
 inquire = "0.9"
+notify = "8"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }
 sea-orm = { version = "2", default-features = false, features = ["macros", "runtime-tokio", "sqlx-mysql", "sqlx-postgres", "sqlx-sqlite"] }
 sea-orm-migration = { version = "2", default-features = false, features = ["runtime-tokio", "sqlx-mysql", "sqlx-postgres", "sqlx-sqlite"] }
 serde = { version = "1", features = ["derive"] }
