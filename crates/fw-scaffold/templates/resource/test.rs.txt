@@ -13,8 +13,7 @@ fn body() -> Value {
 
 #[tokio::test]
 async fn cree_lit_modifie_et_supprime() {
-    let app = App::start();
-    let (status, created) = app.post(PATH, body()).await;
+{{start}}    let (status, created) = app.post(PATH, body()).await;
     assert_eq!(status, 201, "{created}");
     let id = created["id"].as_i64().unwrap();
     let mut expected = body();
@@ -36,9 +35,9 @@ async fn cree_lit_modifie_et_supprime() {
 
 #[tokio::test]
 async fn refuse_une_demande_incorrecte() {
-    let app = App::start();
-    let mut unknown = body();
+{{start}}    let mut unknown = body();
     unknown["champ_inconnu"] = json!(1);
     assert_eq!(app.post(PATH, unknown).await.0, 422);
     assert_eq!(app.post(PATH, json!({})).await.0, {{empty_status}});
 {{invalid_http}}}
+{{access_test}}

@@ -13,7 +13,9 @@ use common::{command, fw, snapshot, succeeds};
 fn scenario(database: &str, url: Option<String>) {
     let run = |program: &str, directory: &Path, arguments: &[&str]| {
         let mut command = command(program, directory, arguments);
-        command.envs(url.iter().map(|url| ("FW_CATALOGUE_DATABASE_URL", url)));
+        for variable in ["FW_AUTH_DATABASE_URL", "FW_CATALOGUE_DATABASE_URL"] {
+            command.envs(url.iter().map(|url| (variable, url)));
+        }
         command.output().unwrap()
     };
     let fw =
@@ -22,6 +24,7 @@ fn scenario(database: &str, url: Option<String>) {
     let create = ["new", "essai", "--no-git", "--database", database];
     succeeds(&fw(parent.path(), &create));
     let root = parent.path().join("essai");
+    succeeds(&fw(&root, &["add", "auth"]));
     let product = [
         "generate",
         "resource",
@@ -40,6 +43,7 @@ fn scenario(database: &str, url: Option<String>) {
         "resource",
         "LigneTarif",
         "remise:int?",
+        "--public",
         "--module",
         "catalogue",
     ];
@@ -84,7 +88,10 @@ fn un_refus_ne_laisse_aucune_trace() {
     let root = parent.path().join("essai");
     let refused = |arguments: &[&str]| {
         let before = snapshot(&root);
-        let output = fw(&root, &[&["generate", "resource"], arguments].concat());
+        let output = fw(
+            &root,
+            &[&["generate", "resource", "--public"], arguments].concat(),
+        );
         assert_eq!(output.status.code(), Some(2), "{arguments:?} {output:?}");
         assert_eq!(snapshot(&root), before, "{arguments:?}");
     };
@@ -101,13 +108,23 @@ fn un_refus_ne_laisse_aucune_trace() {
         refused(arguments);
     }
 
+    // Sans comptes, des URL protégées ne serviraient à personne.
+    let before = snapshot(&root);
+    let output = fw(&root, &["generate", "resource", "Produit", "nom:text"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("fw add auth"));
+    assert_eq!(snapshot(&root), before);
+
     // Conflit découvert après plusieurs écritures : tout est défait.
     let test = root.join("app/tests/produits_produits.rs");
     fs::write(&test, "// à moi\n").unwrap();
     refused(&["Produit", "nom:text"]);
     fs::remove_file(&test).unwrap();
 
-    succeeds(&fw(&root, &["generate", "resource", "Produit", "nom:text"]));
+    succeeds(&fw(
+        &root,
+        &["generate", "resource", "Produit", "nom:text", "--public"],
+    ));
     let domain = root.join("modules/produits/src/domain/produit.rs");
     fs::write(&domain, "// règles écrites à la main\n").unwrap();
     refused(&["Produit", "nom:text"]);
