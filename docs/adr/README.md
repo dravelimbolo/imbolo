@@ -11,3 +11,4 @@
 | [007](007-donnees.md) | Traiter les données séparément du code | Acceptée |
 | [008](008-briques-techniques.md) | Choisir des briques Rust éprouvées | Acceptée |
 | [009](009-organisations-du-code.md) | Organisations du code et frontière du monolithe | Acceptée |
+| [010](010-evenements.md) | Livrer les événements depuis la base du module | Acceptée |
