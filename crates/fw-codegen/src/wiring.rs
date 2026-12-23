@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use fw_manifest::{Database, FILE_NAME, Layout, Manifest};
+use fw_manifest::{Database, FILE_NAME, Layout, Manifest, TransactionStrategy};
 
 use crate::contract::{Contract, Operation};
 use crate::module::{self, Input};
@@ -240,8 +240,7 @@ impl Generator<'_> {
             );
         }
         if modules.uses_transactions {
-            let mode = if remote.is_empty() { "local" } else { "saga" };
-            let _ = writeln!(body, "let transactions = Transactions::{mode}();");
+            body += "let transactions = Transactions::local();\n";
         }
         body += &modules.text;
         body += &self.guard(&remote);
@@ -295,7 +294,7 @@ impl Generator<'_> {
                 arguments.push(match input {
                     Input::Transactions => {
                         modules.uses_transactions = true;
-                        "transactions.clone()".to_owned()
+                        self.transactions(name)
                     }
                     Input::Database => {
                         modules.uses_database = true;
@@ -315,6 +314,20 @@ impl Generator<'_> {
             let _ = writeln!(modules.text, "let {name} = {name}::build({arguments});");
         }
         Ok(modules)
+    }
+
+    /// Transactions d'un module. Celles déclarées en saga perdent leur isolation.
+    fn transactions(&self, module: &str) -> String {
+        let sagas = self.manifest.modules()[module].transactions.iter();
+        let sagas: Vec<_> = sagas
+            .filter(|(_, strategy)| **strategy == TransactionStrategy::Saga)
+            .map(|(name, _)| format!("{name:?}"))
+            .collect();
+        if sagas.is_empty() {
+            "transactions.clone()".to_owned()
+        } else {
+            format!("transactions.with_sagas(&[{}])", sagas.join(", "))
+        }
     }
 
     fn provider(&self, module: &str, contract: &str) -> Result<&String, CodegenError> {

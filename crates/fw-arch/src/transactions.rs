@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use fw_manifest::Manifest;
+use fw_manifest::{Execution, Manifest};
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprMethodCall, Lit};
 
@@ -104,6 +104,24 @@ pub fn shared_transactions(
     Ok(transactions.collect())
 }
 
+fn refuse(manifest: &Manifest, owner: &str, name: &str, modules: &[String]) -> Option<String> {
+    let module = &manifest.modules()[owner];
+    let mut others = modules.iter();
+    if let Some(other) = others.find(|other| !module.depends_on.contains(other)) {
+        return Some(format!(
+            "la transaction « {name} » cite « {other} », absent de modules.{owner}.depend_de"
+        ));
+    }
+    let is_service = |name: &str| manifest.modules()[name].execution == Execution::Service;
+    let mut others = modules.iter().filter(|other| *other != owner);
+    let distant = others.find(|other| is_service(owner) || is_service(other))?;
+    (!module.transactions.contains_key(name)).then(|| {
+        format!(
+            "la transaction « {name} » touche « {distant} », exécuté ailleurs ; elle perd son isolation : l'accepter avec {name} = \"saga\" dans [modules.{owner}.transactions]"
+        )
+    })
+}
+
 pub(crate) fn check(root: &Path, manifest: &Manifest) -> Result<Vec<Violation>, AnalysisError> {
     let mut violations = Vec::new();
     for (owner, file, call) in calls(root, manifest)? {
@@ -112,12 +130,7 @@ pub(crate) fn check(root: &Path, manifest: &Manifest) -> Result<Vec<Violation>, 
                 "begin_shared exige un nom et une liste de modules écrits en toutes lettres"
                     .to_owned(),
             ),
-            Some((name, modules)) => {
-                let declared = &manifest.modules()[&owner].depends_on;
-                modules.iter().find(|module| !declared.contains(module)).map(|module| {
-                    format!("la transaction « {name} » cite « {module} », absent de modules.{owner}.depend_de")
-                })
-            }
+            Some((name, modules)) => refuse(manifest, &owner, name, modules),
         };
         violations.extend(message.map(|message| Violation {
             file,
