@@ -1,0 +1,104 @@
+//! Ce que chaque partie du projet a le droit d'utiliser.
+
+use std::path::PathBuf;
+
+use fw_manifest::Manifest;
+
+/// Bibliothèques techniques, réservées aux adaptateurs.
+const TECHNICAL: [&str; 7] = [
+    "axum",
+    "hyper",
+    "reqwest",
+    "sea_orm",
+    "sqlx",
+    "tower",
+    "tower_http",
+];
+
+/// Partie du projet soumise à des règles.
+pub(crate) struct Scope<'a> {
+    name: &'a str,
+    manifest: &'a Manifest,
+    is_contract: bool,
+}
+
+impl<'a> Scope<'a> {
+    pub fn module(name: &'a str, manifest: &'a Manifest) -> Self {
+        Self {
+            name,
+            manifest,
+            is_contract: false,
+        }
+    }
+
+    pub fn contract(name: &'a str, manifest: &'a Manifest) -> Self {
+        Self {
+            name,
+            manifest,
+            is_contract: true,
+        }
+    }
+
+    pub fn directory(&self) -> PathBuf {
+        let parent = if self.is_contract {
+            "contracts"
+        } else {
+            "modules"
+        };
+        PathBuf::from(parent).join(self.name)
+    }
+
+    /// Vérifie l'usage d'une crate, quel que soit le fichier.
+    pub fn refuse_crate(&self, used: &str) -> Option<String> {
+        let used = used.replace('-', "_");
+        let modules = self.manifest.modules();
+        if modules.contains_key(&used) && used != self.name {
+            return Some(format!(
+                "« {} » utilise directement le module « {used} » ; passer par son contrat {used}-contract",
+                self.name
+            ));
+        }
+        if self.is_contract {
+            return TECHNICAL.contains(&used.as_str()).then(|| {
+                format!(
+                    "le contrat « {} » expose la bibliothèque technique {used}",
+                    self.name
+                )
+            });
+        }
+        let target = used
+            .strip_suffix("_contract")
+            .filter(|m| modules.contains_key(*m))?;
+        let declared = &modules[self.name].depends_on;
+        (target != self.name && !declared.iter().any(|d| d == target)).then(|| {
+            format!(
+                "ajouter « {target} » à modules.{}.depend_de dans fw.toml",
+                self.name
+            )
+        })
+    }
+
+    /// Vérifie un chemin absolu utilisé depuis un fichier d'une couche.
+    pub fn refuse_path(&self, layer: &str, path: &[String]) -> Option<String> {
+        let first = path.first()?;
+        if first != "crate" {
+            if is_inner(layer) && !self.is_contract && TECHNICAL.contains(&first.as_str()) {
+                return Some(format!(
+                    "la couche {layer} utilise {first}, réservé à adapters"
+                ));
+            }
+            return self.refuse_crate(first);
+        }
+        let target = path.get(1)?;
+        let forbidden = match layer {
+            "domain" => matches!(target.as_str(), "application" | "adapters"),
+            "application" => target == "adapters",
+            _ => false,
+        };
+        forbidden.then(|| format!("la couche {layer} ne doit pas dépendre de {target}"))
+    }
+}
+
+fn is_inner(layer: &str) -> bool {
+    matches!(layer, "domain" | "application")
+}
