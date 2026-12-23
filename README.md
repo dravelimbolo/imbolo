@@ -18,6 +18,7 @@ flowchart LR
 |---|---|
 | `fw new <projet>` | Créer un projet |
 | `fw check` | Contrôler les règles d'architecture, et les tests avec `--tests` |
+| `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw generate wiring` | Produire le câblage à partir de `fw.toml` |
 | `fw evolve --plan` | Simuler l'extraction d'un module |

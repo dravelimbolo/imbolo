@@ -26,6 +26,7 @@ execution = "local"
 | `defaults.database` | `postgres`, `mysql`, `sqlite` | Aucune base proposée |
 | `modules.<nom>.database` | `postgres`, `mysql`, `sqlite` | Aucune base |
 | `modules.<nom>.depend_de` | Noms de modules | Liste vide |
+| `modules.<nom>.resources` | Ressources créées par `fw generate resource` | Liste vide |
 | `modules.<nom>.execution` | `local`, `service` | `local` |
 | `modules.<nom>.transactions.<transaction>` | `saga` | Aucune décision |
 
