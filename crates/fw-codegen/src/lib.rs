@@ -13,7 +13,9 @@ mod wiring;
 pub use changes::{Action, Changes, Conflict, ConflictReason};
 pub use contract::{Contract, Operation};
 pub use ledger::{LEDGER_PATH, Ledger};
-pub use topology::{Process, internal_url_variable, processes, public_url_variable};
+pub use topology::{
+    IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
+};
 pub use wiring::{format_rust, generate};
 
 use std::path::PathBuf;

@@ -11,7 +11,9 @@ use fw_manifest::{Database, FILE_NAME, Manifest};
 use crate::CodegenError;
 use crate::contract::{Contract, Operation};
 use crate::module::{self, Input};
-use crate::topology::{Process, internal_url_variable, processes, public_url_variable};
+use crate::topology::{
+    IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
+};
 
 const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -28,6 +30,12 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         .modules()
         .values()
         .flat_map(|module| &module.depends_on)
+        .chain(
+            manifest
+                .modules()
+                .keys()
+                .filter(|name| *name == IDENTITY_MODULE),
+        )
     {
         if !contracts.contains_key(name) {
             contracts.insert(name.clone(), Contract::load(root, name)?);
@@ -193,6 +201,9 @@ impl Generator<'_> {
                 .chain(&exposed)
                 .map(|name| format!("{name}-contract")),
         );
+        if self.manifest.modules().contains_key(IDENTITY_MODULE) {
+            dependencies.insert(format!("{IDENTITY_MODULE}-contract"));
+        }
         if !remote.is_empty() {
             dependencies.insert("async-trait".to_owned());
         }
@@ -230,6 +241,7 @@ impl Generator<'_> {
             let _ = writeln!(body, "let transactions = Transactions::{mode}();");
         }
         body += &modules.text;
+        body += &self.guard(&remote);
         body += &self.routers(&exposed);
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
@@ -311,12 +323,35 @@ impl Generator<'_> {
         })
     }
 
+    /// Vérificateur d'identité, local ou distant. Sans lui, seules les URL publiques répondent.
+    fn guard(&self, remote: &[String]) -> String {
+        let Some(contract) = self.contracts.get(IDENTITY_MODULE) else {
+            return "let guard = Guard::closed();\n".to_owned();
+        };
+        let trait_name = &contract.name;
+        let source = if remote.iter().any(|name| name == IDENTITY_MODULE) {
+            format!("{IDENTITY_MODULE}_remote.clone()")
+        } else if self
+            .process
+            .modules
+            .iter()
+            .any(|name| name == IDENTITY_MODULE)
+        {
+            format!("Arc::clone(&{IDENTITY_MODULE}.contract)")
+        } else {
+            return "let guard = Guard::closed();\n".to_owned();
+        };
+        format!(
+            "let identity: Arc<dyn {IDENTITY_MODULE}_contract::{trait_name}> = {source};\nlet guard = Guard::new(move |token| {{ let identity = Arc::clone(&identity); async move {{ identity.authenticate(token).await }} }});\n"
+        )
+    }
+
     fn routers(&self, exposed: &[String]) -> String {
         let mut text = "let public = Routes::new()".to_owned();
         for name in &self.process.modules {
             let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
-        text += ".into_router(Guard::closed())";
+        text += ".into_router(guard)";
         for name in self.relayed() {
             let variable = public_url_variable(&name);
             let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");

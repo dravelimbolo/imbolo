@@ -89,6 +89,23 @@ impl Manifest {
         *item = Item::Value(new);
     }
 
+    /// Ajoute un module absent.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le module existe déjà ou si son nom est refusé.
+    pub fn add_module(&mut self, module: &str, database: Database) -> Result<(), ManifestError> {
+        if self.content.modules.contains_key(module) {
+            return Err(ManifestError::DuplicateModule(module.to_owned()));
+        }
+        let mut document = self.document.clone();
+        let modules = modules_table(&mut document);
+        modules[module] = Item::Table(Table::new());
+        modules[module]["database"] = value(database.as_str());
+        *self = Self::parse(&document.to_string())?;
+        Ok(())
+    }
+
     /// Ajoute une ressource, et son module s'il n'existe pas encore.
     ///
     /// # Errors
@@ -101,20 +118,15 @@ impl Manifest {
         database: Database,
     ) -> Result<(), ManifestError> {
         let known = self.content.modules.get(module);
+        let is_new = known.is_none();
         if known.is_some_and(|m| m.resources.iter().any(|name| name == resource)) {
             return Err(ManifestError::DuplicateResource(resource.to_owned()));
         }
-        let mut document = self.document.clone();
-        let modules = document.entry("modules").or_insert_with(|| {
-            let mut table = Table::new();
-            table.set_implicit(true);
-            Item::Table(table)
-        });
-        if known.is_none() {
-            modules[module] = Item::Table(Table::new());
-            modules[module]["database"] = value(database.as_str());
+        if is_new {
+            self.add_module(module, database)?;
         }
-        let resources = &mut modules[module]["resources"];
+        let mut document = self.document.clone();
+        let resources = &mut document["modules"][module]["resources"];
         if resources.is_none() {
             *resources = value(toml_edit::Array::new());
         }
@@ -157,4 +169,12 @@ impl fmt::Display for Manifest {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.document.fmt(formatter)
     }
+}
+
+fn modules_table(document: &mut DocumentMut) -> &mut Item {
+    document.entry("modules").or_insert_with(|| {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        Item::Table(table)
+    })
 }

@@ -31,10 +31,37 @@ pub enum Mode {
     },
 }
 
+/// Compte tiré au hasard à chaque lancement de tests.
+#[derive(Clone)]
+pub struct Administrator {
+    /// Adresse du compte.
+    pub email: String,
+    /// Mot de passe du compte.
+    pub password: String,
+}
+
+impl Administrator {
+    fn random() -> Self {
+        Self {
+            email: format!("admin-{}@exemple.test", Uuid::new_v4().simple()),
+            password: Uuid::new_v4().to_string(),
+        }
+    }
+
+    pub(crate) fn environment(&self) -> [(&'static str, &str); 2] {
+        [
+            ("FW_ADMIN_EMAIL", &self.email),
+            ("FW_ADMIN_PASSWORD", &self.password),
+        ]
+    }
+}
+
 /// Processus en marche, arrêtés à la fin.
 pub struct Running {
     /// Adresse de l'application principale.
     pub base_url: String,
+    /// Administrateur créé pour les tests. Aucun compte connu d'avance n'existe.
+    pub administrator: Option<Administrator>,
     processes: Vec<RunningProcess>,
     /// Supprimé après l'arrêt des processus, déclarés avant lui.
     _data: Option<TempDir>,
@@ -54,6 +81,16 @@ struct Node {
 }
 
 impl Running {
+    /// Adresse publique du service d'un module, sans passer par l'application.
+    #[must_use]
+    pub fn service_url(&self, module: &str) -> Option<String> {
+        let process = self
+            .processes
+            .iter()
+            .find(|process| process.name == module)?;
+        Some(format!("http://{}", process.address))
+    }
+
     /// Arrête le service d'un module, pour observer une panne.
     ///
     /// # Errors
@@ -100,6 +137,7 @@ pub fn launch(
         .as_ref()
         .map_or(root, |directory| directory.path());
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let administrator = temporary.as_ref().map(|_| Administrator::random());
     let mut processes = Vec::new();
     for node in &nodes {
         let mut command = Command::new(binary(root, target, &node.process)?);
@@ -114,6 +152,9 @@ pub fn launch(
         if temporary.is_some() || std::env::var_os("FW_DATA_DIR").is_none() {
             command.env("FW_DATA_DIR", data);
         }
+        if let Some(administrator) = &administrator {
+            command.envs(administrator.environment());
+        }
         processes.push(start(command, node, target, mode)?);
     }
     for process in &mut processes {
@@ -121,6 +162,7 @@ pub fn launch(
     }
     Ok(Running {
         base_url: format!("http://{}", nodes[0].public),
+        administrator,
         processes,
         _data: temporary,
     })
