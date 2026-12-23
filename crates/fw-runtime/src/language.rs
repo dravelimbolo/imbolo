@@ -41,6 +41,15 @@ pub struct Language {
     catalog: Arc<Catalog>,
 }
 
+/// Deux langues du même projet se distinguent par leur code.
+impl PartialEq for Language {
+    fn eq(&self, other: &Self) -> bool {
+        self.code == other.code
+    }
+}
+
+impl Eq for Language {}
+
 impl fmt::Debug for Language {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_tuple("Language").field(&self.code).finish()
