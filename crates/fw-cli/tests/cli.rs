@@ -2,6 +2,9 @@
 
 use std::process::Command;
 
+#[path = "../src/brand.rs"]
+mod brand;
+
 fn fw(arguments: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_fw"))
         .args(arguments)
@@ -21,7 +24,7 @@ fn affiche_sa_version() {
 fn affiche_le_nom_du_framework_dans_l_aide() {
     let output = fw(&["--help"]);
     assert!(output.status.success());
-    assert!(String::from_utf8_lossy(&output.stdout).contains("Imbolo"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains(brand::FRAMEWORK_NAME));
 }
 
 #[test]

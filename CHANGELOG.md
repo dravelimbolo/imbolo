@@ -24,3 +24,4 @@ Ce projet suit le versionnement sémantique.
 16. `fw check` complet : format, lint, architecture, limites, audit et tests.
 17. Diagnostic du projet et de l'environnement avec `fw doctor`.
 18. Serveur de développement avec rechargement : `fw serve`.
+19. Script de renommage du framework.

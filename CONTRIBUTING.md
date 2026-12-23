@@ -47,3 +47,11 @@ Le code est en anglais. La ligne de commande, la documentation, les issues et le
 ## Versions
 
 Un tag annoté SemVer, comme `v0.1.0`, correspond toujours à du code livré sur `main` et à une release GitHub.
+
+## Renommer le framework
+
+```bash
+scripts/renommer.sh NouveauNom
+```
+
+Le script change le nom dans le code et la documentation, ainsi que l'adresse du dépôt. La commande `fw`, la licence et l'historique du journal ne changent pas.
