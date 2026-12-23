@@ -25,6 +25,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Crée un projet
+    New(commands::new::Arguments),
     /// Contrôle les règles d'architecture du projet
     Check(commands::check::Arguments),
     /// Génère du code sans jamais remplacer un fichier écrit à la main
@@ -48,10 +50,11 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> anyhow::Result<ExitCode> {
-    let project = project::Project::open(cli.project.as_deref())?;
+    let project = || project::Project::open(cli.project.as_deref());
     match cli.command {
-        Command::Check(arguments) => commands::check::run(&project, &arguments),
-        Command::Generate(target) => commands::generate::run(&project, &target),
-        Command::Evolve(arguments) => commands::evolve::run(&project, arguments),
+        Command::New(arguments) => commands::new::run(arguments),
+        Command::Check(arguments) => commands::check::run(&project()?, &arguments),
+        Command::Generate(target) => commands::generate::run(&project()?, &target),
+        Command::Evolve(arguments) => commands::evolve::run(&project()?, arguments),
     }
 }

@@ -19,6 +19,8 @@ fw-arch = { path = "crates/fw-arch" }
 fw-codegen = { path = "crates/fw-codegen" }
 fw-evolve = { path = "crates/fw-evolve" }
 fw-manifest = { path = "crates/fw-manifest" }
+fw-scaffold = { path = "crates/fw-scaffold" }
+inquire = "0.9"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json"] }

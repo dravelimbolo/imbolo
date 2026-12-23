@@ -1,0 +1,83 @@
+//! Accès à l'application testée.
+//!
+//! `BASE_URL` vise une application déjà lancée. Sans elle, chaque test démarre
+//! la sienne.
+
+#![allow(dead_code)]
+
+use std::io::{BufRead, BufReader};
+use std::process::{Child, Command, Stdio};
+
+use reqwest::{Client, Method, RequestBuilder};
+use serde_json::Value;
+
+pub struct App {
+    url: String,
+    client: Client,
+    process: Option<Child>,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        if let Some(process) = &mut self.process {
+            let _ = process.kill();
+            let _ = process.wait();
+        }
+    }
+}
+
+impl App {
+    pub fn start() -> Self {
+        let client = Client::new();
+        if let Ok(url) = std::env::var("BASE_URL") {
+            return Self {
+                url,
+                client,
+                process: None,
+            };
+        }
+        let mut process = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
+            .env("FW_ADDRESS", "127.0.0.1:0")
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        let output = process.stdout.take().unwrap();
+        BufReader::new(output).read_line(&mut line).unwrap();
+        let url = line.trim().trim_start_matches("écoute sur ").to_owned();
+        Self {
+            url,
+            client,
+            process: Some(process),
+        }
+    }
+
+    pub async fn get(&self, path: &str) -> (u16, Value) {
+        send(self.request(Method::GET, path)).await
+    }
+
+    pub async fn delete(&self, path: &str) -> (u16, Value) {
+        send(self.request(Method::DELETE, path)).await
+    }
+
+    pub async fn post(&self, path: &str, body: Value) -> (u16, Value) {
+        send(self.request(Method::POST, path).json(&body)).await
+    }
+
+    pub async fn put(&self, path: &str, body: Value) -> (u16, Value) {
+        send(self.request(Method::PUT, path).json(&body)).await
+    }
+
+    fn request(&self, method: Method, path: &str) -> RequestBuilder {
+        self.client.request(method, format!("{}{path}", self.url))
+    }
+}
+
+/// Rend le code et le corps, sous forme de texte s'il n'est pas en JSON.
+async fn send(request: RequestBuilder) -> (u16, Value) {
+    let response = request.send().await.unwrap();
+    let status = response.status().as_u16();
+    let text = response.text().await.unwrap();
+    let body = serde_json::from_str(&text).unwrap_or(Value::String(text));
+    (status, body)
+}

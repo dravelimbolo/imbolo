@@ -20,6 +20,8 @@ fw-arch.workspace = true
 fw-codegen.workspace = true
 fw-evolve.workspace = true
 fw-manifest.workspace = true
+fw-scaffold.workspace = true
+inquire.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

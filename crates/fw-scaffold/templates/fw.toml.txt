@@ -1,0 +1,9 @@
+# Architecture du projet. Voir les règles avec : fw check
+schema = 1
+
+[architecture]
+code = "hexagonal"
+deploiement = "monolithe-modulaire"
+
+[defaults]
+database = "{{database}}"
