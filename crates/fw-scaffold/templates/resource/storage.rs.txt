@@ -1,13 +1,14 @@
 //! Stockage de {{Name}} et ses migrations.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use fw_data::migration::{Migrations, prelude::*, schema};
 use fw_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, QueryOrder, QuerySelect, entity::prelude::*};
 
-use crate::application::{{name}}::{{Name}}Repository;
-use crate::domain::{{name}}::{{{Name}}, {{Name}}Content};
+{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 
-const TABLE: &str = "{{module}}_{{plural}}";
+{{storage_port}}const TABLE: &str = "{{module}}_{{plural}}";
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "{{module}}_{{plural}}")]
@@ -37,15 +38,13 @@ fn row(content: {{Name}}Content) -> ActiveModel {
     }
 }
 
-/// Stockage en base de données.
-pub struct Database{{Name}}Repository {
-    database: DatabaseConnection,
+/// Ouvre le stockage sur la base du module.
+pub fn repository(database: DatabaseConnection) -> Arc<dyn {{Name}}Repository> {
+    Arc::new(Database{{Name}}Repository { database })
 }
 
-impl Database{{Name}}Repository {
-    pub fn new(database: DatabaseConnection) -> Self {
-        Self { database }
-    }
+struct Database{{Name}}Repository {
+    database: DatabaseConnection,
 }
 
 #[async_trait]

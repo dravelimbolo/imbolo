@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use fw_codegen::{Changes, CodegenError};
-use fw_manifest::{Database, FILE_NAME, Manifest, ManifestError};
+use fw_manifest::{CodeStyle, Database, FILE_NAME, Manifest, ManifestError};
 
 pub use name::validate as validate_name;
 
@@ -33,6 +33,8 @@ pub enum RuntimeSource {
 pub struct Options {
     /// Nom du projet et de son exécutable.
     pub name: String,
+    /// Organisation du code.
+    pub code: CodeStyle,
     /// Base proposée aux nouveaux modules.
     pub database: Database,
     /// Origine du runtime.
@@ -116,6 +118,7 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
     let render = |template: &str| {
         template
             .replace("{{name}}", &options.name)
+            .replace("{{code}}", options.code.as_str())
             .replace("{{database}}", options.database.as_str())
             .replace("{{runtime}}", &source(&options.runtime, "fw-runtime"))
             .replace("{{data}}", &source(&options.runtime, "fw-data"))

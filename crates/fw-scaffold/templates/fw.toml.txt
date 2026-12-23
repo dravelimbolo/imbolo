@@ -2,7 +2,7 @@
 schema = 1
 
 [architecture]
-code = "hexagonal"
+code = "{{code}}"
 deploiement = "monolithe-modulaire"
 
 [defaults]

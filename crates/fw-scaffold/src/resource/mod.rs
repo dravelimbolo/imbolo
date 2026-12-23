@@ -121,7 +121,9 @@ fn write(
     let name = resource.snake_name();
     let module = Path::new("modules").join(&resource.module);
     let source = module.join("src");
-    let fill = |template| render(template, resource, date);
+    let style = manifest.architecture().code;
+    let layout = style.layout();
+    let fill = |template| render(template, resource, style, date);
     if !manifest.modules().contains_key(&resource.module) {
         workspace.create(&module.join("Cargo.toml"), &fill(render::CARGO))?;
         workspace.create(&source.join("lib.rs"), &fill(render::LIBRARY))?;
@@ -133,18 +135,18 @@ fn write(
         )));
     }
     let layers = [
-        ("domain", "Règles métier.", render::DOMAIN),
-        ("application", "Cas d'usage.", render::APPLICATION),
-        ("adapters/persistence", "Stockage.", render::PERSISTENCE),
-        ("adapters/http", "URL publiques.", render::HTTP),
+        (layout.model, "Règles métier.", render::MODEL),
+        (layout.service, "Cas d'usage.", render::SERVICE),
+        (layout.storage, "Stockage.", render::STORAGE),
+        (layout.http, "URL publiques.", render::HTTP),
     ];
     for (layer, title, template) in layers {
         let directory = source.join(layer);
         workspace.create(&directory.join(format!("{name}.rs")), &fill(template))?;
         workspace.declare(&directory.join("mod.rs"), &name, title)?;
-        if let Some(adapter) = layer.strip_prefix("adapters/") {
-            let parent = source.join("adapters/mod.rs");
-            workspace.declare(&parent, adapter, "Adaptateurs du module.")?;
+        if let Some((parent, child)) = layer.split_once('/') {
+            let parent = source.join(parent).join("mod.rs");
+            workspace.declare(&parent, child, "Adaptateurs du module.")?;
         }
     }
     let test = format!("app/tests/{}_{}.rs", resource.module, resource.plural);

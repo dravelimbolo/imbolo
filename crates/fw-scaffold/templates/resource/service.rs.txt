@@ -2,24 +2,16 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use fw_runtime::{Error, ErrorKind, Result};
+{{service_imports}}use fw_runtime::{Error, ErrorKind, Result};
 
-use crate::domain::{{name}}::{{{Name}}, {{Name}}Content};
+use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};{{port_import}}
 
 /// Nombre maximal d'éléments rendus en une fois.
 pub const MAXIMUM_PAGE_SIZE: u64 = 100;
 
-/// Stockage attendu par le service.
-#[async_trait]
-pub trait {{Name}}Repository: Send + Sync {
-    async fn list(&self, page: u64, size: u64) -> Result<Vec<{{Name}}>>;
-    async fn find(&self, id: i64) -> Result<Option<{{Name}}>>;
-    async fn insert(&self, content: {{Name}}Content) -> Result<{{Name}}>;
-    /// Rend `None` si l'élément n'existe pas.
-    async fn update(&self, id: i64, content: {{Name}}Content) -> Result<Option<{{Name}}>>;
-    /// Rend `false` si l'élément n'existe pas.
-    async fn delete(&self, id: i64) -> Result<bool>;
+{{service_port}}/// Construit le service sur son stockage.
+pub fn service(repository: Arc<dyn {{Name}}Repository>) -> Arc<{{Name}}Service> {
+    Arc::new({{Name}}Service::new(repository))
 }
 
 /// Service de {{Name}}.
@@ -82,6 +74,8 @@ fn missing(id: i64) -> Error {
 mod tests {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
+
+    use async_trait::async_trait;
 
     use super::*;
 

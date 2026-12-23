@@ -195,3 +195,42 @@ fn applique_les_limites_du_manifeste() {
         "{complexity:?}"
     );
 }
+
+/// Le même contrôle, sur un projet qui déclare l'organisation N-tiers.
+#[track_caller]
+fn n_tiers(path: &str, text: &str, is_accepted: bool) {
+    let (directory, _) = project(&[(path, text)]);
+    let manifest = MANIFEST.replace("hexagonal", "n-tiers");
+    let found = check(directory.path(), &Manifest::parse(&manifest).unwrap()).unwrap();
+    assert_eq!(found.is_empty(), is_accepted, "{path} : {text} : {found:?}");
+}
+
+#[test]
+fn applique_les_regles_n_tiers() {
+    for (layer, forbidden) in [
+        ("models", "use crate::repositories::x::X;"),
+        ("models", "use fw_data::sea_orm::Set;"),
+        ("repositories", "use crate::services::x::X;"),
+        ("repositories", "use axum::Json;"),
+        ("services", "use crate::controllers::x::X;"),
+        ("services", "use sea_orm::Set;"),
+        ("controllers", "use crate::repositories::x::X;"),
+        ("controllers", "use fw_data::sea_orm::Set;"),
+    ] {
+        n_tiers(&format!("modules/a/src/{layer}/x.rs"), forbidden, false);
+    }
+    for (layer, allowed) in [
+        ("repositories", "use crate::models::x::X; use sea_orm::Set;"),
+        ("services", "use crate::repositories::x::X;"),
+        ("controllers", "use crate::services::x::X; use axum::Json;"),
+    ] {
+        n_tiers(&format!("modules/a/src/{layer}/x.rs"), allowed, true);
+    }
+}
+
+#[test]
+fn refuse_un_dossier_de_l_autre_organisation() {
+    refused("modules/a/src/services/x.rs", "fn f() {}", 1);
+    n_tiers("modules/a/src/domain/x.rs", "fn f() {}", false);
+    accepted("modules/a/src/outils/x.rs", "fn f() {}");
+}
