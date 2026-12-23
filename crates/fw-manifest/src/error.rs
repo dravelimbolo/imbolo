@@ -42,6 +42,9 @@ pub enum ManifestError {
     /// Interface sans aucun écran, ou répétée.
     #[error("interface.clients : indiquer chaque interface une seule fois, ou retirer la section")]
     InvalidInterfaces,
+    /// Plusieurs clients séparés.
+    #[error("interface.clients : un seul client séparé est possible, à côté de serveur")]
+    SeveralClients,
     /// Module demandé mais absent.
     #[error("le module « {0} » n'existe pas dans fw.toml")]
     UnknownModule(String),

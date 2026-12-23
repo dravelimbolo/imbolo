@@ -14,7 +14,7 @@ use crate::module::{self, Input};
 use crate::topology::{
     APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, certificates, deployment, events, navigation};
+use crate::{CodegenError, certificates, client, deployment, events, navigation};
 
 pub(crate) const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -62,6 +62,9 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
     }
     if manifest.has_interface(InterfaceKind::Server) {
         files.insert(navigation::PATH.into(), navigation::render(root, manifest)?);
+    }
+    if manifest.client().is_some() {
+        client::generate(root, manifest, &mut files)?;
     }
     migrations(root, manifest, &mut files)?;
     certificates::generate(root, &processes(manifest), &mut files)?;
@@ -476,6 +479,14 @@ impl Generator<'_> {
         }
         text += ";\n";
         text += &dashboard.unwrap_or_default();
+        if self.process.service.is_none() && self.manifest.client().is_some() {
+            // Les pages du serveur gardent l'adresse `/`.
+            let is_home = !self.has_pages();
+            let _ = writeln!(
+                text,
+                "let public = public.merge(client::router({is_home}));"
+            );
+        }
         let receivers = self.process.receivers(self.manifest);
         let relay = match self.process.service {
             Some(_) => format!("Some({APPLICATION:?})"),

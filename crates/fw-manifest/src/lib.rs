@@ -74,6 +74,13 @@ impl Manifest {
             .is_some_and(|interface| interface.clients.contains(&kind))
     }
 
+    /// Client séparé du projet, dans le dossier `client`.
+    #[must_use]
+    pub fn client(&self) -> Option<InterfaceKind> {
+        let clients = self.interface()?.clients.iter();
+        clients.copied().find(|kind| kind.is_client())
+    }
+
     /// Ajoute une façon de présenter les écrans. Celles déjà présentes sont gardées.
     ///
     /// # Errors
