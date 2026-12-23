@@ -17,7 +17,7 @@ pub fn error(cause: &DbErr) -> Error {
     if let Some(SqlErr::UniqueConstraintViolation(_)) = cause.sql_err() {
         return Error::new(ErrorKind::Conflict, "cette valeur existe déjà");
     }
-    eprintln!("base de données : {cause}");
+    tracing::error!("base de données : {cause}");
     Error::new(
         ErrorKind::Unavailable,
         "la base de données est momentanément indisponible",

@@ -1,0 +1,131 @@
+//! Limites de taille, de durée et de débit.
+
+use std::net::{IpAddr, Ipv6Addr};
+use std::num::NonZeroU32;
+use std::str::FromStr;
+use std::sync::Arc;
+use std::time::Duration;
+use std::{env, io};
+
+use axum::Extension;
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, header};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
+
+use super::Client;
+use crate::{Error, ErrorKind};
+
+/// Limites appliquées à chaque requête.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// Taille maximale reçue, en octets.
+    pub body: usize,
+    /// Durée maximale de traitement.
+    pub duration: Duration,
+    /// Requêtes par seconde et par client. Zéro désactive cette limite.
+    pub requests_per_second: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            body: 1024 * 1024,
+            duration: Duration::from_secs(30),
+            requests_per_second: 50,
+        }
+    }
+}
+
+impl Limits {
+    /// Lit `FW_BODY_LIMIT`, `FW_TIMEOUT` et `FW_RATE_LIMIT`.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si une valeur n'est pas un nombre entier.
+    pub fn from_env() -> io::Result<Self> {
+        let default = Self::default();
+        Ok(Self {
+            body: number("FW_BODY_LIMIT", default.body)?,
+            duration: Duration::from_secs(number("FW_TIMEOUT", default.duration.as_secs())?),
+            requests_per_second: number("FW_RATE_LIMIT", default.requests_per_second)?,
+        })
+    }
+}
+
+fn number<T: FromStr>(variable: &str, default: T) -> io::Result<T> {
+    match env::var(variable) {
+        Ok(text) => text
+            .parse()
+            .map_err(|_| io::Error::other(format!("{variable} : nombre entier attendu"))),
+        Err(_) => Ok(default),
+    }
+}
+
+/// Débit autorisé par client. Une pointe d'une seconde double la limite.
+#[derive(Clone)]
+pub(super) struct Rate(Arc<DefaultKeyedRateLimiter<IpAddr>>);
+
+impl Rate {
+    pub(super) fn new(per_second: u32) -> Option<Self> {
+        let limit = NonZeroU32::new(per_second)?;
+        let quota = Quota::per_second(limit).allow_burst(limit.saturating_add(per_second));
+        Some(Self(Arc::new(RateLimiter::keyed(quota))))
+    }
+
+    /// Libère la mémoire des clients partis, tant que l'application tourne.
+    pub(super) fn forget_idle_clients(&self) {
+        let limiter = Arc::downgrade(&self.0);
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_mins(1)).await;
+                let Some(limiter) = limiter.upgrade() else {
+                    return;
+                };
+                limiter.retain_recent();
+                limiter.shrink_to_fit();
+            }
+        });
+    }
+}
+
+/// Un abonné IPv6 dispose d'un réseau /64 entier : il compte pour un seul client.
+fn key(address: IpAddr) -> IpAddr {
+    match address {
+        IpAddr::V4(_) => address,
+        IpAddr::V6(address) => Ipv6Addr::from_bits(address.to_bits() >> 64 << 64).into(),
+    }
+}
+
+pub(super) async fn check_rate(
+    State(Rate(limiter)): State<Rate>,
+    Extension(Client(address)): Extension<Client>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if limiter.check_key(&key(address)).is_ok() {
+        return next.run(request).await;
+    }
+    let mut response = Error::new(
+        ErrorKind::TooManyRequests,
+        "trop de requêtes, réessayer plus tard",
+    )
+    .into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn regroupe_les_adresses_d_un_abonne() {
+        let parse = |text: &str| key(text.parse().unwrap());
+        assert_eq!(parse("2001:db8::1"), parse("2001:db8::ffff:1"));
+        assert_ne!(parse("2001:db8::1"), parse("2001:db8:0:1::1"));
+        assert_ne!(parse("1.1.1.1"), parse("1.1.1.2"));
+    }
+}

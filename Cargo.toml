@@ -17,11 +17,11 @@ anyhow = "1"
 axum = "0.8"
 fw-arch = { path = "crates/fw-arch" }
 fw-codegen = { path = "crates/fw-codegen" }
-fw-data = { path = "crates/fw-data" }
 fw-evolve = { path = "crates/fw-evolve" }
 fw-manifest = { path = "crates/fw-manifest" }
 fw-runtime = { path = "crates/fw-runtime" }
 fw-scaffold = { path = "crates/fw-scaffold" }
+governor = "0.10"
 jiff = "0.2"
 inquire = "0.9"
 notify = "8"
@@ -41,6 +41,10 @@ tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 toml_edit = { version = "0.25", features = ["serde"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["catch-panic", "limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
 uuid = { version = "1", features = ["v4"] }
 
 [workspace.lints.rust]

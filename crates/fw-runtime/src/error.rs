@@ -18,6 +18,14 @@ pub enum ErrorKind {
     Conflict,
     /// Demande incorrecte.
     Invalid,
+    /// Identité absente ou invalide.
+    Unauthenticated,
+    /// Droit insuffisant.
+    Forbidden,
+    /// Limite de débit atteinte.
+    TooManyRequests,
+    /// Panne imprévue, détaillée seulement dans le journal.
+    Internal,
     /// Dépendance injoignable ou réponse inexploitable.
     Unavailable,
 }
@@ -48,6 +56,10 @@ impl IntoResponse for Error {
             ErrorKind::NotFound => StatusCode::NOT_FOUND,
             ErrorKind::Conflict => StatusCode::CONFLICT,
             ErrorKind::Invalid => StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorKind::Unauthenticated => StatusCode::UNAUTHORIZED,
+            ErrorKind::Forbidden => StatusCode::FORBIDDEN,
+            ErrorKind::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
+            ErrorKind::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             ErrorKind::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         };
         (status, Json(self)).into_response()

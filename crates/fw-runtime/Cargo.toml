@@ -11,17 +11,24 @@ publish.workspace = true
 
 [features]
 # Communication entre processus, utile seulement après une extraction.
-remote = ["dep:reqwest", "dep:serde_json", "dep:subtle"]
+remote = ["dep:reqwest", "dep:serde_json"]
 
 [dependencies]
 axum.workspace = true
+governor.workspace = true
 reqwest = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
-subtle = { workspace = true, optional = true }
+subtle.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
 
 [lints]
 workspace = true
