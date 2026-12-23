@@ -108,6 +108,7 @@ pub fn launch(
             .envs(environment(node, &nodes, manifest))
             .env("FW_INTERNAL_TOKEN", &token)
             .env("FW_AUTO_MIGRATE", "1")
+            .env("FW_DEVELOPMENT", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null());
         if temporary.is_some() || std::env::var_os("FW_DATA_DIR").is_none() {

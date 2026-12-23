@@ -25,3 +25,4 @@ Ce projet suit le versionnement sémantique.
 17. Diagnostic du projet et de l'environnement avec `fw doctor`.
 18. Serveur de développement avec rechargement : `fw serve`.
 19. Script de renommage du framework.
+20. Protections HTTP actives par défaut : limites, en-têtes, débit et journal.
