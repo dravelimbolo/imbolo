@@ -1,6 +1,5 @@
 //! Lignes des écrans Angular.
 
-use super::super::pages::label;
 use super::super::{Field, Resource};
 use super::{attributes, component, display, help, start, when};
 
@@ -22,7 +21,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             each(&|f| {
                 format!(
                     "        <th scope=\"col\">{{{{ t(\"{}\") }}}}</th>\n",
-                    label(&f.name)
+                    f.label()
                 )
             }),
         ),
@@ -67,14 +66,14 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 
 fn detail(field: &Field) -> String {
     let shown = display(field);
-    let (name, label) = (&field.name, label(&field.name));
+    let (name, label) = (&field.name, field.label());
     format!(
         "    <div>\n      <dt>{{{{ t(\"{label}\") }}}}</dt>\n      <dd>{{{{ {shown}(item.{name}) }}}}</dd>\n    </div>\n"
     )
 }
 
 fn input(field: &Field) -> String {
-    let (name, label) = (&field.name, label(&field.name));
+    let (name, label) = (&field.name, field.label());
     let value = start(field, &format!("item?.{name}"));
     let common = format!("nom=\"{name}\" [libelle]=\"t('{label}')\" [valeur]=\"{value}\"");
     let element = match component(field) {

@@ -1,6 +1,5 @@
 //! Lignes des écrans React.
 
-use super::super::pages::label;
 use super::super::{Field, Resource};
 use super::{attributes, component, display, help, start, when};
 
@@ -20,12 +19,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     vec![
         (
             "{{headers}}",
-            each(&|f| {
-                format!(
-                    "      <th scope=\"col\">{{t(\"{}\")}}</th>\n",
-                    label(&f.name)
-                )
-            }),
+            each(&|f| format!("      <th scope=\"col\">{{t(\"{}\")}}</th>\n", f.label())),
         ),
         (
             "{{cells}}",
@@ -53,14 +47,14 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 
 fn detail(field: &Field) -> String {
     let shown = display(field);
-    let (name, label) = (&field.name, label(&field.name));
+    let (name, label) = (&field.name, field.label());
     format!(
         "      <div>\n        <dt>{{t(\"{label}\")}}</dt>\n        <dd>{{{shown}(item.{name})}}</dd>\n      </div>\n"
     )
 }
 
 fn input(field: &Field) -> String {
-    let (name, label, component) = (&field.name, label(&field.name), component(field));
+    let (name, label, component) = (&field.name, field.label(), component(field));
     if component != "Champ" {
         return format!(
             "      <{component} nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} />\n"

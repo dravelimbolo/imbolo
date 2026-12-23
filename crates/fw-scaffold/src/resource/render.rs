@@ -2,7 +2,7 @@
 
 use fw_manifest::CodeStyle;
 
-use super::{Field, FieldType, Resource, pages};
+use super::{Field, FieldType, Resource, existing, links, pages};
 
 macro_rules! template {
     ($name:literal) => {
@@ -23,7 +23,9 @@ const TEXT_LIMIT: &str = "\n/// Longueur maximale d'un texte, identique sur tout
 
 /// Remplit un modèle. `date` préfixe le nom de la migration.
 pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date: &str) -> String {
+    // Ces valeurs figurent aussi dans celles qui précèdent.
     let names = [
+        ("{{model}}", path(style.layout().model)),
         ("{{date}}", date.to_owned()),
         ("{{module}}", resource.module.clone()),
         ("{{plural}}", resource.plural.clone()),
@@ -35,6 +37,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .chain(field_lines(&resource.fields))
         .chain(field_tests(resource))
         .chain(pages::common(resource))
+        .chain(links::values(resource))
         .chain(access(resource.is_public))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {
@@ -103,13 +106,13 @@ const ACCESS_TEST: &str = r#"
 async fn protege_les_donnees() {
     let mut app = App::start();
     assert_eq!(app.get(PATH).await.0, 401);
-    assert_eq!(app.post(PATH, body()).await.0, 401);
+    assert_eq!(app.post(PATH, json!({})).await.0, 401);
 
     let (email, password) = (App::unique_email(), "une phrase assez longue");
     app.register(&email, password).await;
     assert_eq!(app.login(&email, password).await, 200);
     assert_eq!(app.get(PATH).await.0, 200);
-    assert_eq!(app.post(PATH, body()).await.0, 403);
+    assert_eq!(app.post(PATH, json!({})).await.0, 403);
 }
 "#;
 
@@ -147,10 +150,10 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
             "{{private_fields}}",
             each(&|f| {
                 // Écrit sur place dans la documentation, comme un texte.
-                let inline = if f.kind.is_time() {
-                    "#[schema(inline)]\n"
-                } else {
-                    ""
+                let inline = match &f.target {
+                    Some(target) => format!("/// {}{}.\n", existing::LINK, target.name),
+                    None if f.kind.is_time() => "#[schema(inline)]\n".to_owned(),
+                    None => String::new(),
                 };
                 format!("{inline}{}: {},\n", f.name, f.rust_type())
             }),
@@ -188,15 +191,10 @@ fn field_tests(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         "422"
     };
-    let json: Vec<_> = fields
-        .iter()
-        .map(|f| format!("\"{}\": {}", f.name, f.json_sample()))
-        .collect();
     let unit = required_text.map(|field| invalid_test(resource, field));
     let http = required_text.map(invalid_http);
     vec![
         ("{{text_limit}}", text_limit.to_owned()),
-        ("{{json_sample}}", json.join(", ")),
         ("{{empty_status}}", status.to_owned()),
         ("{{invalid_test}}", unit.unwrap_or_default()),
         ("{{invalid_http}}", http.unwrap_or_default()),
@@ -238,7 +236,7 @@ fn invalid_test(resource: &Resource, field: &Field) -> String {
 
 fn invalid_http(field: &Field) -> String {
     format!(
-        "let mut empty = body();\nempty[\"{0}\"] = json!(\" \");\nlet (status, error) = app.post(PATH, empty).await;\nassert_eq!((status, &error[\"fields\"][\"{0}\"]), (422, &json!(\"est obligatoire\")));\n",
+        "let mut empty = {{{{call_body}}}};\nempty[\"{0}\"] = json!(\" \");\nlet (status, error) = app.post(PATH, empty).await;\nassert_eq!((status, &error[\"fields\"][\"{0}\"]), (422, &json!(\"est obligatoire\")));\n",
         field.name
     )
 }

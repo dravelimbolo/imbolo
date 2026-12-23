@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::response::{IntoResponse, Redirect, Response};
 use fw_runtime::Result;
 use fw_runtime::access::Routes;
-use fw_runtime::input::{Form, FormState, Path, Query};
+use fw_runtime::input::{ {{choice_import}}Form, FormState, Path, Query};
 use fw_runtime::page::{Frame, Page, again, done};
 use serde::Deserialize;
 
@@ -38,10 +38,11 @@ struct ListPage {
 struct FormPage {
     frame: Frame,
     form: FormState,
-{{form_fields}}}
+{{choices_member}}{{form_fields}}}
+{{choices_struct}}
 
 impl FormPage {
-    fn new(frame: Frame, form: FormState, id: Option<i64>) -> Self {
+    fn new(frame: Frame, form: FormState{{choices_parameter}}, id: Option<i64>) -> Self {
 {{form_page}}    }
 }
 
@@ -86,11 +87,7 @@ async fn list(
     }))
 }
 
-async fn create_page(frame: Frame) -> Page<FormPage> {
-    Page(FormPage::new(frame, FormState::default(), None))
-}
-
-async fn create(
+{{create_page}}async fn create(
     State(service): Service,
     frame: Frame,
     Form { state, content }: Form<{{Name}}Request>,
@@ -101,7 +98,7 @@ async fn create(
     };
     match saved {
         Ok(_) => Ok(done(LIST, "cree")?.into_response()),
-        Err(error) => again(state, error, |form| FormPage::new(frame, form, None)),
+        Err(error) => { {{choices_state}}again(state, error, |form| FormPage::new(frame, form{{choices}}, None)) }
     }
 }
 
@@ -111,7 +108,7 @@ async fn update_page(
     Path(id): Path<i64>,
 ) -> Result<Page<FormPage>> {
     let form = fill(service.find(id).await?.content{{zone_argument}});
-    Ok(Page(FormPage::new(frame, form, Some(id))))
+{{choices_form}}    Ok(Page(FormPage::new(frame, form{{choices}}, Some(id))))
 }
 
 async fn update(
@@ -126,7 +123,7 @@ async fn update(
     };
     match saved {
         Ok(_) => Ok(done(LIST, "modifie")?.into_response()),
-        Err(error) => again(state, error, |form| FormPage::new(frame, form, Some(id))),
+        Err(error) => { {{choices_state}}again(state, error, |form| FormPage::new(frame, form{{choices}}, Some(id))) }
     }
 }
 

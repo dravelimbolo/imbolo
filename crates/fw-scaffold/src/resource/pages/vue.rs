@@ -1,6 +1,6 @@
 //! Pages d'une ressource à la syntaxe de Vue.
 
-use super::{Field, FieldType, Resource, displayed, label, text};
+use super::{Field, FieldType, Resource, displayed, text};
 
 const FORM_PAGE: &str = "        let (title, action) = match id {
             Some(id) => (frame.t(\"modification\"), format!(\"{LIST}/{id}\")),
@@ -10,7 +10,7 @@ const FORM_PAGE: &str = "        let (title, action) = match id {
         Self {
             frame,
             form,
-            title,
+            {{choices_field}}title,
             action,
         }
 ";
@@ -30,7 +30,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{form_page}}", FORM_PAGE.to_owned()),
         (
             "{{headers}}",
-            each(&|f| format!("          <th scope=\"col\">{}</th>\n", text(&f.name))),
+            each(&|f| format!("          <th scope=\"col\">{}</th>\n", text(f))),
         ),
         (
             "{{cells}}",
@@ -39,7 +39,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         (
             "{{details}}",
             each(&|f| {
-                let (label, value) = (text(&f.name), displayed(f));
+                let (label, value) = (text(f), displayed(f));
                 format!(
                     "      <div>\n        <dt>{label}</dt>\n        <dd>{value}</dd>\n      </div>\n"
                 )
@@ -50,11 +50,12 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 }
 
 fn input(field: &Field) -> String {
-    let (name, label) = (&field.name, label(&field.name));
+    let (name, label) = (&field.name, field.label());
     let suffix = if field.optional { " facultatif" } else { "" };
     let (component, suffix) = match (field.kind, field.optional) {
         (FieldType::Boolean, false) => ("Case", String::new()),
         (FieldType::Boolean, true) => ("OuiNon", String::new()),
+        (FieldType::Link, _) => ("Choix", format!(" :choix=\"choices.{name}\"{suffix}")),
         _ => {
             let kind = match field.kind {
                 FieldType::Integer => " type=\"number\" :aide=\"frame.t('Nombre entier')\"",
@@ -62,7 +63,7 @@ fn input(field: &Field) -> String {
                 FieldType::Instant => {
                     " type=\"datetime-local\" :aide=\"frame.t(frame.zone.help())\""
                 }
-                FieldType::Text | FieldType::Boolean => "",
+                FieldType::Text | FieldType::Boolean | FieldType::Link => "",
             };
             ("Champ", format!("{kind}{suffix}"))
         }

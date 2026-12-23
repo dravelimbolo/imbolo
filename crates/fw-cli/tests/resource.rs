@@ -71,12 +71,17 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let pages = "/catalogue/pages/produits";
     let page = format!("{pages}/{}", product["id"]);
     let removal = format!("{page}/suppression");
-    for path in [pages, &page, &removal] {
+    // Les autres tests du projet laissent des produits dans la même base.
+    let (_, all) = app.get("/catalogue/produits?size=100").await;
+    let mut all = all.as_array().unwrap().iter();
+    let position = all.position(|item| item["id"] == product["id"]).unwrap();
+    let pages = format!("{pages}?page={}", position / 20);
+    for path in [&pages, &page, &removal] {
         let body = app.page(path).await.body;
         assert!(body.contains("&#60;script&#62;alert(1)"), "{path} : {body}");
         assert!(!body.contains("<script>alert"), "{path} : {body}");
     }
-    let list = app.page(pages).await.body;
+    let list = app.page(&pages).await.body;
     assert!(list.contains("Oui"), "{list}");
     assert!(list.contains("Non renseigné"), "{list}");
 
@@ -117,6 +122,9 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
     for resource in [
         "Produit nom:text prix:int actif:bool note:text? sortie:datetime?",
         "LigneTarif remise:int? jour:date debut:datetime fin:date? --public",
+        // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
+        "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif?",
+        "Avis note:int article:Article --plural avis",
     ] {
         let words = ["generate", "resource"]
             .into_iter()
@@ -207,6 +215,9 @@ fn un_refus_ne_laisse_aucune_trace() {
         &["Produit", "type:text"],
         &["Produit", "a:int", "a:text"],
         &["Produit", "a:int", "--module", "../x"],
+        &["Produit", "a:Inconnu"],
+        &["Produit", "a:Produit"],
+        &["Produit", "a:Categorie_x"],
     ] {
         refused(arguments);
     }
@@ -228,6 +239,10 @@ fn un_refus_ne_laisse_aucune_trace() {
         &root,
         &["generate", "resource", "Produit", "nom:text", "--public"],
     ));
+    // Un lien reste dans un module, et n'ajoute pas un nom déjà pris.
+    refused(&["Avis", "produit:Produit", "--module", "retours"]);
+    let same = ["--module", "produits"];
+    refused(&[&["Avis", "produit:Produit", "produit:text"], &same[..]].concat());
     let domain = root.join("modules/produits/src/domain/produit.rs");
     fs::write(&domain, "// règles écrites à la main\n").unwrap();
     refused(&["Produit", "nom:text"]);
