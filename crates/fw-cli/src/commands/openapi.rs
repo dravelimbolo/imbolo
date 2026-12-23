@@ -16,7 +16,7 @@ pub struct Arguments {
     output: PathBuf,
 }
 
-/// Lance l'application avec des bases vides et enregistre la description de ses URL.
+/// Lance l'application sans joindre aucune base et enregistre la description de ses URL.
 pub fn run(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
     println!("Compilation...");
     let document = crate::client::describe(project)?;

@@ -26,6 +26,8 @@ const POLL: Duration = Duration::from_millis(25);
 pub enum Mode {
     /// Port libre et bases neuves, supprimées à la fin.
     Test,
+    /// Comme pour un test, sans joindre aucune base : seule la description des URL est lue.
+    Description,
     /// Adresse fixe, bases conservées et journaux affichés.
     Development {
         /// Adresse de l'application principale.
@@ -159,14 +161,16 @@ pub fn launch(
     let nodes = nodes(manifest, mode)?;
     // Des bases neuves à chaque test : les données du développeur restent intactes.
     let temporary = match mode {
-        Mode::Test => Some(tempfile::tempdir().map_err(EvolveError::io("bases de test"))?),
+        Mode::Test | Mode::Description => {
+            Some(tempfile::tempdir().map_err(EvolveError::io("bases de test"))?)
+        }
         Mode::Development { .. } => None,
     };
     let data = temporary
         .as_ref()
         .map_or(root, |directory| directory.path());
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-    let administrator = temporary.as_ref().map(|_| Administrator::random());
+    let administrator = (*mode == Mode::Test).then(Administrator::random);
     let certificates = certificates(&nodes)?;
     let mut processes = Vec::new();
     for node in &nodes {
@@ -186,8 +190,16 @@ pub fn launch(
         if temporary.is_some() || std::env::var_os("FW_DATA_DIR").is_none() {
             command.env("FW_DATA_DIR", data);
         }
+        if *mode == Mode::Description {
+            command.env("FW_DESCRIPTION_ONLY", "1");
+            for (variable, _) in Administrator::random().environment() {
+                command.env_remove(variable);
+            }
+        }
         if let Some(administrator) = &administrator {
             command.envs(administrator.environment());
+        }
+        if temporary.is_some() {
             // Un test écrit ses messages dans un dossier : personne n'en reçoit.
             command
                 .env_remove("FW_MAIL_URL")
@@ -262,7 +274,7 @@ fn start(
     let log = logs.join(format!("{name}.log"));
     let output = File::create(&log).map_err(EvolveError::io("création d'un journal"))?;
     match mode {
-        Mode::Test => command.stderr(output),
+        Mode::Test | Mode::Description => command.stderr(output),
         Mode::Development { .. } => command.stderr(Stdio::inherit()),
     };
     let child = command

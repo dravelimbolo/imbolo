@@ -49,6 +49,8 @@ pub fn url_variable(module: &str) -> String {
 pub const DIRECTORY_VARIABLE: &str = "FW_DATA_DIR";
 /// Applique les migrations à l'ouverture. Réservé aux tests et au développement.
 pub const AUTO_MIGRATE_VARIABLE: &str = "FW_AUTO_MIGRATE";
+/// Lance l'application pour lire la description de ses URL, sans joindre aucune base.
+pub const DESCRIPTION_VARIABLE: &str = "FW_DESCRIPTION_ONLY";
 
 /// Base déclarée dans `fw.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +72,26 @@ impl Kind {
         };
         schemes.iter().any(|scheme| url.starts_with(scheme))
     }
+
+    /// Adresse valide d'une base qui n'est jamais ouverte.
+    fn unused_url(self) -> &'static str {
+        match self {
+            Self::Sqlite => "sqlite::memory:",
+            Self::Postgres => "postgres://127.0.0.1/description",
+            Self::Mysql => "mysql://127.0.0.1/description",
+        }
+    }
+}
+
+fn is_enabled(variable: &str) -> bool {
+    env::var(variable).is_ok_and(|value| value == "1")
+}
+
+/// Base ouverte à la première requête, donc jamais pendant une description.
+async fn unused(kind: Kind) -> Result<DatabaseConnection, DbErr> {
+    let mut options = ConnectOptions::new(kind.unused_url());
+    options.connect_lazy(true);
+    Database::connect(options).await
 }
 
 /// Adresse configurée, ou fichier local pour SQLite.
@@ -108,8 +130,15 @@ pub async fn connect(module: &str, kind: Kind) -> Result<DatabaseConnection, Dat
 ///
 /// Renvoie une erreur si la base est inaccessible ou si une migration échoue.
 pub async fn open(migrator: &Migrator) -> Result<DatabaseConnection, DataError> {
+    if is_enabled(DESCRIPTION_VARIABLE) {
+        let database = unused(migrator.kind()).await;
+        return database.map_err(|source| DataError::Connection {
+            variable: DESCRIPTION_VARIABLE.to_owned(),
+            source,
+        });
+    }
     let database = connect(migrator.module(), migrator.kind()).await?;
-    if env::var(AUTO_MIGRATE_VARIABLE).is_ok_and(|value| value == "1") {
+    if is_enabled(AUTO_MIGRATE_VARIABLE) {
         let applied = migrator.apply(&database).await;
         applied.map_err(|source| DataError::Migration {
             module: migrator.module().to_owned(),
@@ -117,4 +146,18 @@ pub async fn open(migrator: &Migrator) -> Result<DatabaseConnection, DataError> 
         })?;
     }
     Ok(database)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+
+    #[tokio::test]
+    async fn une_description_ne_joint_aucune_base() {
+        for kind in [Kind::Sqlite, Kind::Postgres, Kind::Mysql] {
+            unused(kind).await.unwrap();
+        }
+    }
 }
