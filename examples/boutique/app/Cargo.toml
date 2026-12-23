@@ -1,0 +1,20 @@
+[package]
+name = "boutique"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+catalogue.workspace = true
+commandes.workspace = true
+fw-runtime.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+serde_json.workspace = true
