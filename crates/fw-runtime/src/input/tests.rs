@@ -193,3 +193,46 @@ async fn explique_une_date_refusee() {
     let expected = serde_json::json!({ "day": "est obligatoire", "start": change, "end": change });
     assert_eq!(meeting(FORM, form).await.unwrap_err(), expected);
 }
+
+#[derive(Debug, PartialEq, Deserialize)]
+struct Search {
+    #[serde(default)]
+    page: u64,
+    #[serde(default)]
+    search: String,
+    actif: Option<bool>,
+    categorie_id: Option<i64>,
+}
+
+async fn criteria(query: &str) -> (FormState, Result<Search>) {
+    let request = Request::get(format!("/?{query}"));
+    let (mut parts, ()) = request.body(()).unwrap().into_parts();
+    let read = Criteria::from_request_parts(&mut parts, &()).await.unwrap();
+    (read.state, read.content)
+}
+
+#[tokio::test]
+async fn lit_les_criteres_d_une_liste() {
+    let expected = |page, search: &str, actif, categorie_id| {
+        let search = search.to_owned();
+        Ok(Search {
+            page,
+            search,
+            actif,
+            categorie_id,
+        })
+    };
+    // Ce qu'un formulaire laissé vide envoie.
+    let (_, empty) = criteria("search=&actif=&categorie_id=+&page=").await;
+    assert_eq!(empty, expected(0, "", None, None));
+    let (state, read) = criteria("search=12&actif=false&categorie_id=7&page=2").await;
+    assert_eq!(read, expected(2, "12", Some(false), Some(7)));
+    assert_eq!(
+        (state.value("search"), state.value("actif")),
+        ("12", "false")
+    );
+
+    let (_, refused) = criteria("actif=peut-etre&page=-1&autre=1").await;
+    let fields: Vec<_> = refused.unwrap_err().fields.into_keys().collect();
+    assert_eq!(fields, ["actif", "page"]);
+}

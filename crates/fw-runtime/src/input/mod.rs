@@ -1,5 +1,6 @@
 //! Lecture des requêtes, avec des erreurs rattachées à leur champ.
 
+mod criteria;
 mod fields;
 mod form;
 
@@ -15,6 +16,7 @@ use utoipa::ToSchema;
 
 use crate::time::Zone;
 use crate::{Error, ErrorKind, Result};
+pub use criteria::{Criteria, Order};
 use fields::Source;
 pub use form::{Form, FormState};
 
