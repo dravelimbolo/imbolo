@@ -4,7 +4,7 @@ Statut : acceptée. Date : 2026-12-23.
 
 ## Contexte
 
-Certaines équipes connaissent Vue ou Inertia et aimeraient garder leurs habitudes dans les pages du serveur. Trois outils Rust existent. Ils ont été essayés avec la même liste de produits, dont un nom contenait du code malveillant.
+Certaines équipes connaissent Vue ou Inertia et aimeraient garder leurs habitudes dans les pages du serveur. Trois outils Rust ont été essayés avec la même liste de produits, dont un nom contenait du code malveillant.
 
 ## Résultats
 
@@ -19,6 +19,8 @@ Avec Van, une donnée placée dans une boucle n'est plus neutralisée si elle co
 
 La page produite par axum-inertia 0.10.0 neutralise bien les données et fonctionne avec Axum 0.8. Elle place cependant ses données dans un attribut, alors que le client Inertia 3.12 les cherche dans une balise `script`. Les deux ne se comprennent donc pas sans adaptation. Aucun client officiel n'existe pour Angular.
 
+D'autres adaptateurs Inertia existent et n'ont pas été essayés : inertia_rs, ferro-inertia et loco-inertia. Ce dernier annonce la version 3, mais pour le framework Loco.
+
 Les durées viennent d'une seule machine. Seul leur ordre de grandeur compte.
 
 ## Décision
@@ -30,4 +32,4 @@ Les durées viennent d'une seule machine. Seul leur ordre de grandeur compte.
 ## Conséquences
 
 1. `fw` ne propose pas de pages Vue ou React pilotées par le serveur.
-2. La décision est à revoir si l'adaptateur Inertia suit la version 3, ou si un moteur à la syntaxe de Vue vérifie ses gabarits à la compilation.
+2. La décision est à revoir si un adaptateur Inertia pour Axum suit la version 3, ou si un moteur à la syntaxe de Vue vérifie ses gabarits à la compilation.
