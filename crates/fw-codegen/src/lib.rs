@@ -14,6 +14,7 @@ mod ledger;
 mod module;
 mod navigation;
 mod topology;
+mod translations;
 mod wiring;
 
 pub use changes::{Action, Changes, Conflict, ConflictReason};
@@ -24,6 +25,7 @@ pub use topology::{
     APPLICATION, IDENTITY_MODULE, Process, database_url_variable, internal_url_variable, processes,
     public_url_variable,
 };
+pub use translations::{Untranslated, untranslated};
 pub use wiring::{format_rust, generate};
 
 use std::path::PathBuf;

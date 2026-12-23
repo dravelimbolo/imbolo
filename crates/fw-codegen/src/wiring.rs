@@ -453,14 +453,15 @@ impl Generator<'_> {
         )))
     }
 
-    /// Langues, avec les traductions du projet puis celles des modules du processus.
+    /// Langues, avec les traductions du projet puis celles de tous les modules : le menu et
+    /// le tableau de bord montrent aussi les titres des modules extraits.
     fn languages(&self) -> String {
         let codes = self.manifest.languages();
         if codes.is_empty() {
             return "None".to_owned();
         }
         let mut text = format!("Some(Languages::new(&{codes:?})?");
-        let modules = self.process.modules.iter();
+        let modules = self.manifest.modules().keys();
         let directories = modules.map(|name| format!("modules/{name}/"));
         for directory in [String::new()].into_iter().chain(directories) {
             for code in codes {

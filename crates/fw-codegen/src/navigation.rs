@@ -1,7 +1,7 @@
 //! Menu des pages, déduit des écrans présents dans les modules.
 
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use fw_manifest::{CodeStyle, Manifest};
 use syn::{Expr, Item, Lit};
@@ -13,10 +13,10 @@ use crate::{CodegenError, contract};
 
 pub(crate) const PATH: &str = "interface/templates/generated/navigation.html";
 const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
-  <a class="compte" href="/auth/pages/compte"{% if frame.is_current("/auth/pages/compte") %} aria-current="page"{% endif %}>Mon compte</a>
-  <form method="post" action="/auth/pages/deconnexion"><button class="bouton bouton-discret" type="submit">Se déconnecter</button></form>
+  <a class="compte" href="/auth/pages/compte"{% if frame.is_current("/auth/pages/compte") %} aria-current="page"{% endif %}>{{ frame.t("Mon compte") }}</a>
+  <form method="post" action="/auth/pages/deconnexion"><button class="bouton bouton-discret" type="submit">{{ frame.t("Se déconnecter") }}</button></form>
 {% else %}
-  <a class="compte" href="/auth/pages/connexion"{% if frame.is_current("/auth/pages/connexion") %} aria-current="page"{% endif %}>Se connecter</a>
+  <a class="compte" href="/auth/pages/connexion"{% if frame.is_current("/auth/pages/connexion") %} aria-current="page"{% endif %}>{{ frame.t("Se connecter") }}</a>
 {% endif %}
 "#;
 
@@ -70,6 +70,33 @@ fn screens<'a>(
         }
     }
     Ok(screens)
+}
+
+/// Titres des écrans d'un module, avec leur fichier et leur ligne.
+pub(crate) fn titles(
+    root: &Path,
+    module: &str,
+    manifest: &Manifest,
+) -> Result<Vec<(PathBuf, usize, String)>, CodegenError> {
+    let style = manifest.architecture().code;
+    let resources = manifest.modules().get(module);
+    let resources = resources.into_iter().flat_map(|module| &module.resources);
+    let mut titles = Vec::new();
+    for resource in resources {
+        let name = format!("{resource}_pages");
+        let Some(path) = layer_file(root, module, style, |layout| layout.http, &name) else {
+            continue;
+        };
+        let text =
+            std::fs::read_to_string(root.join(&path)).map_err(|source| CodegenError::Io {
+                path: path.clone(),
+                source,
+            })?;
+        let line = text.lines().position(|line| line.contains("const TITLE"));
+        let title = constant(&contract::parse(root, &path)?, "TITLE");
+        titles.extend(title.map(|title| (path, line.unwrap_or_default() + 1, title)));
+    }
+    Ok(titles)
 }
 
 /// Lit les pages d'une ressource, ou `None` si elle n'a que son API.
@@ -139,14 +166,14 @@ pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, Codegen
         return Ok(format!("{{# {HEADER} #}}\n"));
     }
     Ok(format!(
-        "{{# {HEADER} #}}\n<nav class=\"navigation\" aria-label=\"Menu principal\">\n{links}{accounts}</nav>\n"
+        "{{# {HEADER} #}}\n<nav class=\"navigation\" aria-label=\"{{{{ frame.t(\"Menu principal\") }}}}\">\n{links}{accounts}</nav>\n"
     ))
 }
 
 fn anchor(path: &str, title: &str) -> String {
-    let (path, title) = (escape(path), escape(title));
+    let path = escape(path);
     format!(
-        "  <a href=\"{path}\"{{% if frame.is_current(\"{path}\") %}} aria-current=\"page\"{{% endif %}}>{title}</a>\n"
+        "  <a href=\"{path}\"{{% if frame.is_current(\"{path}\") %}} aria-current=\"page\"{{% endif %}}>{{{{ frame.t({title:?}) }}}}</a>\n"
     )
 }
 
@@ -159,7 +186,7 @@ fn link(module: &str, screen: &Screen) -> String {
     format!("  {{% if frame.is_signed_in() %}}\n{link}  {{% endif %}}\n")
 }
 
-/// Le titre est écrit par le développeur : il ne doit former ni balise ni instruction.
+/// Le chemin est écrit par le développeur : il ne doit former ni balise ni instruction.
 fn escape(text: &str) -> String {
     let mut escaped = String::new();
     for letter in text.chars() {

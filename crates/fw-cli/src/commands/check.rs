@@ -24,6 +24,8 @@ enum Control {
     Format,
     /// Dépendances entre couches et modules, taille et complexité
     Architecture,
+    /// Textes des pages traduits dans chaque langue du projet
+    Traductions,
     /// Vulnérabilités et origine des dépendances
     Audit,
     /// Erreurs et avertissements de clippy
@@ -39,6 +41,7 @@ impl Control {
         match self {
             Self::Format => "Format",
             Self::Architecture => "Architecture",
+            Self::Traductions => "Traductions",
             Self::Audit => "Audit",
             Self::Lint => "Lint",
             Self::Client => "Client",
@@ -51,6 +54,7 @@ impl Control {
         match self {
             Self::Format => cargo(project, &["fmt", "--all", "--check"]),
             Self::Architecture => architecture(project),
+            Self::Traductions => translations(project),
             Self::Audit => audit(project),
             Self::Lint => {
                 let arguments = [
@@ -80,6 +84,7 @@ pub fn run(project: &Project, arguments: &Arguments) -> ExitCode {
         (arguments.only.is_empty() || arguments.only.contains(control))
             && !arguments.skip.contains(control)
             && (*control != Control::Client || project.manifest.client().is_some())
+            && (*control != Control::Traductions || !project.manifest.languages().is_empty())
     };
     let (last, first): (Vec<_>, Vec<_>) = Control::value_variants()
         .iter()
@@ -134,6 +139,16 @@ fn architecture(project: &Project) -> Result<(), String> {
         return Ok(());
     }
     let lines: Vec<_> = violations.iter().map(ToString::to_string).collect();
+    Err(lines.join("\n"))
+}
+
+fn translations(project: &Project) -> Result<(), String> {
+    let missing = fw_codegen::untranslated(&project.root, &project.manifest)
+        .map_err(|error| error.to_string())?;
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let lines: Vec<_> = missing.iter().map(ToString::to_string).collect();
     Err(lines.join("\n"))
 }
 

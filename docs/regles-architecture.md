@@ -1,11 +1,12 @@
 # Règles d'architecture
 
-`fw check` lance cinq contrôles et affiche le résultat de chacun. Le code de sortie vaut 0 si tout réussit, 1 si un contrôle échoue et 2 si la commande ne peut pas s'exécuter.
+`fw check` lance six contrôles et affiche le résultat de chacun. Le code de sortie vaut 0 si tout réussit, 1 si un contrôle échoue et 2 si la commande ne peut pas s'exécuter.
 
 | Contrôle | Vérifie |
 |---|---|
 | `format` | Mise en forme |
 | `architecture` | Dépendances entre couches et modules, taille et complexité |
+| `traductions` | Textes des pages traduits, si le projet déclare des [langues](langues.md) |
 | `audit` | Vulnérabilités et origine des dépendances, avec cargo-deny |
 | `lint` | Erreurs et avertissements de clippy |
 | `tests` | Tous les tests, avec tous les processus lancés |
