@@ -11,10 +11,10 @@ use fw_manifest::{Database, FILE_NAME, Manifest, ManifestError};
 
 pub use name::validate as validate_name;
 
-/// Origine de `fw-runtime` dans le projet créé.
+/// Origine des crates du framework dans le projet créé.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeSource {
-    /// Copie locale du framework.
+    /// Dossier local contenant les crates du framework.
     Path(PathBuf),
     /// Version publiée dans un dépôt Git.
     Git {
@@ -108,7 +108,8 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
         template
             .replace("{{name}}", &options.name)
             .replace("{{database}}", options.database.as_str())
-            .replace("{{runtime}}", &runtime(&options.runtime))
+            .replace("{{runtime}}", &source(&options.runtime, "fw-runtime"))
+            .replace("{{data}}", &source(&options.runtime, "fw-data"))
     };
     let manifest = render(include_str!("../templates/fw.toml.txt"));
     let files = [
@@ -163,10 +164,10 @@ fn write(path: &Path, content: &str) -> Result<(), ScaffoldError> {
         })
 }
 
-fn runtime(source: &RuntimeSource) -> String {
+fn source(source: &RuntimeSource, package: &str) -> String {
     // La forme de débogage échappe les guillemets et les barres inverses, comme TOML.
     match source {
-        RuntimeSource::Path(path) => format!("path = {:?}", path.to_string_lossy()),
+        RuntimeSource::Path(path) => format!("path = {:?}", path.join(package).to_string_lossy()),
         RuntimeSource::Git { url, tag } => format!("git = {url:?}, tag = {tag:?}"),
     }
 }

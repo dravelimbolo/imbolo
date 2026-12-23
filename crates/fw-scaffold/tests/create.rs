@@ -10,7 +10,7 @@ use fw_manifest::{Database, Manifest};
 use fw_scaffold::{Options, RuntimeSource, ScaffoldError, create, validate_name};
 
 fn options(name: &str) -> Options {
-    let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fw-runtime");
+    let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     Options {
         name: name.to_owned(),
         database: Database::Postgres,

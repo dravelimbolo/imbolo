@@ -2,5 +2,5 @@
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
-    fw_runtime::server::serve(wiring::application()?).await
+    fw_runtime::server::serve(wiring::application().await?).await
 }

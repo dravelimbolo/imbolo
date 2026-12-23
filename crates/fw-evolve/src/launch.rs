@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use fw_codegen::{Process, internal_url_variable, processes, public_url_variable};
 use fw_manifest::Manifest;
+use tempfile::TempDir;
 use uuid::Uuid;
 
 use crate::EvolveError;
@@ -23,6 +24,8 @@ pub struct Running {
     /// Adresse de l'application principale.
     pub base_url: String,
     processes: Vec<RunningProcess>,
+    /// Supprimé après l'arrêt des processus, déclarés avant lui.
+    data: TempDir,
 }
 
 struct RunningProcess {
@@ -84,10 +87,13 @@ pub fn launch(root: &Path, manifest: &Manifest, target: &Path) -> Result<Running
     }
     let logs = target.join("fw-logs");
     fs::create_dir_all(&logs).map_err(EvolveError::io("création des journaux"))?;
+    // Des bases neuves à chaque lancement : les tests ne touchent jamais aux données.
+    let data = tempfile::tempdir().map_err(EvolveError::io("création des bases de test"))?;
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let mut running = Running {
         base_url: format!("http://{}", nodes[0].public),
         processes: Vec::new(),
+        data,
     };
     for node in &nodes {
         let (name, binary) = match &node.process.service {
@@ -103,6 +109,8 @@ pub fn launch(root: &Path, manifest: &Manifest, target: &Path) -> Result<Running
             .current_dir(root)
             .envs(environment(node, &nodes, manifest))
             .env("FW_INTERNAL_TOKEN", &token)
+            .env("FW_DATA_DIR", running.data.path())
+            .env("FW_AUTO_MIGRATE", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(output)
