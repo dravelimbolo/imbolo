@@ -66,7 +66,7 @@ impl Project {
         project.wire();
         // Cargo met lui-même le fichier de verrouillage à jour.
         let mut cargo = std::process::Command::new("cargo");
-        cargo.args(["metadata", "--offline", "--format-version", "1"]);
+        cargo.args(["metadata", "--format-version", "1"]);
         let output = cargo.current_dir(project.root()).output().unwrap();
         let error = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{error}");
