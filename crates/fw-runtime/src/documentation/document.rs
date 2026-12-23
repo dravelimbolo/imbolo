@@ -6,6 +6,7 @@ use utoipa::openapi::path::ParameterIn;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::access::Access;
+use crate::page::Total;
 
 const REFERENCE: &str = "#/components/schemas/";
 
@@ -21,6 +22,7 @@ pub struct Operation {
     parameters: Vec<Value>,
     request: Option<Value>,
     response: Option<(StatusCode, Option<Value>)>,
+    is_counted: bool,
 }
 
 impl Operation {
@@ -32,6 +34,7 @@ impl Operation {
             parameters: Vec::new(),
             request: None,
             response: None,
+            is_counted: false,
         }
     }
 
@@ -43,6 +46,14 @@ impl Operation {
         let mut success = json!({ "description": "Succès" });
         if let Some(schema) = content {
             success["content"] = json!({ "application/json": { "schema": schema } });
+        }
+        if self.is_counted {
+            success["headers"] = json!({
+                Total::HEADER.as_str(): {
+                    "description": "Nombre total d'éléments",
+                    "schema": { "type": "integer", "minimum": 0 },
+                },
+            });
         }
         let mut responses = Map::from_iter([(status.as_u16().to_string(), success)]);
         let mut refuse = |status: u16, description: &str| {
@@ -144,6 +155,12 @@ impl Document {
     pub(crate) fn answers(&mut self, status: StatusCode, content: Option<Value>) {
         if let Some(operation) = self.operations.last_mut() {
             operation.response = Some((status, content));
+        }
+    }
+
+    pub(crate) fn counted(&mut self) {
+        if let Some(operation) = self.operations.last_mut() {
+            operation.is_counted = true;
         }
     }
 

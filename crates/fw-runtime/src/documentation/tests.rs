@@ -35,7 +35,8 @@ fn routes() -> Routes {
     let first = Routes::new()
         .get("/", Access::Public, async || {})
         .parameters::<Page>()
-        .returns_list::<first::Item>(StatusCode::OK);
+        .returns_list::<first::Item>(StatusCode::OK)
+        .counted();
     let second = Routes::new()
         .put("/{id}", Access::Role("admin"), async || {})
         .accepts::<Item>()
@@ -49,6 +50,8 @@ fn decrit_chaque_url() {
     let list = &document["paths"]["/a"]["get"];
     let items = &list["responses"]["200"]["content"]["application/json"]["schema"]["items"];
     assert_eq!(items["$ref"], "#/components/schemas/Item");
+    let headers = &list["responses"]["200"]["headers"];
+    assert_eq!(headers["x-total-count"]["schema"]["type"], "integer");
     assert_eq!(list["parameters"][0]["name"], "page");
     assert_eq!(list["parameters"][0]["in"], "query");
     assert!(list.get("security").is_none());
