@@ -75,3 +75,4 @@ Ce projet suit le versionnement sémantique.
 67. Écrans des clients Angular, React et Vue traduits, thèmes compris, avec les mêmes fichiers que le serveur.
 68. Langue et fuseau choisis par chaque personne, gardés dans son compte, et courriels écrits dans sa langue.
 69. Liens entre ressources d'un module avec `categorie:Categorie` : clé étrangère, contrôles, noms affichés et liste de choix dans les pages du serveur.
+70. Liste de choix et nom de l'élément lié dans les clients Angular, React et Vue, avec chaque thème.
