@@ -94,3 +94,4 @@ Première version publiée.
 82. Clients sans demande inutile en 404 : icône de l'onglet, comptes absents, élément supprimé. Champ de recherche assez large avec chaque thème.
 83. Option `--label` de `fw generate resource` : libellés avec accents dans les pages, les clients et la documentation de l'API.
 84. Installation avec `cargo install imbolo`. Le projet créé dépend de la version publiée, et les crates s'appellent `imbolo-…`.
+85. Logo d'Imbolo dans `docs/images`, pour fond clair et fond sombre.
