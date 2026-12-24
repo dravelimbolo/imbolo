@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { nextPage } from "../../api/accounts";
-import { open, screen } from "../../test/app";
+import { open, screen, waitFor } from "../../test/app";
 
 const refused = { kind: "unauthenticated", message: "connexion requise" };
 
@@ -26,7 +26,10 @@ test("connecte puis déconnecte une personne", async () => {
 
   replies["POST /auth/connexion"] = [200, { id: 7, roles: [] }];
   await user.click(screen.getByRole("button", { name: "Se connecter" }));
-  await screen.findByRole("heading", { name: "Bienvenue dans Imbolo" });
+  await screen.findByRole("button", { name: "Se déconnecter" });
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Mot de passe")).toBeNull(),
+  );
   expect(sent.at(-1)).toEqual({
     route: "POST /auth/connexion",
     query: {},

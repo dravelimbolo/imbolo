@@ -24,6 +24,8 @@ const ICON: &str = include_str!("../styles/icone.svg");
 #[template(path = "accueil.html")]
 struct Home {
     frame: Frame,
+    // Votre propre accueil peut s'en passer.
+    #[allow(dead_code)]
     project: Project,
 }
 
