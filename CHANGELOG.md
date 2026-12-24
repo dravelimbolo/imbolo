@@ -88,3 +88,4 @@ Ce projet suit le versionnement sémantique.
 80. Connexions chiffrées à PostgreSQL et MySQL, dès que le serveur les propose. Un serveur MySQL 8.4 neuf est accepté.
 81. `fw check` accepte un projet qui réunit toutes les fonctions, et une ressource publique avec des pages. Limite de connexions par adresse réglable avec `FW_LOGIN_LIMIT`.
 82. Clients sans demande inutile en 404 : icône de l'onglet, comptes absents, élément supprimé. Champ de recherche assez large avec chaque thème.
+83. Option `--label` de `fw generate resource` : libellés avec accents dans les pages, les clients et la documentation de l'API.
