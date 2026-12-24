@@ -133,6 +133,24 @@ async fn une_donnee_ne_devient_pas_du_code() {
 }
 "##;
 
+/// `fw check` adresse tous les tests à une seule application, parfois en rafale.
+const BURST: &str = r#"//! Rafale de demandes.
+mod support;
+use support::App;
+
+#[tokio::test]
+async fn accepte_le_rythme_des_tests() {
+    // Sans cette adresse, chaque test a sa propre application.
+    if std::env::var_os("BASE_URL").is_none() {
+        return;
+    }
+    let app = App::start();
+    for _ in 0..300 {
+        assert_eq!(app.get("/catalogue/ligne_tarifs").await.0, 200);
+    }
+}
+"#;
+
 fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>) -> Api {
     let runner = Runner { url };
     let parent = tempfile::tempdir().unwrap();
@@ -168,6 +186,7 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
     }
 
     add_examples(&runner, &root);
+    fs::write(root.join("app/tests/rafale.rs"), BURST).unwrap();
     let api = runner.verify(&root);
     if interface.contains(&"serveur") {
         fs::write(root.join("app/tests/protection.rs"), PROTECTION).unwrap();
