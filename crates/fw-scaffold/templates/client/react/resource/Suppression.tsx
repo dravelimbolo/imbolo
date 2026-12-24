@@ -14,7 +14,6 @@ export function Suppression() {
   const { id = "" } = useParams();
   const queries = useQueryClient();
   const navigate = useNavigate();
-  const { data: item, error } = useQuery(itemOf(id));
   const send = useMutation({
     mutationFn: () => remove(id),
     onSuccess: async () => {
@@ -23,6 +22,11 @@ export function Suppression() {
       queries.removeQueries({ queryKey: itemOf(id).queryKey });
       await queries.invalidateQueries({ queryKey: KEY });
     },
+  });
+  // Un élément supprimé ne se relit pas : l'API répondrait 404.
+  const { data: item, error } = useQuery({
+    ...itemOf(id),
+    enabled: send.isIdle,
   });
   const problem = send.error ?? error;
   return (

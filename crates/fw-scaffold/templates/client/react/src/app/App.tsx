@@ -8,7 +8,6 @@ import { useState } from "react";
 import type { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
-import icon from "../../../interface/styles/icone.svg";
 import { ApiError, isRefusal } from "../api/call";
 import { Theme } from "../ui/Theme";
 import { SESSION } from "./session";
@@ -21,7 +20,6 @@ export function App({ router }: Props) {
   const [queries] = useState(createQueries);
   return (
     <QueryClientProvider client={queries}>
-      <link rel="icon" href={icon} type="image/svg+xml" />
       <Theme>
         <RouterProvider router={router} />
       </Theme>

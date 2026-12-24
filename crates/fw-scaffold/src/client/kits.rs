@@ -190,6 +190,8 @@ const ANGULAR: Files = files![
     "src/app/screen.ts" from "src/app/screen.ts",
     "src/app/session.ts" from "src/app/session.ts",
     "src/files.d.ts" from "src/files.d.ts",
+    // Angular refuse un fichier placé hors du dossier du client.
+    "src/icone.svg" from "../../interface/styles/icone.svg",
     "src/index.html" from "src/index.html",
     "src/main.ts" from "src/main.ts",
     "src/pages/accueil.ts" from "src/pages/accueil.ts",

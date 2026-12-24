@@ -1,5 +1,6 @@
 import { ApiError } from "./call";
 import { t } from "./language";
+import { hasAccounts } from "../generated/settings";
 
 /** Personne connectée. */
 export interface Session {
@@ -7,12 +8,12 @@ export interface Session {
   roles: string[];
 }
 
-/** Rend null si personne n'est connecté. */
+/** Rend null si personne n'est connecté, ou si le projet n'a pas de comptes. */
 export async function readSession(): Promise<Session | null> {
+  if (!hasAccounts) return null;
   const response = await fetch("/auth/moi").catch(() => null);
   if (response?.ok) return (await response.json()) as Session;
-  // 404 : le projet n'a pas de comptes.
-  if (response?.status === 401 || response?.status === 404) return null;
+  if (response?.status === 401) return null;
   const status = response?.status ?? 0;
   throw new ApiError(status, t("la session n'a pas pu être vérifiée"));
 }

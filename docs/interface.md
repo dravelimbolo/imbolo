@@ -19,7 +19,7 @@ fw new ma-boutique --interface serveur
 | `styles/tokens.css` | Couleurs, espaces, textes et formes : le seul fichier à changer pour une autre apparence |
 | `styles/theme.css` | Styles de la bibliothèque du [thème](themes.md), vide si le thème n'en a pas |
 | `styles/base.css`, `styles/composants.css` | Mise en page et composants |
-| `styles/icone.svg` | Icône de l'onglet, à remplacer par la vôtre |
+| `styles/icone.svg` | Icône de l'onglet, à remplacer par la vôtre. Un client Angular en a une copie, `client/src/icone.svg` |
 | `templates/composants.html` | Composants |
 | `templates/gabarits/page.html` | Cadre de toutes les pages |
 | `templates/accueil.html`, `templates/erreur.html` | Accueil et erreurs |
