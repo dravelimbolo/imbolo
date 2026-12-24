@@ -1857,7 +1857,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1879,7 +1879,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-arch"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "imbolo-manifest",
  "proc-macro2",
@@ -1891,7 +1891,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-auth"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "argon2",
  "async-trait",
@@ -1917,7 +1917,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-certificates"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "rcgen",
  "tempfile",
@@ -1926,7 +1926,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-codegen"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "imbolo-manifest",
  "quote",
@@ -1939,7 +1939,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-data"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "imbolo-runtime",
@@ -1958,7 +1958,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-evolve"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "imbolo-arch",
  "imbolo-certificates",
@@ -1975,7 +1975,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-mail"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "imbolo-runtime",
  "lettre",
@@ -1987,7 +1987,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-manifest"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "jiff",
  "serde",
@@ -1997,7 +1997,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-runtime"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -2032,7 +2032,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-scaffold"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "imbolo-codegen",
  "imbolo-manifest",
@@ -2045,7 +2045,7 @@ dependencies = [
 
 [[package]]
 name = "imbolo-template"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "askama",
 ]

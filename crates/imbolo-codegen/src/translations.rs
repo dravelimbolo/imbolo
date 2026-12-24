@@ -15,11 +15,8 @@ use crate::{CodegenError, navigation};
 const CLIENT_SOURCE: &str = "client/src";
 const CLIENT_PAGES: &str = "client/src/pages";
 
-/// Textes d'Imbolo déjà traduits.
-const PROVIDED: [(&str, &str); 1] = [(
-    "en",
-    include_str!("../../imbolo-runtime/traductions/en.toml"),
-)];
+/// Textes d'Imbolo déjà traduits. Un lien mène au fichier de `imbolo-runtime` : une crate publiée ne lit pas ses voisines.
+const PROVIDED: [(&str, &str); 1] = [("en", include_str!("../traductions/en.toml"))];
 
 /// Appels traduits, avec la place de leurs textes.
 type Calls = [(&'static str, Range<usize>)];

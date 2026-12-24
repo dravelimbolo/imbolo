@@ -4,13 +4,12 @@ members = ["crates/*"]
 exclude = ["examples"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
 authors = ["Dravel IMBOLO"]
 repository = "https://github.com/dravelimbolo/imbolo"
-publish = false
 
 [workspace.dependencies]
 anyhow = "1"
@@ -19,14 +18,15 @@ async-trait = "0.1"
 aws-lc-rs = "1"
 base64 = "0.22"
 axum = { version = "0.8", features = ["macros", "ws"] }
-imbolo-arch = { path = "crates/imbolo-arch" }
-imbolo-certificates = { path = "crates/imbolo-certificates" }
-imbolo-codegen = { path = "crates/imbolo-codegen" }
-imbolo-evolve = { path = "crates/imbolo-evolve" }
-imbolo-manifest = { path = "crates/imbolo-manifest" }
-imbolo-mail = { path = "crates/imbolo-mail" }
-imbolo-runtime = { path = "crates/imbolo-runtime" }
-imbolo-scaffold = { path = "crates/imbolo-scaffold" }
+imbolo-arch = { path = "crates/imbolo-arch", version = "0.1.0" }
+imbolo-certificates = { path = "crates/imbolo-certificates", version = "0.1.0" }
+imbolo-codegen = { path = "crates/imbolo-codegen", version = "0.1.0" }
+imbolo-data = { path = "crates/imbolo-data", version = "0.1.0" }
+imbolo-evolve = { path = "crates/imbolo-evolve", version = "0.1.0" }
+imbolo-manifest = { path = "crates/imbolo-manifest", version = "0.1.0" }
+imbolo-mail = { path = "crates/imbolo-mail", version = "0.1.0" }
+imbolo-runtime = { path = "crates/imbolo-runtime", version = "0.1.0" }
+imbolo-scaffold = { path = "crates/imbolo-scaffold", version = "0.1.0" }
 getrandom = "0.4"
 governor = "0.10"
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
