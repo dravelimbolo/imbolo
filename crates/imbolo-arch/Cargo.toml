@@ -1,0 +1,23 @@
+[package]
+name = "imbolo-arch"
+description = "Règles d'architecture et contrôle des dépendances"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+imbolo-manifest.workspace = true
+proc-macro2.workspace = true
+syn.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

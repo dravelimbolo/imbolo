@@ -134,7 +134,7 @@ Lancer ensuite `fw generate wiring`. Avec des comptes, chaque personne peut [cho
 
 Au changement d'heure, une heure n'existe pas et une autre existe deux fois. La saisie est alors refusée avec une explication, plutôt que devinée. L'API permet de la préciser avec son décalage.
 
-Dans le code, `fw_runtime::time` fournit `Date`, `Instant` et la bibliothèque `jiff` pour les calculs. Voir la [décision](adr/020-dates.md).
+Dans le code, `imbolo_runtime::time` fournit `Date`, `Instant` et la bibliothèque `jiff` pour les calculs. Voir la [décision](adr/020-dates.md).
 
 ## Exemples
 

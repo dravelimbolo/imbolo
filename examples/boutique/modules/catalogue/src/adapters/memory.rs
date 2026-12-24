@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use async_trait::async_trait;
-use fw_runtime::Result;
+use imbolo_runtime::Result;
 use tokio::sync::Mutex;
 
 use crate::application::Products;

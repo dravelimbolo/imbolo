@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use catalogue_contract::{Catalogue, Product};
-use fw_runtime::{Error, ErrorKind, Result};
+use imbolo_runtime::{Error, ErrorKind, Result};
 use tokio::sync::Mutex;
 
 use crate::domain::{StockError, StockedProduct};

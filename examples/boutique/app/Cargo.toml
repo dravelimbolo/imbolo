@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-fw-runtime.workspace = true
+imbolo-runtime.workspace = true
 tokio.workspace = true
 wiring.workspace = true
 

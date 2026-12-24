@@ -56,7 +56,7 @@ mailer.send_later(Message {
 });
 ```
 
-Ajouter `fw-mail.workspace = true` aux dépendances du module, puis lancer `fw generate wiring`. `send` attend la réponse du serveur, `send_later` ne fait pas attendre et essaie trois fois.
+Ajouter `imbolo-mail.workspace = true` aux dépendances du module, puis lancer `fw generate wiring`. `send` attend la réponse du serveur, `send_later` ne fait pas attendre et essaie trois fois.
 
 ## Limites
 

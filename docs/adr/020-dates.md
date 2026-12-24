@@ -16,7 +16,7 @@ Une date peut désigner un jour ou un moment. Les trois bases enregistrent les h
 ## Conséquences
 
 1. Une valeur relue est identique sur toutes les bases.
-2. Le domaine emploie `fw_runtime::time`, sans dépendre d'une base ni du web.
+2. Le domaine emploie `imbolo_runtime::time`, sans dépendre d'une base ni du web.
 3. Une nouvelle règle de fuseau demande de mettre à jour `jiff`, si le système ne fournit pas la sienne.
 
 ## Alternatives écartées

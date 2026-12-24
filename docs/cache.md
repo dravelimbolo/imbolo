@@ -7,7 +7,7 @@ Un cache évite de refaire un calcul long ou une lecture très fréquente. Imbol
 Dans le `Cargo.toml` du module :
 
 ```toml
-fw-runtime = { workspace = true, features = ["cache"] }
+imbolo-runtime = { workspace = true, features = ["cache"] }
 ```
 
 ## Employer

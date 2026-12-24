@@ -1,0 +1,53 @@
+[package]
+name = "imbolo-runtime"
+description = "Briques communes aux applications générées"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Résultats gardés en mémoire.
+cache = ["dep:moka"]
+# Communication entre processus, utile seulement après une extraction.
+remote = ["dep:hyper", "dep:hyper-util", "dep:reqwest", "dep:tokio-rustls"]
+
+[dependencies]
+async-trait.workspace = true
+axum = { workspace = true, features = ["multipart"] }
+governor.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, optional = true }
+hyper-util = { workspace = true, optional = true }
+jiff.workspace = true
+moka = { workspace = true, optional = true }
+reqwest = { workspace = true, features = ["rustls"], optional = true }
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+serde_urlencoded.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+tokio-rustls = { workspace = true, optional = true }
+toml_edit.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+utoipa.workspace = true
+utoipa-swagger-ui.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+imbolo-certificates.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+tempfile.workspace = true
+tokio-tungstenite.workspace = true
+
+[lints]
+workspace = true

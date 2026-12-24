@@ -1,7 +1,7 @@
 //! Contrat du module catalogue, seul élément visible des autres modules.
 
 use async_trait::async_trait;
-use fw_runtime::Result;
+use imbolo_runtime::Result;
 use serde::{Deserialize, Serialize};
 
 /// Produit tel que les autres modules le voient.

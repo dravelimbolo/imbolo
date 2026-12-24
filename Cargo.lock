@@ -1431,201 +1431,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fw-arch"
-version = "0.0.0"
-dependencies = [
- "fw-manifest",
- "proc-macro2",
- "syn 2.0.119",
- "tempfile",
- "thiserror",
- "toml_edit",
-]
-
-[[package]]
-name = "fw-auth"
-version = "0.0.0"
-dependencies = [
- "argon2",
- "async-trait",
- "aws-lc-rs",
- "axum",
- "base64 0.22.1",
- "fw-data",
- "fw-mail",
- "fw-runtime",
- "getrandom 0.4.4",
- "jsonwebtoken",
- "qrcode",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "totp-rs",
- "tower",
- "tracing",
-]
-
-[[package]]
-name = "fw-certificates"
-version = "0.0.0"
-dependencies = [
- "rcgen",
- "tempfile",
- "time",
-]
-
-[[package]]
-name = "fw-cli"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "ctrlc",
- "fw-arch",
- "fw-codegen",
- "fw-evolve",
- "fw-manifest",
- "fw-scaffold",
- "inquire",
- "jiff",
- "notify",
- "reqwest",
- "serde_json",
- "tempfile",
- "tokio",
- "toml_edit",
-]
-
-[[package]]
-name = "fw-codegen"
-version = "0.0.0"
-dependencies = [
- "fw-manifest",
- "quote",
- "sha2 0.10.9",
- "syn 2.0.119",
- "tempfile",
- "thiserror",
- "toml_edit",
-]
-
-[[package]]
-name = "fw-data"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "fw-runtime",
- "sea-orm",
- "sea-orm-migration",
- "serde",
- "serde_json",
- "sqlx",
- "tempfile",
- "thiserror",
- "time",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "fw-evolve"
-version = "0.0.0"
-dependencies = [
- "fw-arch",
- "fw-certificates",
- "fw-codegen",
- "fw-manifest",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
- "tempfile",
- "thiserror",
- "toml_edit",
- "uuid",
-]
-
-[[package]]
-name = "fw-mail"
-version = "0.0.0"
-dependencies = [
- "fw-runtime",
- "lettre",
- "tempfile",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "fw-manifest"
-version = "0.0.0"
-dependencies = [
- "jiff",
- "serde",
- "thiserror",
- "toml_edit",
-]
-
-[[package]]
-name = "fw-runtime"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "futures-util",
- "fw-certificates",
- "governor",
- "http-body-util",
- "hyper",
- "hyper-util",
- "jiff",
- "moka",
- "reqwest",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "serde_urlencoded",
- "subtle",
- "tempfile",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tokio-tungstenite",
- "toml_edit",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "utoipa",
- "utoipa-swagger-ui",
- "uuid",
-]
-
-[[package]]
-name = "fw-scaffold"
-version = "0.0.0"
-dependencies = [
- "fw-codegen",
- "fw-manifest",
- "quote",
- "syn 2.0.119",
- "tempfile",
- "thiserror",
- "toml_edit",
-]
-
-[[package]]
-name = "fw-template"
-version = "0.0.0"
-dependencies = [
- "askama",
-]
-
-[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2048,6 +1853,201 @@ checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
+]
+
+[[package]]
+name = "imbolo"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "ctrlc",
+ "imbolo-arch",
+ "imbolo-codegen",
+ "imbolo-evolve",
+ "imbolo-manifest",
+ "imbolo-scaffold",
+ "inquire",
+ "jiff",
+ "notify",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml_edit",
+]
+
+[[package]]
+name = "imbolo-arch"
+version = "0.0.0"
+dependencies = [
+ "imbolo-manifest",
+ "proc-macro2",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror",
+ "toml_edit",
+]
+
+[[package]]
+name = "imbolo-auth"
+version = "0.0.0"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "aws-lc-rs",
+ "axum",
+ "base64 0.22.1",
+ "getrandom 0.4.4",
+ "imbolo-data",
+ "imbolo-mail",
+ "imbolo-runtime",
+ "jsonwebtoken",
+ "qrcode",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "totp-rs",
+ "tower",
+ "tracing",
+]
+
+[[package]]
+name = "imbolo-certificates"
+version = "0.0.0"
+dependencies = [
+ "rcgen",
+ "tempfile",
+ "time",
+]
+
+[[package]]
+name = "imbolo-codegen"
+version = "0.0.0"
+dependencies = [
+ "imbolo-manifest",
+ "quote",
+ "sha2 0.10.9",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror",
+ "toml_edit",
+]
+
+[[package]]
+name = "imbolo-data"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "imbolo-runtime",
+ "sea-orm",
+ "sea-orm-migration",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "imbolo-evolve"
+version = "0.0.0"
+dependencies = [
+ "imbolo-arch",
+ "imbolo-certificates",
+ "imbolo-codegen",
+ "imbolo-manifest",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror",
+ "toml_edit",
+ "uuid",
+]
+
+[[package]]
+name = "imbolo-mail"
+version = "0.0.0"
+dependencies = [
+ "imbolo-runtime",
+ "lettre",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "imbolo-manifest"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "thiserror",
+ "toml_edit",
+]
+
+[[package]]
+name = "imbolo-runtime"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "futures-util",
+ "governor",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "imbolo-certificates",
+ "jiff",
+ "moka",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "serde_urlencoded",
+ "subtle",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "toml_edit",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "utoipa-swagger-ui",
+ "uuid",
+]
+
+[[package]]
+name = "imbolo-scaffold"
+version = "0.0.0"
+dependencies = [
+ "imbolo-codegen",
+ "imbolo-manifest",
+ "quote",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror",
+ "toml_edit",
+]
+
+[[package]]
+name = "imbolo-template"
+version = "0.0.0"
+dependencies = [
+ "askama",
 ]
 
 [[package]]

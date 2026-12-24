@@ -1,0 +1,23 @@
+//! Tableau de bord : une carte par ressource, même si un service est arrêté.
+
+use askama::Template;
+use imbolo_runtime::access::{Access, Routes};
+use imbolo_runtime::page::{Count, Entry, Frame, Overview, Page, Site};
+
+#[derive(Template)]
+#[template(path = "tableau_de_bord.html")]
+struct Dashboard {
+    frame: Frame,
+    resources: Vec<(Entry, Count)>,
+}
+
+/// La page est ouverte à tous : chacun n'y voit que les ressources qu'il peut lire.
+pub fn routes(site: Site) -> Routes {
+    Routes::new()
+        .page("/tableau-de-bord", Access::Public, show)
+        .with_state(site)
+}
+
+async fn show(frame: Frame, Overview(resources): Overview) -> Page<Dashboard> {
+    Page(Dashboard { frame, resources })
+}

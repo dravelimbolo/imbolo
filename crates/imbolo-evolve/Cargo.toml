@@ -1,0 +1,26 @@
+[package]
+name = "imbolo-evolve"
+description = "Évolution de l'architecture d'un projet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+imbolo-arch.workspace = true
+imbolo-certificates.workspace = true
+imbolo-codegen.workspace = true
+imbolo-manifest.workspace = true
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

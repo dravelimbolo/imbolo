@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo run --locked -p fw-cli -- sbom --output sbom.json
+      - run: cargo run --locked -p imbolo -- sbom --output sbom.json
       - run: gh release upload "$VERSION" sbom.json
         env:
           GH_TOKEN: ${{ github.token }}

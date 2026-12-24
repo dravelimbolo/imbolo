@@ -7,7 +7,7 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
-fw-runtime.workspace = true
+imbolo-runtime.workspace = true
 serde.workspace = true
 
 [lints]

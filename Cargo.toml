@@ -19,14 +19,14 @@ async-trait = "0.1"
 aws-lc-rs = "1"
 base64 = "0.22"
 axum = { version = "0.8", features = ["macros", "ws"] }
-fw-arch = { path = "crates/fw-arch" }
-fw-certificates = { path = "crates/fw-certificates" }
-fw-codegen = { path = "crates/fw-codegen" }
-fw-evolve = { path = "crates/fw-evolve" }
-fw-manifest = { path = "crates/fw-manifest" }
-fw-mail = { path = "crates/fw-mail" }
-fw-runtime = { path = "crates/fw-runtime" }
-fw-scaffold = { path = "crates/fw-scaffold" }
+imbolo-arch = { path = "crates/imbolo-arch" }
+imbolo-certificates = { path = "crates/imbolo-certificates" }
+imbolo-codegen = { path = "crates/imbolo-codegen" }
+imbolo-evolve = { path = "crates/imbolo-evolve" }
+imbolo-manifest = { path = "crates/imbolo-manifest" }
+imbolo-mail = { path = "crates/imbolo-mail" }
+imbolo-runtime = { path = "crates/imbolo-runtime" }
+imbolo-scaffold = { path = "crates/imbolo-scaffold" }
 getrandom = "0.4"
 governor = "0.10"
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }

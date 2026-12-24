@@ -1,0 +1,135 @@
+//! URL publiques de {{Name}}.
+
+use std::sync::Arc;
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::Json;
+use imbolo_runtime::Result;
+use imbolo_runtime::utoipa::{self, IntoParams, ToSchema};
+use imbolo_runtime::access::{Access, Routes};
+use imbolo_runtime::input::{ {{choice_import}}Criteria, Input, Order, Path{{query_import}}};
+use imbolo_runtime::page::Total;
+use serde::{Deserialize, Serialize};
+
+use {{service}}::{{name}}::{{{Name}}Service, MAXIMUM_PAGE_SIZE};
+use {{model}}::{{name}}::{{{Name}}, {{Name}}Content, {{Name}}Search, {{Name}}Sort};
+
+/// Chemin des URL dans le module.
+pub const PATH: &str = "/{{plural}}";
+
+/// Règle des lectures.
+{{shared}}const READ: Access = {{read}};
+/// Règle des créations, des modifications et des suppressions.
+{{shared}}const WRITE: Access = {{write}};
+
+type Service = State<Arc<{{Name}}Service>>;
+
+#[derive(Serialize, ToSchema)]
+struct {{Name}}Response {
+    id: i64,
+{{private_fields}}{{links_response}}{{files_response}}}
+
+{{labels}}#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+{{shared}}struct {{Name}}Request {
+{{private_fields}}}
+
+/// Page demandée et critères d'une liste.
+#[derive(Deserialize, IntoParams)]
+{{shared}}struct {{Name}}Query {
+    /// Numéro de la page. La première porte le numéro 0.
+    #[serde(default)]
+    {{shared}}page: u64,
+    /// Nombre d'éléments par page.
+    #[serde(default = "default_size")]
+    size: u64,
+{{search_parameter}}    /// Ordre : {{sort_order}}. Un `-` placé devant l'inverse.
+    #[serde(default)]
+    sort: String,
+{{filter_parameters}}}
+
+impl {{Name}}Query {
+    /// Critères donnés au service.
+    {{shared}}fn criteria(self) -> Result<{{Name}}Search> {
+        Ok({{Name}}Search {
+{{search_value}}            sort: Order::read(&self.sort, &{{Name}}Sort::ALL)?,
+{{filter_values}}        })
+    }
+}
+
+{{current}}fn default_size() -> u64 {
+    MAXIMUM_PAGE_SIZE
+}
+
+impl From<{{Name}}> for {{Name}}Response {
+    fn from({{Name}} { id, content{{links_name}}{{files_name}} }: {{Name}}) -> Self {
+        Self {
+            id,
+{{from_content}}{{from_links}}{{from_files}}        }
+    }
+}
+
+impl From<{{Name}}Request> for {{Name}}Content {
+    fn from(request: {{Name}}Request) -> Self {
+        Self {
+{{from_request}}        }
+    }
+}
+
+pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
+    Routes::new()
+        .get("/", READ, list)
+        .parameters::<{{Name}}Query>()
+        .returns_list::<{{Name}}Response>(StatusCode::OK)
+        .counted()
+        .post("/", WRITE, create)
+        .accepts::<{{Name}}Request>()
+        .returns::<{{Name}}Response>(StatusCode::CREATED)
+        .get("/{id}", READ, find)
+        .returns::<{{Name}}Response>(StatusCode::OK)
+        .put("/{id}", WRITE, update)
+        .accepts::<{{Name}}Request>()
+        .returns::<{{Name}}Response>(StatusCode::OK)
+        .delete("/{id}", WRITE, delete)
+        .answers(StatusCode::NO_CONTENT)
+{{choice_routes}}{{file_routes}}        .with_state(service)
+}
+
+async fn list(
+    State(service): Service,
+    Criteria { content, .. }: Criteria<{{Name}}Query>,
+) -> Result<(Total, Json<Vec<{{Name}}Response>>)> {
+    let query = content?;
+    let (page, size) = (query.page, query.size);
+    let search = query.criteria()?;
+    let total = Total(service.count(&search).await?);
+    let items = service.list(&search, page, size).await?;
+    Ok((total, Json(items.into_iter().map(Into::into).collect())))
+}
+
+async fn find(State(service): Service, Path(id): Path<i64>) -> Result<Json<{{Name}}Response>> {
+    Ok(Json(service.find(id).await?.into()))
+}
+
+async fn create(
+    State(service): Service,
+    Input(request): Input<{{Name}}Request>,
+) -> Result<(StatusCode, Json<{{Name}}Response>)> {
+    let created = service.create(request.into()).await?;
+    Ok((StatusCode::CREATED, Json(created.into())))
+}
+
+async fn update(
+    State(service): Service,
+    Path(id): Path<i64>,
+    Input(request): Input<{{Name}}Request>,
+) -> Result<Json<{{Name}}Response>> {
+    Ok(Json(service.update(id, request.into()).await?.into()))
+}
+
+async fn delete(State(service): Service, Path(id): Path<i64>) -> Result<StatusCode> {
+    service.delete(id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+{{choice_handlers}}

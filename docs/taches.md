@@ -20,11 +20,11 @@ impl Job for VerifierProduit {
 
 #[async_trait]
 impl Worker<VerifierProduit> for Verification {
-    async fn run(&self, job: VerifierProduit, attempt: Attempt) -> fw_runtime::Result<()> { ... }
+    async fn run(&self, job: VerifierProduit, attempt: Attempt) -> imbolo_runtime::Result<()> { ... }
 }
 ```
 
-`Job`, `Worker`, `Attempt` et `Schedule` viennent de `fw_runtime::job`. Le module a besoin de `serde` et de `async-trait`, déjà présents avec une ressource.
+`Job`, `Worker`, `Attempt` et `Schedule` viennent de `imbolo_runtime::job`. Le module a besoin de `serde` et de `async-trait`, déjà présents avec une ressource.
 
 ## Confier
 
@@ -33,11 +33,11 @@ Le stockage confie la tâche dans la transaction qui écrit la donnée. Si la tr
 ```rust
 let transaction = self.database.begin().await.map_err(failed)?;
 let saved = row(content).insert(&transaction).await.map_err(failed)?;
-fw_data::tasks::add(&transaction, &VerifierProduit { produit_id: saved.id }).await?;
+imbolo_data::tasks::add(&transaction, &VerifierProduit { produit_id: saved.id }).await?;
 transaction.commit().await.map_err(failed)?;
 ```
 
-`fw_data::tasks::add_at` prend en plus le moment à partir duquel la faire.
+`imbolo_data::tasks::add_at` prend en plus le moment à partir duquel la faire.
 
 ## Faire et planifier
 

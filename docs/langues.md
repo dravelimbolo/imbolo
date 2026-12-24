@@ -93,6 +93,6 @@ L'ordre du jour et du mois se traduit aussi, avec les clés `%d/%m/%Y` et `%d/%m
 
 1. Les clients Angular, React et Vue affichent les heures dans le fuseau de l'appareil, et n'ont pas encore d'écran pour ce choix.
 2. Les données enregistrées ne sont pas traduites. Un message d'erreur nomme une ressource comme dans le code.
-3. Une autre langue que l'anglais demande de traduire aussi les messages d'Imbolo, listés dans `crates/fw-runtime/traductions/en.toml`.
+3. Une autre langue que l'anglais demande de traduire aussi les messages d'Imbolo, listés dans `crates/imbolo-runtime/traductions/en.toml`.
 
 Voir la [décision](adr/021-langues.md).

@@ -56,7 +56,7 @@ flowchart LR
 Rust 1.100 ou plus récent est nécessaire, avec rustfmt.
 
 ```bash
-cargo install --path crates/fw-cli
+cargo install --path crates/imbolo
 fw new ma-boutique --interface serveur
 cd ma-boutique
 fw add auth

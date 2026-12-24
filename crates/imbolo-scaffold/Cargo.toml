@@ -1,0 +1,22 @@
+[package]
+name = "imbolo-scaffold"
+description = "Création de projets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+imbolo-codegen.workspace = true
+imbolo-manifest.workspace = true
+quote.workspace = true
+syn.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+toml_edit.workspace = true
+
+[lints]
+workspace = true
