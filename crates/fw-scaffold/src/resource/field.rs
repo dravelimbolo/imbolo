@@ -39,6 +39,8 @@ pub struct Field {
     pub optional: bool,
     /// Ressource visée par un lien.
     pub target: Option<Target>,
+    /// Libellé choisi. Sans lui, le nom sert de libellé.
+    pub label: Option<String>,
 }
 
 impl FromStr for Field {
@@ -75,6 +77,7 @@ impl FromStr for Field {
             kind,
             optional,
             target: None,
+            label: None,
         })
     }
 }
@@ -92,6 +95,7 @@ impl Field {
             kind: FieldType::Link,
             optional,
             target: Some(Target::named(target)),
+            label: None,
         })
     }
 
@@ -104,7 +108,8 @@ impl Field {
 
     /// Libellé affiché.
     pub(super) fn label(&self) -> String {
-        super::pages::label(self.base())
+        let default = || super::pages::label(self.base());
+        self.label.clone().unwrap_or_else(default)
     }
 
     pub(super) fn rust_type(&self) -> String {

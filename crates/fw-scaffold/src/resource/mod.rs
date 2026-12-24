@@ -7,6 +7,7 @@ pub(crate) mod demo;
 mod existing;
 mod field;
 mod files;
+mod labels;
 mod links;
 mod pages;
 mod render;
@@ -20,6 +21,7 @@ use fw_manifest::{Database, Manifest};
 
 pub use field::{Field, FieldType};
 pub use files::{Attachment, Part};
+pub use labels::{Label, Labels};
 pub use target::Target;
 
 use crate::ScaffoldError;
@@ -62,6 +64,8 @@ pub struct Resource {
     pub fields: Vec<Field>,
     /// Fichiers joints.
     pub files: Vec<Attachment>,
+    /// Libellés choisis pour la ressource elle-même.
+    pub labels: Labels,
 }
 
 impl Resource {

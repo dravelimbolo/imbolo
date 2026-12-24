@@ -30,7 +30,7 @@ struct {{Name}}Response {
     id: i64,
 {{private_fields}}{{links_response}}{{files_response}}}
 
-#[derive(Deserialize, ToSchema)]
+{{labels}}#[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 {{shared}}struct {{Name}}Request {
 {{private_fields}}}

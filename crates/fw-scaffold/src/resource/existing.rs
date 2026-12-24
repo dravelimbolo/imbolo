@@ -5,9 +5,9 @@ use std::path::Path;
 
 use fw_manifest::{Database, Manifest};
 use quote::ToTokens;
-use syn::{Expr, Item, Lit};
+use syn::{Attribute, Expr, ExprLit, Item, ItemStruct, Lit};
 
-use super::{Attachment, Field, FieldType, Resource};
+use super::{Attachment, Field, FieldType, Resource, labels};
 use crate::ScaffoldError;
 
 /// Début de la description d'un lien dans la requête de l'API.
@@ -37,6 +37,7 @@ impl Resource {
     /// Comme `read`, pour un texte déjà lu.
     pub(crate) fn parse(text: &str, module: &str, database: Option<Database>) -> Option<Self> {
         let syntax = syn::parse_file(text).ok()?;
+        let labels = request(&syntax).map(|item| labels::read_resource(&comments(&item.attrs)));
         find(&syntax).map(|(name, plural, is_public, fields)| Self {
             name,
             plural,
@@ -45,6 +46,7 @@ impl Resource {
             is_public,
             fields,
             files: files(&syntax),
+            labels: labels.unwrap_or_default(),
         })
     }
 }
@@ -58,25 +60,42 @@ fn files(syntax: &syn::File) -> Vec<Attachment> {
         let kind = field.ty.to_token_stream().to_string().replace(' ', "");
         ["Option<fw_runtime::file::FileInfo>", "Option<FileInfo>"].contains(&kind.as_str())
     });
-    let names = fields.filter_map(|field| field.ident.as_ref());
-    names
-        .map(|name| Attachment {
-            name: name.to_string(),
+    let file = |field: &syn::Field| {
+        Some(Attachment {
+            name: field.ident.as_ref()?.to_string(),
+            label: labels::read_field(&comments(&field.attrs)),
         })
-        .collect()
+    };
+    fields.filter_map(file).collect()
+}
+
+fn request(syntax: &syn::File) -> Option<&ItemStruct> {
+    syntax.items.iter().find_map(|item| match item {
+        Item::Struct(item) if item.ident.to_string().ends_with("Request") => Some(item),
+        _ => None,
+    })
+}
+
+/// Lignes de la description, sans espaces autour.
+fn comments(attributes: &[Attribute]) -> Vec<String> {
+    let line = |attribute: &Attribute| {
+        let value = &attribute.meta.require_name_value().ok()?.value;
+        match value {
+            Expr::Lit(ExprLit {
+                lit: Lit::Str(text),
+                ..
+            }) => Some(text.value().trim().to_owned()),
+            _ => None,
+        }
+    };
+    attributes.iter().filter_map(line).collect()
 }
 
 fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {
-    let request = syntax.items.iter().find_map(|item| match item {
-        Item::Struct(item) => {
-            let name = item.ident.to_string();
-            name.strip_suffix("Request")
-                .map(|name| (name.to_owned(), &item.fields))
-        }
-        _ => None,
-    });
-    let (name, fields) = request?;
-    let fields: Option<Vec<_>> = fields.iter().map(field).collect();
+    let request = request(syntax)?;
+    let name = request.ident.to_string();
+    let name = name.strip_suffix("Request")?.to_owned();
+    let fields: Option<Vec<_>> = request.fields.iter().map(field).collect();
     let fields = fields.filter(|fields| !fields.is_empty())?;
     let Expr::Lit(path) = constant(syntax, "PATH")? else {
         return None;
@@ -106,8 +125,10 @@ fn field(field: &syn::Field) -> Option<Field> {
     let inner = text
         .strip_prefix("Option<")
         .and_then(|text| text.strip_suffix('>'));
+    let label = labels::read_field(&comments(&field.attrs));
     if let Some((name, target)) = link(field) {
-        return Field::link(&name, &target, inner.is_some()).ok();
+        let link = Field::link(&name, &target, inner.is_some()).ok()?;
+        return Some(Field { label, ..link });
     }
     let kind = match inner.unwrap_or(&text) {
         "String" => FieldType::Text,
@@ -122,6 +143,7 @@ fn field(field: &syn::Field) -> Option<Field> {
         kind,
         optional: inner.is_some(),
         target: None,
+        label,
     })
 }
 
@@ -129,14 +151,7 @@ fn field(field: &syn::Field) -> Option<Field> {
 fn link(field: &syn::Field) -> Option<(String, String)> {
     let name = field.ident.as_ref()?.to_string();
     let name = name.strip_suffix("_id")?;
-    let target = field.attrs.iter().find_map(|attribute| {
-        let value = &attribute.meta.require_name_value().ok()?.value;
-        let Expr::Lit(value) = value else { return None };
-        let Lit::Str(text) = &value.lit else {
-            return None;
-        };
-        let text = text.value();
-        text.trim().strip_prefix(LINK).map(ToOwned::to_owned)
-    })?;
+    let comments = comments(&field.attrs);
+    let target = comments.iter().find_map(|text| text.strip_prefix(LINK))?;
     Some((name.to_owned(), target.trim_end_matches('.').to_owned()))
 }

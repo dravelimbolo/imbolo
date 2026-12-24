@@ -2,7 +2,7 @@
 
 use fw_manifest::CodeStyle;
 
-use super::{Field, FieldType, Resource, existing, files, links, pages, search};
+use super::{Field, FieldType, Resource, existing, files, labels, links, pages, search};
 
 macro_rules! template {
     ($name:literal) => {
@@ -27,6 +27,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
     let names = [
         ("{{model}}", path(style.layout().model)),
         ("{{date}}", date.to_owned()),
+        ("{{labels}}", labels::resource_comment(resource)),
         ("{{module}}", resource.module.clone()),
         ("{{plural}}", resource.plural.clone()),
         ("{{name}}", resource.snake_name()),
@@ -168,7 +169,8 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
                     None if f.kind.is_time() => "#[schema(inline)]\n".to_owned(),
                     None => String::new(),
                 };
-                format!("{inline}{}: {},\n", f.name, f.rust_type())
+                let label = labels::field_comment(f.label.as_ref());
+                format!("{inline}{label}{}: {},\n", f.name, f.rust_type())
             }),
         ),
         (
