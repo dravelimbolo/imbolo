@@ -28,3 +28,4 @@
 | [024](024-recherche.md) | Chercher, trier et filtrer sans langage de requête | Acceptée |
 | [025](025-taches.md) | Confier les tâches à la base du module | Acceptée |
 | [026](026-fichiers.md) | Garder les fichiers joints dans la base du module | Acceptée |
+| [027](027-mesures.md) | Mesurer les demandes sur une adresse à part | Acceptée |
