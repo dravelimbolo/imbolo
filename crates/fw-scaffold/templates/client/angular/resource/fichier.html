@@ -1,0 +1,39 @@
+<h1>{{ t("{{label}}") }} : {{ files[champ()].label }}</h1>
+@if (problem(); as error) {
+  <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+}
+@if (send.isSuccess()) {
+  <app-alerte genre="succes">{{ t("Les modifications sont enregistrées.") }}</app-alerte>
+}
+@if (file(); as file) {
+  @if (isImage(file)) {
+    <app-apercu [adresse]="address()" [libelle]="file.name" />
+  }
+  <p><a [href]="address()">{{ file.name }}</a></p>
+} @else if (found.data()) {
+  <p>{{ t("Aucun fichier") }}</p>
+} @else if (!found.error()) {
+  <p role="status">{{ t("Chargement…") }}</p>
+}
+@if (found.data() && canWrite()) {
+  <form class="formulaire" (submit)="submit($event)">
+    <app-fichier nom="fichier" [libelle]="t('Choisir un fichier')" />
+    <div class="actions">
+      <button appBouton [enCours]="send.isPending()">{{ t("Envoyer le fichier") }}</button>
+      <a appLienBouton [routerLink]="path" genre="secondaire">{{ t("Revenir à la liste") }}</a>
+    </div>
+  </form>
+  @if (file()) {
+    <div class="actions">
+      <button
+        appBouton
+        genre="danger"
+        type="button"
+        [enCours]="send.isPending()"
+        (click)="send.mutate(null)"
+      >
+        {{ t("Retirer le fichier") }}
+      </button>
+    </div>
+  }
+}

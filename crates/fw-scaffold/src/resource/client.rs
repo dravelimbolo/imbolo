@@ -2,6 +2,7 @@
 
 mod angular;
 mod choices;
+mod files;
 mod react;
 mod search;
 mod vue;
@@ -55,6 +56,7 @@ impl Resource {
         let values = self
             .lines()
             .into_iter()
+            .chain(files::values(self))
             .chain(search::values(self))
             .chain(choices::values(self));
         let values = values

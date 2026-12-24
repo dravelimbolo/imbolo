@@ -7,14 +7,14 @@ use fw_manifest::{Database, Manifest};
 use quote::ToTokens;
 use syn::{Expr, Item, Lit};
 
-use super::{Field, FieldType, Resource};
+use super::{Attachment, Field, FieldType, Resource};
 use crate::ScaffoldError;
 
 /// Début de la description d'un lien dans la requête de l'API.
 pub(super) const LINK: &str = "Identifiant de ";
 
 impl Resource {
-    /// Retrouve les champs dans la requête de l'API.
+    /// Retrouve les champs dans la requête de l'API, et les fichiers dans sa réponse.
     ///
     /// Rend `None` si le développeur a écrit cette requête autrement que `fw`.
     pub(crate) fn read(
@@ -44,9 +44,26 @@ impl Resource {
             database: database.unwrap_or(Database::Sqlite),
             is_public,
             fields,
-            files: Vec::new(),
+            files: files(&syntax),
         })
     }
+}
+
+fn files(syntax: &syn::File) -> Vec<Attachment> {
+    let fields = syntax.items.iter().find_map(|item| match item {
+        Item::Struct(item) if item.ident.to_string().ends_with("Response") => Some(&item.fields),
+        _ => None,
+    });
+    let fields = fields.into_iter().flatten().filter(|field| {
+        let kind = field.ty.to_token_stream().to_string().replace(' ', "");
+        ["Option<fw_runtime::file::FileInfo>", "Option<FileInfo>"].contains(&kind.as_str())
+    });
+    let names = fields.filter_map(|field| field.ident.as_ref());
+    names
+        .map(|name| Attachment {
+            name: name.to_string(),
+        })
+        .collect()
 }
 
 fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {

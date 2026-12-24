@@ -22,7 +22,7 @@ const screen: Screen = {
         Component: (await import("./Suppression")).Suppression,
       }),
     },
-  ],
+{{react_file_routes}}  ],
 };
 
 export default screen;

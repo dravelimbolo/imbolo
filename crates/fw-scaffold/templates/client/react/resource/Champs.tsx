@@ -20,14 +20,14 @@ export function Saisies({{errors_parameter}}: SaisiesProps) {
 export function Entetes({{react_headers_parameter}}) {
   return (
     <>
-{{headers}}    </>
+{{headers}}{{react_file_headers}}    </>
   );
 }
 
 export function Cellules({ item }: { item: Item }) {
   return (
     <>
-{{cells}}    </>
+{{cells}}{{react_file_cells}}    </>
   );
 }
 

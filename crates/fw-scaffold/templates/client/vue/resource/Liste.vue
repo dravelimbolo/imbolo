@@ -60,12 +60,12 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
   >
     <thead>
       <tr>
-{{vue_headers}}        <th v-if="canWrite" scope="col">{{ t("Actions") }}</th>
+{{vue_headers}}{{vue_file_headers}}        <th v-if="canWrite" scope="col">{{ t("Actions") }}</th>
       </tr>
     </thead>
     <tbody>
       <tr v-for="item in items" :key="item.id">
-{{vue_cells}}        <td v-if="canWrite">
+{{vue_cells}}{{vue_file_cells}}        <td v-if="canWrite">
           <div class="actions">
             <RouterLink
               :to="`${PATH}/${item.id}`"

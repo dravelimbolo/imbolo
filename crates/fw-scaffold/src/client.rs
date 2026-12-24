@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use fw_manifest::{InterfaceKind, Manifest, Theme};
 
-use self::kits::{COMMON, COMMON_ACCOUNTS, COMMON_RESOURCE, kit};
+use self::kits::{COMMON, COMMON_ACCOUNTS, COMMON_FILES, COMMON_RESOURCE, kit};
 use crate::resource::Resource;
 use crate::theme::{self, Contents};
 use crate::workspace::{Workspace, reversible};
@@ -119,7 +119,9 @@ pub(crate) fn resource_files(
     };
     let directory = Path::new("client/src/pages").join(&resource.module);
     let directory = directory.join(&resource.plural);
-    let files = COMMON_RESOURCE.iter().chain(kit.resource);
+    let attached = COMMON_FILES.iter().chain(kit.files);
+    let attached = attached.filter(|_| !resource.files.is_empty());
+    let files = COMMON_RESOURCE.iter().chain(kit.resource).chain(attached);
     files
         .map(|(path, content)| {
             let file = path.trim_start_matches("client/");

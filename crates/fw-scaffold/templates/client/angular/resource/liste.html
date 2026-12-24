@@ -38,7 +38,7 @@
   >
     <thead>
       <tr>
-{{angular_headers}}        @if (canWrite()) {
+{{angular_headers}}{{angular_file_headers}}        @if (canWrite()) {
           <th scope="col">{{ t("Actions") }}</th>
         }
       </tr>
@@ -46,7 +46,7 @@
     <tbody>
       @for (item of items(); track item.id) {
         <tr>
-{{angular_cells}}          @if (canWrite()) {
+{{angular_cells}}{{angular_file_cells}}          @if (canWrite()) {
             <td>
               <div class="actions">
                 <a
