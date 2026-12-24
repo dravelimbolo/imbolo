@@ -29,3 +29,4 @@
 | [025](025-taches.md) | Confier les tâches à la base du module | Acceptée |
 | [026](026-fichiers.md) | Garder les fichiers joints dans la base du module | Acceptée |
 | [027](027-mesures.md) | Mesurer les demandes sur une adresse à part | Acceptée |
+| [028](028-cache.md) | Donner un cache en mémoire, sans rien garder par défaut | Acceptée |

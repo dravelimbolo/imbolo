@@ -82,3 +82,4 @@ Ce projet suit le versionnement sémantique.
 74. Fichiers joints avec `photo:file?`, dans l'API et les pages du serveur : contenu dans la base, type vérifié et limite de taille propre.
 75. Fichiers joints dans les clients React, Vue et Angular : envoi, aperçu, remplacement et retrait.
 76. Mesures des demandes au format de Prometheus, sur une adresse à part et fermée par défaut.
+77. Cache en mémoire pour les services, `fw_runtime::cache`, avec une taille et une durée obligatoires.
