@@ -29,7 +29,7 @@ const screen: Screen = {
       title: `${t("{{label}}")} : ${t("suppression")} | {{project}}`,
       loadComponent: async () => (await import("./suppression")).Suppression,
     },
-  ],
+{{angular_file_routes}}  ],
 };
 
 export default screen;

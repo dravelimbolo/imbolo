@@ -69,6 +69,7 @@ const REACT: Files = files![
     "src/ui/Carte.tsx" from "src/ui/Carte.tsx",
     "src/ui/Champ.tsx" from "src/ui/Champ.tsx",
     "src/ui/EtatVide.tsx" from "src/ui/EtatVide.tsx",
+    "src/ui/Fichier.tsx" from "src/ui/Fichier.tsx",
     "src/ui/Tableau.tsx" from "src/ui/Tableau.tsx",
     "src/ui/Theme.tsx" from "src/ui/Theme.tsx",
 ];
@@ -96,6 +97,19 @@ pub(super) const COMMON_RESOURCE: Files = files![
     "data.ts" from "resource/data.ts",
     "ecrans.test.ts" from "resource/test.ts",
 ];
+/// Écran des fichiers, si la ressource en a.
+pub(super) const COMMON_FILES: Files = files![
+    "common":
+    "fichiers.ts" from "resource/fichiers.ts",
+    "fichiers.test.ts" from "resource/fichiers.test.ts",
+];
+const REACT_FILES: Files = files!["react": "Fichier.tsx" from "resource/Fichier.tsx"];
+const VUE_FILES: Files = files!["vue": "Fichier.vue" from "resource/Fichier.vue"];
+const ANGULAR_FILES: Files = files![
+    "angular":
+    "fichier.html" from "resource/fichier.html",
+    "fichier.ts" from "resource/fichier.ts",
+];
 
 const VUE: Files = files![
     "vue":
@@ -121,12 +135,14 @@ const VUE: Files = files![
     "src/test/app.ts" from "src/test/app.ts",
     "src/test/setup.ts" from "src/test/setup.ts",
     "src/ui/Alerte.vue" from "src/ui/Alerte.vue",
+    "src/ui/Apercu.vue" from "src/ui/Apercu.vue",
     "src/ui/Bouton.vue" from "src/ui/Bouton.vue",
     "src/ui/Carte.vue" from "src/ui/Carte.vue",
     "src/ui/Case.vue" from "src/ui/Case.vue",
     "src/ui/Champ.vue" from "src/ui/Champ.vue",
     "src/ui/Choix.vue" from "src/ui/Choix.vue",
     "src/ui/EtatVide.vue" from "src/ui/EtatVide.vue",
+    "src/ui/Fichier.vue" from "src/ui/Fichier.vue",
     "src/ui/Libelle.vue" from "src/ui/Libelle.vue",
     "src/ui/LienBouton.vue" from "src/ui/LienBouton.vue",
     "src/ui/OuiNon.vue" from "src/ui/OuiNon.vue",
@@ -186,6 +202,7 @@ const ANGULAR: Files = files![
     "src/ui/carte.ts" from "src/ui/carte.ts",
     "src/ui/champ.ts" from "src/ui/champ.ts",
     "src/ui/etat-vide.ts" from "src/ui/etat-vide.ts",
+    "src/ui/fichier.ts" from "src/ui/fichier.ts",
     "src/ui/index.ts" from "src/ui/index.ts",
     "src/ui/tableau.ts" from "src/ui/tableau.ts",
     "src/ui/theme.ts" from "src/ui/theme.ts",
@@ -221,6 +238,7 @@ pub(super) struct Kit {
     pub project: Files,
     pub accounts: Files,
     pub resource: Files,
+    pub files: Files,
 }
 
 /// Rend `None` pour des écrans rendus par le serveur.
@@ -231,16 +249,19 @@ pub(super) fn kit(kind: InterfaceKind) -> Option<Kit> {
             project: REACT,
             accounts: REACT_ACCOUNTS,
             resource: REACT_RESOURCE,
+            files: REACT_FILES,
         }),
         InterfaceKind::Vue => Some(Kit {
             project: VUE,
             accounts: VUE_ACCOUNTS,
             resource: VUE_RESOURCE,
+            files: VUE_FILES,
         }),
         InterfaceKind::Angular => Some(Kit {
             project: ANGULAR,
             accounts: ANGULAR_ACCOUNTS,
             resource: ANGULAR_RESOURCE,
+            files: ANGULAR_FILES,
         }),
     }
 }

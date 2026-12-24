@@ -14,7 +14,7 @@ pub struct Attachment {
 }
 
 impl Attachment {
-    pub(super) fn label(&self) -> String {
+    pub(crate) fn label(&self) -> String {
         pages::label(&self.name)
     }
 }

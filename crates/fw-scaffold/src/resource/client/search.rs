@@ -205,7 +205,10 @@ fn react(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{react_criteria_import}}", when(!read.is_empty(), &import)),
         (
             "{{react_link_import}}",
-            when(is_sorted, "import { Link } from \"react-router\";\n\n"),
+            when(
+                is_sorted || !resource.files.is_empty(),
+                "import { Link } from \"react-router\";\n\n",
+            ),
         ),
         (
             "{{react_headers_parameter}}",

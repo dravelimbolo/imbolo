@@ -26,7 +26,7 @@ const screen: Screen = {
       props: true,
       meta: { title: `${t("{{label}}")} : ${t("suppression")}` },
     },
-  ],
+{{vue_file_routes}}  ],
 };
 
 export default screen;
