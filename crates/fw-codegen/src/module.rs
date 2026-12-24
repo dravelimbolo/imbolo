@@ -82,7 +82,7 @@ pub(crate) fn layer_file(
 /// Indique si le stockage d'une ressource émet des événements.
 ///
 /// Un fichier absent, pas encore créé, n'en émet pas.
-pub(crate) fn repository_emits(
+pub fn repository_emits(
     root: &Path,
     module: &str,
     style: CodeStyle,
@@ -112,6 +112,33 @@ pub(crate) fn has_tasks(root: &Path, module: &str) -> Result<bool, CodegenError>
         }),
         _ => false,
     }))
+}
+
+/// Lit les paramètres de la fonction `create` dans `modules/<module>/src/demo.rs`.
+///
+/// Rend `None` si le module n'a pas d'exemples.
+pub(crate) fn demo(root: &Path, module: &str) -> Result<Option<Vec<Input>>, CodegenError> {
+    let path = PathBuf::from(format!("modules/{module}/src/demo.rs"));
+    if !root.join(&path).is_file() {
+        return Ok(None);
+    }
+    let syntax = contract::parse(root, &path)?;
+    let create = syntax.items.iter().find_map(|item| match item {
+        Item::Fn(function) if function.sig.ident == "create" => Some(function),
+        _ => None,
+    });
+    let inputs = create
+        .filter(|f| matches!(f.vis, Visibility::Public(_)) && f.sig.asyncness.is_some())
+        .and_then(|f| f.sig.inputs.iter().map(input).collect::<Option<Vec<_>>>())
+        .filter(|inputs| {
+            let mut inputs = inputs.iter();
+            inputs.all(|input| matches!(input, Input::Database | Input::Events))
+        });
+    let inputs = inputs.ok_or_else(|| CodegenError::Unsupported {
+        path,
+        message: "une fonction publique et asynchrone create est attendue, avec seulement DatabaseConnection et Events".to_owned(),
+    })?;
+    Ok(Some(inputs))
 }
 
 /// Modules qui déclarent des migrations.

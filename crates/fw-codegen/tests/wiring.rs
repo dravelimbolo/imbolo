@@ -7,7 +7,7 @@ use std::path::Path;
 
 use fw_manifest::Manifest;
 
-const FILES: [(&str, &str); 7] = [
+const FILES: [(&str, &str); 8] = [
     ("interface/src/dashboard.rs", "//! Tableau de bord.\n"),
     (
         "Cargo.toml",
@@ -21,6 +21,10 @@ const FILES: [(&str, &str); 7] = [
     (
         "modules/stock/src/repositories/article.rs",
         "pub fn repository(database: DatabaseConnection, events: Events) {}\n",
+    ),
+    (
+        "modules/stock/src/demo.rs",
+        "pub async fn create(database: DatabaseConnection, events: Events) -> Result<bool> {}\n",
     ),
     (
         "modules/stock/src/controllers/article.rs",
@@ -55,6 +59,11 @@ fn garde_les_evenements_et_les_pages_d_un_code_a_deplacer() {
         assert!(compact.contains(&repository), "{code} : {resources}");
         let pages = format!("{http}::article_pages::routes(article)");
         assert!(compact.contains(&pages), "{code} : {resources}");
+        let migrate: String = files[Path::new("generated/migrate/src/main.rs")]
+            .split_whitespace()
+            .collect();
+        let demo = "stock::demo::create(database,fw_data::events::Events::new(";
+        assert!(migrate.contains(demo), "{migrate}");
         let wiring = &files[Path::new("generated/wiring/src/lib.rs")];
         assert!(wiring.contains("api: \"/stock/articles\""), "{wiring}");
         let menu = &files[Path::new("interface/templates/generated/navigation.html")];
