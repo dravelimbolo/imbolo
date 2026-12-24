@@ -16,6 +16,20 @@ cargo test --workspace
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
 | `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
 | `--plural` | Pluriel des URL et de la table. Par défaut, le nom suivi de `s` |
+| `--label` | Texte affiché, voir ci-dessous. Peut se répéter |
+
+## Afficher un autre texte que le nom
+
+Un nom sert au code, à la table et aux URL : il s'écrit sans accent. `--label` choisit le texte montré aux personnes :
+
+```bash
+fw generate resource Tache titre:text echeance:date? --module todo \
+  --label Tache=Tâche --label taches=Tâches --label "echeance=Date d'échéance"
+```
+
+Le nom désigne un champ, un lien, un fichier, la ressource ou son pluriel. Le texte apparaît dans les pages du serveur, les clients, leurs tests et la documentation de l'API. Une apostrophe droite devient une apostrophe courbe. Dans `traductions/en.toml`, la clé est ce texte.
+
+Le libellé est gardé dans un commentaire de la requête de l'API, comme `/// Libellé : Tâche.` : un client ajouté plus tard le relit. Une ressource déjà créée appartient au développeur : changer le texte dans ses pages et ses écrans.
 
 ## Résultat
 
