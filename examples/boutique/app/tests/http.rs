@@ -235,6 +235,24 @@ async fn explique_un_stock_change_depuis_l_affichage() {
 }
 
 #[tokio::test]
+async fn montre_le_total_avant_de_commander_un_grand_nombre() {
+    let app = App::start();
+    let product = app.product(200).await;
+    let sheet = format!("/catalogue/pages/produits/{product}");
+    let demande = demande(&app.page(&sheet).await.2);
+    let stale = format!("{demande}&total_pour=1");
+    let (status, path, page) = app.buy(&stale, product, 100).await;
+    assert_eq!((status, path), (200, sheet));
+    assert!(page.contains("Total pour 100") && page.contains("1&nbsp;500,00&nbsp;€"));
+    assert_eq!(app.stock(product).await, 200);
+
+    let shown = format!("{demande}&total_pour=100");
+    let (_, path, _) = app.buy(&shown, product, 100).await;
+    assert!(path.starts_with("/commandes/pages/BT-"));
+    assert_eq!(app.stock(product).await, 100);
+}
+
+#[tokio::test]
 async fn presente_les_refus_dans_une_page() {
     let app = App::start();
     let (status, _, page) = app.page("/catalogue/pages/produits/999999999").await;

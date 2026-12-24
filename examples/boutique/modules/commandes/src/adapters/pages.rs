@@ -30,6 +30,8 @@ struct Purchase {
     quantite: u32,
     /// Identifiant du formulaire affiché.
     demande: Uuid,
+    /// Quantité dont le total était affiché, si la fiche ne les montre pas tous.
+    total_pour: Option<u32>,
 }
 
 #[derive(Template)]
@@ -57,6 +59,12 @@ pub fn routes(orders: Arc<OrderService>, catalogue: Arc<dyn Catalogue>) -> Route
 /// Une commande acceptée mène à son reçu : l'actualiser n'en crée pas une autre.
 async fn place(State(shop): State<Shop>, form: Form<Purchase>) -> Result<Response> {
     let purchase = form.content?;
+    if purchase
+        .total_pour
+        .is_some_and(|shown| shown != purchase.quantite)
+    {
+        return purchase.show_total();
+    }
     match shop.place(&purchase).await {
         Ok(order) => {
             let receipt = go_to(&format!("/commandes/pages/{}", order.reference))?;
@@ -110,6 +118,15 @@ impl Shop {
             wished: purchase.quantite,
         };
         Ok((StatusCode::CONFLICT, Page(page)).into_response())
+    }
+}
+
+impl Purchase {
+    /// Personne ne commande sans avoir vu le total.
+    fn show_total(&self) -> Result<Response> {
+        let (product, quantity) = (self.produit, self.quantite);
+        let sheet = format!("/catalogue/pages/produits/{product}?quantite={quantity}");
+        Ok(go_to(&sheet)?.into_response())
     }
 }
 
