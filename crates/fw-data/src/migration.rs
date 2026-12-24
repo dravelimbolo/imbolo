@@ -1,5 +1,7 @@
 //! Migrations d'un module, suivies dans une table qui lui est propre.
 
+use std::pin::Pin;
+
 use sea_orm::sea_query::{Alias, IntoIden};
 use sea_orm::{DatabaseConnection, DbErr, DynIden};
 use sea_orm_migration::{MigrationStatus, MigrationTrait, MigratorTraitSelf};
@@ -14,6 +16,9 @@ pub mod cli;
 
 /// Liste ordonnée des migrations d'un module.
 pub type Migrations = Vec<Box<dyn MigrationTrait>>;
+
+/// Résultat de l'ajout des exemples : `false` si le module contient déjà des données.
+pub type Demo = Pin<Box<dyn Future<Output = fw_runtime::Result<bool>> + Send>>;
 
 /// État d'une migration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +39,7 @@ pub struct Migrator {
     migrations: fn() -> Migrations,
     has_events: bool,
     has_tasks: bool,
+    demo: Option<fn(DatabaseConnection) -> Demo>,
 }
 
 impl Migrator {
@@ -46,6 +52,7 @@ impl Migrator {
             migrations,
             has_events: false,
             has_tasks: false,
+            demo: None,
         }
     }
 
@@ -60,6 +67,13 @@ impl Migrator {
     #[must_use]
     pub fn with_tasks(mut self) -> Self {
         self.has_tasks = true;
+        self
+    }
+
+    /// Donne la fonction qui ajoute les exemples du module, appelée seulement par `fw demo`.
+    #[must_use]
+    pub fn with_demo(mut self, demo: fn(DatabaseConnection) -> Demo) -> Self {
+        self.demo = Some(demo);
         self
     }
 

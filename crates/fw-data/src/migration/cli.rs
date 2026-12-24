@@ -11,10 +11,19 @@ use crate::{DataError, connect};
 /// Échec d'une migration, avec le module concerné.
 #[derive(Debug, thiserror::Error)]
 enum Failure {
-    #[error("usage : migrate <up|status|down> [module] [étapes]")]
+    #[error("usage : migrate <up|status|down|demo> [module] [étapes]")]
     Usage,
     #[error("le module « {0} » n'a pas de migration")]
     UnknownModule(String),
+    #[error("aucun exemple à ajouter : lancer d'abord fw generate demo <module>")]
+    NoDemo,
+    #[error("{0} : des migrations sont en attente, lancer d'abord fw migrate")]
+    Pending(String),
+    #[error("{module} : {source}. Les exemples déjà ajoutés restent dans la base")]
+    Demo {
+        module: String,
+        source: fw_runtime::Error,
+    },
     #[error(transparent)]
     Connection(#[from] DataError),
     #[error("{module} : {source}")]
@@ -40,6 +49,8 @@ async fn execute(migrators: &[Migrator], arguments: &[String]) -> Result<(), Fai
         ["up", module] => for_each(migrators, Some(module), Action::Up).await,
         ["status"] => for_each(migrators, None, Action::Status).await,
         ["status", module] => for_each(migrators, Some(module), Action::Status).await,
+        ["demo"] => demo(migrators, None).await,
+        ["demo", module] => demo(migrators, Some(module)).await,
         ["down", module, steps] => {
             let steps = steps.parse().map_err(|_| Failure::Usage)?;
             for_each(migrators, Some(module), Action::Down(steps)).await
@@ -60,14 +71,7 @@ async fn for_each(
     module: Option<&str>,
     action: Action,
 ) -> Result<(), Failure> {
-    let selected = migrators
-        .iter()
-        .filter(|m| module.is_none_or(|name| m.module == name));
-    let selected: Vec<_> = selected.collect();
-    if let (Some(module), true) = (module, selected.is_empty()) {
-        return Err(Failure::UnknownModule(module.to_owned()));
-    }
-    for migrator in selected {
+    for migrator in select(migrators, module)? {
         let database = connect(&migrator.module, migrator.kind).await?;
         let failed = |source| Failure::Migration {
             module: migrator.module.clone(),
@@ -86,6 +90,62 @@ async fn for_each(
         }
     }
     Ok(())
+}
+
+fn select<'a>(
+    migrators: &'a [Migrator],
+    module: Option<&str>,
+) -> Result<Vec<&'a Migrator>, Failure> {
+    let selected = migrators
+        .iter()
+        .filter(|m| module.is_none_or(|name| m.module == name));
+    let selected: Vec<_> = selected.collect();
+    match module {
+        Some(module) if selected.is_empty() => Err(Failure::UnknownModule(module.to_owned())),
+        _ => Ok(selected),
+    }
+}
+
+/// Ajoute les exemples des modules qui en ont.
+async fn demo(migrators: &[Migrator], module: Option<&str>) -> Result<(), Failure> {
+    let mut selected = select(migrators, module)?;
+    selected.retain(|migrator| migrator.demo.is_some());
+    if selected.is_empty() {
+        return Err(Failure::NoDemo);
+    }
+    for migrator in selected {
+        let Some(create) = migrator.demo else {
+            continue;
+        };
+        let module = &migrator.module;
+        let database = connect(module, migrator.kind).await?;
+        let status = migrator.status(&database).await;
+        let status = status.map_err(|source| Failure::Migration {
+            module: module.clone(),
+            source,
+        })?;
+        if status.iter().any(|migration| !migration.applied) {
+            return Err(Failure::Pending(module.clone()));
+        }
+        let created = create(database).await.map_err(|source| Failure::Demo {
+            module: module.clone(),
+            source: explained(source),
+        })?;
+        if created {
+            println!("{module} : exemples ajoutés");
+        } else {
+            println!("{module} : contient déjà des données, rien n'a été ajouté");
+        }
+    }
+    Ok(())
+}
+
+/// Ajoute au message l'explication de chaque champ refusé.
+fn explained(mut error: fw_runtime::Error) -> fw_runtime::Error {
+    for (name, message) in &error.fields {
+        error.message += &format!(", {name} {message}");
+    }
+    error
 }
 
 async fn print_status(
