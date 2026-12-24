@@ -23,6 +23,8 @@
           {# Premier bouton du formulaire : la touche Entrée calcule, elle ne commande pas. #}
           <button class="bouton secondaire" type="submit" formmethod="get" formaction="/catalogue/pages/produits/{{ product.id }}">Actualiser le total</button>
         </div>
+        {# Une quantité modifiée sans recalcul revient ici avec son total, sans commander. #}
+        <input type="hidden" name="total_pour" value="{{ quantity }}">
         <div class="montant"><span>Total pour {{ quantity }}</span><output>{% call cadre::prix(total_cents) %}{% endcall %}</output></div>
         {% else %}
         {# Premier bouton du formulaire : Entrée sur une quantité la confirme, sans commander. #}
