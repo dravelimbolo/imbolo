@@ -4,7 +4,9 @@
 
 mod common;
 
-use common::{Build, Project, request};
+use std::path::Path;
+
+use common::{Build, DISPLAYED_CHOICES, Project, request};
 use imbolo_evolve::{Plan, PlanError, Request};
 use imbolo_manifest::Deployment;
 
@@ -89,7 +91,9 @@ fn passe_en_evenementiel_sans_toucher_au_code() {
         found.manifest.architecture().deployment,
         Deployment::EventDriven
     );
-    assert!(found.changes.actions().is_empty() && found.sources.actions().is_empty());
+    assert!(found.sources.actions().is_empty());
+    let changed: Vec<_> = found.changes.actions().keys().collect();
+    assert_eq!(changed, [Path::new(DISPLAYED_CHOICES)]);
     assert!(
         found
             .to_string()

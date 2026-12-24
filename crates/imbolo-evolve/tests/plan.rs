@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use common::{Project, request};
+use common::{DISPLAYED_CHOICES, Project, request};
 use imbolo_evolve::{Plan, PlanError};
 use imbolo_manifest::{Execution, TransactionStrategy};
 
@@ -38,7 +38,11 @@ fn annonce_les_effets_sans_rien_ecrire() {
             .collect::<Vec<_>>(),
         ["passer_commande"]
     );
-    let allowed = |path: &Path| path.starts_with("generated") || path.components().count() <= 2;
+    let allowed = |path: &Path| {
+        path.starts_with("generated")
+            || path.components().count() <= 2
+            || path == Path::new(DISPLAYED_CHOICES)
+    };
     assert!(plan.files().keys().all(|path| allowed(path)));
     let text = plan.to_string();
     for expected in ["saga", "outbox", "idempotence", "ne sont pas transférées"] {

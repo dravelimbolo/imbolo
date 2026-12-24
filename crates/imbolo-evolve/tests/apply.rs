@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
-use common::{Build, Project, request};
+use common::{Build, DISPLAYED_CHOICES, Project, request};
 use imbolo_evolve::{Applied, EvolveError, Mode, launch};
 
 const DECIDED: &[&str] = &["passer_commande"];
@@ -49,7 +49,13 @@ fn extrait_commandes_sans_toucher_au_metier() {
     let technical = |path: &str| {
         path.starts_with("generated/")
             || path.starts_with("deploiement/")
-            || ["fw.toml", "Cargo.lock", ".fw/generated.toml"].contains(&path)
+            || [
+                "fw.toml",
+                "Cargo.lock",
+                ".fw/generated.toml",
+                DISPLAYED_CHOICES,
+            ]
+            .contains(&path)
     };
     assert!(changed.lines().all(technical), "{changed}");
     assert!(matches!(
@@ -70,9 +76,13 @@ fn extrait_commandes_sans_toucher_au_metier() {
     .unwrap();
     let url = running.base_url.clone();
     let product = r#"{"name":"Lampe","price_cents":1500,"stock":5}"#;
-    let order =
-        |reference: &str| format!(r#"{{"reference":"{reference}","product_id":1,"quantity":2}}"#);
-    assert_eq!(http(&url, "POST", "/catalogue/produits", product).0, 201);
+    let (status, created) = http(&url, "POST", "/catalogue/produits", product);
+    assert_eq!(status, 201);
+    let (_, rest) = created.split_once("\"id\":").unwrap();
+    let id = rest.split(',').next().unwrap();
+    let order = |reference: &str| {
+        format!(r#"{{"reference":"{reference}","product_id":{id},"quantity":2}}"#)
+    };
     assert_eq!(http(&url, "POST", "/commandes", &order("a")).0, 201);
     assert_eq!(
         http(&url, "POST", "/catalogue/reserve", "[\"k\",1,1]").0,
@@ -80,7 +90,7 @@ fn extrait_commandes_sans_toucher_au_metier() {
     );
     running.stop("commandes").unwrap();
     assert_eq!(http(&url, "POST", "/commandes", &order("b")).0, 503);
-    let (status, body) = http(&url, "GET", "/catalogue/produits/1", "");
+    let (status, body) = http(&url, "GET", &format!("/catalogue/produits/{id}"), "");
     assert_eq!(status, 200);
     assert!(body.contains("\"stock\":3"), "{body}");
 }
