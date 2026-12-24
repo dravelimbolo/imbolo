@@ -8,7 +8,11 @@ import Introuvable from "../pages/Introuvable.vue";
 import Reserve from "./Reserve.vue";
 
 export const routes: RouteRecordRaw[] = [
-  { path: "/", component: Accueil },
+  {
+    path: "/",
+    component: Accueil,
+    meta: { title: t("Bienvenue dans Imbolo") },
+  },
   { path: "/auth", component: RouterView, children: accounts },
   ...screens.map(({ path, isPublic, routes }) => ({
     path: `/${path}`,

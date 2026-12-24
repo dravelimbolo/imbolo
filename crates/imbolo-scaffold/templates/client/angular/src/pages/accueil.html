@@ -1,0 +1,95 @@
+<div class="bienvenue">
+  <div class="tete">
+    <div class="enseigne">
+      <span class="logotype" role="img" aria-label="Imbolo"></span>
+      <span class="version">{{ project.version }}</span>
+    </div>
+    <nav class="liens" [attr.aria-label]="t('Ressources d\'Imbolo')">
+      <a href="https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md">
+        <span class="icone icone-documentation"></span>{{ t("Documentation") }}
+      </a>
+      <a href="https://github.com/dravelimbolo/imbolo">
+        <span class="icone icone-code"></span>{{ t("Code source") }}
+      </a>
+    </nav>
+  </div>
+
+  <div class="depart">
+    <div class="accueil">
+      <h1>{{ t("Bienvenue dans") }} <span>Imbolo</span></h1>
+      <p class="confirmation">
+        <span class="icone icone-succes"></span>
+        <span>
+          {{ t("Votre application") }} <strong>{{ project.name }}</strong>
+          {{ t("fonctionne.") }}
+        </span>
+      </p>
+    </div>
+    <div class="illustration">
+      <div class="sceau">
+        <div
+          class="caiman"
+          role="img"
+          [attr.aria-label]="
+            t('Le caïman à facettes d\'Imbolo se mord la queue.')
+          "
+        ></div>
+      </div>
+    </div>
+    <div class="vallee"></div>
+  </div>
+
+  <section class="etapes" aria-labelledby="titre-etapes">
+    <h2 id="titre-etapes">{{ t("Prochaines étapes") }}</h2>
+    <ol role="list">
+      @for (step of steps; track step.command) {
+        <li>
+          <span>{{ step.title }}</span>
+          <code #code
+            >{{ step.command }}{{ step.option ? " " : ""
+            }}<span class="parametre">{{ step.option }}</span></code
+          >
+          <app-copie
+            [text]="line(step)"
+            [name]="
+              t('Copier la commande {commande}', { commande: line(step) })
+            "
+            [done]="t('Commande copiée.')"
+            [source]="code"
+          />
+        </li>
+      }
+    </ol>
+  </section>
+
+  <section class="projet" aria-labelledby="titre-projet">
+    <h2 id="titre-projet">{{ t("Votre projet") }}</h2>
+    <dl>
+      <div>
+        <dt>{{ t("Architecture") }}</dt>
+        <dd>{{ t(project.deployment) }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("Code") }}</dt>
+        <dd>{{ t(project.code) }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("Base de données") }}</dt>
+        <dd>{{ t(project.database) }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="fichier" aria-labelledby="titre-fichier">
+    <h2 id="titre-fichier">
+      <span class="icone icone-fichier"></span>{{ t("Modifier cette page") }}
+    </h2>
+    <code #path>{{ file }}</code>
+    <app-copie
+      [text]="file"
+      [name]="t('Copier le chemin du fichier')"
+      [done]="t('Chemin copié.')"
+      [source]="path"
+    />
+  </section>
+</div>

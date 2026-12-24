@@ -6,6 +6,7 @@
 @import "../../../interface/styles/tokens.css";
 @import "../../../interface/styles/base.css" layer(projet);
 @import "../../../interface/styles/composants.css" layer(projet);
+@import "../../../interface/styles/bienvenue/bienvenue.css";
 
 /* Hors des couches, ces règles l'emportent : les formes et les contrastes viennent de tokens.css. */
 .v-btn {

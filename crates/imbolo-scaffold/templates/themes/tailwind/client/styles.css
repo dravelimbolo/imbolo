@@ -7,6 +7,7 @@
 @import "../../../interface/styles/tokens.css";
 @import "../../../interface/styles/base.css" layer(projet);
 @import "../../../interface/styles/composants.css" layer(projet);
+@import "../../../interface/styles/bienvenue/bienvenue.css";
 
 /* bg-action, text-discret ou rounded-bouton suivent tokens.css, mode sombre compris. */
 @theme inline {
