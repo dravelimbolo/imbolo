@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use imbolo_runtime::access::{Guard, Routes};
 use imbolo_runtime::documentation::Documentation;
+use imbolo_runtime::page::Pages;
 use imbolo_runtime::server::{App, Task};
 use imbolo_runtime::transaction::Transactions;
 
@@ -21,6 +22,7 @@ pub async fn application() -> io::Result<App> {
     let guard = Guard::closed();
     let background: Vec<Task> = vec![];
     let routes = Routes::new()
+        .merge(interface::routes())
         .nest("/catalogue", catalogue.routes)
         .nest("/commandes", commandes.routes);
     let documentation = Documentation::new(routes.document());
@@ -31,7 +33,10 @@ pub async fn application() -> io::Result<App> {
         internal: None,
         background,
         documentation,
-        pages: None,
+        pages: Some(Pages {
+            error: interface::error,
+            sign_in: None,
+        }),
         languages: None,
     })
 }

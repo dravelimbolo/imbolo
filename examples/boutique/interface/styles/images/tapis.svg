@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-labelledby="titre">
+  <title id="titre">Tapis vert tissé de losanges écrus et ocre, à franges courtes</title>
+  <defs>
+    <pattern id="fils" patternUnits="userSpaceOnUse" width="12" height="10">
+      <path fill="#BE752C" d="M0 0h12v5L1 3Z"/>
+      <path fill="#F1C36D" d="M0 0h12v3H0Zm0 6h12v2L0 9Z"/>
+    </pattern>
+    <pattern id="lisiere" patternUnits="userSpaceOnUse" width="20" height="200">
+      <path fill="#FBF0D5" d="m0 7 9 10 9-10ZM0 193l9-10 9 10Z"/>
+      <path fill="#5CC4A4" d="m0 17 9-10H0Zm0 166 9 10H0Z"/>
+    </pattern>
+    <g id="noeud">
+      <path fill="#FBF0D5" d="M-46 0 0-58 46 0 0 58Z"/>
+      <path fill="#E0A030" d="M-37 0 0-47 37 0 0 47Z"/>
+      <path fill="#BE752C" d="M0-47 37 0 0 47Z"/>
+      <path fill="#0F5C4A" d="M-24 0 0-32 24 0 0 32Z"/>
+      <path fill="#FBF0D5" d="M-10 0 0-13 10 0 0 13Z"/>
+    </g>
+  </defs>
+  <g transform="matrix(.92 .28 -.67 .72 171 62)">
+    <path fill="#102F28" opacity=".14" d="M13 0h305v209H13Z"/>
+    <path fill="url(#fils)" d="M-14 0h18v200h-18Zm312 0h16v200h-16Z"/>
+    <path fill="#073F36" d="M0 0h300v207H3Z"/>
+    <path fill="#0F5C4A" d="M0 0h300v200H0Z"/>
+    <path fill="url(#lisiere)" d="M0 0h300v200H0Z"/>
+    <path stroke="#E0A030" stroke-width="4" fill="none" d="M9 22h282v156H9Z"/>
+    <path fill="#338568" d="M17 29h266v142H17Z"/>
+    <path fill="#0F5C4A" d="m17 100 44-68 44 68 45-68 44 68 45-68 44 68-44 68-45-68-44 68-45-68-44 68Z"/>
+    <path fill="#5CC4A4" d="m21 34 27 1-27 41Zm258 0v42l-27-41ZM21 166v-42l27 41Zm258 0-27-1 27-41Z"/>
+    <path fill="#E0A030" d="m105 33 17 23-17 23-17-23Zm89 0 17 23-17 23-17-23ZM105 121l17 23-17 23-17-23Zm89 0 17 23-17 23-17-23Z"/>
+    <use href="#noeud" transform="translate(61 100) scale(.86)"/>
+    <use href="#noeud" transform="translate(150 100) scale(1.05)"/>
+    <use href="#noeud" transform="translate(239 100) scale(.86)"/>
+  </g>
+</svg>

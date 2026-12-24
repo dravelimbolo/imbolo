@@ -10,16 +10,43 @@ use tokio::sync::Mutex;
 use crate::application::Products;
 use crate::domain::StockedProduct;
 
+/// Produits présentés à l'ouverture : nom, prix en centimes et stock.
+const SHOWCASE: [(&str, u64, u32); 6] = [
+    ("Chaise", 8_900, 4),
+    ("Lampe", 5_900, 3),
+    ("Vase", 3_200, 2),
+    ("Tapis", 12_500, 0),
+    ("Étagère", 14_900, 1),
+    ("Théière", 4_800, 5),
+];
+
 #[derive(Default)]
 struct State {
     products: BTreeMap<u64, StockedProduct>,
     reservations: HashMap<String, u64>,
 }
 
-#[derive(Default)]
 pub struct MemoryProducts {
     last_id: AtomicU64,
     state: Mutex<State>,
+}
+
+impl MemoryProducts {
+    /// Boutique déjà garnie.
+    pub fn showcase() -> Self {
+        let products = (1..).zip(SHOWCASE).map(|(id, (name, price_cents, stock))| {
+            let product = StockedProduct::new(id, name.to_owned(), price_cents, stock);
+            (id, product)
+        });
+        let products: BTreeMap<_, _> = products.collect();
+        Self {
+            last_id: AtomicU64::new(products.len() as u64),
+            state: Mutex::new(State {
+                products,
+                ..State::default()
+            }),
+        }
+    }
 }
 
 #[async_trait]
