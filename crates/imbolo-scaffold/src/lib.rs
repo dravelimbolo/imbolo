@@ -30,13 +30,8 @@ pub use name::validate as validate_name;
 pub enum RuntimeSource {
     /// Dossier local contenant les crates du framework.
     Path(PathBuf),
-    /// Version publiée dans un dépôt Git.
-    Git {
-        /// Adresse du dépôt.
-        url: String,
-        /// Tag de la version.
-        tag: String,
-    },
+    /// Version publiée sur crates.io.
+    Published(String),
 }
 
 /// Choix du développeur.
@@ -239,6 +234,6 @@ fn source(source: &RuntimeSource, package: &str) -> String {
     // La forme de débogage échappe les guillemets et les barres inverses, comme TOML.
     match source {
         RuntimeSource::Path(path) => format!("path = {:?}", path.join(package).to_string_lossy()),
-        RuntimeSource::Git { url, tag } => format!("git = {url:?}, tag = {tag:?}"),
+        RuntimeSource::Published(version) => format!("version = {version:?}"),
     }
 }

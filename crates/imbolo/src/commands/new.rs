@@ -12,6 +12,9 @@ use imbolo_scaffold::{Options, RuntimeSource, validate_name};
 use inquire::validator::Validation;
 use inquire::{Select, Text};
 
+/// Présent dans tout dossier qui contient les crates du framework.
+const RUNTIME_MANIFEST: &str = "imbolo-runtime/Cargo.toml";
+
 #[derive(Debug, Args)]
 pub struct Arguments {
     /// Nom du projet, qui devient celui de son dossier
@@ -165,24 +168,39 @@ fn ask_database() -> anyhow::Result<Database> {
     Ok(Database::ALL[index])
 }
 
-/// Préfère la copie demandée, puis celle d'où vient l'outil, puis la version publiée.
+/// Préfère la copie demandée, puis le clone d'où vient l'outil, puis la version publiée.
 fn runtime(requested: Option<PathBuf>) -> anyhow::Result<RuntimeSource> {
-    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let is_requested = requested.is_some();
-    let path = requested.unwrap_or(bundled);
-    if path.join("imbolo-runtime/Cargo.toml").is_file() {
-        let path = path
-            .canonicalize()
-            .context("dossier du runtime illisible")?;
-        return Ok(RuntimeSource::Path(path));
+    let Some(directory) = requested else {
+        let bundled = local_crates(Path::new(env!("CARGO_MANIFEST_DIR")));
+        return bundled.map_or_else(
+            || {
+                Ok(RuntimeSource::Published(
+                    env!("CARGO_PKG_VERSION").to_owned(),
+                ))
+            },
+            |path| existing(&path),
+        );
+    };
+    if !directory.join(RUNTIME_MANIFEST).is_file() {
+        bail!("{} ne contient pas imbolo-runtime", directory.display());
     }
-    if is_requested {
-        bail!("{} ne contient pas imbolo-runtime", path.display());
-    }
-    Ok(RuntimeSource::Git {
-        url: env!("CARGO_PKG_REPOSITORY").to_owned(),
-        tag: concat!("v", env!("CARGO_PKG_VERSION")).to_owned(),
-    })
+    existing(&directory)
+}
+
+fn existing(directory: &Path) -> anyhow::Result<RuntimeSource> {
+    let path = directory.canonicalize();
+    Ok(RuntimeSource::Path(
+        path.context("dossier du runtime illisible")?,
+    ))
+}
+
+/// Crates voisines de l'outil, sauf dans le cache de Cargo : il peut être vidé à tout moment.
+fn local_crates(package: &Path) -> Option<PathBuf> {
+    let crates = package.parent()?;
+    let is_cached = package
+        .ancestors()
+        .any(|directory| directory.join(".cargo-ok").exists());
+    (!is_cached && crates.join(RUNTIME_MANIFEST).is_file()).then(|| crates.to_owned())
 }
 
 /// Un projet créé dans un dépôt existant y reste. L'absence de Git n'est pas bloquante.
@@ -195,5 +213,30 @@ fn initialize_git(directory: &Path) {
     };
     if !git(&["rev-parse", "--is-inside-work-tree"]) && !git(&["init", "--quiet"]) {
         eprintln!("Dépôt Git non initialisé : fw evolve en aura besoin");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn le_cache_de_cargo_n_est_pas_un_clone() {
+        let root = tempfile::tempdir().unwrap();
+        let crates = root.path().join("crates");
+        let package = crates.join("imbolo");
+        fs::create_dir_all(crates.join("imbolo-runtime")).unwrap();
+        fs::create_dir_all(&package).unwrap();
+        assert_eq!(local_crates(&package), None);
+
+        fs::write(crates.join(RUNTIME_MANIFEST), "").unwrap();
+        assert_eq!(local_crates(&package), Some(crates));
+
+        fs::write(root.path().join(".cargo-ok"), "").unwrap();
+        assert_eq!(local_crates(&package), None);
     }
 }
