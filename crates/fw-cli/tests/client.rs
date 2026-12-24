@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use common::{command, fw, snapshot, succeeds};
 
-const RESOURCE: [&str; 13] = [
+const RESOURCE: [&str; 14] = [
     "generate",
     "resource",
     "Produit",
@@ -22,6 +22,7 @@ const RESOURCE: [&str; 13] = [
     "neuf:bool?",
     "sortie:date",
     "promotion:datetime?",
+    "photo:file?",
     "--module",
     "catalogue",
 ];
@@ -38,12 +39,14 @@ const LINKED_RESOURCE: [&str; 8] = [
     "catalogue",
 ];
 
-const PUBLIC_RESOURCE: [&str; 8] = [
+const PUBLIC_RESOURCE: [&str; 10] = [
     "generate",
     "resource",
     "Avis",
     "publie:bool?",
     "vu:datetime",
+    "capture:file?",
+    "piece_jointe:file?",
     "--public",
     "--plural",
     "avis",
