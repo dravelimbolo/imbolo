@@ -38,8 +38,8 @@ La barre du haut n'apparaît que si elle a un lien à montrer, par exemple aprè
 
 Pour la remplacer dans les pages du serveur :
 
-1. Écrire la vôtre dans `templates/accueil.html`, ou `templates/accueil.vue.html`.
-2. Retirer `mod bienvenue;` et `bienvenue::attach` de `src/lib.rs`, puis la ligne `/bienvenue/` de `templates/gabarits/page.html`.
+1. Écrire la vôtre dans `templates/accueil.html`, ou `templates/accueil.vue.html`. Cela suffit : les deux étapes suivantes retirent seulement les fichiers inutilisés.
+2. Retirer `mod bienvenue;` et la ligne `bienvenue::attach` de `src/lib.rs`, puis la ligne `/bienvenue/` de `templates/gabarits/page.html`.
 3. Supprimer `src/bienvenue.rs`, `scripts/copier.js` et `styles/bienvenue`.
 
 Dans un client, remplacer la page `Accueil`, supprimer `Copie`, `steps.ts` et `accueil.test.ts` à côté d'elle, puis `ui/clipboard.ts` et la ligne `bienvenue.css` de `ui/styles.css`.
