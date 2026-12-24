@@ -307,17 +307,20 @@ async fn cherche_trie_et_filtre() {{
 }
 
 fn page_test(resource: &Resource) -> String {
-    when(
+    // Sans connexion, l'application du test ne change pas.
+    let variable = if resource.is_public { "app" } else { "mut app" };
+    let test = when(
         has_text(resource),
         r#"
 #[tokio::test]
 async fn garde_la_recherche_dans_la_page() {
-    let mut app = App::start();
+    let {{app}} = App::start();
 {{sign_in}}    let list = app.page(&format!("{PAGES}?search=%22%3E%26+x&sort=-id")).await;
     assert_eq!(list.status, 200);
     assert!(list.body.contains("Aucun résultat"));
     assert!(list.body.contains("value=\"&#34;&#62;&#38; x\""), "{}", list.body);
 }
 "#,
-    )
+    );
+    test.replace("{{app}}", variable)
 }
