@@ -7,6 +7,8 @@ mod common;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Output;
+use std::sync::{Mutex, PoisonError};
 
 use common::{command, fw, snapshot, succeeds};
 
@@ -167,6 +169,14 @@ fn le_client_angular_passe_ses_controles() {
     verify("angular");
 }
 
+/// Les projets partagent leur dossier de compilation : sans cette attente, un test lancerait
+/// l'application qu'un autre vient de compiler.
+fn launch(root: &Path, arguments: &[&str]) -> Output {
+    static ALONE: Mutex<()> = Mutex::new(());
+    let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+    fw(root, arguments)
+}
+
 /// Le client et ses tests restent les mêmes après l'extraction d'un module.
 fn verify(kind: &str) {
     let parent = tempfile::tempdir().unwrap();
@@ -192,18 +202,18 @@ fn verify(kind: &str) {
         "client/src/ui",
     ];
     run("npm", &ui);
-    succeeds(&fw(root, &["generate", "client"]));
-    succeeds(&fw(root, &["check", "--only", "client"]));
+    succeeds(&launch(root, &["generate", "client"]));
+    succeeds(&launch(root, &["check", "--only", "client"]));
     // Prettier vient de passer : les fichiers du thème sont pourtant toujours reconnus.
     succeeds(&fw(root, &["theme", "bootstrap"]));
     run("npm", &["run", "build", "--prefix", "client"]);
-    succeeds(&fw(root, &["check", "--only", "client"]));
+    succeeds(&launch(root, &["check", "--only", "client"]));
     succeeds(&fw(root, &["theme", "material"]));
     run("npm", &["install", "--prefix", "client", "--no-fund"]);
     run("npm", &ui);
     run("npm", &["run", "build", "--prefix", "client"]);
     run("npm", &["audit", "--prefix", "client"]);
-    succeeds(&fw(root, &["check", "--only", "client"]));
+    succeeds(&launch(root, &["check", "--only", "client"]));
     succeeds(&fw(root, &["theme", "tailwind"]));
     run("npm", &["install", "--prefix", "client", "--no-fund"]);
     run("npm", &ui);
@@ -221,13 +231,13 @@ fn verify(kind: &str) {
     let extracted = text.replace(entry, &format!("{entry}execution = \"service\"\n"));
     fs::write(&manifest, extracted).unwrap();
     succeeds(&fw(root, &["generate", "wiring"]));
-    succeeds(&fw(root, &["check", "--only", "client"]));
+    succeeds(&launch(root, &["check", "--only", "client"]));
 
     // Une API modifiée sans mettre à jour le client est signalée.
     let path = root.join("client/openapi.json");
     let known = fs::read_to_string(&path).unwrap();
     fs::write(&path, known.replacen("\"prix\"", "\"tarif\"", 1)).unwrap();
-    let refused = fw(root, &["check", "--only", "client"]);
+    let refused = launch(root, &["check", "--only", "client"]);
     assert!(!refused.status.success());
     let output = [refused.stdout, refused.stderr].concat();
     let message = String::from_utf8_lossy(&output);
