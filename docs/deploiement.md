@@ -68,6 +68,27 @@ Sans Docker, lancer `cargo run -p issue-certificates` avec `FW_TLS_DIRECTORY`, p
 
 Ne pas modifier les fichiers générés : `fw` refuserait ensuite de les mettre à jour. Écrire les changements dans `deploiement/compose.override.yaml`, que Docker ajoute de lui-même quand la commande est lancée depuis ce dossier.
 
+## Mesures
+
+Chaque processus peut compter ses demandes, pour un outil comme Prometheus :
+
+```bash
+FW_METRICS_ADDRESS=127.0.0.1:9100 fw serve
+curl http://127.0.0.1:9100/metrics
+```
+
+```text
+http_request_duration_seconds_count{route="/catalogue/produits/{id}",method="GET",status="200"} 42
+```
+
+| Question | Requête Prometheus |
+|---|---|
+| Demandes par seconde | `sum(rate(http_request_duration_seconds_count[5m]))` |
+| Part des erreurs | `sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(http_request_duration_seconds_count[5m]))` |
+| Durée de 95 % des demandes, par route | `histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[5m])))` |
+
+Sans cette variable, rien n'est mesuré. Plusieurs processus sur une même machine demandent chacun leur adresse. Avec les conteneurs fournis, écrire `FW_METRICS_ADDRESS=0.0.0.0:9100` dans `.env.application`, puis ajouter Prometheus au réseau des processus. Ne jamais publier ce port : les mesures ne demandent aucun mot de passe. Voir la [décision](adr/027-mesures.md).
+
 ## Protections
 
 1. Les processus n'ont ni droits administrateur ni privilèges, et leur système de fichiers est en lecture seule.
