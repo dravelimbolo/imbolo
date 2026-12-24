@@ -149,6 +149,17 @@ async fn accepte_le_rythme_des_tests() {
         assert_eq!(app.get("/catalogue/ligne_tarifs").await.0, 200);
     }
 }
+
+#[tokio::test]
+async fn accepte_de_nombreuses_connexions() {
+    if std::env::var_os("BASE_URL").is_none() {
+        return;
+    }
+    let mut app = App::start();
+    for _ in 0..25 {
+        assert_eq!(app.login(&App::unique_email(), "inconnu").await, 401);
+    }
+}
 "#;
 
 fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>) -> Api {
@@ -162,7 +173,7 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
     runner.fw(&root, &["add", "auth"]);
     for resource in [
         "Produit nom:text prix:int actif:bool note:text? sortie:datetime?",
-        "LigneTarif remise:int? jour:date debut:datetime fin:date? --public",
+        "LigneTarif code:text remise:int? jour:date debut:datetime fin:date? --public",
         // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
         "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif? photo:file?",
         "Avis note:int article:Article --plural avis",

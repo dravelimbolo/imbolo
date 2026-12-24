@@ -14,7 +14,7 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 | Panne du code | Réponse 500 sans détail | Détail dans le journal |
 | Journal | Sans paramètre d'URL ni en-tête | `FW_LOG` : `error`, `warn`, `info`, `debug`, `trace` |
 
-`/sante` n'est pas soumise à ces limites. `fw check` et `fw evolve` testent l'application avec un débit de 1 000 : tous les tests d'un projet s'y adressent en même temps.
+`/sante` n'est pas soumise à ces limites. `fw check` et `fw evolve` testent l'application avec un débit et un nombre de connexions de 1 000 : tous les tests d'un projet s'y adressent en même temps.
 
 ## Droits d'accès
 

@@ -204,6 +204,7 @@ pub fn launch(
             // Il envoie aussi plus de demandes qu'une personne.
             command
                 .env("FW_RATE_LIMIT", "1000")
+                .env("FW_LOGIN_LIMIT", "1000")
                 .env_remove("FW_MAIL_URL")
                 .env_remove("FW_PUBLIC_URL");
         }

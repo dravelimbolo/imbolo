@@ -20,8 +20,10 @@ use crate::{ADMIN_EMAIL_VARIABLE, ADMIN_PASSWORD_VARIABLE, ADMINISTRATOR, token}
 
 /// Échecs par minute pour un compte depuis une même adresse.
 const FAILURES_PER_ACCOUNT: u32 = 5;
-/// Échecs par minute depuis une même adresse, tous comptes confondus.
+/// Échecs et inscriptions par minute depuis une même adresse, tous comptes confondus.
 const FAILURES_PER_CLIENT: u32 = 20;
+/// Remplace `FAILURES_PER_CLIENT`, par exemple pour un bureau qui partage une adresse.
+const CLIENT_LIMIT_VARIABLE: &str = "FW_LOGIN_LIMIT";
 const MAXIMUM_EMAIL_LENGTH: usize = 254;
 const MAXIMUM_ROLE_LENGTH: usize = 40;
 
@@ -56,6 +58,7 @@ pub struct Accounts {
     pub(crate) passwords: Passwords,
     pub(crate) providers: Providers,
     pub(crate) throttle: Throttle,
+    failures_per_client: u32,
     pub(crate) mailer: Option<Mailer>,
     administrator: OnceCell<()>,
 }
@@ -72,6 +75,19 @@ pub(crate) struct Session {
 pub(crate) struct Attempt<'a> {
     throttle: &'a Throttle,
     keys: [String; 2],
+}
+
+/// Une valeur illisible garde la limite par défaut, la plus prudente.
+fn failures_per_client() -> u32 {
+    let Ok(text) = env::var(CLIENT_LIMIT_VARIABLE) else {
+        return FAILURES_PER_CLIENT;
+    };
+    text.parse().unwrap_or_else(|_| {
+        tracing::warn!(
+            "{CLIENT_LIMIT_VARIABLE} n'est pas un nombre : {FAILURES_PER_CLIENT} employé"
+        );
+        FAILURES_PER_CLIENT
+    })
 }
 
 impl Attempt<'_> {
@@ -92,6 +108,7 @@ impl Accounts {
             passwords: Passwords::new(),
             providers: Providers::default(),
             throttle: Throttle::default(),
+            failures_per_client: failures_per_client(),
             mailer: None,
             administrator: OnceCell::new(),
         }
@@ -193,7 +210,7 @@ impl Accounts {
     pub(crate) fn attempt(&self, email: &str, client: IpAddr) -> Result<Attempt<'_>> {
         let client = client.to_string();
         let pair = format!("{client} {email}");
-        let is_allowed = self.throttle.attempt(&client, FAILURES_PER_CLIENT)
+        let is_allowed = self.throttle.attempt(&client, self.failures_per_client)
             && self.throttle.attempt(&pair, FAILURES_PER_ACCOUNT);
         if !is_allowed {
             return Err(Error::new(
