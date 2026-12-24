@@ -53,8 +53,8 @@ impl Worker<VerifierProduit> for Verification {
         let Some(mut produit) = self.produits.find(job.produit_id).await? else {
             return Ok(());
         };
-        // Un second essai ne change rien.
-        if !produit.content.nom.ends_with(" (vérifié)") {
+        // Un second essai ne change rien, ni les produits que relisent les autres tests.
+        if produit.content.nom == "Lampe" {
             produit.content.nom += " (vérifié)";
             self.produits.update(produit.id, produit.content).await?;
         }
