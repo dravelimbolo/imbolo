@@ -4,13 +4,17 @@ Ce projet suit le versionnement sémantique.
 
 ## Non publié
 
+## 0.1.0, à dater le jour de la publication
+
+Première version publiée.
+
 ### Ajouté
 
 1. Workspace Rust et commande `fw` minimale.
 2. Contrôles automatiques : format, lint, tests et audit des dépendances.
 3. Décisions d'architecture et guide de contribution.
 4. Lecture et validation du manifeste `fw.toml`.
-5. Briques communes `fw-runtime` et application témoin à deux modules.
+5. Briques communes `imbolo-runtime` et application témoin à deux modules.
 6. Commande `fw check` pour les règles d'architecture.
 7. Suivi des fichiers générés, sans écrasement du code manuel.
 8. Commande `fw generate wiring` : câblage produit à partir du manifeste et des contrats.
@@ -82,10 +86,11 @@ Ce projet suit le versionnement sémantique.
 74. Fichiers joints avec `photo:file?`, dans l'API et les pages du serveur : contenu dans la base, type vérifié et limite de taille propre.
 75. Fichiers joints dans les clients React, Vue et Angular : envoi, aperçu, remplacement et retrait.
 76. Mesures des demandes au format de Prometheus, sur une adresse à part et fermée par défaut.
-77. Cache en mémoire pour les services, `fw_runtime::cache`, avec une taille et une durée obligatoires.
+77. Cache en mémoire pour les services, `imbolo_runtime::cache`, avec une taille et une durée obligatoires.
 78. Exemples d'un module avec `fw generate demo`, ajoutés dans des tables vides par `fw demo`.
 79. `fw check` ne refuse plus un grand projet dont les tests dépassaient la limite de débit.
 80. Connexions chiffrées à PostgreSQL et MySQL, dès que le serveur les propose. Un serveur MySQL 8.4 neuf est accepté.
 81. `fw check` accepte un projet qui réunit toutes les fonctions, et une ressource publique avec des pages. Limite de connexions par adresse réglable avec `FW_LOGIN_LIMIT`.
 82. Clients sans demande inutile en 404 : icône de l'onglet, comptes absents, élément supprimé. Champ de recherche assez large avec chaque thème.
 83. Option `--label` de `fw generate resource` : libellés avec accents dans les pages, les clients et la documentation de l'API.
+84. Installation avec `cargo install imbolo`. Le projet créé dépend de la version publiée, et les crates s'appellent `imbolo-…`.

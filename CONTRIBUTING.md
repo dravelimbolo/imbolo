@@ -48,10 +48,19 @@ Le code est en anglais. La ligne de commande, la documentation, les issues et le
 
 Un tag annoté SemVer, comme `v0.1.0`, correspond toujours à du code livré sur `main` et à une release GitHub.
 
+Une version publiée sur crates.io ne se remplace pas. L'ordre est donc toujours le même :
+
+1. Répéter avec `cargo publish --workspace --dry-run --locked`, qui n'envoie rien.
+2. Fusionner la branche `release/<version>` dans `main`, avec une CI verte.
+3. Publier depuis ce commit avec `cargo publish --workspace --locked`.
+4. Poser le tag sur ce même commit et créer la release GitHub.
+
+Les liens de `README.md` sont des adresses complètes, car crates.io affiche aussi cette page.
+
 ## Renommer le framework
 
 ```bash
 scripts/renommer.sh NouveauNom
 ```
 
-Le script change le nom dans le code et la documentation, ainsi que l'adresse du dépôt. La commande `fw`, la licence et l'historique du journal ne changent pas.
+Le script change le nom des crates, du code et de la documentation, ainsi que l'adresse du dépôt. La commande `fw`, la licence et l'historique du journal ne changent pas.
