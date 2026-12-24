@@ -4,6 +4,11 @@ Ce projet suit le versionnement sémantique.
 
 ## Non publié
 
+### Ajouté
+
+1. Page de bienvenue des projets neufs, pour les pages du serveur et les clients React, Vue et Angular, avec les choix du projet et des commandes à copier.
+2. Symbole d'Imbolo comme icône d'un projet neuf.
+
 ## 0.1.0, à dater le jour de la publication
 
 Première version publiée.
