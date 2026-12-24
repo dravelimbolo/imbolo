@@ -139,7 +139,9 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
     let mut list = String::new();
     for name in &modules {
         let _ = writeln!(cargo, "{name}.workspace = true");
-        let _ = writeln!(list, "{},", migrator(root, manifest, name)?);
+        let migrator = migrator(root, manifest, name)?;
+        let demo = demo(root, manifest, name)?;
+        let _ = writeln!(list, "{migrator}{demo},");
     }
     cargo += "fw-data.workspace = true\ntokio.workspace = true\n\n[lints]\nworkspace = true\n";
     let main = format!(
@@ -148,6 +150,21 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
     files.insert("generated/migrate/Cargo.toml".into(), cargo);
     files.insert("generated/migrate/src/main.rs".into(), main);
     Ok(())
+}
+
+/// Appel qui donne les exemples d'un module, vide s'il n'en a pas.
+fn demo(root: &Path, manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
+    let Some(inputs) = module::demo(root, module)? else {
+        return Ok(String::new());
+    };
+    let arguments = inputs.iter().map(|input| match input {
+        Input::Events => format!("fw_data::events::{}", events::emitter(manifest, module)),
+        _ => "database".to_owned(),
+    });
+    let arguments = arguments.collect::<Vec<_>>().join(", ");
+    Ok(format!(
+        ".with_demo(|database| Box::pin({module}::demo::create({arguments})))"
+    ))
 }
 
 /// Expression qui décrit la base et les migrations d'un module.

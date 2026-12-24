@@ -21,6 +21,7 @@ pub use changes::{Action, Changes, Conflict, ConflictReason};
 pub use contract::{Contract, Operation, internal_path as internal_contract_path};
 pub use deployment::application_name;
 pub use ledger::{LEDGER_PATH, Ledger};
+pub use module::repository_emits;
 pub use topology::{
     APPLICATION, IDENTITY_MODULE, Process, database_url_variable, internal_url_variable, processes,
     public_url_variable,
