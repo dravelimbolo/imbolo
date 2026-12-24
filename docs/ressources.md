@@ -73,7 +73,7 @@ curl -X PUT -H "Content-Type: application/octet-stream" --data-binary @lampe.png
 | `PUT` à la même adresse | Ajouter ou remplacer | `WRITE` |
 | `DELETE` à la même adresse | Retirer | `WRITE` |
 
-Le fichier s'ajoute après la création de l'élément. Modifier l'élément le garde, supprimer l'élément le supprime. Dans les pages du serveur, la colonne du fichier ouvre une page pour le voir, le remplacer ou le retirer.
+Le fichier s'ajoute après la création de l'élément. Modifier l'élément le garde, supprimer l'élément le supprime. Dans les pages du serveur et les écrans des clients, la colonne du fichier ouvre une page pour le voir, le remplacer ou le retirer.
 
 La limite est de 5 Mio, réglée par `FW_FILE_LIMIT`. Une règle du projet, comme n'accepter que des images, s'ajoute dans la méthode `photo` du service. Voir la [sécurité](securite.md) et la [décision](adr/026-fichiers.md).
 

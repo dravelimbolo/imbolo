@@ -50,6 +50,7 @@ Le mode sombre suit le réglage du système.
 | `bouton`, `lien_bouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
 | `champ`, `case`, `oui_non` | Saisie avec libellé, aide et erreur |
 | `identifiant` | Adresse du compte, cachée, pour les gestionnaires de mots de passe |
+| `fichier`, `apercu` | Choix d'un fichier, et image déjà envoyée |
 | `carte` | Groupe d'informations |
 | `tableau` | Liste, qui défile dans son cadre sur un petit écran |
 | `alerte` | Confirmation ou problème |
