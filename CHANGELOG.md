@@ -85,3 +85,4 @@ Ce projet suit le versionnement sémantique.
 77. Cache en mémoire pour les services, `fw_runtime::cache`, avec une taille et une durée obligatoires.
 78. Exemples d'un module avec `fw generate demo`, ajoutés dans des tables vides par `fw demo`.
 79. `fw check` ne refuse plus un grand projet dont les tests dépassaient la limite de débit.
+80. Connexions chiffrées à PostgreSQL et MySQL, dès que le serveur les propose. Un serveur MySQL 8.4 neuf est accepté.
