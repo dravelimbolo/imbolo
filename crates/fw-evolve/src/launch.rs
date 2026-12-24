@@ -201,7 +201,9 @@ pub fn launch(
         }
         if temporary.is_some() {
             // Un test écrit ses messages dans un dossier : personne n'en reçoit.
+            // Il envoie aussi plus de demandes qu'une personne.
             command
+                .env("FW_RATE_LIMIT", "1000")
                 .env_remove("FW_MAIL_URL")
                 .env_remove("FW_PUBLIC_URL");
         }
