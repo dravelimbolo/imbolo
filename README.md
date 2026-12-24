@@ -6,7 +6,7 @@ Le développeur choisit son architecture à la création du projet, comprend ses
 
 ## État du projet
 
-Aucune version n'est publiée, et aucune application n'a encore été mise en ligne avec cet outil. Les commandes ci-dessous fonctionnent et sont testées à chaque changement.
+La version `0.1.0` est la première. Les commandes ci-dessous fonctionnent et sont testées à chaque changement, mais aucune application n'a encore été mise en ligne avec cet outil. Avant la version `1.0.0`, une nouvelle version peut demander d'adapter un projet ; le [journal](https://github.com/dravelimbolo/imbolo/blob/main/CHANGELOG.md) le signale.
 
 L'organisation du code, le déploiement et l'interface se choisissent séparément. Les deux premiers changent ensuite avec `fw evolve`, sans réécrire le métier.
 
@@ -16,7 +16,7 @@ L'organisation du code, le déploiement et l'interface se choisissent séparéme
 | Déploiement | Monolithe, monolithe modulaire, événementiel ou microservices |
 | Interface | Pages du serveur, React, Vue, Angular ou API seule |
 | Apparence | `neutre`, `registre`, `galet`, `bootstrap`, `material` ou `tailwind` |
-| Écriture des pages du serveur | Askama, proche de Twig, ou [syntaxe de Vue](docs/gabarits-vue.md) |
+| Écriture des pages du serveur | Askama, proche de Twig, ou [syntaxe de Vue](https://github.com/dravelimbolo/imbolo/blob/main/docs/gabarits-vue.md) |
 | Base de données | SQLite, PostgreSQL ou MySQL |
 
 ```mermaid
@@ -56,7 +56,7 @@ flowchart LR
 Rust 1.100 ou plus récent est nécessaire, avec rustfmt.
 
 ```bash
-cargo install --path crates/imbolo
+cargo install imbolo --locked
 fw new ma-boutique --interface serveur
 cd ma-boutique
 fw add auth
@@ -65,14 +65,14 @@ fw migrate
 fw serve
 ```
 
-L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` avant `fw serve`, puis se connecter avec ce compte sur `/auth/pages/connexion`. L'[application témoin](examples/boutique/README.md) montre l'extraction d'un module en service.
+L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` avant `fw serve`, puis se connecter avec ce compte sur `/auth/pages/connexion`. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
 
-Le projet créé utilise les crates de ce dépôt par leur chemin : garder le dépôt sur la machine.
+Le projet créé utilise les crates `imbolo-…` publiées sur crates.io, dans la même version que l'outil. Pour travailler sur le framework lui-même, `cargo install --path crates/imbolo` depuis un clone crée des projets reliés à ce clone.
 
 ## Documentation
 
-Le point d'entrée est [docs/README.md](docs/README.md). Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).
+Le point d'entrée est [docs/README.md](https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md). Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](https://github.com/dravelimbolo/imbolo/blob/main/CONTRIBUTING.md).
 
 ## Licence
 
-Projet distribué sous licence MIT. Voir le fichier [LICENSE](LICENSE).
+Projet distribué sous licence MIT. Voir le fichier [LICENSE](https://github.com/dravelimbolo/imbolo/blob/main/LICENSE).

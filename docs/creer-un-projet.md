@@ -60,6 +60,10 @@ flowchart TB
 
 L'API, sa documentation et ses tests sont identiques. Voir la [décision](adr/009-organisations-du-code.md).
 
-## Limite
+## Origine du framework
 
-Aucune version du framework n'est publiée. Le projet créé utilise donc les crates locales d'où vient l'outil, par un chemin absolu.
+| Installation de `fw` | Dépendances du projet créé |
+|---|---|
+| `cargo install imbolo --locked` | Version publiée sur crates.io, la même que l'outil |
+| `cargo install --path crates/imbolo`, depuis un clone | Crates du clone, par un chemin absolu : garder le clone sur la machine |
+| Option `--runtime <dossier>` | Crates de ce dossier |

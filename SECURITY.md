@@ -2,7 +2,7 @@
 
 ## Versions prises en charge
 
-Aucune version n'est encore publiée. Après la première publication, seule la dernière version recevra des corrections.
+Seule la dernière version publiée reçoit des corrections.
 
 ## Signaler une vulnérabilité
 
