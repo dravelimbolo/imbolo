@@ -82,6 +82,30 @@ impl App {
             .unwrap()
     }
 
+    /// Page affichée à une personne, redirections suivies : code, adresse et contenu.
+    async fn page(&self, path: &str) -> (u16, String, String) {
+        let request = self.client.get(format!("{}{path}", self.url));
+        Self::show(request).await
+    }
+
+    /// Envoie le formulaire d'une fiche.
+    async fn buy(&self, demande: &str, product: u64, quantity: u32) -> (u16, String, String) {
+        let body = format!("produit={product}&quantite={quantity}&demande={demande}");
+        let request = self
+            .client
+            .post(format!("{}/commandes/pages", self.url))
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("origin", &self.url)
+            .body(body);
+        Self::show(request).await
+    }
+
+    async fn show(request: reqwest::RequestBuilder) -> (u16, String, String) {
+        let response = request.header("accept", "text/html").send().await.unwrap();
+        let (status, path) = (response.status().as_u16(), response.url().path().to_owned());
+        (status, path, response.text().await.unwrap())
+    }
+
     async fn order(&self, reference: &str, product: u64, quantity: u32) -> (u16, Value) {
         let body = json!({ "reference": reference, "product_id": product, "quantity": quantity });
         self.post("/commandes", body).await
@@ -96,6 +120,12 @@ fn reference() -> String {
         .unwrap()
         .as_nanos();
     format!("ref-{now}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Identifiant du formulaire affiché sur une fiche.
+fn demande(page: &str) -> String {
+    let (_, rest) = page.split_once(r#"name="demande" value=""#).unwrap();
+    rest.split_once('"').unwrap().0.to_owned()
 }
 
 #[tokio::test]
@@ -164,4 +194,55 @@ async fn ne_vend_jamais_plus_que_le_stock() {
     }
     assert_eq!(accepted, 5);
     assert_eq!(app.stock(product).await, 0);
+}
+
+#[tokio::test]
+async fn commande_depuis_la_fiche_puis_affiche_un_recu() {
+    let app = App::start();
+    let product = app.product(4).await;
+    let (status, path, list) = app.page("/").await;
+    assert_eq!((status, path.as_str()), (200, "/catalogue/pages/produits"));
+    let sheet = format!("/catalogue/pages/produits/{product}");
+    assert!(list.contains(&sheet));
+
+    let (status, _, page) = app.page(&sheet).await;
+    assert_eq!(status, 200);
+    assert!(page.contains("60,00&nbsp;€"));
+    let demande = demande(&page);
+    let (status, receipt, page) = app.buy(&demande, product, 3).await;
+    assert_eq!(status, 200);
+    assert!(receipt.starts_with("/commandes/pages/BT-"));
+    assert!(page.contains("Commande confirmée") && page.contains("45,00&nbsp;€"));
+
+    // Ni un second envoi ni un rechargement ne commandent une deuxième fois.
+    assert_eq!(app.buy(&demande, product, 3).await.1, receipt);
+    assert_eq!(app.page(&receipt).await.0, 200);
+    assert_eq!(app.stock(product).await, 1);
+}
+
+#[tokio::test]
+async fn explique_un_stock_change_depuis_l_affichage() {
+    let app = App::start();
+    let product = app.product(5).await;
+    let sheet = format!("/catalogue/pages/produits/{product}");
+    let demande = demande(&app.page(&sheet).await.2);
+    assert_eq!(app.order(&reference(), product, 3).await.0, 201);
+
+    let (status, _, page) = app.buy(&demande, product, 5).await;
+    assert_eq!(status, 409);
+    assert!(page.contains("Stock insuffisant") && page.contains("Il en reste 2 en stock."));
+    assert_eq!(app.stock(product).await, 2);
+}
+
+#[tokio::test]
+async fn presente_les_refus_dans_une_page() {
+    let app = App::start();
+    let (status, _, page) = app.page("/catalogue/pages/produits/999999999").await;
+    assert_eq!(status, 404);
+    assert!(page.contains("Produit introuvable"));
+    let empty = app.product(0).await;
+    let (_, _, page) = app
+        .page(&format!("/catalogue/pages/produits/{empty}"))
+        .await;
+    assert!(page.contains("Épuisé") && !page.contains("<form"));
 }
