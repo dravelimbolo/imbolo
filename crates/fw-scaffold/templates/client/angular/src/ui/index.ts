@@ -4,4 +4,5 @@ export { Bouton, LienBouton } from "./bouton";
 export { Carte } from "./carte";
 export { Case, Champ, Choix, OuiNon } from "./champ";
 export { EtatVide } from "./etat-vide";
+export { Apercu, Fichier } from "./fichier";
 export { Tableau } from "./tableau";

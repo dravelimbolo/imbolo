@@ -25,6 +25,7 @@ export const classes = {
     libelle: "flex min-h-12 items-center gap-3 font-semibold",
     saisie: "size-6 accent-action",
   },
+  apercu: "apercu",
   carte: `${bloc} grid content-start gap-3 p-6`,
   cadre: "tableau",
   tableau: "",
