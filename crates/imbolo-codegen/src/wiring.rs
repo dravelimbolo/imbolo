@@ -16,7 +16,10 @@ use crate::module::{self, Input};
 use crate::topology::{
     APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, certificates, client, deployment, events, navigation};
+use crate::{
+    CodegenError, certificates, client, deployment, events, navigation,
+    project::{self, Project},
+};
 
 pub(crate) const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -64,6 +67,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
     }
     if manifest.has_interface(InterfaceKind::Server) {
         files.insert(navigation::PATH.into(), navigation::render(root, manifest)?);
+        files.insert(project::PATH.into(), Project::read(root, manifest)?.rust());
     }
     if manifest.client().is_some() {
         client::generate(root, manifest, &mut files)?;

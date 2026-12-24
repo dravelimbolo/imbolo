@@ -13,6 +13,7 @@ mod imports;
 mod ledger;
 mod module;
 mod navigation;
+mod project;
 mod topology;
 mod translations;
 mod wiring;
