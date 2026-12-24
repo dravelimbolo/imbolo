@@ -264,6 +264,17 @@ impl Deployment {
             Self::Microservices => "microservices",
         }
     }
+
+    /// Nom affiché aux personnes.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Monolith => "Monolithe",
+            Self::ModularMonolith => "Monolithe modulaire",
+            Self::EventDriven => "Événementiel",
+            Self::Microservices => "Microservices",
+        }
+    }
 }
 
 impl Database {
@@ -277,6 +288,16 @@ impl Database {
             Self::Postgres => "postgres",
             Self::Mysql => "mysql",
             Self::Sqlite => "sqlite",
+        }
+    }
+
+    /// Nom affiché aux personnes.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Postgres => "PostgreSQL",
+            Self::Mysql => "MySQL",
+            Self::Sqlite => "SQLite",
         }
     }
 }
@@ -363,6 +384,15 @@ impl CodeStyle {
         match self {
             Self::NTiers => "n-tiers",
             Self::Hexagonal => "hexagonal",
+        }
+    }
+
+    /// Nom affiché aux personnes.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::NTiers => "N-tiers",
+            Self::Hexagonal => "Hexagonal",
         }
     }
 
