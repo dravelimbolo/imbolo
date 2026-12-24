@@ -99,7 +99,7 @@ Chaque processus vérifie les droits lui-même. Appeler un service sans passer p
 | Jeton de session | 256 bits aléatoires, seule son empreinte est stockée |
 | Cookie | `HttpOnly`, `SameSite=Lax`, `Secure` et préfixe `__Host-` hors développement |
 | Durée d'une session | 7 jours |
-| Échecs de connexion | 5 par minute pour un compte depuis une adresse, 20 par minute depuis une adresse |
+| Échecs de connexion | 5 par minute pour un compte depuis une adresse, 20 par minute depuis une adresse, inscriptions par message comprises. Pour un bureau qui partage une adresse, changer cette seconde limite avec `FW_LOGIN_LIMIT` |
 
 Les règles sensibles sont dans la crate `fw-auth` : une correction profite au projet dès la mise à jour. Le module `modules/auth` appartient au développeur, qui y règle la durée des sessions et l'ouverture des inscriptions.
 

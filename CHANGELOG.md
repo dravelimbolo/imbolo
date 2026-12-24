@@ -86,3 +86,4 @@ Ce projet suit le versionnement sémantique.
 78. Exemples d'un module avec `fw generate demo`, ajoutés dans des tables vides par `fw demo`.
 79. `fw check` ne refuse plus un grand projet dont les tests dépassaient la limite de débit.
 80. Connexions chiffrées à PostgreSQL et MySQL, dès que le serveur les propose. Un serveur MySQL 8.4 neuf est accepté.
+81. `fw check` accepte un projet qui réunit toutes les fonctions, et une ressource publique avec des pages. Limite de connexions par adresse réglable avec `FW_LOGIN_LIMIT`.
