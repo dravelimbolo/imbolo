@@ -48,7 +48,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
 }
 
 /// Chemin Rust d'un dossier du module.
-fn path(directory: &str) -> String {
+pub(super) fn path(directory: &str) -> String {
     format!("crate::{}", directory.replace('/', "::"))
 }
 

@@ -3,6 +3,7 @@
 pub mod add;
 mod architecture;
 pub mod check;
+pub mod demo;
 pub mod doctor;
 pub mod evolve;
 pub mod explain;
