@@ -1,0 +1,36 @@
+//! Fichiers de la page de bienvenue, à retirer avec elle.
+
+use imbolo_runtime::access::Routes;
+
+macro_rules! images {
+    ($($name:literal),* $(,)?) => {
+        [$((
+            concat!("/bienvenue/", $name, ".svg"),
+            include_str!(concat!("../styles/bienvenue/", $name, ".svg")),
+        )),*]
+    };
+}
+
+const STYLES: &str = include_str!("../styles/bienvenue/bienvenue.css");
+const SCRIPT: &str = include_str!("../scripts/copier.js");
+const IMAGES: [(&str, &str); 11] = images![
+    "book-open",
+    "circle-check",
+    "code-xml",
+    "copy",
+    "file-code",
+    "logo",
+    "logo-nuit",
+    "paysage",
+    "paysage-nuit",
+    "symbole",
+    "symbole-nuit",
+];
+
+/// Ajoute les styles, le script et les images.
+pub fn attach(routes: Routes) -> Routes {
+    let routes = routes
+        .asset("/bienvenue/bienvenue.css", "text/css; charset=utf-8", STYLES)
+        .asset("/bienvenue/copier.js", "text/javascript; charset=utf-8", SCRIPT);
+    IMAGES.into_iter().fold(routes, |routes, (path, image)| routes.asset(path, "image/svg+xml", image))
+}

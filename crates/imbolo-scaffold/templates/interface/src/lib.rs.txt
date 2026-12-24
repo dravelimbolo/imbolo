@@ -1,10 +1,14 @@
 //! Pages communes : gabarit, composants, styles, accueil et erreurs.
 
+mod bienvenue;
+pub mod project;
 mod theme;
 
 use askama::Template;
 use imbolo_runtime::access::{Access, Routes};
 use imbolo_runtime::page::{ErrorView, Frame, Page};
+
+use project::{PROJECT, Project};
 
 /// Un seul fichier à charger. L'ordre compte : le projet passe après la bibliothèque du thème.
 const STYLES: &str = concat!(
@@ -20,6 +24,7 @@ const ICON: &str = include_str!("../styles/icone.svg");
 #[template(path = "accueil.html")]
 struct Home {
     frame: Frame,
+    project: Project,
 }
 
 #[derive(Template)]
@@ -35,6 +40,7 @@ pub fn routes() -> Routes {
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
         .asset("/icone.svg", "image/svg+xml", ICON);
+    let routes = bienvenue::attach(routes);
     let images = theme::IMAGES.iter();
     images.fold(routes, |routes, (path, image)| {
         routes.asset(path, "image/svg+xml", image)
@@ -42,7 +48,10 @@ pub fn routes() -> Routes {
 }
 
 async fn home(frame: Frame) -> Page<Home> {
-    Page(Home { frame })
+    Page(Home {
+        frame,
+        project: PROJECT,
+    })
 }
 
 /// Page affichée à la place d'une erreur.

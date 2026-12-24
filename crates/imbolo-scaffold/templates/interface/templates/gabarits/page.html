@@ -7,6 +7,7 @@
   <title>{% block titre %}{% endblock %} | {{name}}</title>
   <link rel="icon" href="/icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
+  {% if frame.is_current("/") %}<link rel="stylesheet" href="/bienvenue/bienvenue.css"><script src="/bienvenue/copier.js" defer></script>{% endif %}
 </head>
 <body>
   <a class="evitement" href="#contenu">{{ frame.t("Aller au contenu") }}</a>
