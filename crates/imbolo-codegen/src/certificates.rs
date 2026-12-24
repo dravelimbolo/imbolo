@@ -51,7 +51,8 @@ fn dependency(root: &Path) -> Result<InlineTable, CodegenError> {
     let Some(runtime) = runtime else {
         return Err(CodegenError::Unsupported {
             path,
-            message: "workspace.dependencies.imbolo-runtime doit indiquer path ou git".to_owned(),
+            message: "workspace.dependencies.imbolo-runtime doit indiquer version, path ou git"
+                .to_owned(),
         });
     };
     let mut table = InlineTable::new();
@@ -93,6 +94,10 @@ mod tests {
             (
                 r#"{ git = "https://exemple.fr/fw", tag = "v1" }"#,
                 r#"{ git = "https://exemple.fr/fw", tag = "v1" }"#,
+            ),
+            (
+                r#"{ version = "0.1.0", features = ["x"] }"#,
+                r#"{ version = "0.1.0" }"#,
             ),
         ] {
             let text = format!("[workspace.dependencies]\nimbolo-runtime = {runtime}\n");

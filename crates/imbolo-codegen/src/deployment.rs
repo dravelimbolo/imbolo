@@ -82,7 +82,7 @@ struct Framework {
 }
 
 impl Framework {
-    /// Rend `None` quand le framework vient d'un dépôt Git : cargo le télécharge.
+    /// Rend `None` quand le framework est publié : cargo le télécharge.
     fn find(root: &Path) -> Result<Option<Self>, CodegenError> {
         let document = read(&root.join("Cargo.toml"))?;
         let path = document.get("workspace").and_then(|item| {
