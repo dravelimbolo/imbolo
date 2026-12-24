@@ -215,8 +215,8 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     vec![
         ("{{zone_argument}}", argument.to_owned()),
         ("{{zone_parameter}}", parameter.to_owned()),
-        ("{{title}}", label(&resource.plural)),
-        ("{{label}}", label(&resource.snake_name())),
+        ("{{title}}", resource.title()),
+        ("{{label}}", resource.label()),
         ("{{form_values}}", each(&form_value)),
         ("{{invalid_page}}", invalid_page(fields)),
         ("{{access_page_test}}", access_test.to_owned()),

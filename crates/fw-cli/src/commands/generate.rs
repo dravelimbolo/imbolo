@@ -6,7 +6,7 @@ use anyhow::bail;
 use clap::{Args, Subcommand};
 use fw_codegen::Changes;
 use fw_manifest::Database;
-use fw_scaffold::resource::{self, Part, Resource};
+use fw_scaffold::resource::{self, Label, Part, Resource};
 
 use crate::client;
 use crate::project::Project;
@@ -43,6 +43,9 @@ pub struct Arguments {
     /// Ouvre toutes les URL, même en écriture, sans connexion
     #[arg(long)]
     public: bool,
+    /// Texte affiché pour un champ, la ressource ou son pluriel, comme echeance=Échéance. Peut se répéter
+    #[arg(long = "label", value_name = "NOM=TEXTE")]
+    labels: Vec<Label>,
 }
 
 pub fn run(project: &Project, target: &Target) -> anyhow::Result<ExitCode> {
@@ -108,7 +111,7 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
             Part::File(file) => files.push(file),
         }
     }
-    let resource = Resource {
+    let mut resource = Resource {
         name: arguments.name.clone(),
         module: arguments.module.clone().unwrap_or_else(|| plural.clone()),
         plural,
@@ -120,7 +123,9 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         is_public: arguments.public,
         fields,
         files,
+        labels: resource::Labels::default(),
     };
+    resource.set_labels(&arguments.labels)?;
     let date = jiff::Timestamp::now()
         .strftime("m%Y%m%d_%H%M%S")
         .to_string();

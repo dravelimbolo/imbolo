@@ -177,7 +177,7 @@ fn fields(resource: &Resource) -> String {
     let shown = resource.fields.iter().find(shown);
     let fields = resource.fields.iter().map(|field| {
         let title = if Some(field) == shown {
-            super::pages::label(&resource.snake_name())
+            resource.label()
         } else {
             field.label()
         };
@@ -230,6 +230,7 @@ mod tests {
                 kind: FieldType::Text,
                 optional: false,
                 target: None,
+                label: None,
             };
             let resource = Resource {
                 name: format!("Ressource{index}"),
@@ -239,6 +240,7 @@ mod tests {
                 is_public: true,
                 fields: (0..8).map(|field| text(format!("texte{field}"))).collect(),
                 files: Vec::new(),
+                labels: crate::resource::Labels::default(),
             };
             parts.add(CodeStyle::NTiers.layout(), &resource, index == 0);
         }

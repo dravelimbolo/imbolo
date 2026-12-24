@@ -49,8 +49,8 @@ impl Resource {
                 "{{Sdk}}",
                 pascal(&format!("{}_{}", self.module, self.plural)),
             ),
-            ("{{title}}", label(&self.plural)),
-            ("{{label}}", label(&self.snake_name())),
+            ("{{title}}", self.title()),
+            ("{{label}}", self.label()),
             ("{{is_public}}", self.is_public.to_string()),
         ];
         let values = self

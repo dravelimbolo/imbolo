@@ -4,18 +4,21 @@
 
 use std::str::FromStr;
 
-use super::{Field, Resource, is_identifier, pages};
+use super::{Field, Resource, is_identifier, labels, pages};
 
 /// Fichier joint à chaque élément, écrit `photo:file?`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attachment {
     /// Nom, en minuscules.
     pub name: String,
+    /// Libellé choisi. Sans lui, le nom sert de libellé.
+    pub label: Option<String>,
 }
 
 impl Attachment {
     pub(crate) fn label(&self) -> String {
-        pages::label(&self.name)
+        let default = || pages::label(&self.name);
+        self.label.clone().unwrap_or_else(default)
     }
 }
 
@@ -44,7 +47,7 @@ impl FromStr for Part {
             ));
         }
         let name = name.to_owned();
-        Ok(Self::File(Attachment { name }))
+        Ok(Self::File(Attachment { name, label: None }))
     }
 }
 
@@ -102,9 +105,13 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{from_files}}", named("{file},\n")),
         (
             "{{files_response}}",
-            named(
-                "/// Fichier joint, en lecture seule. L'envoyer à `/fichiers/{file}`.\n{file}: Option<fw_runtime::file::FileInfo>,\n",
-            ),
+            each(resource, |file| {
+                let label = labels::field_comment(file.label.as_ref());
+                format!(
+                    "/// Fichier joint, en lecture seule. L'envoyer à `/fichiers/{0}`.\n{label}{0}: Option<fw_runtime::file::FileInfo>,\n",
+                    file.name
+                )
+            }),
         ),
         (
             "{{file_routes}}",

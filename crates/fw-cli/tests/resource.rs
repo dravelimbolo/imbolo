@@ -173,7 +173,7 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
     runner.fw(&root, &["add", "auth"]);
     for resource in [
         "Produit nom:text prix:int actif:bool note:text? sortie:datetime?",
-        "LigneTarif code:text remise:int? jour:date debut:datetime fin:date? --public",
+        "LigneTarif code:text remise:int? jour:date debut:datetime fin:date? --public --label LigneTarif=Barème --label remise=Réduction --label fin=Jusqu'au",
         // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
         "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif? photo:file?",
         "Avis note:int article:Article --plural avis",
