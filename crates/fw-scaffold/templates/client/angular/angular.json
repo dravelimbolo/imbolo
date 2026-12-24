@@ -18,6 +18,7 @@
             "baseHref": "/app/",
             "outputPath": { "base": "dist", "browser": "" },
             "loader": { ".svg": "file" },
+            "assets": ["src/icone.svg"],
             "styles": ["src/ui/styles.css"]
           },
           "configurations": {

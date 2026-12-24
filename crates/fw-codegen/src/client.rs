@@ -41,7 +41,8 @@ pub(crate) fn generate(
     );
     files.insert("client/src/generated/screens.ts".into(), screens);
     let settings = format!(
-        "// {HEADER}\n\n/** Vrai si l'inscription et l'oubli du mot de passe passent par un message. */\nexport const sendsMessages: boolean = {};\n",
+        "// {HEADER}\n\n/** Vrai si le projet a des comptes. */\nexport const hasAccounts: boolean = {};\n\n/** Vrai si l'inscription et l'oubli du mot de passe passent par un message. */\nexport const sendsMessages: boolean = {};\n",
+        manifest.modules().contains_key(IDENTITY_MODULE),
         sends_messages(root, manifest)?
     );
     files.insert("client/src/generated/settings.ts".into(), settings);
