@@ -6,6 +6,7 @@ mod common;
 
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 use common::{command, fw, snapshot, succeeds};
 use fw_evolve::{Plan, Request};
@@ -25,11 +26,16 @@ struct Runner {
 }
 
 impl Runner {
-    fn run(&self, program: &str, directory: &Path, arguments: &[&str]) {
+    fn command(&self, program: &str, directory: &Path, arguments: &[&str]) -> Command {
         let mut command = command(program, directory, arguments);
         for variable in ["FW_AUTH_DATABASE_URL", "FW_CATALOGUE_DATABASE_URL"] {
             command.envs(self.url.iter().map(|url| (variable, url)));
         }
+        command
+    }
+
+    fn run(&self, program: &str, directory: &Path, arguments: &[&str]) {
+        let mut command = self.command(program, directory, arguments);
         succeeds(&command.output().unwrap());
     }
 
@@ -142,6 +148,8 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
         "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif? photo:file?",
         "Avis note:int article:Article --plural avis",
+        // Rien que des liens.
+        "Classement article:Article produit:Produit?",
     ] {
         let words = ["generate", "resource"]
             .into_iter()
@@ -159,6 +167,7 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         runner.fw(&root, &["generate", "wiring"]);
     }
 
+    add_examples(&runner, &root);
     let api = runner.verify(&root);
     if interface.contains(&"serveur") {
         fs::write(root.join("app/tests/protection.rs"), PROTECTION).unwrap();
@@ -173,6 +182,31 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         assert!(api == runner.verify(&root), "l'évolution change l'API");
     }
     api
+}
+
+/// Les exemples s'ajoutent une seule fois, après les migrations. Les tests passent ensuite avec eux.
+fn add_examples(runner: &Runner, root: &Path) {
+    let demo = |arguments: &[&str]| {
+        let mut command = runner.command(env!("CARGO_BIN_EXE_fw"), root, arguments);
+        let output = command.output().unwrap();
+        let text = [output.stdout, output.stderr].concat();
+        (output.status.code(), String::from_utf8(text).unwrap())
+    };
+    let add = ["demo", "--yes"];
+    let (code, text) = demo(&["generate", "demo", "catalogue"]);
+    assert_eq!(code, Some(0), "{text}");
+    for (arguments, code, expected) in [
+        (&add[..1], 2, "--yes"),
+        (&add, 1, "migrations sont en attente"),
+        (&["migrate"], 0, "catalogue"),
+        (&add, 0, "catalogue : exemples ajoutés"),
+        (&add, 0, "catalogue : contient déjà des données"),
+        (&["demo", "--yes", "--module", "auth"], 1, "aucun exemple"),
+    ] {
+        let (found, text) = demo(arguments);
+        assert_eq!(found, Some(code), "{arguments:?} {text}");
+        assert!(text.contains(expected), "{arguments:?} {text}");
+    }
 }
 
 /// Transforme sur place. L'espace de travail séparé et le retour sont testés dans fw-evolve.
@@ -263,6 +297,14 @@ fn un_refus_ne_laisse_aucune_trace() {
     refused(&["Avis", "photo:file?"]);
     let same = ["--module", "produits"];
     refused(&[&["Avis", "produit:Produit", "produit:text"], &same[..]].concat());
+    for module in ["absent", "../x", "produits"] {
+        fs::write(root.join("modules/produits/src/demo.rs"), "// à moi\n").unwrap();
+        let before = snapshot(&root);
+        let output = fw(&root, &["generate", "demo", module]);
+        assert_eq!(output.status.code(), Some(2), "{module} {output:?}");
+        assert_eq!(snapshot(&root), before, "{module}");
+    }
+    fs::remove_file(root.join("modules/produits/src/demo.rs")).unwrap();
     let domain = root.join("modules/produits/src/domain/produit.rs");
     fs::write(&domain, "// règles écrites à la main\n").unwrap();
     refused(&["Produit", "nom:text"]);
