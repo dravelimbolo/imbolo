@@ -7,8 +7,8 @@
 
 use fw_data::migration::{Migrations, Migrator, prelude::*, schema};
 use fw_data::sea_orm::{
-    ActiveModelTrait, ActiveValue::Set, ColumnTrait, Database, DatabaseConnection, EntityTrait,
-    QueryFilter,
+    ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, Database, DatabaseConnection,
+    EntityTrait, QueryFilter,
 };
 use fw_data::time::InstantColumn;
 use fw_data::{Kind, links, search};
@@ -263,4 +263,23 @@ async fn postgres() {
 #[tokio::test]
 async fn mysql() {
     server("FW_TEST_MYSQL_URL").await;
+}
+
+/// MySQL garde en mémoire un compte déjà connecté : seul un compte neuf montre que la connexion
+/// est chiffrée, car il envoie son mot de passe.
+#[tokio::test]
+async fn mysql_accepte_un_compte_neuf() {
+    let Ok(url) = std::env::var("FW_TEST_MYSQL_URL") else {
+        assert!(std::env::var_os("FW_TEST_ALL_DATABASES").is_none());
+        return;
+    };
+    let administrator = Database::connect(&url).await.unwrap();
+    let run = async |statement: &str| administrator.execute_unprepared(statement).await.unwrap();
+    let name = format!("essai_{}", std::process::id());
+    run(&format!("CREATE USER {name} IDENTIFIED BY 'essai'")).await;
+    let address = url.rsplit_once('@').unwrap().1.split_once('/').unwrap().0;
+    let account = format!("mysql://{name}:essai@{address}?ssl-mode=REQUIRED");
+    let connected = Database::connect(account).await.map(drop);
+    run(&format!("DROP USER {name}")).await;
+    connected.unwrap();
 }
