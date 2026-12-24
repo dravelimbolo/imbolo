@@ -122,6 +122,27 @@ Au changement d'heure, une heure n'existe pas et une autre existe deux fois. La 
 
 Dans le code, `fw_runtime::time` fournit `Date`, `Instant` et la bibliothèque `jiff` pour les calculs. Voir la [décision](adr/020-dates.md).
 
+## Exemples
+
+Pour montrer une liste, une recherche ou plusieurs pages, remplir les tables avec des exemples :
+
+```bash
+fw generate demo catalogue   # écrit modules/catalogue/src/demo.rs
+fw migrate
+fw demo                      # demande une confirmation, ou --yes
+```
+
+Le fichier `demo.rs` crée 25 éléments de chaque ressource, ceux visés par un lien d'abord. Il appartient au projet : changer les noms, les prix ou le nombre. Chaque élément passe par le service, avec les règles du métier.
+
+1. `fw demo` est la seule commande qui ajoute les exemples : jamais au démarrage, ni avec les migrations automatiques.
+2. Un module qui contient déjà une donnée ne reçoit rien. Une modification des exemples demande donc une base vide.
+3. Aucun compte n'est créé, et les fichiers joints restent vides.
+4. Une ressource créée après `demo.rs` s'y ajoute à la main.
+5. Si un exemple est refusé, ceux qui le précèdent restent dans la base.
+6. Chaque ressource ajoute environ 25 lignes. Au-delà d'une quinzaine, partager `demo.rs` en plusieurs fichiers pour rester sous la limite de `fw check`.
+
+`fw demo` écrit dans les bases données par les variables d'environnement. Ne pas le lancer sur celles de la production. Un module qui émet des événements ou confie des tâches le fait aussi pour ses exemples : ils seront traités au prochain démarrage.
+
 ## Écrans
 
 Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi les pages.
