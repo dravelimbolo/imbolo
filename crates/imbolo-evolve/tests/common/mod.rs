@@ -110,6 +110,9 @@ impl Project {
     }
 }
 
+/// Choix du projet montrés par ses pages : `fw` les réécrit avec l'architecture.
+pub const DISPLAYED_CHOICES: &str = "interface/src/project.rs";
+
 pub fn request(module: &str, transactions: &[&str]) -> Request {
     let decisions = transactions
         .iter()
