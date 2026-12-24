@@ -83,3 +83,4 @@ Ce projet suit le versionnement sémantique.
 75. Fichiers joints dans les clients React, Vue et Angular : envoi, aperçu, remplacement et retrait.
 76. Mesures des demandes au format de Prometheus, sur une adresse à part et fermée par défaut.
 77. Cache en mémoire pour les services, `fw_runtime::cache`, avec une taille et une durée obligatoires.
+78. Exemples d'un module avec `fw generate demo`, ajoutés dans des tables vides par `fw demo`.

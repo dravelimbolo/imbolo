@@ -39,6 +39,8 @@ flowchart LR
 | `fw theme <nom>` | Changer l'apparence sans toucher aux écrans |
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
+| `fw generate demo` | Écrire les exemples d'un module, à adapter |
+| `fw demo` | Ajouter ces exemples dans des tables vides |
 | `fw serve` | Lancer l'application et la recharger après une modification |
 | `fw openapi` | Écrire la documentation OpenAPI |
 | `fw sbom` | Écrire l'inventaire des dépendances |
