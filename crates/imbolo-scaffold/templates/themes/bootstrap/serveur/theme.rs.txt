@@ -1,0 +1,33 @@
+//! Images citées par `styles/theme.css`.
+
+macro_rules! image {
+    ($name:literal) => {
+        (
+            concat!("/bootstrap/", $name, ".svg"),
+            include_str!(concat!("../styles/bootstrap/", $name, ".svg")),
+        )
+    };
+}
+
+/// Adresse et contenu de chaque image.
+pub const IMAGES: &[(&str, &str)] = &[
+    image!("select"),
+    image!("select-sombre"),
+    image!("coche"),
+    image!("point"),
+    image!("partiel"),
+    image!("bascule"),
+    image!("bascule-focus"),
+    image!("bascule-active"),
+    image!("bascule-sombre"),
+    image!("valide"),
+    image!("incorrect"),
+    image!("menu"),
+    image!("menu-sombre"),
+    image!("accordeon"),
+    image!("accordeon-ouvert"),
+    image!("accordeon-sombre"),
+    image!("fermer"),
+    image!("precedent"),
+    image!("suivant"),
+];

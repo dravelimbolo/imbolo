@@ -1,0 +1,111 @@
+# Comptes, sessions et rôles
+
+```bash
+fw add auth
+fw migrate
+```
+
+| Requête | Effet | Accès |
+|---|---|---|
+| `POST /auth/inscription` | Créer un compte | Tous |
+| `POST /auth/connexion` | Ouvrir une session | Tous |
+| `POST /auth/deconnexion` | Fermer la session | Tous |
+| `GET /auth/moi` | Lire son identité | Connecté |
+| `GET /auth/preferences` | Lire sa langue et son fuseau | Connecté |
+| `PUT /auth/preferences` | Choisir sa langue et son fuseau | Connecté |
+| `PUT /auth/mot-de-passe` | Changer de mot de passe et fermer toutes ses sessions | Connecté |
+| `POST /auth/double-authentification` | Obtenir le secret à enregistrer dans le téléphone | Connecté |
+| `POST /auth/double-authentification/activation` | Activer avec un premier code, recevoir 10 codes de secours | Connecté |
+| `POST /auth/double-authentification/retrait` | Retirer la protection, avec mot de passe et code | Connecté |
+| `GET /auth/externe` | Lister les fournisseurs externes | Public |
+| `GET /auth/externe/{fournisseur}` | Partir vers le fournisseur | Public |
+| `POST /auth/externe/{fournisseur}/liaison` | Relier le fournisseur au compte ouvert, rend l'adresse à ouvrir | Connecté |
+| `GET /auth/externe/{fournisseur}/retour` | Terminer la connexion au retour | Public |
+| `GET /auth/comptes` | Lister les comptes | Rôle `admin` |
+| `PUT /auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
+
+Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
+
+| Requête | Effet | Accès |
+|---|---|---|
+| `POST /auth/mot-de-passe/oubli` | Recevoir un lien | Tous |
+| `POST /auth/mot-de-passe/choix` | Choisir un mot de passe avec le jeton du lien | Porteur du lien |
+
+## Pages
+
+Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi les pages, qui fonctionnent sans JavaScript.
+
+| Page | Contenu |
+|---|---|
+| `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
+| `/auth/pages/inscription` | Création d'un compte |
+| `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
+| `/auth/pages/preferences` | Langue et fuseau |
+| `/auth/pages/mot-de-passe` | Changement de mot de passe |
+| `/auth/pages/mot-de-passe/oubli` et `/choix` | Mot de passe oublié, avec l'envoi de messages |
+| `/auth/pages/double-authentification` | Activation avec un code QR, puis codes de secours |
+
+Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est jamais réaffiché.
+
+## Premier administrateur
+
+Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
+
+## Double authentification
+
+La connexion demande alors un champ `code` : celui du téléphone, ou un code de secours. Un code ne sert qu'une fois, même si deux connexions arrivent ensemble. Les codes de secours sont affichés une seule fois et seule leur empreinte est stockée.
+
+## Connexion par un fournisseur externe
+
+`google`, `gitlab` et `github` sont connus. Tout autre nom désigne un fournisseur OpenID Connect, dont il faut donner l'émetteur.
+
+| Variable | Rôle |
+|---|---|
+| `FW_AUTH_PROVIDERS` | Noms séparés par des virgules, par exemple `google,entreprise` |
+| `FW_PUBLIC_URL` | Adresse de l'application vue par les navigateurs |
+| `FW_AUTH_<NOM>_CLIENT_ID` | Identifiant donné par le fournisseur |
+| `FW_AUTH_<NOM>_CLIENT_SECRET` | Secret donné par le fournisseur |
+| `FW_AUTH_<NOM>_ISSUER` | Émetteur, pour un fournisseur inconnu |
+
+L'adresse de retour à déclarer chez le fournisseur est `<FW_PUBLIC_URL>/auth/externe/<nom>/retour`.
+
+Un compte existant n'est jamais relié sur la seule foi de son adresse électronique. La personne se connecte d'abord à son compte, puis demande la liaison. Suivre un simple lien ne relie jamais rien.
+
+Le fournisseur doit placer `email` et `email_verified` dans le jeton d'identité pour créer un compte. Certains ne le font pas : la création est alors refusée.
+
+La connexion externe ne demande pas le code de double authentification : cette vérification revient au fournisseur. Un compte créé ainsi n'a pas de mot de passe connu, donc il ne peut ni le changer ni activer la double authentification ici.
+
+## Où est vérifiée l'identité
+
+```mermaid
+sequenceDiagram
+    participant N as Navigateur
+    participant A as Application avec auth
+    participant S as Service extrait
+    N->>A: requête et cookie
+    A->>S: requête relayée
+    S->>A: authenticate, avec le jeton interne
+    A-->>S: identité et rôles
+    S-->>N: réponse, ou refus 401 ou 403
+```
+
+Chaque processus vérifie les droits lui-même. Appeler un service sans passer par l'application ne contourne donc rien. Si l'identité est injoignable, l'accès est refusé.
+
+## Choix de sécurité
+
+| Élément | Choix |
+|---|---|
+| Mot de passe | Argon2id, 12 caractères au moins |
+| Jeton de session | 256 bits aléatoires, seule son empreinte est stockée |
+| Cookie | `HttpOnly`, `SameSite=Lax`, `Secure` et préfixe `__Host-` hors développement |
+| Durée d'une session | 7 jours |
+| Échecs de connexion | 5 par minute pour un compte depuis une adresse, 20 par minute depuis une adresse, inscriptions par message comprises. Pour un bureau qui partage une adresse, changer cette seconde limite avec `FW_LOGIN_LIMIT` |
+
+Les règles sensibles sont dans la crate `imbolo-auth` : une correction profite au projet dès la mise à jour. Le module `modules/auth` appartient au développeur, qui y règle la durée des sessions et l'ouverture des inscriptions.
+
+## Limites
+
+1. Sans `fw add mail`, l'adresse électronique n'est pas confirmée et un mot de passe oublié est perdu.
+2. Sans `fw add mail`, l'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
+3. Les échecs de connexion sont comptés en mémoire, par processus.
+4. Le secret du téléphone est lisible dans la base, car il faut le relire pour vérifier un code. Protéger les accès et les sauvegardes de la base.

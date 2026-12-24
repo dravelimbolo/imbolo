@@ -1,0 +1,122 @@
+//! Stockage de {{Name}} et ses migrations.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+{{files_import}}{{target_import}}use imbolo_data::migration::{Migrations, prelude::*, schema};
+use imbolo_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QuerySelect, {{query_trait}} entity::prelude::*};
+
+{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content{{links_import}}, {{Name}}Search, {{Name}}Sort};
+
+{{storage_port}}const TABLE: &str = "{{module}}_{{plural}}";
+{{files_tables}}
+#[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+#[sea_orm(table_name = "{{module}}_{{plural}}")]
+pub struct Model {
+    #[sea_orm(primary_key)]
+    pub id: i64,
+{{row_fields}}}
+
+#[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+pub enum Relation {}
+
+impl ActiveModelBehavior for ActiveModel {}
+
+impl From<Model> for {{Name}} {
+    fn from(row: Model) -> Self {
+        Self {
+            id: row.id,
+            content: {{Name}}Content {
+{{from_row}}            },
+{{links_empty}}{{files_empty}}        }
+    }
+}
+
+fn row(content: {{Name}}Content) -> ActiveModel {
+    ActiveModel {
+{{to_row}}        ..Default::default()
+    }
+}
+
+{{links_names}}{{matching_function}}/// Colonne de la table pour chaque ordre possible.
+fn column(sort: {{Name}}Sort) -> Column {
+    match sort {
+        {{Name}}Sort::Id => Column::Id,
+{{sort_columns}}    }
+}
+
+/// Ouvre le stockage sur la base du module.
+pub fn repository(database: DatabaseConnection) -> Arc<dyn {{Name}}Repository> {
+    Arc::new(Database{{Name}}Repository { {{files_opened}}database })
+}
+
+struct Database{{Name}}Repository {
+    database: DatabaseConnection,
+{{files_fields}}}
+{{links_complete}}
+#[async_trait]
+impl {{Name}}Repository for Database{{Name}}Repository {
+    async fn list(&self, search: &{{Name}}Search, page: u64, size: u64) -> imbolo_runtime::Result<Vec<{{Name}}>> {
+        let order = search.sort.map(|order| (column(order.column), order.is_descending));
+        let query = imbolo_data::search::sorted({{matching}}, order, Column::Id);
+        let query = query.offset(page * size).limit(size);
+        let rows = query.all(&self.database).await.map_err(|e| imbolo_data::error(&e))?;
+{{stored_list}}    }
+
+    async fn count(&self, {{counted_search}}: &{{Name}}Search) -> imbolo_runtime::Result<u64> {
+        let total = {{matching}}.count(&self.database).await;
+        total.map_err(|e| imbolo_data::error(&e))
+    }
+
+    async fn find(&self, id: i64) -> imbolo_runtime::Result<Option<{{Name}}>> {
+        let found = Entity::find_by_id(id).one(&self.database).await;
+{{stored_found}}    }
+
+    async fn insert(&self, content: {{Name}}Content) -> imbolo_runtime::Result<{{Name}}> {
+{{stored_insert}}    }
+
+    async fn update(&self, id: i64, content: {{Name}}Content) -> imbolo_runtime::Result<Option<{{Name}}>> {
+{{links_before}}        let mut row = row(content);
+        row.id = Set(id);
+        match row.update(&self.database).await {
+            Ok(saved) => Ok(Some({{stored_update}})),
+            Err(DbErr::RecordNotUpdated | DbErr::RecordNotFound(_)) => Ok(None),
+            Err(error) => Err(imbolo_data::error(&error)),
+        }
+    }
+
+    async fn delete(&self, id: i64) -> imbolo_runtime::Result<bool> {
+        let deleted = Entity::delete_by_id(id).exec(&self.database).await;
+        Ok(deleted.map_err(|e| imbolo_data::error(&e))?.rows_affected > 0)
+    }
+{{links_storage}}{{files_storage}}}
+
+/// Migrations de la table. Ajouter les suivantes à la fin, sans modifier celles déjà livrées.
+pub fn migrations() -> Migrations {
+    vec![Box::new(CreateTable)]
+}
+
+struct CreateTable;
+
+impl MigrationName for CreateTable {
+    fn name(&self) -> &'static str {
+        "{{date}}_creer_{{plural}}"
+    }
+}
+
+#[async_trait]
+impl MigrationTrait for CreateTable {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut table = Table::create();
+        table
+            .table(Alias::new(TABLE))
+            .col(schema::big_pk_auto("id"))
+{{columns}}{{keys}};
+        manager.create_table(table).await{{indexes}}{{files_up}}
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+{{files_down}}        let mut table = Table::drop();
+        manager.drop_table(table.table(Alias::new(TABLE)).to_owned()).await
+    }
+}

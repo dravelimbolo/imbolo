@@ -1,0 +1,43 @@
+@if (create.isSuccess() && sendsMessages) {
+  <app-message-envoye />
+} @else {
+  <h1>{{ t("Créer un compte") }}</h1>
+  <form class="formulaire" (submit)="submit($event)">
+    @if (create.error(); as error) {
+      <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+    }
+    <app-champ
+      nom="email"
+      [libelle]="t('Adresse électronique')"
+      type="email"
+      [aide]="t('Par exemple nom@exemple.fr')"
+      autocomplete="username"
+      [erreur]="errors().email"
+    />
+    @if (sendsMessages) {
+      <p>
+        {{
+          t(
+            "Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette adresse."
+          )
+        }}
+      </p>
+    } @else {
+      <app-champ
+        nom="password"
+        [libelle]="t('Mot de passe')"
+        type="password"
+        [aide]="t('12 caractères au moins. Une phrase convient bien.')"
+        autocomplete="new-password"
+        [erreur]="errors().password"
+      />
+    }
+    <button appBouton [enCours]="create.isPending()">
+      {{ sendsMessages ? t("Recevoir le lien") : t("Créer mon compte") }}
+    </button>
+  </form>
+  <p>
+    {{ t("Déjà inscrit ?") }}
+    <a routerLink="/auth/connexion">{{ t("Se connecter") }}</a>
+  </p>
+}

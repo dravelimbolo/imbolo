@@ -1,0 +1,47 @@
+/* Les classes de Tailwind l'emportent sur les styles du projet, grâce à l'ordre des couches. */
+@layer theme, base, projet, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "../../../interface/styles/theme.css" layer(projet);
+@import "../../../interface/styles/tokens.css";
+@import "../../../interface/styles/base.css" layer(projet);
+@import "../../../interface/styles/composants.css" layer(projet);
+
+/* bg-action, text-discret ou rounded-bouton suivent tokens.css, mode sombre compris. */
+@theme inline {
+  --font-sans: var(--police);
+  --color-fond: var(--couleur-fond);
+  --color-surface: var(--couleur-surface);
+  --color-texte: var(--couleur-texte);
+  --color-discret: var(--couleur-texte-discret);
+  --color-separateur: var(--couleur-separateur);
+  --color-bordure: var(--couleur-bordure);
+  --color-action: var(--couleur-action);
+  --color-action-survol: var(--couleur-action-survol);
+  --color-action-texte: var(--couleur-action-texte);
+  --color-secondaire: var(--couleur-secondaire);
+  --color-secondaire-survol: var(--couleur-secondaire-survol);
+  --color-secondaire-bordure: var(--couleur-secondaire-bordure);
+  --color-erreur: var(--couleur-erreur);
+  --color-erreur-survol: var(--couleur-erreur-survol);
+  --color-erreur-texte: var(--couleur-erreur-texte);
+  --color-erreur-fond: var(--couleur-erreur-fond);
+  --color-succes: var(--couleur-succes);
+  --color-succes-fond: var(--couleur-succes-fond);
+  --radius-bloc: var(--arrondi);
+  --radius-champ: var(--arrondi-champ);
+  --radius-bouton: var(--arrondi-bouton);
+}
+
+/* Tailwind retire l'apparence des liens et des titres, dont les écrans ont besoin. */
+@layer projet {
+  a {
+    text-decoration: underline;
+  }
+
+  h1,
+  h2 {
+    font-weight: 700;
+  }
+}

@@ -1,0 +1,32 @@
+import { t } from "../../../api/language";
+import type { Screen } from "../../../app/screen";
+
+const form = () => import("./Formulaire.vue");
+
+const screen: Screen = {
+  title: t("{{title}}"),
+  path: "{{module}}/{{plural}}",
+  isPublic: {{is_public}},
+  routes: [
+    {
+      path: "",
+      component: () => import("./Liste.vue"),
+      meta: { title: t("{{title}}") },
+    },
+    { path: "ajout", component: form, meta: { title: `${t("{{label}}")} : ${t("ajout")}` } },
+    {
+      path: ":id",
+      component: form,
+      props: true,
+      meta: { title: `${t("{{label}}")} : ${t("modification")}` },
+    },
+    {
+      path: ":id/suppression",
+      component: () => import("./Suppression.vue"),
+      props: true,
+      meta: { title: `${t("{{label}}")} : ${t("suppression")}` },
+    },
+{{vue_file_routes}}  ],
+};
+
+export default screen;

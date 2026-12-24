@@ -1,0 +1,30 @@
+{% import "composants.html" as cadre %}
+<!doctype html>
+<html lang="{{ frame.lang() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}{% endblock %} | {{name}}</title>
+  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="evitement" href="#contenu">{{ frame.t("Aller au contenu") }}</a>
+  <header class="barre">
+    <div class="barre-contenu">
+      <a class="marque" href="/">{{name}}</a>
+      {% block navigation %}{% include "generated/navigation.html" %}{% endblock %}
+    </div>
+  </header>
+  <main class="contenu" id="contenu" tabindex="-1">
+    {% match frame.notice() %}
+      {% when "cree" %}{% call cadre::alerte("succes", frame.t("L'élément est créé.")) %}{% endcall %}
+      {% when "modifie" %}{% call cadre::alerte("succes", frame.t("Les modifications sont enregistrées.")) %}{% endcall %}
+      {% when "supprime" %}{% call cadre::alerte("succes", frame.t("L'élément est supprimé.")) %}{% endcall %}
+      {% when "mot-de-passe" %}{% call cadre::alerte("succes", frame.t("Le mot de passe est enregistré. Connectez-vous avec lui.")) %}{% endcall %}
+      {% when _ %}
+    {% endmatch %}
+    {% block contenu %}{% endblock %}
+  </main>
+</body>
+</html>

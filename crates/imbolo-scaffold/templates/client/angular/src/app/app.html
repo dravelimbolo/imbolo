@@ -1,0 +1,19 @@
+<a class="evitement" href="#contenu" (click)="skip($event)">{{
+  t("Aller au contenu")
+}}</a>
+<header class="barre">
+  <div class="barre-contenu">
+    <a class="marque" routerLink="/">{{name}}</a>
+    <app-menu />
+  </div>
+</header>
+<main class="contenu" id="contenu" tabindex="-1" #main>
+  @if (notice(); as text) {
+    <app-alerte genre="succes">{{ text }}</app-alerte>
+  }
+  @if (hasFailed()) {
+    <app-erreur />
+  } @else {
+    <router-outlet />
+  }
+</main>

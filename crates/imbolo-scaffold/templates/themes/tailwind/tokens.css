@@ -1,0 +1,80 @@
+/* Couleurs de Tailwind : slate, indigo, red et green. Les tests du projet contrôlent les contrastes. */
+:root {
+  color-scheme: light dark;
+
+  /* Couleurs, une par rôle. */
+  --couleur-fond: #f8fafc;
+  --couleur-surface: #ffffff;
+  --couleur-texte: #0f172b;
+  --couleur-texte-discret: #45556c;
+  --couleur-separateur: #e2e8f0;
+  --couleur-bordure: #62748e;
+  --couleur-action: #4f39f6;
+  --couleur-action-survol: #432dd7;
+  --couleur-action-texte: #ffffff;
+  --couleur-secondaire: #ffffff;
+  --couleur-secondaire-survol: #f1f5f9;
+  --couleur-secondaire-bordure: #62748e;
+  --couleur-barre: #ffffff;
+  --couleur-barre-texte: #0f172b;
+  --couleur-focus: #432dd7;
+  --couleur-erreur: #c10007;
+  --couleur-erreur-survol: #9f0712;
+  --couleur-erreur-texte: #ffffff;
+  --couleur-erreur-fond: #fef2f2;
+  --couleur-succes: #016630;
+  --couleur-succes-fond: #f0fdf4;
+
+  /* Espaces en base 4. */
+  --espace-1: 0.25rem;
+  --espace-2: 0.5rem;
+  --espace-3: 0.75rem;
+  --espace-4: 1rem;
+  --espace-6: 1.5rem;
+  --espace-8: 2rem;
+  --espace-12: 3rem;
+
+  /* Texte. */
+  --police: system-ui, "Segoe UI", Roboto, sans-serif;
+  --texte-petit: 0.875rem;
+  --texte-courant: 1rem;
+  --texte-section: 1.25rem;
+  --texte-titre: 1.75rem;
+  --interligne: 1.5;
+  --interligne-titre: 1.25;
+
+  /* Formes et tailles. */
+  --arrondi: 0.5rem;
+  --arrondi-champ: 0.375rem;
+  --arrondi-bouton: 0.375rem;
+  --cible: 3rem;
+  --largeur-page: 64rem;
+  --largeur-formulaire: 30rem;
+  --largeur-lecture: 65ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --couleur-fond: #020618;
+    --couleur-surface: #0f172b;
+    --couleur-texte: #f1f5f9;
+    --couleur-texte-discret: #cad5e2;
+    --couleur-separateur: #314158;
+    --couleur-bordure: #90a1b9;
+    --couleur-action: #a3b3ff;
+    --couleur-action-survol: #c6d2ff;
+    --couleur-action-texte: #1e1a4d;
+    --couleur-secondaire: #1d293d;
+    --couleur-secondaire-survol: #314158;
+    --couleur-secondaire-bordure: #90a1b9;
+    --couleur-barre: #0f172b;
+    --couleur-barre-texte: #f1f5f9;
+    --couleur-focus: #c6d2ff;
+    --couleur-erreur: #ffa2a2;
+    --couleur-erreur-survol: #ffc9c9;
+    --couleur-erreur-texte: #460809;
+    --couleur-erreur-fond: #460809;
+    --couleur-succes: #7bf1a8;
+    --couleur-succes-fond: #032e15;
+  }
+}

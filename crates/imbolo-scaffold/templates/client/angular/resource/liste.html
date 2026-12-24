@@ -1,0 +1,95 @@
+<div class="entete">
+  <h1>{{ t("{{title}}") }}</h1>
+  @if (canWrite() && items().length > 0) {
+    <a appLienBouton [routerLink]="path + '/ajout'">{{ t("Ajouter un élément") }}</a>
+  }
+</div>
+{{angular_form}}@if (list.error(); as error) {
+  <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+} @else if (!list.data()) {
+  <p role="status">{{ t("Chargement…") }}</p>
+}
+@if (list.data() && pages() === 0 && criteria().isFiltered) {
+  <app-etat-vide
+    [titre]="t('Aucun résultat')"
+    [message]="t('Aucun élément ne correspond à cette recherche.')"
+  >
+    <a appLienBouton [routerLink]="path" genre="secondaire">
+      {{ t("Effacer la recherche") }}
+    </a>
+  </app-etat-vide>
+} @else if (list.data() && items().length === 0) {
+  <app-etat-vide
+    [titre]="t('Aucun élément')"
+    [message]="t('Les éléments ajoutés apparaîtront ici.')"
+  >
+    @if (page() > 0) {
+      <a appLienBouton [routerLink]="path" [queryParams]="criteria().at(0)" genre="secondaire">
+        {{ t("Revenir au début de la liste") }}
+      </a>
+    } @else if (canWrite()) {
+      <a appLienBouton [routerLink]="path + '/ajout'">{{ t("Ajouter un élément") }}</a>
+    }
+  </app-etat-vide>
+}
+@if (items().length > 0) {
+  <app-tableau
+    [legende]="t('{{title}}') + ', ' + t('page {page} sur {pages}', { page: page() + 1, pages: pages() })"
+  >
+    <thead>
+      <tr>
+{{angular_headers}}{{angular_file_headers}}        @if (canWrite()) {
+          <th scope="col">{{ t("Actions") }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of items(); track item.id) {
+        <tr>
+{{angular_cells}}{{angular_file_cells}}          @if (canWrite()) {
+            <td>
+              <div class="actions">
+                <a
+                  [routerLink]="[path, item.id]"
+                  [attr.aria-label]="t('Modifier l\'élément {id}', { id: item.id })"
+                >
+                  {{ t("Modifier") }}
+                </a>
+                <a
+                  [routerLink]="[path, item.id, 'suppression']"
+                  [attr.aria-label]="t('Supprimer l\'élément {id}', { id: item.id })"
+                >
+                  {{ t("Supprimer") }}
+                </a>
+              </div>
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </app-tableau>
+}
+@if (pages() > 1 && page() < pages()) {
+  <nav class="actions" [attr.aria-label]="t('Pages de la liste')">
+    @if (page() > 0) {
+      <a
+        appLienBouton
+        [routerLink]="path"
+        [queryParams]="criteria().at(page() - 1)"
+        genre="secondaire"
+      >
+        {{ t("Page précédente") }}
+      </a>
+    }
+    @if (page() + 1 < pages()) {
+      <a
+        appLienBouton
+        [routerLink]="path"
+        [queryParams]="criteria().at(page() + 1)"
+        genre="secondaire"
+      >
+        {{ t("Page suivante") }}
+      </a>
+    }
+  </nav>
+}

@@ -1,0 +1,9 @@
+# Architecture du projet. Voir les règles avec : fw check
+schema = 1
+
+[architecture]
+code = "{{code}}"
+deploiement = "{{deployment}}"
+
+[defaults]
+database = "{{database}}"

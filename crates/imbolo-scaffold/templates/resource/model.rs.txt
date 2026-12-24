@@ -1,0 +1,22 @@
+//! Règles métier de {{Name}}.
+{{text_limit}}
+/// {{Name}} enregistré.
+#[derive(Debug, Clone, PartialEq)]
+pub struct {{Name}} {
+    pub id: i64,
+    pub content: {{Name}}Content,
+{{links_member}}{{files_member}}}
+{{links_struct}}
+
+/// Informations choisies par l'utilisateur.
+#[derive(Debug, Clone, PartialEq)]
+pub struct {{Name}}Content {
+{{fields}}}
+
+impl {{Name}}Content {
+    /// Rend chaque champ incorrect avec son explication. Ajouter ici les règles du projet.
+    #[must_use]
+    pub fn errors(&self) -> Vec<(&'static str, String)> {
+{{validation}}    }
+}
+{{search_model}}

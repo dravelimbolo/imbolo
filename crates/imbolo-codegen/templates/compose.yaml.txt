@@ -1,0 +1,42 @@
+# Fichier généré par fw, ne pas modifier.
+# Les réglages propres au projet vont dans .env et .env.application.
+name: {{name}}
+
+x-processus: &processus
+  image: ${FW_IMAGE:-{{name}}:local}
+  build:
+    context: ..
+    dockerfile: deploiement/Dockerfile
+{{contexts}}  env_file:
+    - path: .env.application
+      required: false
+  volumes: ["donnees:/donnees"]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-reglages: &reglages
+  FW_ADDRESS: 0.0.0.0:3000
+  FW_INTERNAL_ADDRESS: 0.0.0.0:3100
+  FW_INTERNAL_TOKEN: ${FW_INTERNAL_TOKEN:?à définir dans .env}
+  FW_DATA_DIR: /donnees
+  FW_PUBLIC_URL: https://${FW_DOMAIN:?à définir dans .env}
+
+services:
+  # HTTPS : le certificat est obtenu et renouvelé automatiquement.
+  frontal:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "${FW_DOMAIN}", "--to", "application:3000"]
+    ports: ["${FW_HTTP_PORT:-80}:80", "${FW_HTTPS_PORT:-443}:443"]
+    volumes: ["certificats:/data"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks:
+      frontal:
+        # Dernière adresse de la plage : Docker donne les premières aux autres.
+        ipv4_address: ${FW_PROXY_ADDRESS:-172.30.250.6}
+    depends_on:
+      application: { condition: service_healthy }

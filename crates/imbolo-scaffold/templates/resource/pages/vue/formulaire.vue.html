@@ -1,0 +1,12 @@
+<template>
+  <Page :titre="title">
+    <h1>{{ title }}</h1>
+    <form class="formulaire" method="post" :action="action">
+      <Alerte v-if="!form.message().is_empty()" genre="erreur">{{ frame.t(form.message()) }}</Alerte>
+{{inputs}}      <div class="actions">
+        <Bouton>{{ frame.t("Enregistrer l'élément") }}</Bouton>
+        <LienBouton to="/{{module}}/pages/{{plural}}" genre="secondaire">{{ frame.t("Annuler") }}</LienBouton>
+      </div>
+    </form>
+  </Page>
+</template>

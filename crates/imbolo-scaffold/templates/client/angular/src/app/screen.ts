@@ -1,0 +1,17 @@
+import type { Routes } from "@angular/router";
+
+/** Groupe d'écrans, ajouté au menu et à la navigation par fw. */
+export interface Screen {
+  /** Texte du menu. */
+  title: string;
+  /** Adresse, sans barre au début. */
+  path: string;
+  /** Vrai si l'écran s'ouvre sans connexion. */
+  isPublic: boolean;
+  routes: Routes;
+}
+
+/** Message affiché par l'écran suivant, transmis avec navigate(…, { state }). */
+export interface Notice {
+  notice: string;
+}

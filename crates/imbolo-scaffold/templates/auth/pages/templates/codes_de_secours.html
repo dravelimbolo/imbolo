@@ -1,0 +1,15 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Codes de secours") }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ frame.t("Gardez vos codes de secours") }}</h1>
+<p>{{ frame.t("La double authentification est active. Sans votre téléphone, chaque code permet une seule connexion. Ils ne seront plus affichés.") }}</p>
+<ol>
+  {% for code in codes %}
+  <li><code>{{ code }}</code></li>
+  {% endfor %}
+</ol>
+<p>{% call ui::lien_bouton("/auth/pages/compte", frame.t("J'ai noté mes codes")) %}{% endcall %}</p>
+{% endblock %}

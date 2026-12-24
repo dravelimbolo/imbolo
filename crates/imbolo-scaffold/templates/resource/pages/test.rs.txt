@@ -1,0 +1,32 @@
+//! Pages de {{Name}}, dans un navigateur sans JavaScript.
+
+mod support;
+
+use serde_json::{Value, json};
+use support::App;
+
+const API: &str = "/{{module}}/{{plural}}";
+const PAGES: &str = "/{{module}}/pages/{{plural}}";
+{{fields_source}}
+#[tokio::test]
+async fn ajoute_modifie_puis_supprime() {
+    let mut app = App::start();
+{{sign_in}}{{fields_start}}    assert_eq!(app.page(PAGES).await.status, 200);
+    assert_eq!(app.page(&format!("{PAGES}/ajout")).await.status, 200);
+    let added = app.submit(PAGES, {{FIELDS}}).await;
+    let list = format!("{PAGES}?avis=cree");
+    assert_eq!((added.status, added.location), (303, list.clone()));
+    assert!(app.page(&list).await.body.contains("élément est créé."));
+
+    let (_, element) = app.post(API, {{call_body}}).await;
+    let url = format!("{PAGES}/{}", element["id"]);
+    assert_eq!(app.page(&url).await.status, 200);
+    assert_eq!(app.submit(&url, {{FIELDS}}).await.status, 303);
+    let removal = format!("{url}/suppression");
+    assert_eq!(app.page(&removal).await.status, 200);
+    assert_eq!(app.submit(&removal, &[]).await.status, 303);
+    let absent = app.page(&url).await;
+    assert_eq!(absent.status, 404);
+    assert!(absent.body.contains("Page introuvable"));
+}
+{{invalid_page}}{{file_page_test}}{{search_page_test}}{{access_page_test}}

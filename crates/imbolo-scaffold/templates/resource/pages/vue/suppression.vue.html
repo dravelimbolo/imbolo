@@ -1,0 +1,12 @@
+<template>
+  <Page :titre="(frame.t('{{label}}')) ~ ' : ' ~ frame.t('suppression')">
+    <h1>{{ frame.t("Supprimer cet élément ?") }}</h1>
+    <p>{{ frame.t("Cette action est définitive.") }}</p>
+    <dl class="carte">
+{{details}}    </dl>
+    <form class="actions" method="post">
+      <Bouton genre="danger">{{ frame.t("Supprimer l'élément") }}</Bouton>
+      <LienBouton to="/{{module}}/pages/{{plural}}" genre="secondaire">{{ frame.t("Garder l'élément") }}</LienBouton>
+    </form>
+  </Page>
+</template>

@@ -1,0 +1,26 @@
+//! Exemples du module, ajoutés seulement par `fw demo`. Ce fichier appartient au projet : l'adapter librement.
+
+{{import}}use imbolo_data::sea_orm::DatabaseConnection;
+
+/// Nombre d'exemples de chaque ressource. Une page en montre 20.
+const COUNT: i64 = 25;
+{{first_day}}
+/// Ajoute les exemples, avec les règles du métier. Rend `false` si le module contient déjà des données.
+///
+/// # Errors
+///
+/// Renvoie l'erreur du premier exemple refusé.
+pub async fn create(database: DatabaseConnection{{owned_events}}) -> imbolo_runtime::Result<bool> {
+    if has_data(&database{{sent_events}}).await? {
+        return Ok(false);
+    }
+    for number in 1..=COUNT {
+        {{calls}}
+    }
+    Ok(true)
+}
+
+async fn has_data(database: &DatabaseConnection{{events}}) -> imbolo_runtime::Result<bool> {
+    Ok({{counts}})
+}
+{{functions}}

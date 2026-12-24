@@ -1,0 +1,45 @@
+<h1>{{ t("Se connecter") }}</h1>
+<form class="formulaire" (submit)="submit($event)">
+  @if (enter.error(); as error) {
+    <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+  }
+  <app-champ
+    nom="email"
+    [libelle]="t('Adresse électronique')"
+    type="email"
+    autocomplete="username"
+    [erreur]="errors().email"
+  />
+  <app-champ
+    nom="password"
+    [libelle]="t('Mot de passe')"
+    type="password"
+    autocomplete="current-password"
+    [erreur]="errors().password"
+  />
+  <details [attr.open]="errors().code ? '' : null">
+    <summary>{{ t("J'utilise la double authentification") }}</summary>
+    <app-champ
+      nom="code"
+      [libelle]="t('Code')"
+      [aide]="t('Code à 6 chiffres du téléphone, ou code de secours')"
+      autocomplete="one-time-code"
+      [erreur]="errors().code"
+      facultatif
+    />
+  </details>
+  <button appBouton [enCours]="enter.isPending()">
+    {{ t("Se connecter") }}
+  </button>
+</form>
+@if (sendsMessages) {
+  <p>
+    <a routerLink="/auth/mot-de-passe/oubli">{{
+      t("Mot de passe oublié ?")
+    }}</a>
+  </p>
+}
+<p>
+  {{ t("Pas encore de compte ?") }}
+  <a routerLink="/auth/inscription">{{ t("Créer un compte") }}</a>
+</p>

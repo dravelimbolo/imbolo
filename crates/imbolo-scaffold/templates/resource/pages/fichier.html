@@ -1,0 +1,28 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ title }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ title }}</h1>
+{% if name.is_empty() %}
+<p>{{ frame.t("Aucun fichier") }}</p>
+{% else %}
+{% if is_image %}{% call ui::apercu(content, name) %}{% endcall %}{% endif %}
+<p><a href="{{ content }}">{{ name }}</a></p>
+{% endif %}
+{% if can_write %}
+<form class="formulaire" method="post" action="{{ action }}" enctype="multipart/form-data">
+  {% call ui::fichier("fichier", frame.t("Choisir un fichier")) %}{% endcall %}
+  <div class="actions">
+    {% call ui::bouton(frame.t("Envoyer le fichier")) %}{% endcall %}
+    {% call ui::lien_bouton("/{{module}}/pages/{{plural}}", frame.t("Revenir à la liste"), "secondaire") %}{% endcall %}
+  </div>
+</form>
+{% if !name.is_empty() %}
+<form class="actions" method="post" action="{{ action }}/suppression">
+  {% call ui::bouton(frame.t("Retirer le fichier"), "danger") %}{% endcall %}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

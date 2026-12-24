@@ -1,0 +1,40 @@
+//! CRUD de {{Name}}, valable quelle que soit l'architecture.
+
+mod support;
+
+use serde_json::{Value, json};
+use support::App;
+
+const PATH: &str = "/{{module}}/{{plural}}";
+
+{{body}}#[tokio::test]
+async fn cree_lit_modifie_et_supprime() {
+{{start}}    let body = {{call_body}};
+    let mut expected = body.clone();
+    let (status, created) = app.post(PATH, body.clone()).await;
+    assert_eq!(status, 201, "{created}");
+    let id = created["id"].as_i64().unwrap();
+    expected["id"] = json!(id);
+{{expected_links}}{{files_expected}}    assert_eq!(created, expected);
+
+    let url = format!("{PATH}/{id}");
+    assert_eq!(app.get(&url).await, (200, expected.clone()));
+    assert_eq!(app.put(&url, body.clone()).await, (200, expected.clone()));
+    let (status, list) = app.get(&format!("{PATH}?size=100")).await;
+    assert_eq!(status, 200);
+    assert!(list.as_array().unwrap().len() <= 100);
+
+    assert_eq!(app.delete(&url).await.0, 204);
+    assert_eq!(app.get(&url).await.0, 404);
+    assert_eq!(app.put(&url, body).await.0, 404);
+    assert_eq!(app.delete(&url).await.0, 404);
+}
+
+#[tokio::test]
+async fn refuse_une_demande_incorrecte() {
+{{start}}    let mut unknown = {{call_body}};
+    unknown["champ_inconnu"] = json!(1);
+    assert_eq!(app.post(PATH, unknown).await.0, 422);
+    assert_eq!(app.post(PATH, json!({})).await.0, {{empty_status}});
+{{invalid_http}}}
+{{search_test}}{{links_http_test}}{{files_test}}{{access_test}}

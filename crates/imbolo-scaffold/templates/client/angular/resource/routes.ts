@@ -1,0 +1,35 @@
+import { t } from "../../../api/language";
+import type { Screen } from "../../../app/screen";
+
+const form = async () => (await import("./formulaire")).Formulaire;
+
+const screen: Screen = {
+  title: t("{{title}}"),
+  path: "{{module}}/{{plural}}",
+  isPublic: {{is_public}},
+  routes: [
+    {
+      path: "",
+      pathMatch: "full",
+      title: `${t("{{title}}")} | {{project}}`,
+      loadComponent: async () => (await import("./liste")).Liste,
+    },
+    {
+      path: "ajout",
+      title: `${t("{{label}}")} : ${t("ajout")} | {{project}}`,
+      loadComponent: form,
+    },
+    {
+      path: ":id",
+      title: `${t("{{label}}")} : ${t("modification")} | {{project}}`,
+      loadComponent: form,
+    },
+    {
+      path: ":id/suppression",
+      title: `${t("{{label}}")} : ${t("suppression")} | {{project}}`,
+      loadComponent: async () => (await import("./suppression")).Suppression,
+    },
+{{angular_file_routes}}  ],
+};
+
+export default screen;

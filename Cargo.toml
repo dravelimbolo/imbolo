@@ -1,0 +1,88 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["examples"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+authors = ["Dravel IMBOLO"]
+repository = "https://github.com/dravelimbolo/imbolo"
+
+[workspace.dependencies]
+anyhow = "1"
+argon2 = "0.6"
+async-trait = "0.1"
+aws-lc-rs = "1"
+base64 = "0.22"
+axum = { version = "0.8", features = ["macros", "ws"] }
+imbolo-arch = { path = "crates/imbolo-arch", version = "0.1.0" }
+imbolo-certificates = { path = "crates/imbolo-certificates", version = "0.1.0" }
+imbolo-codegen = { path = "crates/imbolo-codegen", version = "0.1.0" }
+imbolo-data = { path = "crates/imbolo-data", version = "0.1.0" }
+imbolo-evolve = { path = "crates/imbolo-evolve", version = "0.1.0" }
+imbolo-manifest = { path = "crates/imbolo-manifest", version = "0.1.0" }
+imbolo-mail = { path = "crates/imbolo-mail", version = "0.1.0" }
+imbolo-runtime = { path = "crates/imbolo-runtime", version = "0.1.0" }
+imbolo-scaffold = { path = "crates/imbolo-scaffold", version = "0.1.0" }
+getrandom = "0.4"
+governor = "0.10"
+jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+moka = { version = "0.12", default-features = false, features = ["future"] }
+jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+http-body-util = "0.1"
+hyper = "1"
+hyper-util = { version = "0.1", features = ["tokio"] }
+inquire = "0.9"
+lettre = { version = "0.11", default-features = false, features = ["aws-lc-rs", "builder", "hostname", "pool", "rustls-platform-verifier", "smtp-transport", "tokio1-rustls"] }
+notify = "8"
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }
+sea-orm = { version = "2", default-features = false, features = ["macros", "runtime-tokio", "sqlx-mysql", "sqlx-postgres", "sqlx-sqlite", "with-time"] }
+sea-orm-migration = { version = "2", default-features = false, features = ["runtime-tokio", "sqlx-mysql", "sqlx-postgres", "sqlx-sqlite"] }
+# Pour SeaORM : connexions chiffrées, avec la même cryptographie que les échanges entre processus.
+sqlx = { version = "0.9", default-features = false, features = ["tls-rustls-aws-lc-rs-native-roots"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+serde_urlencoded = "0.7"
+sha2 = "0.10"
+subtle = "2"
+syn = { version = "2", features = ["full", "visit"] }
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+time = { version = "0.3", features = ["std"] }
+tokio-tungstenite = "0.29"
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
+toml_edit = { version = "0.25", features = ["serde"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+totp-rs = { version = "6", features = ["otpauth"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["catch-panic", "fs", "limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
+utoipa = "6"
+utoipa-swagger-ui = { version = "10", default-features = false, features = ["vendored"] }
+uuid = { version = "1", features = ["v4"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+unwrap_used = "warn"
+dbg_macro = "warn"
+
+# Les informations de débogage réduites limitent la taille de target.
+[profile.dev]
+debug = "line-tables-only"

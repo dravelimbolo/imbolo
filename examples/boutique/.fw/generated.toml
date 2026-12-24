@@ -1,0 +1,9 @@
+# Empreintes des fichiers générés. À versionner, ne pas modifier.
+
+[files]
+"deploiement/.env.example" = "762f25d4872696181e0d218a2a899a62a27098549db13ab8d72fe39a811068c4"
+"deploiement/Dockerfile" = "3a23ca475c110f6e11125a886e76ac8fb4a90c58fb468e454e545452c60cd777"
+"deploiement/Dockerfile.dockerignore" = "7d74925db43ebe51de7cc3e09b244bd79e49fea15cbff3c4dc7e04ced42f9bd9"
+"deploiement/compose.yaml" = "64fba7f7411c09ef8387cd2e8332c037a1fba37c436b68802ace294ba34e9ff6"
+"generated/wiring/Cargo.toml" = "9d21b93ac6aeffdac6f84abbeac6e0f7326c9a21c3de70c3192178bc42da61de"
+"generated/wiring/src/lib.rs" = "240954d5e3a1b732352eca4e0ddde54ba5571f5280fc5cffc575c8cb23c3b127"

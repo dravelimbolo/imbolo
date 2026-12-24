@@ -1,0 +1,39 @@
+[package]
+name = "imbolo"
+description = "Framework Rust multi-architecture : la commande fw crée un projet, puis le fait évoluer sans le réécrire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "web", "axum", "crud", "architecture"]
+categories = ["command-line-utilities", "development-tools", "web-programming"]
+
+[[bin]]
+name = "fw"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+imbolo-arch.workspace = true
+imbolo-codegen.workspace = true
+imbolo-evolve.workspace = true
+imbolo-manifest.workspace = true
+imbolo-scaffold.workspace = true
+inquire.workspace = true
+jiff.workspace = true
+notify.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+toml_edit.workspace = true
+
+[dev-dependencies]
+reqwest = { workspace = true, features = ["rustls"] }
+tokio.workspace = true
+
+[lints]
+workspace = true

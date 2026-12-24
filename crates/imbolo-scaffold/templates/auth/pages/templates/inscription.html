@@ -1,0 +1,20 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Créer un compte") }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ frame.t("Créer un compte") }}</h1>
+<form class="formulaire" method="post">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
+  {% call ui::champ(form, "email", frame.t("Adresse électronique"), "email", aide=frame.t("Par exemple nom@exemple.fr"), remplissage="username") %}{% endcall %}
+  {% if sends_messages %}
+  <p>{{ frame.t("Vous choisirez votre mot de passe en ouvrant le lien envoyé à cette adresse.") }}</p>
+  {% call ui::bouton(frame.t("Recevoir le lien")) %}{% endcall %}
+  {% else %}
+  {% call ui::champ(form, "password", frame.t("Mot de passe"), "password", aide=frame.t("12 caractères au moins. Une phrase convient bien."), remplissage="new-password") %}{% endcall %}
+  {% call ui::bouton(frame.t("Créer mon compte")) %}{% endcall %}
+  {% endif %}
+</form>
+<p>{{ frame.t("Déjà inscrit ?") }} <a href="/auth/pages/connexion">{{ frame.t("Se connecter") }}</a></p>
+{% endblock %}
