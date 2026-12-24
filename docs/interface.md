@@ -20,6 +20,8 @@ fw new ma-boutique --interface serveur
 | `styles/theme.css` | Styles de la bibliothèque du [thème](themes.md), vide si le thème n'en a pas |
 | `styles/base.css`, `styles/composants.css` | Mise en page et composants |
 | `styles/icone.svg` | Icône de l'onglet, à remplacer par la vôtre. Un client Angular en a une copie, `client/src/icone.svg` |
+| `styles/bienvenue`, `scripts/copier.js`, `src/bienvenue.rs` | Page de bienvenue, à retirer avec elle |
+| `src/project.rs` | Choix du projet, tenus à jour par `fw`, à ne pas modifier |
 | `templates/composants.html` | Composants |
 | `templates/gabarits/page.html` | Cadre de toutes les pages |
 | `templates/accueil.html`, `templates/erreur.html` | Accueil et erreurs |
@@ -27,6 +29,22 @@ fw new ma-boutique --interface serveur
 | `tests/contrastes.rs` | Refuse une couleur illisible, en clair ou en sombre |
 
 Le mode sombre suit le réglage du système.
+
+## Page de bienvenue
+
+Un projet neuf s'ouvre sur une page qui montre ses choix et les prochaines commandes. Les choix sont relus dans `fw.toml` à chaque `fw generate wiring` : ils restent justes après une évolution.
+
+La barre du haut n'apparaît que si elle a un lien à montrer, par exemple après `fw add auth`. Le script de la page sert seulement aux boutons « Copier ». Sans JavaScript, un clic sur une commande la sélectionne.
+
+Pour la remplacer dans les pages du serveur :
+
+1. Écrire la vôtre dans `templates/accueil.html`, ou `templates/accueil.vue.html`.
+2. Retirer `mod bienvenue;` et `bienvenue::attach` de `src/lib.rs`, puis la ligne `/bienvenue/` de `templates/gabarits/page.html`.
+3. Supprimer `src/bienvenue.rs`, `scripts/copier.js` et `styles/bienvenue`.
+
+Dans un client, remplacer la page `Accueil`, supprimer `Copie`, `steps.ts` et `accueil.test.ts` à côté d'elle, puis `ui/clipboard.ts` et la ligne `bienvenue.css` de `ui/styles.css`.
+
+Les icônes viennent de Lucide. Leur licence est dans `styles/bienvenue/LICENCE-LUCIDE.txt`.
 
 ## Écrire une page
 
