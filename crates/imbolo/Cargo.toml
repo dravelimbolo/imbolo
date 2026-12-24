@@ -1,13 +1,15 @@
 [package]
 name = "imbolo"
-description = "Ligne de commande du framework"
+description = "Framework Rust multi-architecture : la commande fw crée un projet, puis le fait évoluer sans le réécrire"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-publish.workspace = true
+readme = "../../README.md"
+keywords = ["framework", "web", "axum", "crud", "architecture"]
+categories = ["command-line-utilities", "development-tools", "web-programming"]
 
 [[bin]]
 name = "fw"
