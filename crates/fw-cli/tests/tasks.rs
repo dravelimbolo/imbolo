@@ -200,7 +200,7 @@ fn un_module_fait_ses_taches_en_dehors_des_demandes() {
         "generate resource Produit nom:text photo:file? --module catalogue --public",
     );
     write_tasks(&root);
-    run(fw, &root, "generate wiring");
+    run(fw, &root, "generate demo catalogue");
     run("cargo", &root, "fmt --all");
     let lint = "clippy --quiet --workspace --all-targets -- -D warnings";
     run("cargo", &root, lint);
@@ -208,4 +208,7 @@ fn un_module_fait_ses_taches_en_dehors_des_demandes() {
     run(fw, &root, "check --only tests");
     extract(&root);
     run("cargo", &root, lint);
+    // Les exemples restent disponibles pour un module extrait.
+    run(fw, &root, "migrate");
+    run(fw, &root, "demo --yes --module catalogue");
 }
