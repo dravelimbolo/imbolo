@@ -1,6 +1,8 @@
 //! Briques communes aux applications : erreurs, transactions et serveur.
 
 pub mod access;
+#[cfg(feature = "cache")]
+pub mod cache;
 pub mod documentation;
 mod error;
 pub mod event;

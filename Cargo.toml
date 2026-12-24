@@ -30,6 +30,7 @@ fw-scaffold = { path = "crates/fw-scaffold" }
 getrandom = "0.4"
 governor = "0.10"
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+moka = { version = "0.12", default-features = false, features = ["future"] }
 jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 http-body-util = "0.1"
