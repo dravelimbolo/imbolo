@@ -1,5 +1,10 @@
 # Imbolo
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dravelimbolo/imbolo/main/docs/images/imbolo-logo-sombre.svg">
+  <img alt="Logo d'Imbolo : un caïman qui se mord la queue" src="https://raw.githubusercontent.com/dravelimbolo/imbolo/main/docs/images/imbolo-logo.svg" width="420">
+</picture>
+
 Framework Rust multi-architecture : commencer simple, grandir sans réécrire.
 
 Le développeur choisit son architecture à la création du projet, comprend ses enjeux, puis la fait évoluer en une commande. L'outil en ligne de commande s'appelle `fw`.
