@@ -3,6 +3,7 @@
 //! Les fichiers créés appartiennent au développeur : ils ne sont jamais réécrits.
 
 mod client;
+pub(crate) mod demo;
 mod existing;
 mod field;
 mod files;

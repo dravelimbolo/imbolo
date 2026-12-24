@@ -19,6 +19,12 @@ pub enum Target {
     Client,
     /// Crée une ressource complète : modèle, service, stockage, URL, migration et tests
     Resource(Arguments),
+    /// Écrit les exemples d'un module, à adapter puis à ajouter avec fw demo
+    Demo {
+        /// Module concerné
+        #[arg(value_name = "MODULE")]
+        module: String,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -44,6 +50,7 @@ pub fn run(project: &Project, target: &Target) -> anyhow::Result<ExitCode> {
         Target::Wiring => wiring(project),
         Target::Client => update_client(project),
         Target::Resource(arguments) => resource(project, arguments),
+        Target::Demo { module } => demo(project, module),
     }
 }
 
@@ -78,6 +85,16 @@ fn update_client(project: &Project) -> anyhow::Result<ExitCode> {
     } else {
         println!("Installer les outils du client : {}", client::INSTALL);
     }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn demo(project: &Project, module: &str) -> anyhow::Result<ExitCode> {
+    for file in fw_scaffold::demo::add(&project.root, &project.manifest, module)? {
+        println!("{}", file.display());
+    }
+    println!(
+        "\nAdapter les valeurs dans modules/{module}/src/demo.rs\nLes ajouter à la base : fw migrate, puis fw demo"
+    );
     Ok(ExitCode::SUCCESS)
 }
 

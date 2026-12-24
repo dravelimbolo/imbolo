@@ -44,9 +44,6 @@ enum Action {
 }
 
 pub fn run(project: &Project, arguments: Arguments) -> anyhow::Result<ExitCode> {
-    if !project.root.join("generated/migrate/Cargo.toml").is_file() {
-        bail!("aucune migration dans ce projet, ou câblage périmé : lancer fw generate wiring");
-    }
     let arguments = match arguments.action.unwrap_or(Action::Up { module: None }) {
         Action::Up { module } => with_module("up", module),
         Action::Status { module } => with_module("status", module),
@@ -57,6 +54,14 @@ pub fn run(project: &Project, arguments: Arguments) -> anyhow::Result<ExitCode> 
             vec!["down".to_owned(), module, steps.to_string()]
         }
     };
+    launch(project, arguments)
+}
+
+/// Lance le programme de migration du projet.
+pub fn launch(project: &Project, arguments: Vec<String>) -> anyhow::Result<ExitCode> {
+    if !project.root.join("generated/migrate/Cargo.toml").is_file() {
+        bail!("aucune migration dans ce projet, ou câblage périmé : lancer fw generate wiring");
+    }
     let status = Command::new("cargo")
         .args(["run", "--quiet", "--package", "migrate", "--"])
         .args(arguments)
@@ -70,7 +75,7 @@ pub fn run(project: &Project, arguments: Arguments) -> anyhow::Result<ExitCode> 
     })
 }
 
-fn with_module(action: &str, module: Option<String>) -> Vec<String> {
+pub fn with_module(action: &str, module: Option<String>) -> Vec<String> {
     std::iter::once(action.to_owned()).chain(module).collect()
 }
 

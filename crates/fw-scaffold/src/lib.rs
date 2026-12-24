@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod client;
 pub mod dashboard;
+pub mod demo;
 mod interface;
 pub mod mail;
 mod name;
