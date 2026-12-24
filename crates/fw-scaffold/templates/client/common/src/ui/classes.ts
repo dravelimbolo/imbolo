@@ -14,6 +14,7 @@ export const classes = {
   choix: "",
   erreur: "champ-erreur message",
   case: { cadre: "champ case", libelle: "", saisie: "" },
+  apercu: "apercu",
   carte: "carte",
   cadre: "tableau",
   tableau: "",

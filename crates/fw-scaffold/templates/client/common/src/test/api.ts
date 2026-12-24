@@ -13,6 +13,7 @@ export interface Sent {
   route: string;
   /** Paramètres écrits après `?`. */
   query: Record<string, string>;
+  /** JSON lu, ou `{ type, content }` pour un fichier. */
   body: unknown;
 }
 
@@ -25,7 +26,10 @@ export function fakeApi(replies: Replies): Sent[] {
     const request = new Request(isText ? url : input, init);
     const route = `${request.method} ${url.pathname}`;
     const text = await request.text();
-    const body = text ? (JSON.parse(text) as unknown) : undefined;
+    const type = request.headers.get("content-type");
+    const isFile = type === "application/octet-stream";
+    const json = () => (text ? (JSON.parse(text) as unknown) : undefined);
+    const body = isFile ? { type, content: text } : json();
     const query = Object.fromEntries(url.searchParams);
     sent.push({ route, query, body });
     const [status, content, headers] = replies[route] ?? [

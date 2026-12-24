@@ -18,6 +18,7 @@ export const classes = {
     libelle: "form-check-label",
     saisie: "form-check-input",
   },
+  apercu: "img-fluid rounded",
   carte: "card card-body gap-3",
   cadre: "tableau table-responsive",
   tableau: "table align-middle caption-top mb-0",

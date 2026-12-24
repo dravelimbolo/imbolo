@@ -51,6 +51,12 @@ export function optionalFlag(form: FormData, name: string): boolean | null {
   return value === "" ? null : value === "true";
 }
 
+/** Fichier choisi dans un formulaire, ou null. */
+export function chosenFile(form: HTMLFormElement, name: string): File | null {
+  const input = form.elements.namedItem(name);
+  return input instanceof HTMLInputElement ? (input.files?.[0] ?? null) : null;
+}
+
 /** Saisies d'un formulaire, dont le navigateur n'envoie plus rien lui-même. */
 export function sent(event: Event): FormData {
   event.preventDefault();
