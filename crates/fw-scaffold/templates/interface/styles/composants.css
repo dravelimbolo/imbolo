@@ -86,6 +86,10 @@
   gap: var(--espace-4);
 }
 
+.filtres > :has(input[type="search"]) {
+  min-width: 12rem;
+}
+
 /* Champ */
 .formulaire {
   display: grid;
