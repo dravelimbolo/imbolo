@@ -8,6 +8,7 @@ pub mod file;
 pub mod input;
 pub mod job;
 pub mod language;
+mod metrics;
 pub mod page;
 pub mod protection;
 #[cfg(feature = "remote")]

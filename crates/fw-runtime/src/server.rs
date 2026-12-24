@@ -15,6 +15,7 @@ use tracing::Level;
 
 use crate::documentation::{self, Documentation};
 use crate::language::Languages;
+use crate::metrics::{METRICS_ADDRESS_VARIABLE, Metrics};
 use crate::page::Pages;
 use crate::protection::{self, Limits};
 
@@ -71,12 +72,17 @@ pub async fn serve(app: App) -> io::Result<()> {
     start_log()?;
     let limits = Limits::from_env()?;
     let mut servers = JoinSet::new();
+    let metrics = std::env::var_os(METRICS_ADDRESS_VARIABLE).map(|_| Metrics::default());
+    let watch = |router| match &metrics {
+        Some(metrics) => metrics.watch(router),
+        None => router,
+    };
     if let Some(Internal { router, callers }) = app.internal {
         let listener = bind(INTERNAL_ADDRESS_VARIABLE, "127.0.0.1:3100").await?;
         servers.spawn(run_reserved(
             listener,
             callers,
-            protection::internal(router, &limits),
+            watch(protection::internal(router, &limits)),
         )?);
     }
     let listener = bind(ADDRESS_VARIABLE, "127.0.0.1:3000").await?;
@@ -86,7 +92,16 @@ pub async fn serve(app: App) -> io::Result<()> {
     } else {
         app.public
     };
-    let public = protection::public(public, &limits, app.pages, app.languages)?;
+    let public = watch(protection::public(
+        public,
+        &limits,
+        app.pages,
+        app.languages,
+    )?);
+    if let Some(metrics) = metrics.clone() {
+        let listener = bind(METRICS_ADDRESS_VARIABLE, "").await?;
+        servers.spawn(run(listener, metrics.router()));
+    }
     // La sonde reste disponible quand un client atteint sa limite.
     let health = Router::new().route("/sante", get(|| async { "ok" }));
     let public = health.clone().fallback_service(public);
