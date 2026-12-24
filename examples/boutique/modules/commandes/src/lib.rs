@@ -19,8 +19,10 @@ pub struct Module {
 #[must_use]
 pub fn build(transactions: Transactions, catalogue: Arc<dyn Catalogue>) -> Module {
     let orders = Arc::new(adapters::memory::MemoryOrders::default());
-    let service = application::OrderService::new(orders, catalogue, transactions);
+    let service = application::OrderService::new(orders, Arc::clone(&catalogue), transactions);
+    let service = Arc::new(service);
     Module {
-        routes: adapters::http::routes(Arc::new(service)),
+        routes: adapters::http::routes(Arc::clone(&service))
+            .merge(adapters::pages::routes(service, catalogue)),
     }
 }

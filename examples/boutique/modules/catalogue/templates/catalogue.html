@@ -1,0 +1,42 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as cadre %}
+
+{% block titre %}Objets pour la maison{% endblock %}
+
+{% block retour %}<a class="retour" href="https://github.com/dravelimbolo/imbolo">Imbolo<span class="icone icone-suite"></span></a>{% endblock %}
+
+{% block contenu %}
+<main id="contenu" tabindex="-1">
+  <div class="introduction">
+    <div class="limite">
+      <h1>Objets pour la maison</h1>
+      <div class="rive"></div>
+    </div>
+  </div>
+  {% if products.is_empty() %}
+  <div class="limite etats">
+    <section class="cas">
+      <div class="dessin sauge"><img src="/images/liste-vide.svg" alt="Boîte vide ouverte, avec ses quatre rabats dépliés"></div>
+      <div>
+        <h2>Le catalogue est vide</h2>
+        <p>Aucun objet à afficher pour le moment.</p>
+        <a href="/catalogue/pages/produits">Actualiser le catalogue<span class="icone icone-suite"></span></a>
+      </div>
+    </section>
+  </div>
+  {% else %}
+  <ul class="limite catalogue" role="list">
+    {% for product in products %}
+    <li>
+      <a class="objet" href="/catalogue/pages/produits/{{ product.id }}">
+        {% call cadre::dessin(product.name) %}{% endcall %}
+        <span class="nom">{{ product.name }}</span>
+        {% call cadre::prix(product.price_cents) %}{% endcall %}
+        {% call cadre::stock(product.stock) %}{% endcall %}
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</main>
+{% endblock %}

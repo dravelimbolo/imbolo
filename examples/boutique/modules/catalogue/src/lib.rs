@@ -18,10 +18,11 @@ pub struct Module {
 /// Assemble le module.
 #[must_use]
 pub fn build() -> Module {
-    let repository = adapters::memory::MemoryProducts::default();
+    let repository = adapters::memory::MemoryProducts::showcase();
     let service = Arc::new(application::CatalogueService::new(Arc::new(repository)));
     Module {
-        routes: adapters::http::routes(Arc::clone(&service)),
+        routes: adapters::http::routes(Arc::clone(&service))
+            .merge(adapters::pages::routes(Arc::clone(&service))),
         contract: service,
     }
 }

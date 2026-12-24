@@ -1,0 +1,90 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body, h1, h2, p, dl, dd, ol, fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--papier);
+  color: var(--encre);
+  font: var(--texte)/var(--interligne) var(--sans);
+  overflow-wrap: anywhere;
+}
+
+h1, h2 {
+  line-height: var(--compact);
+  letter-spacing: var(--approche-rubrique);
+}
+
+h1 {
+  line-height: var(--serre);
+  letter-spacing: var(--approche-titre);
+}
+
+a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pas-2);
+  color: var(--accent);
+  min-block-size: var(--cible);
+  min-inline-size: var(--cible);
+  text-decoration: none;
+  text-underline-offset: var(--decalage-trait);
+}
+
+a:hover, a:focus-visible {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: var(--fort) solid var(--focus);
+  outline-offset: var(--fort);
+}
+
+main:focus-visible {
+  outline-offset: calc(-1 * var(--fort));
+}
+
+.par-defaut, .evitement:not(:focus) {
+  position: absolute;
+  inline-size: var(--fin);
+  block-size: var(--fin);
+  clip-path: inset(var(--moitie));
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.evitement:focus {
+  position: absolute;
+  inset: var(--pas-2) auto auto var(--pas-2);
+  padding-inline: var(--pas-4);
+  background: var(--papier);
+  z-index: 3;
+}
+
+picture, img, svg {
+  display: block;
+}
+
+img {
+  max-inline-size: var(--entier);
+  block-size: auto;
+}
+
+.icone {
+  inline-size: var(--icone);
+  block-size: var(--icone);
+  flex: none;
+  background: var(--accent);
+  mask: center / contain no-repeat;
+}
+
+.icone-retour { mask-image: url("/images/arrow-left.svg"); }
+.icone-suite { mask-image: url("/images/arrow-right.svg"); }
+.icone-succes { mask-image: url("/images/circle-check.svg"); }

@@ -4,6 +4,9 @@ schema = 1
 code = "hexagonal"
 deploiement = "monolithe-modulaire"
 
+[interface]
+clients = ["serveur"]
+
 [modules.catalogue]
 
 [modules.commandes]

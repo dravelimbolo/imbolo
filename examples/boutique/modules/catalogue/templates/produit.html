@@ -1,0 +1,51 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as cadre %}
+
+{% block titre %}{{ product.name }}{% endblock %}
+
+{% block contenu %}
+<main class="limite dossier" id="contenu" tabindex="-1">
+  <article class="fiche">
+    {% call cadre::dessin(product.name) %}{% endcall %}
+    <div class="description">
+      <h1>{{ product.name }}</h1>
+      <div class="tarif">{% call cadre::prix(product.price_cents) %}{% endcall %}{% call cadre::stock(product.stock) %}{% endcall %}</div>
+      {% if product.stock == 0 %}
+      <a class="bouton" href="/catalogue/pages/produits">Voir les autres objets</a>
+      {% else %}
+      <form class="achat" action="/commandes/pages" method="post">
+        <input type="hidden" name="produit" value="{{ product.id }}">
+        <input type="hidden" name="demande" value="{{ request }}">
+        {% if choices.is_empty() %}
+        <label class="nombre" for="quantite">Quantité</label>
+        <div class="saisie">
+          <input id="quantite" type="number" name="quantite" min="1" max="{{ product.stock }}" value="{{ quantity }}" required>
+          {# Premier bouton du formulaire : la touche Entrée calcule, elle ne commande pas. #}
+          <button class="bouton secondaire" type="submit" formmethod="get" formaction="/catalogue/pages/produits/{{ product.id }}">Actualiser le total</button>
+        </div>
+        <div class="montant"><span>Total pour {{ quantity }}</span><output>{% call cadre::prix(total_cents) %}{% endcall %}</output></div>
+        {% else %}
+        {# Premier bouton du formulaire : Entrée sur une quantité la confirme, sans commander. #}
+        <button class="par-defaut" type="submit" formmethod="get" formaction="/catalogue/pages/produits/{{ product.id }}" tabindex="-1" aria-hidden="true">Choisir</button>
+        <fieldset>
+          <legend>Quantité</legend>
+          {% for choice in choices %}
+          <label><input id="q-{{ choice.quantity }}" type="radio" name="quantite" value="{{ choice.quantity }}"{% if choice.quantity == quantity %} checked{% endif %}><span>{{ choice.quantity }}</span></label>
+          {% endfor %}
+        </fieldset>
+        <div class="montant">
+          <span id="somme">Total</span>
+          <output aria-labelledby="somme" aria-live="polite">
+            {% for choice in choices %}
+            <span class="choix-{{ choice.quantity }}">{% call cadre::prix(choice.total_cents) %}{% endcall %}</span>
+            {% endfor %}
+          </output>
+        </div>
+        {% endif %}
+        <button class="bouton envoi" type="submit">Commander</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+</main>
+{% endblock %}

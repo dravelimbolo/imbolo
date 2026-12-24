@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}{% endblock %} · Boutique témoin</title>
+  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+  <header class="bandeau">
+    <div class="limite">
+      <a class="enseigne" href="/catalogue/pages/produits">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="/images/symbole-nuit.svg">
+          <img src="/icone.svg" alt="">
+        </picture>
+        Boutique témoin
+      </a>
+      {% block retour %}<a class="retour" href="/catalogue/pages/produits"><span class="icone icone-retour"></span>Catalogue</a>{% endblock %}
+    </div>
+  </header>
+  {% block contenu %}{% endblock %}
+</body>
+</html>
