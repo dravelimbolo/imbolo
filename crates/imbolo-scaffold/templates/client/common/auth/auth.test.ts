@@ -26,7 +26,7 @@ test("connecte puis déconnecte une personne", async () => {
 
   replies["POST /auth/connexion"] = [200, { id: 7, roles: [] }];
   await user.click(screen.getByRole("button", { name: "Se connecter" }));
-  await screen.findByRole("heading", { name: "Bienvenue" });
+  await screen.findByRole("heading", { name: "Bienvenue dans Imbolo" });
   expect(sent.at(-1)).toEqual({
     route: "POST /auth/connexion",
     query: {},

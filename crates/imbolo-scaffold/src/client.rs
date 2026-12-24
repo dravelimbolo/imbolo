@@ -75,7 +75,7 @@ pub(crate) fn write(
         workspace.create(Path::new(path), &content.replace("{{name}}", name))?;
     }
     if manifest.has_interface(InterfaceKind::Server) {
-        return Ok(());
+        return interface::write_welcome(workspace);
     }
     let theme = manifest
         .interface()
