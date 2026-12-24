@@ -1,6 +1,75 @@
 <template>
-  <Page :titre="frame.t('Accueil')">
-    <h1>{{ frame.t("Accueil") }}</h1>
-    <p>{{ frame.t("L'application {{name}} fonctionne. Cette page se modifie dans interface/templates/accueil.vue.html.") }}</p>
+  <Page :titre="frame.t('Bienvenue dans Imbolo')">
+    <div
+      class="bienvenue"
+      :data-copier="frame.t('Copier')"
+      :data-copie="frame.t('Copié')"
+      :data-copier-commande="frame.t('Copier la commande {commande}')"
+      :data-commande-copiee="frame.t('Commande copiée.')"
+      :data-copier-chemin="frame.t('Copier le chemin du fichier')"
+      :data-chemin-copie="frame.t('Chemin copié.')"
+      :data-aide="frame.t('Copie automatique indisponible. Utilisez Ctrl+C, ⌘C ou le menu Copier.')"
+    >
+      <div class="tete">
+        <div class="enseigne">
+          <span class="logotype" role="img" aria-label="Imbolo"></span>
+          <span class="version">{{ project.version }}</span>
+        </div>
+        <nav class="liens" :aria-label="frame.t('Ressources d\'Imbolo')">
+          <a href="https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md"><span class="icone icone-documentation"></span>{{ frame.t("Documentation") }}</a>
+          <a href="https://github.com/dravelimbolo/imbolo"><span class="icone icone-code"></span>{{ frame.t("Code source") }}</a>
+        </nav>
+      </div>
+
+      <div class="depart">
+        <div class="accueil">
+          <h1>{{ frame.t("Bienvenue dans") }} <span>Imbolo</span></h1>
+          <p class="confirmation">
+            <span class="icone icone-succes"></span>
+            <span>{{ frame.t("Votre application") }} <strong>{{ project.name }}</strong> {{ frame.t("fonctionne.") }}</span>
+          </p>
+        </div>
+        <div class="illustration">
+          <div class="sceau"><div class="caiman" role="img" :aria-label="frame.t('Le caïman à facettes d\'Imbolo se mord la queue.')"></div></div>
+        </div>
+        <div class="vallee"></div>
+      </div>
+
+      <section class="etapes" aria-labelledby="titre-etapes">
+        <h2 id="titre-etapes">{{ frame.t("Prochaines étapes") }}</h2>
+        <ol role="list">
+          <li>
+            <span>{{ frame.t("Ajouter les comptes et les rôles") }}</span>
+            <code>fw add auth</code>
+          </li>
+          <li>
+            <span>{{ frame.t("Créer une première ressource") }}</span>
+            <code>fw generate resource Produit nom:text prix:int <span class="parametre">--module catalogue</span></code>
+          </li>
+          <li>
+            <span>{{ frame.t("Préparer la base de données") }}</span>
+            <code>fw migrate</code>
+          </li>
+          <li>
+            <span>{{ frame.t("Relancer l'application à chaque modification") }}</span>
+            <code>fw serve</code>
+          </li>
+        </ol>
+      </section>
+
+      <section class="projet" aria-labelledby="titre-projet">
+        <h2 id="titre-projet">{{ frame.t("Votre projet") }}</h2>
+        <dl>
+          <div><dt>{{ frame.t("Architecture") }}</dt><dd>{{ frame.t(project.deployment) }}</dd></div>
+          <div><dt>{{ frame.t("Code") }}</dt><dd>{{ frame.t(project.code) }}</dd></div>
+          <div><dt>{{ frame.t("Base de données") }}</dt><dd>{{ frame.t(project.database) }}</dd></div>
+        </dl>
+      </section>
+
+      <section class="fichier" aria-labelledby="titre-fichier">
+        <h2 id="titre-fichier"><span class="icone icone-fichier"></span>{{ frame.t("Modifier cette page") }}</h2>
+        <code>interface/<wbr>templates/<wbr>accueil.vue.html</code>
+      </section>
+    </div>
   </Page>
 </template>

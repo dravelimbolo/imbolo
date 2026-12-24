@@ -65,7 +65,7 @@ impl<'a> Workspace<'a> {
         })
     }
 
-    fn exists(&self, path: &Path) -> bool {
+    pub(crate) fn exists(&self, path: &Path) -> bool {
         self.root.join(path).exists()
     }
 

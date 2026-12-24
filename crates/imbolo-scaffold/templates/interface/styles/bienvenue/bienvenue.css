@@ -1,0 +1,759 @@
+/* Page de bienvenue d'Imbolo. Tout est limité à .bienvenue : le reste de l'application n'en dépend pas. */
+.bienvenue {
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fixe:
+    ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --encre: #102f28;
+  --secondaire: #475f57;
+  --accent: #0f5c4a;
+  --papier: #fdfefa;
+  --ciel: #f7f8ee;
+  --cartouche: #edf4ed;
+  --filet: #d3e1d8;
+  --fin: 1px;
+  --fort: 3px;
+  --cible: 44px;
+  --entier: 100%;
+  --hauteur-ecran: 100svh;
+  --pas-1: 0.25rem;
+  --pas-2: 0.5rem;
+  --pas-3: 0.75rem;
+  --pas-4: 1rem;
+  --pas-5: 1.25rem;
+  --pas-6: 1.5rem;
+  --pas-8: 2rem;
+  --pas-10: 2.5rem;
+  --legende: 0.875rem;
+  --detail: 0.9375rem;
+  --texte: 1rem;
+  --intertitre: 1.125rem;
+  --rubrique: clamp(1.5rem, 2.1vw, 1.875rem);
+  --succes: clamp(1rem, 1.375vw, 1.25rem);
+  --corps-code: clamp(0.875rem, 1.08vw, 1rem);
+  --interligne: 1.5;
+  --compact: 1.22;
+  --serre: 1.04;
+  --approche-titre: -0.055em;
+  --approche-rubrique: -0.035em;
+  --approche-texte: -0.014em;
+  --approche-numero: 0.045em;
+  --demi-gras: 620;
+  --gras: 700;
+  --massif: 750;
+  --icone: 1.15rem;
+  --icone-succes: 1.28em;
+  --decalage-trait: 0.22em;
+  --logo: clamp(6.75rem, 9.5vw, 8.625rem);
+  --marge: clamp(1.125rem, 5.6vw, 5rem);
+  --page: 71.5rem;
+  --bord: max(var(--marge), (100% - var(--page)) / 2);
+  --gouttiere: clamp(2.5rem, 6vw, 6rem);
+  --titre-riviere: clamp(2.5rem, 5.25vw, 4.875rem);
+  --mot-riviere: 1.12em;
+  --hauteur-riviere: clamp(20rem, 29vw, 26.75rem);
+  --largeur-caiman: clamp(13.5rem, 22.5vw, 20.75rem);
+  --bas-caiman: clamp(6.375rem, 9.3vw, 9.75rem);
+  --haut-accueil: clamp(2.25rem, 4vw, 3.875rem);
+  --paysage: clamp(10rem, 18.06vw, 18rem);
+  --hauteur-details: clamp(2rem, 3.2vw, 3rem);
+  --retrait: clamp(1.25rem, 2vw, 1.875rem);
+  --arrondi: 0.75rem;
+  --numero: 2.65rem;
+  --titre-mobile: clamp(2rem, 9.8vw, 3.5rem);
+  --symbole-mobile: clamp(11rem, 44vw, 15rem);
+  --paysage-mobile: clamp(7rem, 24vw, 10rem);
+  --appui-mobile: clamp(4.5rem, 16vw, 6.25rem);
+  --riviere-tablette: clamp(12rem, 27vw, 15.75rem);
+  --icone-mobile: 1.075rem;
+  --alignement-icone: -0.2em;
+  --part-etapes: 1.82fr;
+  --sur-action: #fdfefa;
+  --largeur-copie: 6rem;
+  --invite: 2ch;
+  --icone-copie: 1.125rem;
+  --fond-copie: #f0f7f1;
+  --trait-copie: #65897d;
+  --survol-copie: #e1ede5;
+  --hauteur-tete: clamp(4.875rem, 6.7vw, 6.25rem);
+
+  display: grid;
+  min-block-size: var(--hauteur-ecran);
+  align-content: start;
+  background: var(--papier);
+  color: var(--encre);
+  font: var(--texte) / var(--interligne) var(--sans);
+  overflow-wrap: anywhere;
+
+  * {
+    box-sizing: border-box;
+    min-inline-size: 0;
+  }
+
+  /* Les titres et les listes repartent de zéro, quel que soit le thème du projet. */
+  :where(h1, h2, p, dl, dt, dd, ol, li) {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  h1,
+  h2 {
+    font-weight: 700;
+    line-height: var(--compact);
+    letter-spacing: var(--approche-rubrique);
+  }
+
+  h1 {
+    line-height: var(--serre);
+    letter-spacing: var(--approche-titre);
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pas-2);
+    color: var(--accent);
+    min-block-size: var(--cible);
+    text-decoration: none;
+    text-underline-offset: var(--decalage-trait);
+  }
+
+  a:hover,
+  a:focus-visible {
+    text-decoration: underline;
+  }
+
+  :focus-visible {
+    outline: var(--fort) solid var(--accent);
+    outline-offset: var(--fort);
+  }
+
+  .discret {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  code {
+    padding: 0;
+    background: none;
+    font: var(--corps-code) / var(--interligne) var(--fixe);
+    color: var(--accent);
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+
+  /* Les icônes prennent la couleur du texte. */
+  .icone,
+  .copier::before {
+    content: "";
+    display: inline-block;
+    flex: none;
+    inline-size: var(--icone);
+    block-size: var(--icone);
+    background: currentcolor;
+    mask: center / contain no-repeat;
+  }
+
+  .icone {
+    color: var(--accent);
+  }
+  .icone-documentation {
+    mask-image: url("book-open.svg");
+  }
+  .icone-code {
+    mask-image: url("code-xml.svg");
+  }
+  .icone-succes {
+    mask-image: url("circle-check.svg");
+  }
+  .icone-fichier {
+    mask-image: url("file-code.svg");
+  }
+  .copier::before {
+    mask-image: url("copy.svg");
+  }
+  .copie-reussie::before {
+    mask-image: url("circle-check.svg");
+  }
+
+  .copier::before {
+    inline-size: var(--icone-copie);
+    block-size: var(--icone-copie);
+  }
+
+  @media (forced-colors: active) {
+    .icone,
+    .copier::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+
+  .tete,
+  .enseigne,
+  .liens,
+  .confirmation,
+  .fichier h2 {
+    display: flex;
+    align-items: center;
+  }
+
+  .tete {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--pas-2) var(--pas-5);
+  }
+
+  .enseigne {
+    gap: var(--pas-4);
+  }
+
+  .logotype {
+    inline-size: var(--logo);
+    aspect-ratio: 512 / 130;
+    background: url("logo.svg") center / contain no-repeat;
+  }
+
+  .version {
+    font: var(--legende) / var(--compact) var(--fixe);
+    color: var(--secondaire);
+    border-inline-start: var(--fin) solid var(--filet);
+    padding-inline-start: var(--pas-4);
+  }
+
+  .liens {
+    flex-wrap: wrap;
+    gap: var(--pas-1) var(--pas-8);
+    font-size: var(--detail);
+    font-weight: var(--demi-gras);
+    letter-spacing: var(--approche-texte);
+  }
+
+  .liens a {
+    min-inline-size: var(--cible);
+  }
+
+  .confirmation {
+    gap: var(--pas-3);
+    font-size: var(--succes);
+    letter-spacing: var(--approche-texte);
+    margin-block-start: var(--pas-5);
+  }
+
+  .confirmation strong {
+    font-weight: var(--gras);
+    white-space: nowrap;
+  }
+
+  .confirmation .icone {
+    inline-size: var(--icone-succes);
+    block-size: var(--icone-succes);
+  }
+
+  .illustration,
+  .sceau {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+  }
+
+  .sceau {
+    max-inline-size: var(--entier);
+    position: relative;
+    aspect-ratio: 1;
+  }
+
+  .caiman {
+    inline-size: var(--entier);
+    aspect-ratio: 1;
+    background: url("symbole.svg") center / contain no-repeat;
+  }
+
+  .projet h2,
+  .fichier h2 {
+    font-size: var(--intertitre);
+    letter-spacing: var(--approche-texte);
+    gap: var(--pas-2);
+  }
+
+  .projet dl {
+    display: grid;
+    gap: var(--pas-3);
+    margin-block-start: var(--pas-5);
+    font-size: var(--detail);
+  }
+
+  .projet dl div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--pas-1) var(--pas-2);
+  }
+
+  .projet dt {
+    color: var(--secondaire);
+  }
+
+  .projet dd,
+  .etapes li > span {
+    font-weight: var(--demi-gras);
+    letter-spacing: var(--approche-texte);
+  }
+
+  .fichier code {
+    display: block;
+    margin-block-start: var(--pas-3);
+    font-size: var(--legende);
+  }
+
+  .etapes h2 {
+    font-size: var(--rubrique);
+  }
+
+  .etapes ol {
+    margin-block-start: var(--pas-2);
+    list-style: none;
+    counter-reset: etape;
+  }
+
+  .etapes li {
+    counter-increment: etape;
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: var(--numero) minmax(0, 1fr);
+    row-gap: var(--pas-1);
+    padding-block: var(--pas-4);
+  }
+
+  .etapes li::before {
+    content: counter(etape, decimal-leading-zero) / "";
+    grid-row: span 2;
+    color: var(--accent);
+    font: var(--demi-gras) var(--legende) / var(--interligne) var(--fixe);
+    letter-spacing: var(--approche-numero);
+  }
+
+  .etapes li + li {
+    border-block-start: var(--fin) solid var(--filet);
+  }
+
+  .etapes code::before {
+    content: "$ ";
+    user-select: none;
+    color: var(--secondaire);
+  }
+  grid-template-columns: var(--bord) minmax(0, var(--part-etapes)) var(
+      --gouttiere
+    ) minmax(0, 1fr) var(--bord);
+  grid-template-rows: auto auto auto 1fr;
+  padding-block-end: var(--pas-10);
+
+  &::before {
+    content: "";
+    grid-area: 1 / 1 / 3 / -1;
+    background: var(--ciel);
+  }
+
+  .tete {
+    grid-area: 1 / 2 / 2 / -2;
+    min-block-size: var(--hauteur-tete);
+    position: relative;
+    z-index: 1;
+  }
+
+  .depart {
+    display: contents;
+  }
+
+  .accueil {
+    grid-area: 2 / 2 / 3 / 4;
+    align-self: start;
+    margin-block-start: var(--haut-accueil);
+    position: relative;
+    z-index: 1;
+  }
+
+  h1 {
+    font-size: var(--titre-riviere);
+    font-weight: var(--massif);
+  }
+
+  h1 span {
+    display: block;
+    font-size: var(--mot-riviere);
+    color: var(--accent);
+  }
+
+  /* Le texte conserve son fond même si la police système prend plus de place. */
+  .confirmation {
+    background: var(--ciel);
+    inline-size: fit-content;
+    max-inline-size: var(--entier);
+  }
+
+  .illustration {
+    grid-area: 2 / 3 / 3 / 5;
+    min-block-size: var(--hauteur-riviere);
+    padding-block-end: var(--bas-caiman);
+  }
+
+  .sceau {
+    inline-size: var(--largeur-caiman);
+  }
+
+  .vallee {
+    background: url("paysage.svg") right / 100% 100% no-repeat;
+    inline-size: var(--entier);
+    block-size: var(--paysage);
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: end;
+    pointer-events: none;
+  }
+
+  .etapes {
+    grid-area: 3 / 2 / 5 / 3;
+    margin-block-start: var(--hauteur-details);
+  }
+
+  .projet {
+    grid-area: 3 / 4 / 4 / 5;
+    margin-block-start: var(--hauteur-details);
+    background: var(--cartouche);
+    padding: var(--retrait);
+    border-radius: var(--arrondi) var(--arrondi) 0 0;
+  }
+
+  .fichier {
+    grid-area: 4 / 4 / 5 / 5;
+    align-self: start;
+    padding: var(--retrait);
+    border-block-start: var(--fin) solid var(--filet);
+    border-radius: 0 0 var(--arrondi) var(--arrondi);
+    background: var(--cartouche);
+  }
+  /* Sur tablette, les informations du projet se lisent sur une seule rangée. */
+  @media (max-width: 67rem) {
+    grid-template-rows: auto auto auto auto auto;
+
+    .sceau {
+      inline-size: var(--riviere-tablette);
+    }
+
+    .projet,
+    .etapes,
+    .fichier {
+      grid-column: 2 / -2;
+    }
+
+    .projet {
+      grid-row: 3;
+      border-radius: var(--arrondi);
+    }
+
+    .projet h2 {
+      display: none;
+    }
+
+    .projet dl {
+      display: flex;
+      justify-content: space-around;
+      margin: 0;
+    }
+
+    .projet dl div {
+      flex-direction: column;
+    }
+
+    .etapes {
+      grid-row: 4;
+    }
+
+    .fichier {
+      grid-row: 5;
+      padding: var(--pas-5) 0 0;
+      background: none;
+      border-radius: 0;
+    }
+  }
+
+  @media (max-width: 44rem) {
+    grid-template-columns: var(--marge) minmax(0, 1fr) var(--marge);
+    grid-template-rows: repeat(6, auto);
+    padding-block-end: var(--pas-8);
+
+    &::before {
+      grid-row: 1 / 4;
+    }
+
+    .accueil {
+      grid-area: 2 / 2;
+      margin-block: var(--pas-5) var(--pas-3);
+      text-align: center;
+    }
+
+    h1 {
+      font-size: var(--titre-mobile);
+    }
+
+    .confirmation {
+      margin-inline: auto;
+    }
+
+    .illustration {
+      grid-area: 3 / 2;
+      min-block-size: 0;
+      padding-block-end: var(--appui-mobile);
+    }
+
+    .sceau {
+      inline-size: var(--symbole-mobile);
+    }
+
+    .vallee {
+      grid-area: 3 / 1 / 4 / -1;
+      block-size: var(--paysage-mobile);
+      background-size: 151% 100%;
+    }
+
+    .etapes {
+      grid-row: 4;
+      margin-block-start: var(--pas-6);
+    }
+
+    .etapes li {
+      grid-template-columns: var(--pas-8) minmax(0, 1fr);
+    }
+
+    .projet {
+      grid-row: 5;
+      margin-block-start: var(--pas-4);
+      border-radius: var(--arrondi) var(--arrondi) 0 0;
+    }
+
+    .projet h2 {
+      display: block;
+    }
+
+    .projet dl {
+      display: grid;
+      justify-content: stretch;
+      margin-block-start: var(--pas-4);
+    }
+
+    .projet dl div {
+      flex-direction: row;
+    }
+
+    .fichier {
+      grid-row: 6;
+      background: var(--cartouche);
+      padding: var(--retrait);
+      border-radius: 0 0 var(--arrondi) var(--arrondi);
+    }
+
+    .depart .accueil .confirmation {
+      display: block;
+      text-wrap: balance;
+      margin-block-start: var(--pas-3);
+    }
+
+    .confirmation .icone {
+      display: inline-block;
+      vertical-align: var(--alignement-icone);
+      margin-inline-end: var(--pas-1);
+    }
+
+    .projet dl,
+    .liens {
+      font-size: var(--legende);
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .tete {
+      min-block-size: 0;
+      flex-direction: column;
+      justify-content: center;
+      padding-block: var(--pas-4) var(--pas-1);
+      gap: var(--pas-1);
+    }
+
+    .tete .liens {
+      justify-content: center;
+      gap: var(--pas-4);
+    }
+
+    .liens a {
+      gap: var(--pas-1);
+    }
+
+    .liens .icone {
+      inline-size: var(--icone-mobile);
+      block-size: var(--icone-mobile);
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .projet dl div {
+      flex-direction: column;
+    }
+  }
+
+  /* La colonne des actions suit le bord droit, même quand le code revient à la ligne. */
+  .etapes,
+  .fichier {
+    container-type: inline-size;
+  }
+  .etapes li:has(.copier) {
+    grid-template-columns: var(--numero) minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .etapes li:has(.copier)::before {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .etapes li:has(.copier) code {
+    grid-area: 2 / 2 / 3 / 3;
+    padding-inline-start: var(--invite);
+    text-indent: calc(-1 * var(--invite));
+  }
+  .etapes code .parametre {
+    display: inline-block;
+    max-width: var(--entier);
+    text-indent: 0;
+    white-space: normal;
+  }
+  .fichier:has(.copier) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .fichier:has(.copier) code {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .copier {
+    grid-area: 1 / -2 / 3 / -1;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pas-2);
+    margin-inline-start: var(--pas-3);
+    border: var(--fin) solid var(--trait-copie);
+    border-radius: var(--pas-2);
+    inline-size: var(--largeur-copie);
+    min-block-size: var(--cible);
+    padding: var(--pas-2);
+    color: var(--accent);
+    font: var(--demi-gras) var(--legende) / var(--compact) var(--sans);
+    background: var(--fond-copie);
+    cursor: pointer;
+  }
+  .fichier .copier {
+    grid-row: 1;
+    margin-block: calc(-1 * var(--pas-2));
+    background: var(--papier);
+  }
+  .copier:is(:hover, :focus-visible) {
+    border-color: var(--accent);
+    background: var(--survol-copie);
+  }
+  .copier:is(.copie-reussie, :active) {
+    color: var(--sur-action);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .aide-copie {
+    grid-column: 1 / -1;
+    font-size: var(--legende);
+    color: var(--secondaire);
+    margin-block-start: var(--pas-2);
+  }
+  .etapes .aide-copie {
+    grid-column-start: 2;
+  }
+  @container (max-width: 22rem) {
+    .etapes li:has(.copier) {
+      grid-template-columns: var(--pas-8) minmax(0, 1fr) auto;
+    }
+    .etapes li:has(.copier) code {
+      grid-column-end: -1;
+    }
+    .etapes .copier {
+      grid-row: 1;
+    }
+  }
+  @container (max-width: 19rem) {
+    .copier {
+      inline-size: max(var(--cible), var(--pas-10));
+      padding: var(--pas-1);
+      margin-inline-start: var(--pas-2);
+    }
+    .copier span {
+      display: none;
+    }
+  }
+  @container (max-width: 12rem) {
+    .fichier h2 .icone {
+      display: none;
+    }
+    .etapes li:has(.copier) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: var(--pas-2);
+    }
+    .etapes li:has(.copier)::before {
+      content: none;
+    }
+    .etapes li:has(.copier) code {
+      grid-column-start: 1;
+    }
+    .etapes .aide-copie {
+      grid-column-start: 1;
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .bienvenue {
+    --encre: #ecf5f0;
+    --secondaire: #b6ccc2;
+    --accent: #5cc4a4;
+    --papier: #0b1c19;
+    --ciel: #102825;
+    --cartouche: #152f29;
+    --filet: #35534b;
+    --sur-action: #0b1c19;
+    --fond-copie: #16352e;
+    --trait-copie: #74a793;
+    --survol-copie: #20473d;
+
+    .logotype {
+      background-image: url("logo-nuit.svg");
+    }
+    .caiman {
+      background-image: url("symbole-nuit.svg");
+    }
+    .vallee {
+      background-image: url("paysage-nuit.svg");
+    }
+  }
+}
+
+/* La page occupe tout l'écran. La barre revient dès qu'elle a un lien à montrer. */
+.contenu:has(.bienvenue) {
+  display: block;
+  max-width: none;
+  padding: 0;
+}
+
+body:has(.bienvenue) .barre:not(:has(.navigation)) {
+  display: none;
+}
