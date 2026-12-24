@@ -9,7 +9,7 @@ publish.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 catalogue-contract.workspace = true
-fw-runtime.workspace = true
+imbolo-runtime.workspace = true
 serde.workspace = true
 tokio.workspace = true
 

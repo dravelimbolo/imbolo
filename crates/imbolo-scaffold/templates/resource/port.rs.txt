@@ -1,0 +1,13 @@
+/// Stockage attendu par le service.
+#[async_trait]
+pub trait {{Name}}Repository: Send + Sync {
+    async fn list(&self, search: &{{Name}}Search, page: u64, size: u64) -> imbolo_runtime::Result<Vec<{{Name}}>>;
+    /// Nombre d'éléments qui répondent aux critères.
+    async fn count(&self, search: &{{Name}}Search) -> imbolo_runtime::Result<u64>;
+    async fn find(&self, id: i64) -> imbolo_runtime::Result<Option<{{Name}}>>;
+    async fn insert(&self, content: {{Name}}Content) -> imbolo_runtime::Result<{{Name}}>;
+    /// Rend `None` si l'élément n'existe pas.
+    async fn update(&self, id: i64, content: {{Name}}Content) -> imbolo_runtime::Result<Option<{{Name}}>>;
+    /// Rend `false` si l'élément n'existe pas.
+    async fn delete(&self, id: i64) -> imbolo_runtime::Result<bool>;
+{{links_port}}{{files_port}}}

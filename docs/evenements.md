@@ -18,7 +18,7 @@ impl Event for CommandePassee {
 }
 ```
 
-`build` reçoit `fw_data::events::Events`. Le stockage enregistre l'événement dans la transaction qui écrit la donnée :
+`build` reçoit `imbolo_data::events::Events`. Le stockage enregistre l'événement dans la transaction qui écrit la donnée :
 
 ```rust
 let transaction = self.database.begin().await.map_err(failed)?;

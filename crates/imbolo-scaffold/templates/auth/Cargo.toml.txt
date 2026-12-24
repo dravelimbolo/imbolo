@@ -1,0 +1,15 @@
+[package]
+name = "auth"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+{{askama}}async-trait.workspace = true
+auth-contract.workspace = true
+{{axum}}imbolo-auth.workspace = true
+imbolo-data.workspace = true
+{{imbolo_mail}}imbolo-runtime.workspace = true
+{{serde}}
+[lints]
+workspace = true

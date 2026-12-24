@@ -1,0 +1,70 @@
+//! Module notifications : messages envoyés aux navigateurs sans qu'ils les demandent.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use axum::http::StatusCode;
+use imbolo_runtime::Result;
+use imbolo_runtime::access::{Access, Identity, Routes};
+use imbolo_runtime::input::Input;
+use imbolo_runtime::socket::{Hub, Upgrade};
+use imbolo_runtime::utoipa::{self, ToSchema};
+use notifications_contract::Notifications;
+use serde::{Deserialize, Serialize};
+
+/// Ce que le module fournit au câblage.
+pub struct Module {
+    pub routes: Routes,
+    pub contract: Arc<dyn Notifications>,
+}
+
+/// Message reçu par le navigateur, en JSON.
+#[derive(Clone, Serialize)]
+struct Notification {
+    message: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct NotificationRequest {
+    /// Compte à prévenir. Sans lui, toutes les personnes connectées.
+    recipient: Option<i64>,
+    message: String,
+}
+
+/// Assemble le module.
+#[must_use]
+pub fn build() -> Module {
+    let hub = Hub::new();
+    Module {
+        routes: routes(&hub),
+        contract: Arc::new(LocalNotifications(hub)),
+    }
+}
+
+fn routes(hub: &Hub<Notification>) -> Routes {
+    let (feed, sender) = (hub.clone(), hub.clone());
+    let follow = async move |me: Identity, upgrade: Upgrade| {
+        let feed = feed.clone();
+        upgrade.run(move |socket| feed.follow(me.id, socket))
+    };
+    let send = async move |Input(request): Input<NotificationRequest>| {
+        let NotificationRequest { recipient, message } = request;
+        sender.publish(recipient, Notification { message });
+        StatusCode::ACCEPTED
+    };
+    Routes::new()
+        .post("/", Access::Role("admin"), send)
+        .accepts::<NotificationRequest>()
+        .socket("/flux", Access::Authenticated, follow){{asset}}
+}
+
+struct LocalNotifications(Hub<Notification>);
+
+#[async_trait]
+impl Notifications for LocalNotifications {
+    async fn notify(&self, recipient: Option<i64>, message: String) -> Result<()> {
+        self.0.publish(recipient, Notification { message });
+        Ok(())
+    }
+}

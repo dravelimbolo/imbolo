@@ -7,7 +7,7 @@ mod domain;
 use std::sync::Arc;
 
 use catalogue_contract::Catalogue;
-use fw_runtime::access::Routes;
+use imbolo_runtime::access::Routes;
 
 /// Ce que le module fournit au câblage.
 pub struct Module {

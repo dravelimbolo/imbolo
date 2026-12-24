@@ -53,4 +53,4 @@ Une transaction entre modules s'ouvre uniquement avec `begin_shared`, un nom et 
 
 1. L'analyse porte sur la syntaxe. Le code produit par une macro n'est pas examiné.
 2. La réexportation d'une bibliothèque technique sous un autre nom n'est pas détectée.
-3. Les bibliothèques techniques forment une liste fixe : axum, fw_data, hyper, reqwest, sea_orm, sqlx, tower et tower_http.
+3. Les bibliothèques techniques forment une liste fixe : axum, imbolo_data, hyper, reqwest, sea_orm, sqlx, tower et tower_http.

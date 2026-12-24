@@ -8,7 +8,7 @@ publish.workspace = true
 [dependencies]
 catalogue.workspace = true
 commandes.workspace = true
-fw-runtime.workspace = true
+imbolo-runtime.workspace = true
 
 [lints]
 workspace = true

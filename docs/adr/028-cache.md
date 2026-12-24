@@ -6,7 +6,7 @@ Certaines lectures coûtent cher et changent peu. Garder une valeur est simple, 
 
 ## Décision
 
-1. `fw_runtime::cache::Cache` s'emploie dans la couche application, où se trouvent les règles qui disent quand oublier.
+1. `imbolo_runtime::cache::Cache` s'emploie dans la couche application, où se trouvent les règles qui disent quand oublier.
 2. La taille et la durée sont obligatoires : une valeur oubliée par erreur finit par partir, et la mémoire reste bornée.
 3. Le code produit par `fw` n'en utilise aucun.
 4. La bibliothèque `moka` gère la place, la durée et les calculs simultanés. Son nom n'apparaît pas dans le code des projets, et elle n'est compilée que si le module le demande.

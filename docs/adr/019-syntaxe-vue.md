@@ -8,7 +8,7 @@ Une personne qui connaît Vue doit apprendre une autre syntaxe pour écrire les 
 
 ## Décision
 
-1. La crate `fw-template` traduit un gabarit `.vue.html` en gabarit Askama pendant la compilation. Askama garde la vérification des variables et la protection du HTML.
+1. La crate `imbolo-template` traduit un gabarit `.vue.html` en gabarit Askama pendant la compilation. Askama garde la vérification des variables et la protection du HTML.
 2. La traduction est faite par une macro. Aucun fichier intermédiaire ne peut donc être périmé.
 3. Les composants portent les noms et les propriétés de ceux du client Vue.
 4. Ce qui n'est pas traduit est refusé, avec la ligne et la colonne. Rien n'est ignoré en silence, sauf `:key`, sans utilité dans une page du serveur.

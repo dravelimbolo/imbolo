@@ -26,7 +26,7 @@ Le fichier se place dans le dossier `templates` du module, avec la fin `.vue.htm
 ```
 
 ```rust
-#[fw_template::vue("produit/liste.vue.html")]
+#[imbolo_template::vue("produit/liste.vue.html")]
 struct ListPage {
     frame: Frame,
     items: Vec<Row>,
@@ -97,7 +97,7 @@ Une adresse calculée n'est pas contrôlée : ne pas placer dans `:href` une adr
 
 ## Mélanger les deux syntaxes
 
-Chaque page choisit la sienne. Un module garde la syntaxe avec laquelle il a été créé. Pour les prochains modules, changer `gabarits` dans `fw.toml`. Dans un projet créé avec Askama, ajouter d'abord `fw-template` à `[workspace.dependencies]`, au même endroit que `fw-runtime`.
+Chaque page choisit la sienne. Un module garde la syntaxe avec laquelle il a été créé. Pour les prochains modules, changer `gabarits` dans `fw.toml`. Dans un projet créé avec Askama, ajouter d'abord `imbolo-template` à `[workspace.dependencies]`, au même endroit que `imbolo-runtime`.
 
 ## Limite
 

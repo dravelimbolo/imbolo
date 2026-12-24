@@ -1,0 +1,18 @@
+[package]
+name = "{{module}}"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+{{askama}}async-trait.workspace = true
+axum.workspace = true
+imbolo-data.workspace = true
+imbolo-runtime.workspace = true
+{{translator}}serde.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

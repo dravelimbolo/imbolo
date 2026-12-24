@@ -1,0 +1,53 @@
+//! Module auth : comptes, sessions et rôles.
+//!
+//! Les règles sensibles viennent de `imbolo-auth`. Les choix de l'application se font ici.
+
+{{module}}use std::sync::Arc;
+
+use async_trait::async_trait;
+use auth_contract::{Auth, Identity};
+use imbolo_auth::{Accounts, Settings};
+use imbolo_data::migration::Migrations;
+use imbolo_data::sea_orm::DatabaseConnection;
+{{use_mailer}}use imbolo_runtime::Result;
+use imbolo_runtime::access::Routes;
+
+/// Ce que le module fournit au câblage.
+pub struct Module {
+    pub routes: Routes,
+    pub contract: Arc<dyn Auth>,
+}
+
+/// Assemble le module.
+#[must_use]
+pub fn build(database: DatabaseConnection{{mailer}}) -> Module {
+    let accounts = Arc::new(Accounts::new(database, settings()){{with_mailer}});
+    Module {
+        routes: imbolo_auth::routes(Arc::clone(&accounts)){{routes}},
+        contract: Arc::new(LocalAuth(accounts)),
+    }
+}
+
+/// Réglages des comptes, à adapter à l'application.
+fn settings() -> Settings {
+    Settings {
+        open_registration: true,
+        issuer: "Application",
+{{password_page}}        ..Settings::default()
+    }
+}
+
+/// Migrations du module, dans leur ordre d'application.
+#[must_use]
+pub fn migrations() -> Migrations {
+    imbolo_auth::migrations()
+}
+
+struct LocalAuth(Arc<Accounts>);
+
+#[async_trait]
+impl Auth for LocalAuth {
+    async fn authenticate(&self, token: String) -> Result<Identity> {
+        self.0.authenticate(&token).await
+    }
+}

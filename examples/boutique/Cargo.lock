@@ -133,7 +133,7 @@ dependencies = [
 name = "boutique"
 version = "0.0.0"
 dependencies = [
- "fw-runtime",
+ "imbolo-runtime",
  "reqwest",
  "serde_json",
  "tokio",
@@ -159,7 +159,7 @@ dependencies = [
  "async-trait",
  "axum",
  "catalogue-contract",
- "fw-runtime",
+ "imbolo-runtime",
  "serde",
  "tokio",
 ]
@@ -169,7 +169,7 @@ name = "catalogue-contract"
 version = "0.0.0"
 dependencies = [
  "async-trait",
- "fw-runtime",
+ "imbolo-runtime",
  "serde",
 ]
 
@@ -192,7 +192,7 @@ dependencies = [
  "async-trait",
  "axum",
  "catalogue-contract",
- "fw-runtime",
+ "imbolo-runtime",
  "serde",
  "tokio",
 ]
@@ -385,32 +385,6 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "fw-runtime"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "governor",
- "http-body-util",
- "jiff",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "serde_urlencoded",
- "subtle",
- "thiserror",
- "tokio",
- "toml_edit",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "utoipa",
- "utoipa-swagger-ui",
- "uuid",
 ]
 
 [[package]]
@@ -694,6 +668,32 @@ checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
+]
+
+[[package]]
+name = "imbolo-runtime"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "governor",
+ "http-body-util",
+ "jiff",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "serde_urlencoded",
+ "subtle",
+ "thiserror",
+ "tokio",
+ "toml_edit",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "utoipa-swagger-ui",
+ "uuid",
 ]
 
 [[package]]
@@ -1877,7 +1877,7 @@ version = "0.0.0"
 dependencies = [
  "catalogue",
  "commandes",
- "fw-runtime",
+ "imbolo-runtime",
 ]
 
 [[package]]
