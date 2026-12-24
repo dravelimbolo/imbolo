@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use imbolo_manifest::Manifest;
 
 use crate::module::{self, Input};
+use crate::project::Project;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
 use crate::{CodegenError, translations};
@@ -46,6 +47,8 @@ pub(crate) fn generate(
         sends_messages(root, manifest)?
     );
     files.insert("client/src/generated/settings.ts".into(), settings);
+    let project = Project::read(root, manifest)?.typescript();
+    files.insert("client/src/generated/project.ts".into(), project);
     let translations = translations(root, manifest)?;
     files.insert("client/src/generated/translations.ts".into(), translations);
     Ok(())
