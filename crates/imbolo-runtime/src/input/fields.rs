@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use super::form::SEPARATOR;
 use super::invalid;
 use crate::decimal;
 use crate::time::{self, Zone};
@@ -127,15 +128,24 @@ fn without_blanks<T: DeserializeOwned>(mut object: Map<String, Value>, mut value
 /// Interprétations possibles d'une valeur de formulaire.
 fn from_text(value: Option<&Value>) -> Vec<Value> {
     match value.and_then(Value::as_str).map(str::trim) {
-        None => vec![json!(false)],
+        // Une case décochée n'est pas envoyée, ni une liste de cases sans aucune cochée.
+        None => vec![json!(false), json!([])],
         Some("") => vec![Value::Null],
         Some("on") => vec![json!(true)],
         // Seuls un nombre ou un booléen sont repris : jamais un objet caché dans un texte.
-        Some(text) => serde_json::from_str(text)
-            .into_iter()
-            .filter(|value: &Value| value.is_number() || value.is_boolean())
-            .collect(),
+        Some(text) => {
+            let single = serde_json::from_str(text).into_iter();
+            let single = single.filter(|value: &Value| value.is_number() || value.is_boolean());
+            single.chain(numbers(text)).collect()
+        }
     }
+}
+
+/// Cases cochées d'une même liste, réunies par le formulaire.
+fn numbers(text: &str) -> Option<Value> {
+    let numbers = text.split(SEPARATOR).map(str::parse::<i64>);
+    let numbers = numbers.collect::<std::result::Result<Vec<_>, _>>();
+    numbers.ok().map(|numbers| json!(numbers))
 }
 
 /// Heure saisie sans fuseau, avec le fuseau des pages.

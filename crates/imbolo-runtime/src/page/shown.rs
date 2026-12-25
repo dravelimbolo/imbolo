@@ -87,6 +87,16 @@ impl<T: Shown> Shown for Option<T> {
     }
 }
 
+/// Noms des éléments liés, séparés par une virgule.
+impl Shown for Vec<String> {
+    fn shown(&self, frame: &Frame) -> String {
+        if self.is_empty() {
+            return frame.t("Aucun");
+        }
+        self.join(", ")
+    }
+}
+
 impl<T: Shown + ?Sized> Shown for &T {
     fn shown(&self, frame: &Frame) -> String {
         (**self).shown(frame)
@@ -137,6 +147,10 @@ mod tests {
             assert_eq!(frame.shown(None::<bool>), none);
             // Une donnée n'est jamais traduite, même si elle ressemble à un texte de la page.
             assert_eq!(frame.shown("Oui".to_owned()), "Oui");
+            assert_eq!(
+                frame.shown(vec!["Oui".to_owned(), "Non".to_owned()]),
+                "Oui, Non"
+            );
         }
         assert_eq!(Frame::default().shown(day), "04/07/2026");
     }

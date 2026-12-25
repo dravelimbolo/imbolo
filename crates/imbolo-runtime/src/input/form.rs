@@ -12,6 +12,32 @@ use super::fields::{self, Source};
 use super::pairs;
 use crate::{Error, Result};
 
+/// Sépare les identifiants des cases cochées, envoyés sous le même nom.
+pub(super) const SEPARATOR: char = ',';
+
+/// Réunit les identifiants envoyés sous le même nom. Pour tout autre texte répété, le dernier l'emporte.
+pub(super) fn joined(
+    pairs: impl IntoIterator<Item = (String, String)>,
+) -> BTreeMap<String, String> {
+    let mut values: BTreeMap<String, String> = BTreeMap::new();
+    let is_list = |text: &str| {
+        text.split(SEPARATOR)
+            .all(|part| part.parse::<i64>().is_ok())
+    };
+    for (name, value) in pairs {
+        match values.get_mut(&name) {
+            Some(known) if is_list(known) && is_list(&value) => {
+                known.push(SEPARATOR);
+                known.push_str(&value);
+            }
+            _ => {
+                values.insert(name, value);
+            }
+        }
+    }
+    values
+}
+
 /// Saisie d'un formulaire et ses erreurs, à donner au gabarit.
 ///
 /// Une valeur peut être un mot de passe : ce type n'est pas affichable, et un champ
@@ -29,9 +55,7 @@ impl FormState {
     ) -> Self {
         let values = values.into_iter();
         Self {
-            values: values
-                .map(|(name, value)| (name.into(), value.into()))
-                .collect(),
+            values: joined(values.map(|(name, value)| (name.into(), value.into()))),
             error: None,
         }
     }
@@ -59,6 +83,13 @@ impl FormState {
     #[must_use]
     pub fn is_chosen(&self, name: &str, value: impl AsRef<str>) -> bool {
         self.value(name) == value.as_ref()
+    }
+
+    /// Identifiants cochés dans une liste de cases, ou choisi dans une liste.
+    #[must_use]
+    pub fn ids(&self, name: &str) -> Vec<i64> {
+        let parts = self.value(name).split(SEPARATOR);
+        parts.filter_map(|part| part.trim().parse().ok()).collect()
     }
 
     /// Erreur d'un champ, vide si la valeur est correcte.
@@ -97,10 +128,7 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Form<T> {
         }
         let bytes = Bytes::from_request(request, state).await;
         let bytes = bytes.map_err(IntoResponse::into_response)?;
-        let values: BTreeMap<_, _> = pairs(&bytes)
-            .map_err(IntoResponse::into_response)?
-            .into_iter()
-            .collect();
+        let values = joined(pairs(&bytes).map_err(IntoResponse::into_response)?);
         let object = values.iter();
         let object = object.map(|(name, text)| (name.clone(), Value::String(text.clone())));
         let content = fields::read(object.collect(), &source);

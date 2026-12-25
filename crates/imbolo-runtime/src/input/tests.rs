@@ -236,3 +236,33 @@ async fn lit_les_criteres_d_une_liste() {
     let fields: Vec<_> = refused.unwrap_err().fields.into_keys().collect();
     assert_eq!(fields, ["actif", "page"]);
 }
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Labelled {
+    name: String,
+    label_ids: Vec<i64>,
+}
+
+#[tokio::test]
+async fn reunit_les_cases_cochees() {
+    for (body, expected) in [
+        ("name=a", vec![]),
+        ("name=a&label_ids=3", vec![3]),
+        ("label_ids=3&name=a&label_ids=5&label_ids=9", vec![3, 5, 9]),
+    ] {
+        let request = Request::post("/").header("content-type", FORM);
+        let request = request.body(Body::from(body)).unwrap();
+        let form = Form::<Labelled>::from_request(request, &()).await.unwrap();
+        assert_eq!(form.state.ids("label_ids"), expected);
+        assert_eq!(form.content.unwrap().label_ids, expected);
+    }
+    let request = Request::post("/").header("content-type", FORM);
+    let request = request
+        .body(Body::from("name=a&name=b&label_ids=x"))
+        .unwrap();
+    let form = Form::<Labelled>::from_request(request, &()).await.unwrap();
+    assert_eq!(form.state.value("name"), "b");
+    let error = form.content.unwrap_err();
+    assert_eq!(error.fields["label_ids"], "valeur incorrecte");
+}
