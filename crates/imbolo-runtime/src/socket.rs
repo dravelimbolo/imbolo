@@ -17,7 +17,7 @@ use tokio::sync::{broadcast, watch};
 use tokio::time::Instant;
 
 use crate::access::{Access, Guard, admit};
-use crate::protection::{Client, Connections, Permit};
+use crate::protection::{Client, Connections, Place};
 use crate::{Error, ErrorKind, Result};
 
 /// Taille maximale d'un message reçu.
@@ -35,7 +35,7 @@ const BACKLOG: usize = 256;
 /// [`Routes::socket`](crate::access::Routes::socket).
 pub struct Upgrade {
     request: WebSocketUpgrade,
-    permit: Permit,
+    permit: Place,
     session: Session,
     interval: Duration,
 }
