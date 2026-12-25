@@ -111,7 +111,11 @@ fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {
     if plural.is_empty() || !plural.chars().all(is_plain) {
         return None;
     }
-    let write = constant(syntax, "WRITE")?.to_token_stream().to_string();
+    // Avant les droits par ressource, une seule règle couvrait toutes les écritures.
+    let write = constant(syntax, "CREATE")
+        .or_else(|| constant(syntax, "WRITE"))?
+        .to_token_stream()
+        .to_string();
     Some((name, plural, write.ends_with("Public"), fields))
 }
 

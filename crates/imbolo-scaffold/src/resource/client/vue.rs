@@ -8,10 +8,13 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
     let components = resource.components();
     let components = components.iter().map(|name| format!("{name}, "));
-    let can_write = if resource.is_public {
-        "const canWrite = true;\n"
+    let rights = if resource.is_public {
+        "const rights = { add: true, change: true, remove: true };\n".to_owned()
     } else {
-        "const { data: session } = useSession();\nconst canWrite = computed(() => hasRole(session.value, \"admin\"));\n"
+        format!(
+            "const {{ data: session }} = useSession();\nconst rights = computed(() => rightsOn(session.value, \"{}\"));\n",
+            resource.scope()
+        )
     };
     let listed = |line: &dyn Fn(&Field) -> String| {
         let fields = resource.fields.iter().filter(|field| field.is_listed());
@@ -33,7 +36,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
                 "const errors = computed(() => fieldsOf(error.value));\n",
             ),
         ),
-        ("{{vue_can_write}}", can_write.to_owned()),
+        ("{{vue_rights}}", rights),
     ]
 }
 

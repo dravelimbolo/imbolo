@@ -2,14 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NavLink, useNavigate } from "react-router";
 
 import { refreshLanguage, t } from "../api/language";
-import { signOut } from "../api/session";
+import { canOpen, signOut } from "../api/session";
 import { accounts, screens } from "../generated/screens";
 import { Bouton } from "../ui";
 import { useSession } from "./session";
 
 export function Menu() {
   const { data: session } = useSession();
-  const links = screens.filter((screen) => screen.isPublic || session);
+  const links = screens.filter((screen) => canOpen(session, screen));
   if (links.length === 0 && accounts.length === 0) return null;
   return (
     <nav className="navigation" aria-label={t("Menu principal")}>

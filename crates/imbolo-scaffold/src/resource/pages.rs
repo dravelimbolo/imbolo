@@ -44,12 +44,15 @@ async fn applique_les_droits_de_l_api() {
     assert_eq!(refused.status, 303);
     assert!(refused.location.starts_with("/auth/pages/connexion?suite="));
 
-    let email = App::unique_email();
-    let password = "une phrase assez longue";
-    app.register(&email, password).await;
-    assert_eq!(app.login(&email, password).await, 200);
+    let link = format!("href=\"{PAGES}\"");
+    app.login_as_member(&[]).await;
+    assert_eq!(app.page(PAGES).await.status, 403);
+    assert!(!app.page("/").await.body.contains(&link));
+
+    app.login_as_member(&["{{module}}.{{plural}}.voir"]).await;
     let list = app.page(PAGES).await;
     assert_eq!(list.status, 200);
+    assert!(list.body.contains(&link));
     assert!(!list.body.contains("Ajouter un élément"));
     assert_eq!(app.submit(PAGES, &[]).await.status, 403);
 }

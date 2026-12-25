@@ -6,13 +6,20 @@ use super::{attributes, choices_list, component, displayed, search, start, when}
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
-    let [role_import, can_write] = if resource.is_public {
-        ["", "  protected readonly canWrite = () => true;\n"]
+    let (role_import, rights) = if resource.is_public {
+        (
+            "",
+            "  protected readonly rights = () => ({ add: true, change: true, remove: true });\n"
+                .to_owned(),
+        )
     } else {
-        [
-            "import { hasRole } from \"../../../api/session\";\nimport { injectSession } from \"../../../app/session\";\n",
-            "  private readonly session = injectSession();\n  protected readonly canWrite = computed(() =>\n    hasRole(this.session.data(), \"admin\"),\n  );\n",
-        ]
+        (
+            "import { rightsOn } from \"../../../api/session\";\nimport { injectSession } from \"../../../app/session\";\n",
+            format!(
+                "  private readonly session = injectSession();\n  protected readonly rights = computed(() =>\n    rightsOn(this.session.data(), \"{}\"),\n  );\n",
+                resource.scope()
+            ),
+        )
     };
     let listed = |line: &dyn Fn(&Field) -> String| {
         let fields = resource.fields.iter().filter(|field| field.is_listed());
@@ -51,7 +58,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             ),
         ),
         ("{{angular_role_import}}", role_import.to_owned()),
-        ("{{angular_can_write}}", can_write.to_owned()),
+        ("{{angular_rights}}", rights),
     ]
 }
 

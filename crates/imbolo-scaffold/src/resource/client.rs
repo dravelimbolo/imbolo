@@ -14,15 +14,28 @@ const ERRORS_IMPORT: &str = "import { fieldsOf } from \"../../../api/call\";\n";
 
 const INPUT_IMPORT: &str = "import { instantInput } from \"../../../api/display\";\n";
 
-const ROLE_IMPORT: &str = "import { hasRole } from \"../../../api/session\";\nimport { useSession } from \"../../../app/session\";\n";
+const ROLE_IMPORT: &str = "import { rightsOn } from \"../../../api/session\";\nimport { useSession } from \"../../../app/session\";\n";
 const READER_TEST: &str = r#"
-test("ne montre aucune action sans le rôle nécessaire", async () => {
+const member = (...actions: string[]) => ({
+  id: 2,
+  roles: [],
+  permissions: actions.map((action) => `{{module}}.{{plural}}.${action}`),
+});
+
+test("montre seulement les actions permises", async () => {
   open(PATH, {
-    "GET /auth/moi": [200, { id: 2, roles: [] }],
+    "GET /auth/moi": [200, member("voir", "supprimer")],
     [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "1" }],
   });
-  await screen.findByRole("table");
+  await screen.findByRole("link", { name: "Supprimer l'élément 3" });
+  screen.getByRole("link", { name: "{{title}}" });
   expect(screen.queryByRole("link", { name: /Modifier|Ajouter/ })).toBeNull();
+});
+
+test("retire du menu un écran interdit", async () => {
+  open("/", { "GET /auth/moi": [200, member("ajouter")] });
+  await screen.findByRole("button", { name: "Se déconnecter" });
+  expect(screen.queryByRole("link", { name: "{{title}}" })).toBeNull();
 });
 
 test("demande la connexion, puis revient", async () => {
@@ -52,6 +65,14 @@ impl Resource {
             ("{{title}}", self.title()),
             ("{{label}}", self.label()),
             ("{{is_public}}", self.is_public.to_string()),
+            (
+                "{{screen_permission}}",
+                if self.is_public {
+                    String::new()
+                } else {
+                    format!("  permission: \"{}.voir\",\n", self.scope())
+                },
+            ),
         ];
         let values = self
             .lines()

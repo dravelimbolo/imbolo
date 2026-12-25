@@ -1,6 +1,5 @@
 //! Commande `fw generate`.
 
-use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::bail;
@@ -150,22 +149,14 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
     if resource.is_public {
         println!("Attention : chacun peut lire et modifier ces données sans se connecter");
     } else {
-        println!("Lecture : personnes connectées. Écriture : rôle admin");
-        if is_registration_open(&project.root) {
-            println!(
-                "Attention : tant que l'inscription est ouverte dans modules/auth/src/lib.rs, chacun peut s'inscrire puis lire ces données"
-            );
-        }
+        let (module, plural) = (&resource.module, &resource.plural);
+        println!(
+            "Quatre droits à accorder : {module}.{plural}.voir, ajouter, modifier et supprimer. Le rôle admin les a déjà"
+        );
     }
     println!("Préparer la base : fw migrate\nLancer les tests : cargo test --workspace");
     if project.manifest.client().is_some() {
         println!("Mettre à jour les types du client : fw generate client");
     }
     Ok(ExitCode::SUCCESS)
-}
-
-/// Indique si le module des comptes laisse chacun s'inscrire.
-fn is_registration_open(root: &Path) -> bool {
-    let text = std::fs::read_to_string(root.join("modules/auth/src/lib.rs"));
-    text.is_ok_and(|text| text.contains("open_registration: true"))
 }

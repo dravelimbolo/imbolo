@@ -6,7 +6,7 @@
 {% block contenu %}
 <div class="entete">
   <h1>{{ frame.t(TITLE) }}</h1>
-  {% if can_write && !items.is_empty() %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément")) %}{% endcall %}{% endif %}
+  {% if can_create && !items.is_empty() %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément")) %}{% endcall %}{% endif %}
 </div>
 {{filter_form}}{% if pages == 0 && list.is_filtered() %}
 {% call ui::etat_vide(frame.t("Aucun résultat"), frame.t("Aucun élément ne correspond à cette recherche.")) %}
@@ -15,23 +15,23 @@
 {% else if items.is_empty() %}
 {% call ui::etat_vide(frame.t("Aucun élément"), frame.t("Les éléments ajoutés apparaîtront ici.")) %}
   {% if page > 0 %}{% call ui::lien_bouton(list.at(0), frame.t("Revenir au début de la liste"), "secondaire") %}{% endcall %}
-  {% elif can_write %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément")) %}{% endcall %}{% endif %}
+  {% elif can_create %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément")) %}{% endcall %}{% endif %}
 {% endcall %}
 {% else %}
 {% call ui::tableau((frame.t(TITLE)) ~ ", " ~ frame.t("page " ~ (page + 1) ~ " sur " ~ pages)) %}
   <thead>
     <tr>
-{{headers}}{{file_headers}}      {% if can_write %}<th scope="col">{{ frame.t("Actions") }}</th>{% endif %}
+{{headers}}{{file_headers}}      {% if can_update || can_delete %}<th scope="col">{{ frame.t("Actions") }}</th>{% endif %}
     </tr>
   </thead>
   <tbody>
     {% for item in items %}
     <tr>
-{{cells}}{{file_cells}}      {% if can_write %}
+{{cells}}{{file_cells}}      {% if can_update || can_delete %}
       <td>
         <div class="actions">
-          <a href="/{{module}}/pages/{{plural}}/{{ item.id }}" aria-label="{{ frame.t("Modifier l'élément " ~ item.id) }}">{{ frame.t("Modifier") }}</a>
-          <a href="/{{module}}/pages/{{plural}}/{{ item.id }}/suppression" aria-label="{{ frame.t("Supprimer l'élément " ~ item.id) }}">{{ frame.t("Supprimer") }}</a>
+          {% if can_update %}<a href="/{{module}}/pages/{{plural}}/{{ item.id }}" aria-label="{{ frame.t("Modifier l'élément " ~ item.id) }}">{{ frame.t("Modifier") }}</a>{% endif %}
+          {% if can_delete %}<a href="/{{module}}/pages/{{plural}}/{{ item.id }}/suppression" aria-label="{{ frame.t("Supprimer l'élément " ~ item.id) }}">{{ frame.t("Supprimer") }}</a>{% endif %}
         </div>
       </td>
       {% endif %}

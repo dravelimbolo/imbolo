@@ -24,7 +24,7 @@ test("connecte puis déconnecte une personne", async () => {
     "identifiants incorrects",
   );
 
-  replies["POST /auth/connexion"] = [200, { id: 7, roles: [] }];
+  replies["POST /auth/connexion"] = [200, { id: 7, roles: [], permissions: [] }];
   await user.click(screen.getByRole("button", { name: "Se connecter" }));
   await screen.findByRole("button", { name: "Se déconnecter" });
   await waitFor(() =>

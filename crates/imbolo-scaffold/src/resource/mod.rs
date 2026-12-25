@@ -76,6 +76,12 @@ pub struct Resource {
 }
 
 impl Resource {
+    /// Début du nom des droits, comme `catalogue.produits`.
+    #[must_use]
+    pub fn scope(&self) -> String {
+        format!("{}.{}", self.module, self.plural)
+    }
+
     /// Nom des fichiers : `LigneCommande` devient `ligne_commande`.
     #[must_use]
     pub fn snake_name(&self) -> String {

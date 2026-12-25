@@ -6,7 +6,18 @@ import { hasAccounts } from "../generated/settings";
 export interface Session {
   id: number;
   roles: string[];
+  /** Droits de ses groupes et droits directs. Un administrateur les a tous. */
+  permissions: string[];
 }
+
+/** Actions permises sur une ressource. */
+export interface Rights {
+  add: boolean;
+  change: boolean;
+  remove: boolean;
+}
+
+type Visitor = Session | null | undefined;
 
 /** Rend null si personne n'est connecté, ou si le projet n'a pas de comptes. */
 export async function readSession(): Promise<Session | null> {
@@ -30,6 +41,33 @@ export async function signOut(): Promise<void> {
  * Indique s'il faut montrer une action réservée à un rôle.
  * Sert à l'affichage : l'API vérifie toujours les droits.
  */
-export function hasRole(session: Session | null | undefined, role: string) {
+export function hasRole(session: Visitor, role: string): boolean {
   return session?.roles.includes(role) ?? false;
+}
+
+/** Indique s'il faut montrer une action réservée à un droit. */
+export function can(session: Visitor, permission: string): boolean {
+  return (
+    hasRole(session, "admin") ||
+    (session?.permissions.includes(permission) ?? false)
+  );
+}
+
+/** Lit les droits d'écriture sur une ressource, comme `catalogue.produits`. */
+export function rightsOn(session: Visitor, resource: string): Rights {
+  return {
+    add: can(session, `${resource}.ajouter`),
+    change: can(session, `${resource}.modifier`),
+    remove: can(session, `${resource}.supprimer`),
+  };
+}
+
+/** Indique si le menu doit montrer un écran. */
+export function canOpen(
+  session: Visitor,
+  screen: { isPublic: boolean; permission?: string },
+): boolean {
+  if (screen.isPublic) return true;
+  if (!session) return false;
+  return !screen.permission || can(session, screen.permission);
 }

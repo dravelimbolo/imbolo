@@ -29,7 +29,7 @@ export class Liste {
 
   protected readonly path = "/{{module}}/{{plural}}";
 {{angular_displays}}  protected readonly list = injectQuery(() => pageOf(this.criteria().at(this.page())));
-{{angular_can_write}}  protected readonly items = computed(() => this.list.data()?.items ?? []);
+{{angular_rights}}  protected readonly items = computed(() => this.list.data()?.items ?? []);
   protected readonly pages = computed(() =>
     Math.ceil((this.list.data()?.total ?? 0) / PAGE_SIZE),
   );

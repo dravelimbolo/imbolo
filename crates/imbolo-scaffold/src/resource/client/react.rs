@@ -12,10 +12,13 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         "{ item }"
     };
-    let can_write = if resource.is_public {
-        "  const canWrite = true;\n"
+    let rights = if resource.is_public {
+        "  const rights = { add: true, change: true, remove: true };\n".to_owned()
     } else {
-        "  const { data: session } = useSession();\n  const canWrite = hasRole(session, \"admin\");\n"
+        format!(
+            "  const {{ data: session }} = useSession();\n  const rights = rightsOn(session, \"{}\");\n",
+            resource.scope()
+        )
     };
     let listed = |line: &dyn Fn(&Field) -> String| {
         let fields = resource.fields.iter().filter(|field| field.is_listed());
@@ -46,7 +49,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             "{{errors_attribute}}",
             when(has_errors, " errors={fieldsOf(send.error)}"),
         ),
-        ("{{can_write}}", can_write.to_owned()),
+        ("{{rights}}", rights),
     ]
 }
 

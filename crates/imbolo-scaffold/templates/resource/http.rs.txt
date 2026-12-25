@@ -20,8 +20,12 @@ pub const PATH: &str = "/{{plural}}";
 
 /// Règle des lectures.
 {{shared}}const READ: Access = {{read}};
-/// Règle des créations, des modifications et des suppressions.
-{{shared}}const WRITE: Access = {{write}};
+/// Règle des créations.
+{{shared}}const CREATE: Access = {{create}};
+/// Règle des modifications.
+{{shared}}const UPDATE: Access = {{update}};
+/// Règle des suppressions.
+{{shared}}const DELETE: Access = {{delete}};
 
 type Service = State<Arc<{{Name}}Service>>;
 
@@ -84,19 +88,19 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
         .parameters::<{{Name}}Query>()
         .returns_list::<{{Name}}Response>(StatusCode::OK)
         .counted()
-        .post("/", WRITE, create)
+        .post("/", CREATE, create)
         .summary("{{label}} : ajouter")
         .accepts::<{{Name}}Request>()
         .returns::<{{Name}}Response>(StatusCode::CREATED)
         .get("/{id}", READ, find)
         .summary("{{label}} : lire")
         .returns::<{{Name}}Response>(StatusCode::OK)
-        .put("/{id}", WRITE, update)
+        .put("/{id}", UPDATE, update)
         .summary("{{label}} : remplacer")
         .description("Un champ absent ou inconnu est refusé.")
         .accepts::<{{Name}}Request>()
         .returns::<{{Name}}Response>(StatusCode::OK)
-        .delete("/{id}", WRITE, delete)
+        .delete("/{id}", DELETE, delete)
         .summary("{{label}} : supprimer")
         .answers(StatusCode::NO_CONTENT)
 {{choice_routes}}{{file_routes}}        .with_state(service)
