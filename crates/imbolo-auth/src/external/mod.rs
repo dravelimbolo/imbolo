@@ -131,7 +131,7 @@ impl Accounts {
             }
             (None, None) => self.create_from(&provider.name, profile).await?,
         };
-        self.open_session(id).await
+        self.open_session(id, None).await
     }
 
     /// Crée un compte. Un compte existant n'est jamais relié sur la seule foi de son adresse.

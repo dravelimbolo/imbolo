@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::thread::available_parallelism;
+use std::time::Duration;
 
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
@@ -13,6 +14,8 @@ use tokio::sync::{OnceCell, Semaphore};
 
 const MINIMUM_CHARACTERS: usize = 12;
 const MAXIMUM_BYTES: usize = 256;
+/// Attente avant de refuser un calcul : un afflux ne fait pas patienter tout le monde.
+const MAXIMUM_WAIT: Duration = Duration::from_secs(5);
 
 /// Hache et vérifie, sans bloquer les autres requêtes.
 pub(crate) struct Passwords {
@@ -62,8 +65,9 @@ impl Passwords {
         &self,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T> {
-        let slot = Arc::clone(&self.slots).acquire_owned().await;
-        let slot = slot.map_err(|error| failure(&error))?;
+        let slot = Arc::clone(&self.slots).acquire_owned();
+        let slot = tokio::time::timeout(MAXIMUM_WAIT, slot).await;
+        let slot = slot.map_err(|_| busy())?.map_err(|error| failure(&error))?;
         let result = tokio::task::spawn_blocking(move || {
             let result = work();
             drop(slot);
@@ -71,6 +75,14 @@ impl Passwords {
         });
         result.await.map_err(|error| failure(&error))
     }
+}
+
+fn busy() -> Error {
+    tracing::warn!("trop de mots de passe à vérifier en même temps");
+    Error::new(
+        ErrorKind::Unavailable,
+        "trop de connexions en même temps, réessayer dans un instant",
+    )
 }
 
 fn failure(cause: &dyn std::fmt::Display) -> Error {
@@ -111,6 +123,15 @@ mod tests {
         assert!(verify("phrase secrète", Some(hash.clone())).await);
         assert!(!verify("phrase secrete", Some(hash)).await);
         assert!(!verify("phrase secrète", None).await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn refuse_au_lieu_de_faire_attendre_sans_fin() {
+        let passwords = Passwords::new();
+        let every = u32::try_from(passwords.slots.available_permits()).unwrap();
+        let _taken = passwords.slots.acquire_many(every).await.unwrap();
+        let refused = passwords.hash("phrase secrète".to_owned()).await;
+        assert_eq!(refused.unwrap_err().kind, ErrorKind::Unavailable);
     }
 
     #[test]

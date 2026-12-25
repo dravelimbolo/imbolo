@@ -115,5 +115,13 @@ fn external() -> Routes<Arc<Accounts>> {
         .post("/externe/{provider}/liaison", Access::Authenticated, link)
         .summary("Relier un fournisseur à son compte")
         .description("Rend l'adresse à ouvrir dans le navigateur.")
+        .accepts::<Confirmation>()
         .returns::<LinkResponse>(StatusCode::OK)
+        .get("/externe/liaisons", Access::Authenticated, linked)
+        .summary("Lister les fournisseurs reliés à son compte")
+        .returns_list::<String>(StatusCode::OK)
+        .post("/externe/{provider}/retrait", Access::Authenticated, unlink)
+        .summary("Retirer un fournisseur relié à son compte")
+        .accepts::<Confirmation>()
+        .answers(StatusCode::NO_CONTENT)
 }

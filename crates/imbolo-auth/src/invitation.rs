@@ -144,7 +144,10 @@ impl Accounts {
         let taken = self.store.take_invitation(&digest, now()).await?;
         let email = taken.ok_or_else(expired)?;
         match self.store.find_by_email(&email).await? {
-            Some(account) => self.store.replace_password(account.id, hash).await,
+            Some(account) => {
+                self.store.replace_password(account.id, hash, None).await?;
+                Ok(())
+            }
             None => {
                 self.ensure_open()?;
                 self.store.create(&email, hash, &[], now()).await?;

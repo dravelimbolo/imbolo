@@ -91,6 +91,12 @@
 "écrire une couleur comme #0f5c4a" = "write a color such as #0f5c4a"
 "écrire des minuscules, des chiffres et des tirets, comme mon-article" = "write lowercase letters, digits and hyphens, such as mon-article"
 "choisir une valeur proposée" = "choose one of the values"
+"adresse inconnue" = "unknown address"
+"trop de champs" = "too many fields"
+"caractère interdit" = "forbidden character"
+"trop de codes faux, réessayer dans une heure ou employer un code de secours" = "too many wrong codes, try again in one hour or use a recovery code"
+"trop de connexions en même temps, réessayer dans un instant" = "too many sign-ins at the same time, try again in a moment"
+"ce fournisseur n'est pas relié" = "this provider is not linked"
 
 # Messages des ressources créées par fw generate resource.
 "{nom} {id} introuvable" = "{nom} {id} not found"
@@ -103,6 +109,9 @@
 "Code à 6 chiffres du téléphone, ou code de secours" = "6-digit code from your phone, or a recovery code"
 "Annuler" = "Cancel"
 "Relier {provider}" = "Link {provider}"
+"Retirer {provider}" = "Remove {provider}"
+"Ce fournisseur ouvrira ensuite votre compte sans mot de passe. Confirmez que c'est bien vous." = "This provider will then open your account without a password. Confirm that it is you."
+"Ce fournisseur n'ouvrira plus votre compte. Le mot de passe restera nécessaire." = "This provider will no longer open your account. The password will still be needed."
 "La suite se passe sur le site du fournisseur. Vous reviendrez ici ensuite." = "The next step is on the provider's site. You will then come back here."
 "Continuer vers {provider}" = "Continue to {provider}"
 "Continuer avec {provider}" = "Continue with {provider}"
