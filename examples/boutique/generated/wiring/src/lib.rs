@@ -25,7 +25,8 @@ pub async fn application() -> io::Result<App> {
         .merge(interface::routes())
         .nest("/catalogue", catalogue.routes)
         .nest("/commandes", commandes.routes);
-    let documentation = Documentation::new(routes.document());
+    let documentation =
+        Documentation::new(routes.document()).titled("boutique", env!("CARGO_PKG_VERSION"));
     let public = routes.into_router(guard);
     Ok(App {
         public,

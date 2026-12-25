@@ -71,13 +71,15 @@ impl App {
 
     async fn product(&self, stock: u32) -> u64 {
         let body = json!({ "name": "Lampe", "price_cents": 1500, "stock": stock });
-        let (status, product) = self.post("/catalogue/produits", body).await;
+        let (status, product) = self.post("/api/v1/catalogue/produits", body).await;
         assert_eq!(status, 201);
         product["id"].as_u64().unwrap()
     }
 
     async fn stock(&self, id: u64) -> u64 {
-        self.get(&format!("/catalogue/produits/{id}")).await.1["stock"]
+        self.get(&format!("/api/v1/catalogue/produits/{id}"))
+            .await
+            .1["stock"]
             .as_u64()
             .unwrap()
     }
@@ -108,7 +110,7 @@ impl App {
 
     async fn order(&self, reference: &str, product: u64, quantity: u32) -> (u16, Value) {
         let body = json!({ "reference": reference, "product_id": product, "quantity": quantity });
-        self.post("/commandes", body).await
+        self.post("/api/v1/commandes", body).await
     }
 }
 
@@ -140,7 +142,7 @@ async fn passe_puis_retrouve_une_commande() {
         (201, expected.clone())
     );
     assert_eq!(
-        app.get(&format!("/commandes/{reference}")).await,
+        app.get(&format!("/api/v1/commandes/{reference}")).await,
         (200, expected)
     );
     assert_eq!(app.stock(product).await, 3);
@@ -153,7 +155,10 @@ async fn refuse_un_stock_insuffisant_sans_rien_changer() {
     let (status, error) = app.order(&reference, product, 2).await;
     assert_eq!((status, &error["kind"]), (409, &json!("conflict")));
     assert_eq!(app.stock(product).await, 1);
-    assert_eq!(app.get(&format!("/commandes/{reference}")).await.0, 404);
+    assert_eq!(
+        app.get(&format!("/api/v1/commandes/{reference}")).await.0,
+        404
+    );
 }
 
 #[tokio::test]
