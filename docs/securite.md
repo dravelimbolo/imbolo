@@ -19,7 +19,7 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 | Panne du code | Réponse 500 sans détail | Détail dans le journal |
 | Journal | Sans paramètre d'URL ni en-tête | `FW_LOG` : `error`, `warn`, `info`, `debug`, `trace` |
 
-`/sante` n'est pas soumise à ces limites. `fw check` et `fw evolve` testent l'application avec un débit et un nombre de connexions de 1 000 : tous les tests d'un projet s'y adressent en même temps.
+`/sante` et `/health` échappent aux limites de débit et de demandes, mais pas à celle des connexions. `fw check` et `fw evolve` testent l'application avec un débit et un nombre de connexions de 1 000 : tous les tests d'un projet s'y adressent en même temps.
 
 ## Droits d'accès
 
@@ -108,7 +108,7 @@ flowchart LR
     F --> I["Imbolo<br>borne chaque client"]
 ```
 
-Les limites d'Imbolo arrêtent un client abusif et gardent la mémoire bornée. Elles n'arrêtent pas des milliers de machines qui remplissent la ligne réseau : la demande est déjà arrivée quand l'application la refuse. Aucun framework ne le peut. Activer la protection de l'hébergeur ou d'un CDN, puis n'accepter que ses adresses dans le pare-feu.
+Les limites d'Imbolo arrêtent un client abusif. Le nombre total de connexions n'a pas de plafond : celui du système s'applique. Elles n'arrêtent pas des milliers de machines qui remplissent la ligne réseau : la demande est déjà arrivée quand l'application la refuse. Aucun framework ne le peut. Activer la protection de l'hébergeur ou d'un CDN, puis n'accepter que ses adresses dans le pare-feu.
 
 ## Ajouter un middleware
 
@@ -155,7 +155,7 @@ flowchart LR
     A -- "adresse et jeton interne" --> S["Service extrait"]
 ```
 
-`X-Forwarded-For` est ignoré, car n'importe qui peut l'écrire. Derrière un serveur frontal, indiquer son adresse dans `FW_TRUSTED_PROXIES`, plusieurs adresses étant séparées par des virgules. Sans ce réglage, tous les clients partagent les mêmes limites de débit, de demandes et de connexions. Ces serveurs déclarés ouvrent autant de connexions que nécessaire.
+`X-Forwarded-For` est ignoré, car n'importe qui peut l'écrire. Derrière un serveur frontal, indiquer son adresse dans `FW_TRUSTED_PROXIES`, plusieurs adresses étant séparées par des virgules. Sans ce réglage, tous les clients partagent les mêmes limites de débit, de demandes et de connexions. Un serveur déclaré ouvre autant de connexions que nécessaire et les garde aussi longtemps qu'il le souhaite : la limite de connexions et le délai des en-têtes lui reviennent. Un serveur oublié voit ses connexions inactives fermées après 75 secondes, et certaines demandes échouent.
 
 Un service extrait applique la limite au vrai client, grâce au jeton `FW_INTERNAL_TOKEN` partagé avec l'application.
 
