@@ -14,6 +14,8 @@ use crate::resource::{Field, Kind, Resource};
 pub(crate) enum Cell {
     Empty,
     Text(String),
+    /// Choix qui attend une action, d'après les réglages.
+    Alert(String),
     /// Texte et adresse.
     Link(String, String),
     /// Couleur vérifiée, comme `#0f5c4a`.
@@ -31,6 +33,8 @@ pub(crate) struct Reader<'a> {
     pub(crate) frame: &'a Frame,
     /// Mots choisis par le projet, pour chaque champ.
     pub(crate) choices: &'a [(&'static str, &'static [(&'static str, &'static str)])],
+    /// Valeurs qui attendent une action, pour chaque champ.
+    pub(crate) alerts: &'a [(&'static str, &'static [&'static str])],
 }
 
 impl Reader<'_> {
@@ -41,6 +45,12 @@ impl Reader<'_> {
             .flat_map(|(_, words)| *words)
             .find(|(known, _)| *known == value);
         word.map_or_else(|| self.frame.choice(value), |(_, word)| self.frame.t(*word))
+    }
+
+    fn is_alert(&self, field: &Field, value: &Value) -> bool {
+        let known = self.alerts.iter().filter(|(name, _)| *name == field.name);
+        let mut values = known.flat_map(|(_, values)| *values);
+        values.any(|known| value.as_str() == Some(known))
     }
 
     /// Valeur d'un champ dans une réponse de l'API.
@@ -72,6 +82,7 @@ impl Reader<'_> {
             Kind::Url if text.starts_with("https://") || text.starts_with("http://") => {
                 Cell::Link(text.clone(), text)
             }
+            Kind::Choice(_) if self.is_alert(field, value) => Cell::Alert(text),
             Kind::Color if is_color(&text) => Cell::Color(text),
             _ => Cell::Text(text),
         }
@@ -174,10 +185,11 @@ mod tests {
         let reader = Reader {
             frame: &Frame::default(),
             choices: &[("champ", &[("epuise", "Épuisé")])],
+            alerts: &[],
         };
         match reader.cell(&field("champ", kind), &item) {
             Cell::Empty => "vide".to_owned(),
-            Cell::Text(text) => text,
+            Cell::Text(text) | Cell::Alert(text) => text,
             Cell::Link(address, _) => format!("lien {address}"),
             Cell::Color(color) => format!("couleur {color}"),
         }

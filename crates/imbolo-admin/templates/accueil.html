@@ -1,31 +1,49 @@
 {% extends "cadre.html" %}
 {% block titre %}{{ shell.frame.t("Administration") }}{% endblock %}
 {% block contenu %}
-<div class="riviere"><h1>{{ shell.frame.t("Administration") }}</h1></div>
-<form class="recherche courte" action="/administration" role="search">
-  <div class="loupe">{% call ui::icone("search") %}{% endcall %}<input type="search" name="q" value="{{ search }}" aria-label="{{ shell.frame.t("Trouver une ressource") }}" placeholder="{{ shell.frame.t("Trouver une ressource") }}" autocomplete="off"></div>
-  <button class="bouton" type="submit">{{ shell.frame.t("Chercher") }}</button>
+<div class="vallee">
+  {% if is_new %}<div><h1>{{ shell.frame.t("Votre projet est prêt") }}</h1><p>{{ shell.frame.t("L'administration fonctionne déjà. Elle grandira avec vos données.") }}</p></div>
+  {% else %}<div><h1>{{ shell.frame.t("Bonjour") }}</h1><p>{{ shell.frame.t("Que voulez-vous faire ?") }}</p></div>{% endif %}
+</div>
+{% if is_new %}
+<section class="bloc">
+  <h2>{{ shell.frame.t("Créer une première rubrique") }}</h2>
+  <p>{{ shell.frame.t("Lancez cette commande dans le dossier du projet. La rubrique apparaîtra dans le menu.") }}</p>
+  <code class="commande">fw generate resource Produit nom:text prix:decimal</code>
+</section>
+{% endif %}
+{% if search.is_empty() && self.additions().next().is_some() %}
+<section class="bloc">
+  <h2>{{ shell.frame.t("Ajouter") }}</h2>
+  <ul class="gestes">
+    {% for element in self.additions() %}<li><a href="{{ element.add_page() }}" aria-label="{{ shell.with("Ajouter dans {}", shell.frame.t(element.title)) }}">{% call ui::icone(element.icon) %}{% endcall %}{{ shell.frame.t(element.title) }}{% call ui::icone("plus") %}{% endcall %}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if self.has_search() %}
+<form class="chercher" action="/administration" role="search">
+  {% let phrase = shell.frame.t("Trouver une ressource") %}
+  <div class="loupe"><input type="search" name="q" value="{{ search }}" aria-label="{{ phrase }}" placeholder="{{ phrase }}" autocomplete="off"><button type="submit" aria-label="{{ shell.frame.t("Chercher") }}">{% call ui::icone("search") %}{% endcall %}</button></div>
 </form>
-{% if groups.is_empty() %}
+{% endif %}
+{% if groups.is_empty() && !is_new %}
 <div class="vide">
   {% if search.is_empty() %}<p>{{ shell.frame.t("Aucune ressource ne vous est ouverte. Demandez un droit à un administrateur.") }}</p>
-  {% else %}<p>{{ shell.frame.t("Aucune ressource ne porte ce nom.") }}</p><a href="/administration">{{ shell.frame.t("Tout afficher") }}</a>{% endif %}
+  {% else %}<p>{{ shell.frame.t("Aucune ressource ne porte ce nom.") }}</p><a class="bouton" href="/administration">{{ shell.frame.t("Tout afficher") }}</a>{% endif %}
 </div>
 {% endif %}
-<div class="modules">
+{% if !is_new %}
 {% for groupe in groups %}
-<section>
+<section class="bloc">
   <h2>{{ shell.frame.t(groupe.title) }}</h2>
   <ul class="ressources">
     {% for (element, nombre) in groupe.items %}
-    <li>
-      <a class="nom" href="{{ element.page }}">{% call ui::icone(element.icon) %}{% endcall %}{{ shell.frame.t(element.title) }}</a>
-      <span class="nombre">{% if let Some(nombre) = nombre %}{% match nombre %}{% when Count::Known(total) %}{{ total }} {{ shell.frame.count(total, "élément", "éléments") }}{% when Count::Unknown %}{% when Count::Unavailable %}<span class="panne">{{ shell.frame.t("Indisponible") }}</span>{% endmatch %}{% endif %}</span>
-      {% if element.can_add %}<a class="action" href="{{ element.add_page() }}">{% call ui::icone("plus") %}{% endcall %}{{ shell.frame.t("Ajouter") }}</a>{% endif %}
-    </li>
+    <li><a href="{{ element.page }}"><span class="rond">{% call ui::icone(element.icon) %}{% endcall %}</span><strong>{{ shell.frame.t(element.title) }}</strong>
+      <span class="nombre">{% if let Some(nombre) = nombre %}{% match nombre %}{% when Count::Known(total) %}{{ total }} {{ shell.frame.count(total, "élément", "éléments") }}{% when Count::Unknown %}{% when Count::Unavailable %}<span class="panne">{{ shell.frame.t("Indisponible") }}</span>{% endmatch %}{% endif %}</span></a></li>
     {% endfor %}
   </ul>
 </section>
 {% endfor %}
-</div>
+{% endif %}
 {% endblock %}

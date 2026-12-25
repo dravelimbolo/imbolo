@@ -322,7 +322,7 @@ fn changed(resource: &Resource, item: &Value, form: &FormState, reader: &Reader<
     });
     let fields = different.map(|field| {
         let text = match reader.cell(field, item) {
-            Cell::Text(text) | Cell::Link(_, text) | Cell::Color(text) => text,
+            Cell::Text(text) | Cell::Alert(text) | Cell::Link(_, text) | Cell::Color(text) => text,
             Cell::Empty => reader.frame.t("Non renseigné"),
         };
         (

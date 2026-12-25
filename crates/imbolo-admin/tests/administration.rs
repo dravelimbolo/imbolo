@@ -157,8 +157,12 @@ fn account() -> Routes {
         .post("/auth/deconnexion", Access::Public, sign_out)
 }
 
-/// Application où la session est la liste des droits de la personne.
 fn application() -> (Router, Lamp) {
+    application_with(RESOURCES)
+}
+
+/// Application où la session est la liste des droits de la personne.
+fn application_with(resources: &'static [Resource]) -> (Router, Lamp) {
     let lamp = Arc::new(Mutex::new(json!({
         "id": 1, "nom": "Phare", "etat": "use",
         "etiquettes": ["Mer", "Côte"], "etiquettes_ids": [2, 1],
@@ -196,10 +200,11 @@ fn application() -> (Router, Lamp) {
             lampes
                 .icon(Icon::Package)
                 .choice("etat", &[("use", "Usé")])
+                .alert("etat", &["use"])
                 .section("Images", &["photo"])
         });
     let site = Site::new(public.clone(), &[]);
-    let space = imbolo_admin::router(site, "essai", RESOURCES, settings, guard);
+    let space = imbolo_admin::router(site, "essai", resources, settings, guard);
     (public.merge(space), lamp)
 }
 
@@ -243,6 +248,60 @@ async fn montre_les_mots_et_l_icone_choisis() {
     assert!(page.contains("Phare") && page.contains("Usé"));
     assert!(page.contains("icones.svg#package"));
     assert!(!page.contains("/ajouter"));
+}
+
+#[tokio::test]
+async fn fait_ressortir_une_valeur_qui_attend() {
+    let (application, lamp) = application();
+    let (_, page) = call(&application, READER, LIST, None).await;
+    assert_eq!(page.matches("class=\"attente\"").count(), 1);
+    lamp.lock().unwrap()["etat"] = json!("neuf");
+    let (_, page) = call(&application, READER, LIST, None).await;
+    assert!(page.contains("Neuf") && !page.contains("class=\"attente\""));
+}
+
+#[tokio::test]
+async fn la_liste_montre_l_image_jointe() {
+    let (application, lamp) = application();
+    let (_, page) = call(&application, READER, LIST, None).await;
+    assert!(!page.contains("vignette"));
+    lamp.lock().unwrap()["photo"] =
+        json!({ "name": "a.png", "media_type": "image/png", "size": 5 });
+    let (_, page) = call(&application, READER, LIST, None).await;
+    assert!(page.contains("<img class=\"vignette\""));
+}
+
+#[tokio::test]
+async fn seul_un_editeur_voit_modifier_et_ajouter() {
+    let (application, _) = application();
+    for (rights, is_shown) in [(READER, false), (WRITER, true)] {
+        let (_, page) = call(&application, rights, LIST, None).await;
+        assert_eq!(page.contains("class=\"geste\""), is_shown);
+        assert_eq!(page.contains("/lampes/ajouter"), is_shown);
+    }
+}
+
+#[tokio::test]
+async fn un_projet_sans_ressource_dit_comment_commencer() {
+    let (application, _) = application_with(&[]);
+    let (status, page) = call(&application, READER, "/administration", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(page.contains("fw generate resource Produit"));
+    assert!(!page.contains("Demandez un droit"));
+}
+
+#[tokio::test]
+async fn sert_les_scripts_de_la_connexion() {
+    let (application, _) = application();
+    let (_, page) = call(&application, "", "/administration/connexion", None).await;
+    for script in ["mot-de-passe.js", "code.js"] {
+        let address = format!("/administration/fichiers/{script}");
+        assert!(page.contains(&address), "{script}");
+        let served = browse(&application, "", &address, None).await;
+        assert_eq!(served.status(), StatusCode::OK);
+        let kind = served.headers()[header::CONTENT_TYPE].to_str().unwrap();
+        assert!(kind.starts_with("text/javascript"), "{kind}");
+    }
 }
 
 #[tokio::test]

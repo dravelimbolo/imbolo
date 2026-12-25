@@ -9,7 +9,7 @@ use crate::resource::{Field, Resource};
 use crate::value::Reader;
 
 /// Colonnes montrées quand le projet n'en choisit pas.
-const USUAL_COLUMNS: usize = 6;
+const USUAL_COLUMNS: usize = 5;
 
 /// Présentation de l'espace d'administration.
 ///
@@ -38,6 +38,7 @@ pub struct Presentation {
     columns: &'static [&'static str],
     sections: Vec<(&'static str, &'static [&'static str])>,
     choices: Vec<(&'static str, &'static [(&'static str, &'static str)])>,
+    alerts: Vec<(&'static str, &'static [&'static str])>,
 }
 
 impl Settings {
@@ -79,6 +80,7 @@ impl Settings {
         Reader {
             frame,
             choices: known.map_or(&[], |known| &known.choices),
+            alerts: known.map_or(&[], |known| &known.alerts),
         }
     }
 
@@ -136,7 +138,8 @@ impl Presentation {
             tracing::warn!("administration : {}, {field} : {reason}", resource.name);
         };
         let choices = self.choices.iter().map(|(field, _)| field);
-        for field in self.columns.iter().chain(choices) {
+        let alerts = self.alerts.iter().map(|(field, _)| field);
+        for field in self.columns.iter().chain(choices).chain(alerts) {
             if resource.field(field).is_none() {
                 warn(field, "ce champ n'existe pas");
             }
@@ -173,6 +176,13 @@ impl Presentation {
         words: &'static [(&'static str, &'static str)],
     ) -> Self {
         self.choices.push((field, words));
+        self
+    }
+
+    /// Valeurs d'un choix qui attendent une action, comme `&["a_preparer"]`. La liste les
+    /// fait ressortir.
+    pub fn alert(mut self, field: &'static str, values: &'static [&'static str]) -> Self {
+        self.alerts.push((field, values));
         self
     }
 }

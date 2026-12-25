@@ -5,7 +5,7 @@
 <p class="raison">{{ message }}</p>
 <a class="bouton principal" href="/administration">{{ door.frame.t("Revenir à l'accueil") }}</a>
 {% if can_switch %}
-<form method="post" action="/administration/deconnexion"><button class="bouton" type="submit">{{ door.frame.t("Changer de compte") }}</button></form>
+<form method="post" action="/administration/deconnexion"><button class="bouton borde" type="submit">{{ door.frame.t("Changer de compte") }}</button></form>
 {% endif %}
 <p class="sortie"><a href="/">{{ door.frame.t("Voir le site") }}</a></p>
 {% endblock %}

@@ -1,4 +1,1 @@
-<nav class="chemin" aria-label="{{ shell.frame.t("Fil d'Ariane") }}"><ol>
-  <li><a href="/administration">{{ shell.frame.t("Accueil") }}</a></li>
-  <li><a href="{{ resource.page }}">{{ shell.frame.t(resource.title) }}</a></li>
-</ol></nav>
+<a class="retour" href="{{ resource.page }}">{% call ui::icone("arrow-left") %}{% endcall %}{{ shell.frame.t(resource.title) }}</a>

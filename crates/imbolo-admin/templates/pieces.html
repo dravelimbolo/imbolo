@@ -16,6 +16,7 @@
 {%- match cellule -%}
   {%- when Cell::Empty -%}<span class="absent">{{ shell.frame.t("Non renseigné") }}</span>
   {%- when Cell::Text with (texte) -%}{{ texte }}
+  {%- when Cell::Alert with (texte) -%}<span class="attente"><svg class="icone" aria-hidden="true"><use href="/administration/fichiers/icones.svg#circle-alert"/></svg>{{ texte }}</span>
   {%- when Cell::Link with (adresse, texte) -%}{% if lien %}<a href="{{ adresse }}" rel="noreferrer">{{ texte }}</a>{% else %}{{ texte }}{% endif %}
   {%- when Cell::Color with (couleur) -%}<svg class="couleur" aria-hidden="true"><rect width="100%" height="100%" fill="{{ couleur }}"/></svg>{{ couleur }}
 {%- endmatch -%}
