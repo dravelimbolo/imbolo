@@ -2,7 +2,7 @@
 
 use super::super::{Field, Resource};
 use super::choices::variable;
-use super::{attributes, component, displayed, help, search, start, when};
+use super::{attributes, choices_list, component, displayed, search, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -14,13 +14,17 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             "  private readonly session = injectSession();\n  protected readonly canWrite = computed(() =>\n    hasRole(this.session.data(), \"admin\"),\n  );\n",
         ]
     };
+    let listed = |line: &dyn Fn(&Field) -> String| {
+        let fields = resource.fields.iter().filter(|field| field.is_listed());
+        fields.map(line).collect()
+    };
     vec![
         ("{{module_kebab}}", resource.module.replace('_', "-")),
         ("{{plural_kebab}}", resource.plural.replace('_', "-")),
-        ("{{angular_headers}}", each(&search::angular_header)),
+        ("{{angular_headers}}", listed(&search::angular_header)),
         (
             "{{angular_cells}}",
-            each(&|f| format!("          <td>{{{{ {} }}}}</td>\n", displayed(f))),
+            listed(&|f| format!("          <td>{{{{ {} }}}}</td>\n", displayed(f))),
         ),
         (
             "{{angular_displays}}",
@@ -60,7 +64,7 @@ fn detail(field: &Field) -> String {
 
 fn input(field: &Field) -> String {
     let (name, label) = (&field.name, field.label());
-    let value = start(field, &format!("item?.{name}"));
+    let value = start(field, &format!("item?.{name}"), '\'');
     let common = format!("nom=\"{name}\" [libelle]=\"t('{label}')\" [valeur]=\"{value}\"");
     let element = match component(field) {
         "Case" => "app-case",
@@ -72,13 +76,24 @@ fn input(field: &Field) -> String {
                 "    <app-choix {common} [texte]=\"item?.{base}\" [choix]=\"{choices}.data()\" [erreur]=\"errors().{name} ?? {choices}.error()?.message\"{optional} />\n"
             );
         }
-        _ => {
+        name => {
             let kind: String = attributes(field).map(|text| format!(" {text}")).collect();
-            let help =
-                help(field).map_or_else(String::new, |text| format!(" [aide]=\"t('{text}')\""));
+            let help = field.help();
+            let help = help.map_or_else(String::new, |help| {
+                format!(" [aide]=\"{}\"", help.call('\''))
+            });
+            let (element, choices) = match name {
+                "Zone" => ("app-zone", String::new()),
+                "ListeDeroulante" => {
+                    let choices = choices_list(field, '\'');
+                    ("app-liste-deroulante", format!(" [valeurs]=\"{choices}\""))
+                }
+                _ => ("app-champ", String::new()),
+            };
             let optional = if field.optional { " facultatif" } else { "" };
             return format!(
-                "    <app-champ {common}{kind}{help} [erreur]=\"errors().{name}\"{optional} />\n"
+                "    <{element} {common}{choices}{kind}{help} [erreur]=\"errors().{field}\"{optional} />\n",
+                field = field.name
             );
         }
     };

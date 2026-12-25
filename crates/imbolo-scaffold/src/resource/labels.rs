@@ -83,6 +83,27 @@ impl Resource {
         Ok(())
     }
 
+    /// Applique les aides choisies, affichées sous le libellé d'un champ.
+    ///
+    /// # Errors
+    ///
+    /// Un nom ne désigne aucun champ qui peut montrer une aide.
+    pub fn set_hints(&mut self, hints: &[Label]) -> Result<(), ScaffoldError> {
+        for hint in hints {
+            let mut fields = self.fields.iter_mut();
+            let field = fields.find(|field| field.base() == hint.name && field.shows_hint());
+            let Some(field) = field else {
+                let message = format!(
+                    "aide : « {} » ne désigne pas un texte, un nombre ou une date",
+                    hint.name
+                );
+                return Err(ScaffoldError::InvalidResource(message));
+            };
+            field.details.hint = Some(hint.text.clone());
+        }
+        Ok(())
+    }
+
     fn places(&mut self, name: &str) -> Vec<&mut Option<String>> {
         let fields = self.fields.iter_mut().filter(|field| field.base() == name);
         let files = self.files.iter_mut().filter(|file| file.name == name);
@@ -99,11 +120,14 @@ impl Resource {
 }
 
 const FIELD: &str = "Libellé : ";
+const HINT: &str = "Aide : ";
 const RESOURCE: &str = "Libellés : ";
 
 /// Commentaire qui garde le libellé d'un champ. Un client ajouté plus tard le relit.
-pub(super) fn field_comment(label: Option<&String>) -> String {
-    label.map_or_else(String::new, |label| format!("/// {FIELD}{label}.\n"))
+pub(super) fn field_comment(label: Option<&String>, hint: Option<&String>) -> String {
+    let line = |prefix: &str, text: &String| format!("/// {prefix}{text}.\n");
+    let label = label.map(|text| line(FIELD, text)).unwrap_or_default();
+    label + &hint.map(|text| line(HINT, text)).unwrap_or_default()
 }
 
 pub(super) fn resource_comment(resource: &Resource) -> String {
@@ -119,6 +143,10 @@ pub(super) fn resource_comment(resource: &Resource) -> String {
 
 pub(super) fn read_field(comments: &[String]) -> Option<String> {
     read(comments, FIELD).map(ToOwned::to_owned)
+}
+
+pub(super) fn read_hint(comments: &[String]) -> Option<String> {
+    read(comments, HINT).map(ToOwned::to_owned)
 }
 
 pub(super) fn read_resource(comments: &[String]) -> Labels {

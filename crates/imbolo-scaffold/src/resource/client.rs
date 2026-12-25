@@ -8,7 +8,7 @@ mod search;
 mod vue;
 
 use super::pages::label;
-use super::{Field, FieldType, Resource};
+use super::{Field, FieldType, Resource, TextFormat, rules};
 
 const ERRORS_IMPORT: &str = "import { fieldsOf } from \"../../../api/call\";\n";
 
@@ -87,6 +87,7 @@ impl Resource {
             ),
             ("{{json_sample}}", samples.join(", ")),
             ("{{fill}}", each(&fill)),
+            ("{{test_events}}", when(self.has_color(), "fireEvent, ")),
             ("{{first_field}}", self.fields[0].name.clone()),
             ("{{errors_import}}", when(self.has_errors(), ERRORS_IMPORT)),
             ("{{display_functions}}", self.displays().join(", ")),
@@ -112,6 +113,11 @@ impl Resource {
     /// `Case` et `OuiNon` n'affichent pas d'erreur : ces saisies ne peuvent pas être incorrectes.
     fn has_errors(&self) -> bool {
         self.fields.iter().any(shows_error)
+    }
+
+    fn has_color(&self) -> bool {
+        let is_picker = |field: &Field| field.input_type() == Some("color");
+        self.fields.iter().any(is_picker)
     }
 
     fn has_instant(&self) -> bool {
@@ -142,8 +148,10 @@ fn pascal(name: &str) -> String {
 
 fn reader(field: &Field) -> &'static str {
     match (field.kind, field.optional) {
-        (FieldType::Text | FieldType::Date, false) => "text",
-        (FieldType::Text | FieldType::Date, true) => "optionalText",
+        (FieldType::Text | FieldType::Decimal | FieldType::Date | FieldType::Time, false) => "text",
+        (FieldType::Text | FieldType::Decimal | FieldType::Date | FieldType::Time, true) => {
+            "optionalText"
+        }
         (FieldType::Integer | FieldType::Link, false) => "integer",
         (FieldType::Integer | FieldType::Link, true) => "optionalInteger",
         (FieldType::Boolean, false) => "flag",
@@ -156,8 +164,10 @@ fn reader(field: &Field) -> &'static str {
 /// Fonction qui affiche une valeur.
 fn display(field: &Field) -> &'static str {
     match field.kind {
+        FieldType::Decimal => "shownDecimal",
         FieldType::Date => "shownDate",
         FieldType::Instant => "shownInstant",
+        _ if field.is_format(TextFormat::Choice) => "shownChoice",
         _ => "shown",
     }
 }
@@ -167,33 +177,35 @@ fn displayed(field: &Field) -> String {
     format!("{}(item.{})", display(field), field.base())
 }
 
-/// Attribut propre au type d'un `Champ`.
-fn attributes(field: &Field) -> impl Iterator<Item = &'static str> {
-    let attribute = match field.kind {
-        FieldType::Integer => Some("type=\"number\""),
-        FieldType::Date => Some("type=\"date\""),
-        FieldType::Instant => Some("type=\"datetime-local\""),
-        FieldType::Text | FieldType::Boolean | FieldType::Link => None,
-    };
-    attribute.into_iter()
+/// Attributs propres au type d'un `Champ`.
+fn attributes(field: &Field) -> impl Iterator<Item = String> {
+    let kind = field.input_type();
+    let kind = kind.map(|kind| format!("type=\"{kind}\""));
+    let step = field.step().map(|step| format!("step=\"{step}\""));
+    kind.into_iter().chain(step)
 }
 
-/// Aide affichée sous le libellé d'un `Champ`.
-fn help(field: &Field) -> Option<&'static str> {
-    (field.kind == FieldType::Integer).then_some("Nombre entier")
+/// Valeurs proposées par une `Liste`.
+fn choices_list(field: &Field, quote: char) -> String {
+    rules::list(&field.details.choices, quote)
 }
 
-/// Valeur de départ d'une saisie, lue à `path`.
-fn start(field: &Field, path: &str) -> String {
+/// Valeur de départ d'une saisie, lue à `path` ou donnée par `default`.
+fn start(field: &Field, path: &str, quote: char) -> String {
     if field.kind == FieldType::Instant {
-        format!("instantInput({path})")
-    } else {
-        path.to_owned()
+        return format!("instantInput({path})");
+    }
+    match (&field.details.default, field.kind) {
+        (Some(value), FieldType::Text | FieldType::Decimal | FieldType::Time) => {
+            format!("{path} ?? {quote}{value}{quote}")
+        }
+        (Some(value), _) => format!("{path} ?? {value}"),
+        (None, _) => path.to_owned(),
     }
 }
 
 fn shows_error(field: &Field) -> bool {
-    ["Champ", "Choix"].contains(&component(field))
+    ["Champ", "Choix", "ListeDeroulante", "Zone"].contains(&component(field))
 }
 
 fn component(field: &Field) -> &'static str {
@@ -201,16 +213,34 @@ fn component(field: &Field) -> &'static str {
         (FieldType::Boolean, false) => "Case",
         (FieldType::Boolean, true) => "OuiNon",
         (FieldType::Link, _) => "Choix",
-        _ => "Champ",
+        _ => match field.details.format {
+            TextFormat::Long => "Zone",
+            TextFormat::Choice => "ListeDeroulante",
+            _ => "Champ",
+        },
     }
 }
 
 /// Saisie d'un champ dans le test, comme le ferait une personne.
 fn fill(field: &Field) -> String {
     let target = format!("screen.getByLabelText(\"{}\")", full_label(field));
+    // Une valeur proposée est remplacée, comme le ferait une personne.
+    let clear = match (&field.details.default, component(field)) {
+        (Some(_), "Champ" | "Zone") => format!("  await user.clear({target});\n"),
+        _ => String::new(),
+    };
+    let sample = field.form_sample();
     match (field.kind, field.optional) {
-        (FieldType::Text, _) => format!("  await user.type({target}, \"Exemple\");\n"),
-        (FieldType::Integer, _) => format!("  await user.type({target}, \"42\");\n"),
+        (FieldType::Text, _) if field.is_format(TextFormat::Choice) => {
+            format!("  await user.selectOptions({target}, \"{sample}\");\n")
+        }
+        // Un sélecteur de couleur ne se remplit pas au clavier.
+        (FieldType::Text, false) if field.is_format(TextFormat::Color) => {
+            format!("  fireEvent.input({target}, {{ target: {{ value: \"{sample}\" }} }});\n")
+        }
+        (FieldType::Text | FieldType::Integer | FieldType::Decimal | FieldType::Time, _) => {
+            format!("{clear}  await user.type({target}, \"{sample}\");\n")
+        }
         (FieldType::Link, _) => format!(
             "  await screen.findByRole(\"option\", {{ name: \"Choix {}\" }});\n  await user.selectOptions({target}, \"42\");\n",
             field.base()
@@ -221,6 +251,10 @@ fn fill(field: &Field) -> String {
                 "  await user.type({target}, instantInput({}));\n",
                 field.json_sample()
             )
+        }
+        // Une case déjà cochée le reste.
+        (FieldType::Boolean, false) if field.details.default.as_deref() == Some("true") => {
+            String::new()
         }
         (FieldType::Boolean, false) => format!("  await user.click({target});\n"),
         (FieldType::Boolean, true) => {

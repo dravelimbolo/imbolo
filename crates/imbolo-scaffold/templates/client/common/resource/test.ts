@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-{{input_import}}import { open, screen, waitFor } from "../../../test/app";
+{{input_import}}import { {{test_events}}open, screen, waitFor } from "../../../test/app";
 
 const PATH = "/{{module}}/{{plural}}";
 const ITEM = { id: 3, {{json_sample}}{{item_links}} };

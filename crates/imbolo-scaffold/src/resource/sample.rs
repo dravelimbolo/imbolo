@@ -4,12 +4,14 @@ use std::fmt::Write as _;
 
 use super::Resource;
 use super::links::Link;
+use super::{Field, unique};
 
 const CREATED: &str = "async fn created(app: &App, path: &str, body: Value) -> Value {\n    let (status, created) = app.post(path, body).await;\n    assert_eq!(status, 201, \"{created}\");\n    created[\"id\"].clone()\n}\n";
-const FIELDS_START: &str = "    let fields = fields(&app).await;\n    let fields: Vec<_> = fields.iter().map(|(name, value)| (*name, value.as_str())).collect();\n    let fields = fields.as_slice();\n";
+const FIELDS_START: &str = "    let fields = form(&app).await;\n    let fields: Vec<_> = fields.iter().map(|(name, value)| (*name, value.as_str())).collect();\n    let fields = fields.as_slice();\n";
 
 pub(super) fn values(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
-    let texts = if links.is_empty() {
+    let has_unique = unique::has_unique(resource);
+    let texts = if links.is_empty() && !has_unique {
         simple(resource)
     } else {
         linked(resource, links)
@@ -23,7 +25,14 @@ pub(super) fn values(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static s
         "{{fields_start}}",
         "{{FIELDS}}",
     ];
-    names.into_iter().zip(texts).collect()
+    let again = if has_unique {
+        // Le premier élément garde ses valeurs uniques.
+        texts[5].clone()
+    } else {
+        String::new()
+    };
+    let again = ("{{fields_again}}", again);
+    names.into_iter().zip(texts).chain([again]).collect()
 }
 
 /// Sans lien, les valeurs sont fixes.
@@ -48,25 +57,39 @@ fn simple(resource: &Resource) -> [String; 7] {
 fn linked(resource: &Resource, links: &[Link<'_>]) -> [String; 7] {
     let mut statements = String::new();
     let sample = sample(resource, "", &mut statements).join(", ");
-    let body = format!(
-        "/// Crée d'abord les éléments liés.\nasync fn body(app: &App) -> Value {{\n{statements}    json!({{ {sample} }})\n}}\n\n{CREATED}\n"
-    );
+    let unique = unique::function(resource);
+    let body = if links.is_empty() {
+        format!("{unique}fn body() -> Value {{\n    json!({{ {sample} }})\n}}\n\n")
+    } else {
+        format!(
+            "{unique}/// Crée d'abord les éléments liés.\nasync fn body(app: &App) -> Value {{\n{statements}    json!({{ {sample} }})\n}}\n\n{CREATED}\n"
+        )
+    };
     let form = resource.fields.iter().map(|field| {
         let name = &field.name;
-        if field.target.is_some() {
+        if field.target.is_some() || field.is_unique_number() {
             format!("(\"{name}\", body[\"{name}\"].to_string())")
+        } else if field.details.is_unique {
+            format!("(\"{name}\", body[\"{name}\"].as_str().unwrap().to_owned())")
         } else {
             format!("(\"{name}\", \"{}\".to_owned())", field.form_sample())
         }
     });
     let form = form.collect::<Vec<_>>().join(", ");
+    let [parameter, argument, read] = if links.is_empty() {
+        ["()", "form()", "body()"]
+    } else {
+        ["(app: &App)", "form(&app).await", "body(app).await"]
+    };
+    let wait = if links.is_empty() { "" } else { "async " };
     let fields = format!(
-        "{body}async fn fields(app: &App) -> Vec<(&'static str, String)> {{\n    let body = body(app).await;\n    vec![{form}]\n}}\n\n"
+        "{body}{wait}fn form{parameter} -> Vec<(&'static str, String)> {{\n    let body = {read};\n    vec![{form}]\n}}\n\n"
     );
     let expected = links.iter().map(|link| {
         let (name, field) = (link.name(), &link.field.name);
         let shown = match link.target.shown() {
-            Some(_) => "\"Exemple\"".to_owned(),
+            Some(shown) if shown.details.is_unique => return read_shown(link, shown),
+            Some(shown) => shown.json_sample(),
             None => format!("body[\"{field}\"].to_string()"),
         };
         format!("    expected[\"{name}\"] = json!({shown});\n")
@@ -74,12 +97,30 @@ fn linked(resource: &Resource, links: &[Link<'_>]) -> [String; 7] {
     [
         body,
         fields,
-        "body(&app).await".to_owned(),
+        if links.is_empty() {
+            "body()"
+        } else {
+            "body(&app).await"
+        }
+        .to_owned(),
         expected.collect(),
         links.first().map(link_test).unwrap_or_default(),
-        FIELDS_START.to_owned(),
+        FIELDS_START.replace("form(&app).await", argument),
         "fields".to_owned(),
     ]
+}
+
+/// Nom affiché pour un lien, quand il change à chaque test.
+fn read_shown(link: &Link<'_>, shown: &Field) -> String {
+    let target = link.resource();
+    format!(
+        "    let linked = format!(\"/api/v1/{}/{}/{{}}\", body[\"{}\"]);\n    expected[\"{}\"] = app.get(&linked).await.1[\"{}\"].clone();\n",
+        target.module,
+        target.plural,
+        link.field.name,
+        link.name(),
+        shown.name
+    )
 }
 
 /// Valeurs en JSON. La création de chaque élément visé s'ajoute à `statements`.
@@ -88,7 +129,11 @@ fn sample(resource: &Resource, prefix: &str, statements: &mut String) -> Vec<Str
         let name = &field.name;
         let target = field.target.as_ref();
         let Some(target) = target.and_then(|target| target.resource.as_deref()) else {
-            return format!("\"{name}\": {}", field.json_sample());
+            let value = field.unique_sample();
+            return format!(
+                "\"{name}\": {}",
+                value.unwrap_or_else(|| field.json_sample())
+            );
         };
         let variable = format!("{prefix}{name}");
         let prefix = format!("{prefix}{}_", field.base());

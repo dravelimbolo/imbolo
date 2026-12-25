@@ -38,7 +38,7 @@ fn row(content: {{Name}}Content) -> ActiveModel {
     }
 }
 
-{{links_names}}{{matching_function}}/// Colonne de la table pour chaque ordre possible.
+{{refused_function}}{{links_names}}{{matching_function}}/// Colonne de la table pour chaque ordre possible.
 fn column(sort: {{Name}}Sort) -> Column {
     match sort {
         {{Name}}Sort::Id => Column::Id,
@@ -81,7 +81,7 @@ impl {{Name}}Repository for Database{{Name}}Repository {
         match row.update(&self.database).await {
             Ok(saved) => Ok(Some({{stored_update}})),
             Err(DbErr::RecordNotUpdated | DbErr::RecordNotFound(_)) => Ok(None),
-            Err(error) => Err(imbolo_data::error(&error)),
+            Err(error) => Err({{refused}}(&error)),
         }
     }
 
@@ -112,7 +112,7 @@ impl MigrationTrait for CreateTable {
             .table(Alias::new(TABLE))
             .col(schema::big_pk_auto("id"))
 {{columns}}{{keys}};
-        manager.create_table(table).await{{indexes}}{{files_up}}
+        manager.create_table(table).await{{indexes}}{{field_indexes}}{{files_up}}
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {

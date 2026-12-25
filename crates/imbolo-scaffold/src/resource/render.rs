@@ -2,7 +2,9 @@
 
 use imbolo_manifest::CodeStyle;
 
-use super::{Field, FieldType, Resource, existing, files, labels, links, pages, search};
+use super::{
+    Field, FieldType, Resource, existing, files, labels, links, pages, rules, search, unique,
+};
 
 macro_rules! template {
     ($name:literal) => {
@@ -18,8 +20,6 @@ pub(super) const STORAGE: &str = template!("storage.rs");
 const PORT: &str = template!("port.rs");
 pub(super) const HTTP: &str = template!("http.rs");
 pub(super) const TEST: &str = template!("test.rs");
-
-const TEXT_LIMIT: &str = "\n/// Longueur maximale d'un texte, identique sur toutes les bases.\nconst MAXIMUM_TEXT_LENGTH: usize = 255;\n";
 
 /// Remplit un modèle. `date` préfixe le nom de la migration.
 pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date: &str) -> String {
@@ -42,7 +42,10 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .chain(files::values(resource))
         .chain(search::values(resource))
         .chain(pages::common(resource))
+        .chain([unique::tests(resource)])
         .chain(links::values(resource))
+        .chain([pages::start(resource)])
+        .chain(unique::values(resource))
         .chain(access(resource))
         .chain(names);
     replacements.fold(template.to_owned(), |text, (from, to)| {
@@ -157,7 +160,8 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
     let copy = |from: &str| each(&|f| format!("{0}: {from}.{0},\n", f.name));
     vec![
-        ("{{validation}}", validation(fields)),
+        ("{{validation}}", rules::validation(fields)),
+        ("{{field_choices}}", rules::choices(fields)),
         (
             "{{fields}}",
             each(&|f| format!("pub {}: {},\n", f.name, f.rust_type())),
@@ -165,12 +169,11 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
         (
             "{{private_fields}}",
             each(&|f| {
-                let description = match &f.target {
-                    Some(target) => format!("/// {}{}.\n", existing::LINK, target.name),
-                    None => f.schema(),
-                };
-                let label = labels::field_comment(f.label.as_ref());
-                format!("{description}{label}{}: {},\n", f.name, f.rust_type())
+                let link = f.target.as_ref();
+                let link = link.map(|target| format!("/// {}{}.\n", existing::LINK, target.name));
+                let (link, schema) = (link.unwrap_or_default(), f.schema());
+                let texts = labels::field_comment(f.label.as_ref(), f.details.hint.as_ref());
+                format!("{link}{schema}{texts}{}: {},\n", f.name, f.rust_type())
             }),
         ),
         (
@@ -200,7 +203,6 @@ fn field_tests(resource: &Resource) -> Vec<(&'static str, String)> {
     let fields = &resource.fields;
     let is_text = |field: &&Field| field.kind == FieldType::Text;
     let required_text = fields.iter().filter(is_text).find(|field| !field.optional);
-    let text_limit = fields.iter().find(is_text).map_or("", |_| TEXT_LIMIT);
     let status = if fields.iter().all(|field| field.optional) {
         "201"
     } else {
@@ -209,43 +211,16 @@ fn field_tests(resource: &Resource) -> Vec<(&'static str, String)> {
     let unit = required_text.map(|field| invalid_test(resource, field));
     let http = required_text.map(invalid_http);
     vec![
-        ("{{text_limit}}", text_limit.to_owned()),
         ("{{empty_status}}", status.to_owned()),
         ("{{invalid_test}}", unit.unwrap_or_default()),
         ("{{invalid_http}}", http.unwrap_or_default()),
     ]
 }
 
-/// Contrôles de tous les champs, réunis dans une seule liste d'erreurs.
-fn validation(fields: &[Field]) -> String {
-    let texts = fields.iter().filter(|field| field.kind == FieldType::Text);
-    let checks: String = texts.map(text_validation).collect();
-    if checks.is_empty() {
-        return "Vec::new()\n".to_owned();
-    }
-    format!("let mut errors = Vec::new();\n{checks}errors\n")
-}
-
-fn text_validation(field: &Field) -> String {
-    let name = &field.name;
-    let length = "chars().count() > MAXIMUM_TEXT_LENGTH";
-    let too_long = format!(
-        "errors.push((\"{name}\", format!(\"{{MAXIMUM_TEXT_LENGTH}} caractères au maximum\")));"
-    );
-    if field.optional {
-        return format!(
-            "if self.{name}.as_ref().is_some_and(|text| text.{length}) {{ {too_long} }}\n"
-        );
-    }
-    format!(
-        "if self.{name}.trim().is_empty() {{ errors.push((\"{name}\", \"est obligatoire\".to_owned())); }}\nif self.{name}.{length} {{ {too_long} }}\n"
-    )
-}
-
 fn invalid_test(resource: &Resource, field: &Field) -> String {
-    let (name, field) = (&resource.name, &field.name);
+    let (name, length, field) = (&resource.name, field.details.length() + 1, &field.name);
     format!(
-        "\n#[tokio::test]\nasync fn refuse_un_contenu_invalide() {{\nlet service = {name}Service::new(Arc::new(Mock{name}Repository::default()));\nfor text in [\" \".to_owned(), \"x\".repeat(256)] {{\nlet mut content = content();\ncontent.{field} = text;\nlet error = service.create(content).await.unwrap_err();\nassert_eq!(error.kind, ErrorKind::Invalid);\nassert!(error.fields.contains_key(\"{field}\"));\n}}\n}}\n"
+        "\n#[tokio::test]\nasync fn refuse_un_contenu_invalide() {{\nlet service = {name}Service::new(Arc::new(Mock{name}Repository::default()));\nfor text in [\" \".to_owned(), \"x\".repeat({length})] {{\nlet mut content = content();\ncontent.{field} = text;\nlet error = service.create(content).await.unwrap_err();\nassert_eq!(error.kind, ErrorKind::Invalid);\nassert!(error.fields.contains_key(\"{field}\"));\n}}\n}}\n"
     )
 }
 

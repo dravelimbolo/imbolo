@@ -1,5 +1,5 @@
 //! Règles métier de {{Name}}.
-{{text_limit}}
+{{field_choices}}
 /// {{Name}} enregistré.
 #[derive(Debug, Clone, PartialEq)]
 pub struct {{Name}} {

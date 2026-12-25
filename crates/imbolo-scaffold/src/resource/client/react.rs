@@ -2,7 +2,7 @@
 
 use super::super::{Field, Resource};
 use super::choices::variable;
-use super::{attributes, component, displayed, help, search, start, when};
+use super::{attributes, choices_list, component, displayed, search, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -17,11 +17,15 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         "  const { data: session } = useSession();\n  const canWrite = hasRole(session, \"admin\");\n"
     };
+    let listed = |line: &dyn Fn(&Field) -> String| {
+        let fields = resource.fields.iter().filter(|field| field.is_listed());
+        fields.map(line).collect()
+    };
     vec![
-        ("{{headers}}", each(&search::react_header)),
+        ("{{headers}}", listed(&search::react_header)),
         (
             "{{cells}}",
-            each(&|f| format!("      <td>{{{}}}</td>\n", displayed(f))),
+            listed(&|f| format!("      <td>{{{}}}</td>\n", displayed(f))),
         ),
         (
             "{{react_display}}",
@@ -62,23 +66,31 @@ fn input(field: &Field) -> String {
             "      <Choix nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} texte={{item.{base}}} choix={{{choices}.data}} erreur={{errors.{name} ?? {choices}.error?.message}}{optional} />\n"
         );
     }
-    if component != "Champ" {
+    if !["Champ", "ListeDeroulante", "Zone"].contains(&component) {
         return format!(
-            "      <{component} nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} />\n"
+            "      <{component} nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{{}}} />\n",
+            start(field, &format!("item.{name}"), '"')
         );
     }
     let mut lines = vec![
         format!("nom=\"{name}\""),
         format!("libelle={{t(\"{label}\")}}"),
     ];
-    lines.extend(attributes(field).map(ToOwned::to_owned));
-    lines.extend(help(field).map(|text| format!("aide={{t(\"{text}\")}}")));
-    let value = start(field, &format!("item.{name}"));
+    if component == "ListeDeroulante" {
+        lines.push(format!("valeurs={{{}}}", choices_list(field, '"')));
+    }
+    lines.extend(attributes(field));
+    lines.extend(
+        field
+            .help()
+            .map(|help| format!("aide={{{}}}", help.call('"'))),
+    );
+    let value = start(field, &format!("item.{name}"), '"');
     lines.push(format!("valeur={{{value}}}"));
     lines.push(format!("erreur={{errors.{name}}}"));
     if field.optional {
         lines.push("facultatif".to_owned());
     }
     let lines: String = lines.iter().map(|l| format!("        {l}\n")).collect();
-    format!("      <Champ\n{lines}      />\n")
+    format!("      <{component}\n{lines}      />\n")
 }
