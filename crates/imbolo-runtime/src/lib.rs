@@ -3,6 +3,7 @@
 pub mod access;
 #[cfg(feature = "cache")]
 pub mod cache;
+pub mod decimal;
 pub mod documentation;
 mod error;
 pub mod event;
@@ -15,6 +16,7 @@ pub mod page;
 pub mod protection;
 #[cfg(feature = "remote")]
 pub mod remote;
+pub mod rule;
 pub mod server;
 pub mod socket;
 pub mod time;

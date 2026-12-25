@@ -3,7 +3,8 @@
 use jiff::fmt::strtime::BrokenDownTime;
 
 use super::Frame;
-use crate::time::{Date, Instant};
+use crate::decimal::Decimal;
+use crate::time::{Date, Instant, Time};
 
 /// Ordre du jour et du mois, traduit comme une phrase.
 const DATE: &str = "%d/%m/%Y";
@@ -39,6 +40,22 @@ impl Shown for Instant {
     }
 }
 
+impl Shown for Time {
+    fn shown(&self, _: &Frame) -> String {
+        self.to_string()
+    }
+}
+
+/// La traduction de cet exemple donne le signe décimal de la langue.
+const DECIMAL: &str = "1,5";
+
+impl<const SCALE: u32> Shown for Decimal<SCALE> {
+    fn shown(&self, frame: &Frame) -> String {
+        let mark = frame.t(DECIMAL).chars().nth(1).unwrap_or(',');
+        self.to_string().replace('.', &mark.to_string())
+    }
+}
+
 impl Shown for bool {
     fn shown(&self, frame: &Frame) -> String {
         frame.t(if *self { "Oui" } else { "Non" })
@@ -48,6 +65,12 @@ impl Shown for bool {
 impl Shown for i64 {
     fn shown(&self, _: &Frame) -> String {
         self.to_string()
+    }
+}
+
+impl Shown for str {
+    fn shown(&self, _: &Frame) -> String {
+        self.to_owned()
     }
 }
 

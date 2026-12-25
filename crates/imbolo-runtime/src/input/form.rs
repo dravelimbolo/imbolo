@@ -55,6 +55,12 @@ impl FormState {
         matches!(self.value(name), "on" | "true")
     }
 
+    /// Vrai si cette valeur est celle choisie dans une liste.
+    #[must_use]
+    pub fn is_chosen(&self, name: &str, value: impl AsRef<str>) -> bool {
+        self.value(name) == value.as_ref()
+    }
+
     /// Erreur d'un champ, vide si la valeur est correcte.
     #[must_use]
     pub fn error(&self, name: &str) -> &str {
