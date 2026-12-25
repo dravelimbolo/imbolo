@@ -4,7 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <base href="/app/" />
-    <link rel="icon" href="icone.svg" />
+    <!-- Firefox ignore media et garde la dernière icône : celle de jour reste en second. -->
+    <link
+      rel="icon"
+      href="icone-nuit.svg"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link rel="icon" href="icone.svg" media="(prefers-color-scheme: light)" />
     <title>{{name}}</title>
   </head>
   <body>

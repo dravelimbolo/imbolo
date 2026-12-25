@@ -197,6 +197,7 @@ const ANGULAR: Files = files![
     "src/files.d.ts" from "src/files.d.ts",
     // Angular refuse un fichier placé hors du dossier du client.
     "src/icone.svg" from "../../interface/styles/icone.svg",
+    "src/icone-nuit.svg" from "../../interface/styles/bienvenue/symbole-nuit.svg",
     "src/index.html" from "src/index.html",
     "src/main.ts" from "src/main.ts",
     "src/pages/accueil.html" from "src/pages/accueil.html",

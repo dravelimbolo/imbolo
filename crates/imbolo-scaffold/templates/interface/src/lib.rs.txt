@@ -19,6 +19,7 @@ const STYLES: &str = concat!(
 );
 
 const ICON: &str = include_str!("../styles/icone.svg");
+const NIGHT_ICON: &str = include_str!("../styles/icone-nuit.svg");
 
 #[derive(Template)]
 #[template(path = "accueil.html")]
@@ -41,7 +42,8 @@ pub fn routes() -> Routes {
     let routes = Routes::new()
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
-        .asset("/icone.svg", "image/svg+xml", ICON);
+        .asset("/icone.svg", "image/svg+xml", ICON)
+        .asset("/icone-nuit.svg", "image/svg+xml", NIGHT_ICON);
     let routes = bienvenue::attach(routes);
     let images = theme::IMAGES.iter();
     images.fold(routes, |routes, (path, image)| {
