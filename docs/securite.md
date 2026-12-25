@@ -10,6 +10,9 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 | Durée de traitement | 30 secondes | `FW_TIMEOUT`, en secondes |
 | Requête d'un autre site | Écriture refusée (CSRF) | `FW_TRUSTED_ORIGINS`, adresses séparées par des virgules |
 | Débit par client | 50 requêtes par seconde, 100 en pointe | `FW_RATE_LIMIT`, 0 pour désactiver |
+| Demandes traitées ensemble | 1 000 par processus, 100 par client, puis réponse 503 | `FW_REQUEST_LIMIT` et `FW_REQUEST_LIMIT_PER_CLIENT` |
+| Connexions ouvertes par une adresse | 500, les suivantes sont fermées | `FW_CONNECTION_LIMIT_PER_CLIENT` |
+| Attente des en-têtes ou de la demande suivante | 75 secondes, puis connexion fermée | `FW_HEADER_TIMEOUT`, en secondes |
 | Connexions WebSocket ouvertes | 1 000 par processus, 20 par client | `FW_SOCKET_LIMIT` et `FW_SOCKET_LIMIT_PER_CLIENT` |
 | En-têtes de sécurité | CSP, HSTS, `nosniff`, anti-cadre | Une route peut poser sa propre valeur |
 | Réponse de l'API | `Cache-Control: no-store` | Une route peut poser sa propre valeur |
@@ -50,6 +53,99 @@ La règle est vérifiée avant l'exécution de la fonction. Sans module d'[ident
 
 Les navigateurs indiquent l'origine de chaque requête et une page ne peut pas la falsifier. Une écriture venue d'un autre site est refusée, sans jeton à placer dans les formulaires. Si le serveur frontal remplace l'en-tête `Host`, ajouter l'adresse publique à `FW_TRUSTED_ORIGINS`.
 
+## Autoriser un autre site (CORS)
+
+Par défaut, aucun autre site ne lit ni ne modifie les données. Pour un client servi à une autre adresse :
+
+```bash
+FW_TRUSTED_ORIGINS=https://admin.exemple.fr
+```
+
+```mermaid
+sequenceDiagram
+    participant N as Page de admin.exemple.fr
+    participant A as api.exemple.fr
+    N->>A: OPTIONS, puis-je envoyer un POST ?
+    A-->>N: oui, pour cette origine seulement
+    N->>A: POST avec le cookie de session
+    A-->>N: réponse que la page peut lire
+```
+
+| Point | Comportement |
+|---|---|
+| Liste | Exacte, séparée par des virgules. `*` empêche le démarrage |
+| Effet | Ces sites lisent et modifient avec la session de la personne : n'y mettre que les siens |
+| Méthodes | `GET`, `POST`, `PUT`, `PATCH` et `DELETE` |
+| Appel depuis la page | `fetch(url, { credentials: "include" })` |
+| Cookie de session | `SameSite=Lax` : envoyé entre `admin.exemple.fr` et `api.exemple.fr`, jamais depuis un autre domaine |
+
+Pour un client sur un tout autre domaine, faire passer l'API par le serveur qui sert ce client. La page et l'API ont alors la même adresse, et ce réglage devient inutile.
+
+## Attaques et réponses
+
+| Attaque | Protection | Ce qui reste à faire |
+|---|---|---|
+| XSS, code glissé dans une page | Valeurs échappées par Askama et les trois clients, CSP sans code écrit dans la page | Ne pas désactiver l'échappement avec `safe`, `v-html` ou `dangerouslySetInnerHTML` |
+| CSRF, écriture depuis un autre site | Origine vérifiée, cookie `SameSite=Lax` | Ne jamais modifier de données avec `GET` |
+| Lecture depuis un autre site | Aucun en-tête CORS sans réglage | Garder une liste courte |
+| Injection SQL | Requêtes préparées par SeaORM | Ne pas assembler une requête avec du texte reçu |
+| Page cachée dans un cadre | `frame-ancestors 'none'` et `X-Frame-Options` | |
+| Essais de mots de passe | Limites par compte et par adresse, Argon2id, [double authentification](comptes.md) | L'activer pour les administrateurs |
+| Vol de session | Cookie `HttpOnly` et `Secure`, HSTS, empreinte seule en base | Servir en HTTPS |
+| Accès à l'action d'un autre | Règle obligatoire sur chaque adresse, refus par défaut | Vérifier dans le service à qui appartient un élément |
+| Fichier piégé | Type lu dans le contenu, téléchargement forcé | Antivirus si des inconnus envoient des fichiers |
+| Sortie du dossier des fichiers | Nom choisi par l'application | |
+| Afflux de demandes | Débit, demandes en cours et connexions bornés | Voir ci-dessous |
+| Client volontairement lent | Délai des en-têtes, durée de traitement, connexions par adresse | |
+| Dépendance vulnérable | `cargo deny` dans `fw check` | Mettre à jour |
+
+## Attaque par déni de service (DDoS)
+
+```mermaid
+flowchart LR
+    A["Des milliers<br>de machines"] --> H["Hébergeur ou CDN<br>absorbe le volume"]
+    H --> F["Serveur frontal<br>HTTPS"]
+    F --> I["Imbolo<br>borne chaque client"]
+```
+
+Les limites d'Imbolo arrêtent un client abusif et gardent la mémoire bornée. Elles n'arrêtent pas des milliers de machines qui remplissent la ligne réseau : la demande est déjà arrivée quand l'application la refuse. Aucun framework ne le peut. Activer la protection de l'hébergeur ou d'un CDN, puis n'accepter que ses adresses dans le pare-feu.
+
+## Ajouter un middleware
+
+Le vôtre se place dans `app/src/main.rs`, après `cargo add axum --manifest-path app/Cargo.toml` :
+
+```rust
+use axum::extract::Request;
+use axum::middleware::{self, Next};
+use axum::response::Response;
+
+async fn chronometre(request: Request, next: Next) -> Response {
+    let debut = std::time::Instant::now();
+    let mut response = next.run(request).await;
+    if let Ok(duree) = debut.elapsed().as_millis().to_string().parse() {
+        response.headers_mut().insert("x-duree-ms", duree);
+    }
+    response
+}
+
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
+    let mut app = wiring::application().await?;
+    app.public = app.public.layer(middleware::from_fn(chronometre));
+    imbolo_runtime::server::serve(app).await
+}
+```
+
+```mermaid
+flowchart LR
+    R["Demande"] --> P["Protections<br>d'Imbolo"]
+    P --> M["Votre<br>middleware"]
+    M --> D["Règle<br>d'accès"]
+    D --> F["Votre<br>fonction"]
+```
+
+Il s'exécute à l'intérieur des protections : il voit seulement les demandes admises et ne peut pas retirer les limites, le contrôle de l'origine ou les en-têtes. `fw generate wiring` et `fw evolve` ne modifient pas ce fichier.
+
 ## Adresse du client
 
 ```mermaid
@@ -59,7 +155,7 @@ flowchart LR
     A -- "adresse et jeton interne" --> S["Service extrait"]
 ```
 
-`X-Forwarded-For` est ignoré, car n'importe qui peut l'écrire. Derrière un serveur frontal, indiquer son adresse dans `FW_TRUSTED_PROXIES`, plusieurs adresses étant séparées par des virgules. Sans ce réglage, tous les clients partagent la même limite de débit.
+`X-Forwarded-For` est ignoré, car n'importe qui peut l'écrire. Derrière un serveur frontal, indiquer son adresse dans `FW_TRUSTED_PROXIES`, plusieurs adresses étant séparées par des virgules. Sans ce réglage, tous les clients partagent les mêmes limites de débit, de demandes et de connexions. Ces serveurs déclarés ouvrent autant de connexions que nécessaire.
 
 Un service extrait applique la limite au vrai client, grâce au jeton `FW_INTERNAL_TOKEN` partagé avec l'application.
 
@@ -80,5 +176,5 @@ Le type annoncé par le navigateur n'est jamais cru. Seule une image PNG, JPEG, 
 ## Limites
 
 1. HTTPS est assuré par le serveur frontal, pas par l'application.
-2. La limite de débit est tenue en mémoire par chaque processus : deux exemplaires comptent séparément.
-3. Un client très lent à envoyer ses en-têtes n'est pas coupé. Le serveur frontal doit s'en charger.
+2. Les limites sont tenues en mémoire par chaque processus : deux exemplaires comptent séparément.
+3. Un attaquant qui dispose de nombreuses adresses obtient les limites de chacune : voir le [déni de service](#attaque-par-déni-de-service-ddos).
