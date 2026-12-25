@@ -1,6 +1,6 @@
 //! Formulaire d'une page, réaffiché avec sa saisie et ses erreurs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::body::Bytes;
 use axum::extract::{FromRequest, Request};
@@ -20,17 +20,25 @@ pub(super) fn joined(
     pairs: impl IntoIterator<Item = (String, String)>,
 ) -> BTreeMap<String, String> {
     let mut values: BTreeMap<String, String> = BTreeMap::new();
+    // Retenir les listes évite de relire tout ce qui est réuni à chaque nouvelle case.
+    let mut lists = BTreeSet::new();
     let is_list = |text: &str| {
         text.split(SEPARATOR)
             .all(|part| part.parse::<i64>().is_ok())
     };
     for (name, value) in pairs {
+        let is_number = is_list(&value);
         match values.get_mut(&name) {
-            Some(known) if is_list(known) && is_list(&value) => {
+            Some(known) if is_number && lists.contains(&name) => {
                 known.push(SEPARATOR);
                 known.push_str(&value);
             }
             _ => {
+                if is_number {
+                    lists.insert(name.clone());
+                } else {
+                    lists.remove(&name);
+                }
                 values.insert(name, value);
             }
         }

@@ -40,6 +40,7 @@ pub(super) fn read<T: DeserializeOwned>(
         Source::Json => None,
         Source::Form(zone) => Some(zone),
     };
+    refuse_null(&object)?;
     let mut errors = BTreeMap::new();
     for _ in 0..=MAXIMUM_FIELDS {
         let problem = match convert::<T>(&object) {
@@ -97,6 +98,29 @@ pub(super) fn read<T: DeserializeOwned>(
     Err(Error::invalid_fields(errors))
 }
 
+/// PostgreSQL refuse ce caractère, qu'aucune personne ne saisit.
+fn refuse_null(object: &Map<String, Value>) -> Result<()> {
+    let refused = object.iter().filter(|(_, value)| contains_null(value));
+    let mut errors = refused
+        .map(|(name, _)| (name.as_str(), "caractère interdit"))
+        .peekable();
+    if errors.peek().is_none() {
+        return Ok(());
+    }
+    Err(Error::invalid_fields(errors))
+}
+
+fn contains_null(value: &Value) -> bool {
+    match value {
+        Value::String(text) => text.contains('\0'),
+        Value::Array(values) => values.iter().any(contains_null),
+        Value::Object(object) => object
+            .iter()
+            .any(|(name, value)| name.contains('\0') || contains_null(value)),
+        _ => false,
+    }
+}
+
 /// Reconnaît, parmi les erreurs de lecture, celles qu'une personne peut comprendre.
 fn explanation(error: &str) -> Option<&'static str> {
     time::explanation(error).or_else(|| decimal::explanation(error))
@@ -108,18 +132,30 @@ fn is_blank(object: &Map<String, Value>, name: &str) -> bool {
 }
 
 /// Un texte facultatif laissé vide est absent. `value` est rendu si rien ne change.
+///
+/// Les champs vides sont essayés ensemble. Un groupe refusé est coupé en deux : des milliers de
+/// champs inconnus ne demandent ainsi que quelques lectures.
 fn without_blanks<T: DeserializeOwned>(mut object: Map<String, Value>, mut value: T) -> T {
-    let names: Vec<_> = object.keys().cloned().collect();
-    for name in names {
-        if !is_blank(&object, &name) {
+    let names = object.keys().filter(|name| is_blank(&object, name));
+    let mut groups = vec![names.cloned().collect::<Vec<_>>()];
+    while let Some(mut names) = groups.pop() {
+        if names.is_empty() {
             continue;
         }
-        let text = object.insert(name.clone(), Value::Null);
-        match convert::<T>(&object) {
-            Ok(read) => value = read,
-            Err(_) => {
-                object.insert(name, text.unwrap_or_default());
-            }
+        let texts: Vec<_> = names
+            .iter()
+            .map(|name| object.insert(name.clone(), Value::Null).unwrap_or_default())
+            .collect();
+        if let Ok(read) = convert::<T>(&object) {
+            value = read;
+            continue;
+        }
+        for (name, text) in names.iter().zip(texts) {
+            object.insert(name.clone(), text);
+        }
+        if names.len() > 1 {
+            groups.push(names.split_off(names.len() / 2));
+            groups.push(names);
         }
     }
     value
@@ -183,7 +219,7 @@ fn replace<T: DeserializeOwned>(
 fn convert<T: DeserializeOwned>(
     object: &Map<String, Value>,
 ) -> std::result::Result<T, Option<Problem>> {
-    serde_path_to_error::deserialize(Value::Object(object.clone())).map_err(|error| {
+    serde_path_to_error::deserialize(object).map_err(|error| {
         let message = error.inner().to_string();
         let quoted = || message.split('`').nth(1).map(ToOwned::to_owned);
         if message.starts_with("missing field") {

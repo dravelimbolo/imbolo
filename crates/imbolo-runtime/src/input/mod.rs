@@ -20,6 +20,9 @@ pub use criteria::{Criteria, Order};
 use fields::Source;
 pub use form::{Form, FormState};
 
+/// Champs et cases cochées d'un formulaire. Au-delà, le lire occuperait le serveur.
+const MAXIMUM_PAIRS: usize = 2_000;
+
 /// Corps d'une requête, en JSON ou envoyé par un formulaire HTML.
 ///
 /// Toutes les erreurs de lecture sont rendues ensemble, une par champ.
@@ -68,6 +71,10 @@ fn parse<T: DeserializeOwned>(source: &Source, bytes: &[u8]) -> Result<T> {
 }
 
 fn pairs(bytes: &[u8]) -> Result<Vec<(String, String)>> {
+    let separators = bytes.iter().filter(|byte| **byte == b'&');
+    if separators.count() >= MAXIMUM_PAIRS {
+        return Err(invalid("trop de champs"));
+    }
     serde_urlencoded::from_bytes(bytes).map_err(|_| invalid("formulaire incorrect"))
 }
 
