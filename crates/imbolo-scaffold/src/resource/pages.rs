@@ -266,7 +266,11 @@ fn sheet_details(resource: &Resource) -> String {
         resource,
         "      <div><dt>{label}</dt><dd><a href=\"/{{module}}/pages/{{plural}}/{{ item.id }}/{name}\">{{ frame.file(item.{name}) }}</a></dd></div>\n",
     );
-    fields.chain([files]).collect()
+    let lines: String = fields.chain([files]).collect();
+    if lines.is_empty() {
+        return lines;
+    }
+    format!("    <dl class=\"valeurs\">\n{lines}    </dl>\n")
 }
 
 /// Une ligne par fichier joint. `{name}` et `{label}` sont remplis.

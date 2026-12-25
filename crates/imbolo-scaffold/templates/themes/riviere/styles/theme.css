@@ -76,7 +76,7 @@ body:is(:has(.bienvenue), :has(.contenu > .entete))::after {
 }
 
 /* Les images reposent sur trois teintes claires, comme dans une vitrine. */
-.objet-image {
+:is(.grille, .fiche) .objet-image {
   background: #b0c7ae;
 }
 
@@ -88,7 +88,7 @@ body:is(:has(.bienvenue), :has(.contenu > .entete))::after {
   background: #a9c6be;
 }
 
-.objet-image.sans-image {
+.objet-image.sans-image:is(span) {
   background-image: url("riviere/boite.svg");
   background-position: center;
   background-repeat: no-repeat;

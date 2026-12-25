@@ -411,6 +411,11 @@ dt {
   color: var(--couleur-texte-discret);
 }
 
+.fiche > .objet-image {
+  grid-column: auto;
+  margin: 0;
+}
+
 .sans-image .icone {
   width: 3rem;
   height: 3rem;
@@ -549,7 +554,7 @@ dt {
 /* Formulaire d'un élément : les champs courts se placent côte à côte. */
 .formulaire-large {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  align-items: start;
+  align-items: end;
   column-gap: var(--espace-8);
   max-width: none;
 }
