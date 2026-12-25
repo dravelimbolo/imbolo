@@ -18,7 +18,7 @@ fn ajoute_des_comptes_prets_a_l_emploi() {
 
 #[test]
 fn ajoute_des_comptes_et_leurs_pages() {
-    adds_accounts("serveur", &["auth", "mail"], true);
+    adds_accounts("serveur", &["auth", "mail", "admin"], true);
 }
 
 #[test]

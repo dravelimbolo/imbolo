@@ -24,12 +24,6 @@
   <p>{{ frame.t("Ils changent les textes, les dates et les courriels.") }}</p>
   <p><a href="/auth/pages/preferences">{{ frame.t("Changer la langue ou le fuseau") }}</a></p>
   {% endcall %}
-  {% if frame.has_role("admin") %}
-  {% call ui::carte(frame.t("Administration")) %}
-  <p>{{ frame.t("Gérer les comptes, les groupes et les droits.") }}</p>
-  <p><a href="/auth/pages/comptes">{{ frame.t("Gérer les comptes") }}</a></p>
-  {% endcall %}
-  {% endif %}
   {% if !providers.is_empty() || !linked.is_empty() %}
   {% call ui::carte(frame.t("Connexion externe")) %}
   <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>
