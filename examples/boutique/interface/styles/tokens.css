@@ -1,17 +1,16 @@
 /* Couleurs, tailles et espacements de la boutique. */
 :root {
-  color-scheme: light dark;
-  --vert: #0F5C4A;
+  color-scheme: dark;
   --vert-clair: #5CC4A4;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --fixe: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --encre: var(--encre-jour);
-  --secondaire: var(--sous-titre-jour);
-  --accent: var(--vert);
-  --papier: var(--pate);
-  --ciel: var(--lin);
-  --cartouche: #edf4ed;
-  --filet: #d3e1d8;
+  --encre: var(--encre-nuit);
+  --secondaire: var(--sous-titre-nuit);
+  --accent: var(--vert-clair);
+  --papier: var(--nuit);
+  --ciel: var(--ciel-nuit);
+  --cartouche: #152f29;
+  --filet: #35534b;
   --focus: var(--accent);
   --fin: 1px;
   --moyen: 2px;
@@ -46,26 +45,19 @@
   --page: 71.5rem;
   --gouttiere: clamp(2.5rem, 6vw, 6rem);
   --entete: clamp(4.875rem, 6.7vw, 6.25rem);
-  --pate: #FDFEFA;
-  --lin: #F7F8EE;
-  --encre-jour: #102F28;
-  --sous-titre-jour: #475F57;
   --nuit: #0B1C19;
   --encre-nuit: #ECF5F0;
   --sous-titre-nuit: #B6CCC2;
   --ciel-nuit: #102825;
   --sauge-nuit: #B0C7AE;
-  --sauge-jour: #E5EEE4;
-  --sauge: var(--sauge-jour);
+  --sauge: var(--sauge-nuit);
   --sable-nuit: #D7C6A7;
-  --sable-jour: #F6EDDA;
-  --sable: var(--sable-jour);
+  --sable: var(--sable-nuit);
   --bleute-nuit: #A9C6BE;
-  --bleute-jour: #E4EFEB;
-  --bleute: var(--bleute-jour);
-  --sur-action: var(--pate);
-  --action-active: #094738;
-  --limite-champ: #53766B;
+  --bleute: var(--bleute-nuit);
+  --sur-action: var(--nuit);
+  --action-active: #8DDDC0;
+  --limite-champ: #8EB2A5;
   --gouttiere-objets: clamp(1.25rem, 2.15vw, 2rem);
   --rangee: clamp(2rem, 3.2vw, 3rem);
   --enseigne: clamp(1.125rem, 1.65vw, 1.5rem);
@@ -99,22 +91,4 @@
   --colonne-mobile: 28rem;
   --approche-affiche: -.046em;
   --taille-choix: 3rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --encre: var(--encre-nuit);
-    --secondaire: var(--sous-titre-nuit);
-    --accent: var(--vert-clair);
-    --papier: var(--nuit);
-    --ciel: var(--ciel-nuit);
-    --cartouche: #152f29;
-    --filet: #35534b;
-    --sauge: var(--sauge-nuit);
-    --sable: var(--sable-nuit);
-    --bleute: var(--bleute-nuit);
-    --sur-action: var(--nuit);
-    --action-active: #8DDDC0;
-    --limite-champ: #8EB2A5;
-  }
 }

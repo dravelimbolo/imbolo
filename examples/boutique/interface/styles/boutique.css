@@ -60,7 +60,7 @@
   position: absolute;
   inset: auto 0 0 auto;
   clip-path: var(--coupe-rive);
-  background: url("/images/rive.svg") right bottom / cover no-repeat;
+  background: url("/images/rive-nuit.svg") right bottom / cover no-repeat;
 }
 
 .catalogue {
@@ -457,7 +457,3 @@ data, dd {
 }
 
 .secondaire:is(:hover, :active) { color: var(--sur-action); }
-
-@media (prefers-color-scheme: dark) {
-  .rive { background-image: url("/images/rive-nuit.svg"); }
-}

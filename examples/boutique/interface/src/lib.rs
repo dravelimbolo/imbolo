@@ -27,7 +27,7 @@ macro_rules! images {
     };
 }
 
-const IMAGES: [(&str, &str); 14] = images![
+const IMAGES: [(&str, &str); 13] = images![
     "arrow-left",
     "arrow-right",
     "chaise",
@@ -36,7 +36,6 @@ const IMAGES: [(&str, &str); 14] = images![
     "etagere",
     "lampe",
     "liste-vide",
-    "rive",
     "rive-nuit",
     "symbole-nuit",
     "tapis",
