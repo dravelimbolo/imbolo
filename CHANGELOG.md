@@ -17,6 +17,8 @@ Ce projet suit le versionnement sémantique.
 9. Règles de champs réutilisables dans `imbolo_runtime::rule`, et nombres exacts dans `imbolo_runtime::decimal`.
 10. Composants `Zone`, `ListeDeroulante` et `Cases`, dans les pages du serveur et les trois clients.
 11. Présentations d'une valeur dans une page : `money`, `number`, `long_date`, `ago` et `excerpt`, selon la langue.
+12. `fw superuser` crée un administrateur, ou rend administrateur un compte existant.
+13. Un administrateur crée les comptes, par l'API ou par une page.
 
 ### Modifié
 
@@ -30,6 +32,10 @@ Ce projet suit le versionnement sémantique.
 2. Un client refusait une date obligatoire avec un libellé.
 3. Une commande entre plusieurs modules est annulée si la personne coupe la connexion au milieu.
 4. Une page démesurée de la liste des comptes est vide, au lieu d'échouer.
+5. `fw check` échouait avec un tableau de bord et aucune ressource.
+6. `fw check` refusait une ressource de plus de onze champs : une correspondance simple compte maintenant une fois.
+7. `fw check` refusait un module de plus de cinq ressources avec pages : chacune a maintenant sa fonction dans `resources.rs`.
+8. Le client Vue arrondissait le texte d'une saisie de nombre.
 
 ### Sécurité
 
@@ -48,10 +54,7 @@ Ce projet suit le versionnement sémantique.
 13. Un caractère nul est refusé dans toutes les saisies.
 14. Les réponses de l'API ne sont gardées par aucun cache.
 15. Les migrations et la création des certificats ne reçoivent plus les secrets de l'application.
-3. `fw check` échouait avec un tableau de bord et aucune ressource.
-4. `fw check` refusait une ressource de plus de onze champs : une correspondance simple compte maintenant une fois.
-5. `fw check` refusait un module de plus de cinq ressources avec pages : chacune a maintenant sa fonction dans `resources.rs`.
-6. Le client Vue arrondissait le texte d'une saisie de nombre.
+16. L'inscription est fermée dans les nouveaux projets. Les écrans ne la proposent plus quand elle l'est.
 
 ## 0.1.0, à dater le jour de la publication
 

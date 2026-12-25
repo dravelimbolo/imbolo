@@ -24,11 +24,10 @@ Il faut un serveur avec Docker, les ports 80 et 443 ouverts et un nom de domaine
 
 1. Enregistrer `Cargo.lock` dans Git : l'image utilise exactement ces versions.
 2. Copier `deploiement/.env.example` sous le nom `deploiement/.env` et remplir chaque valeur.
-3. Avec le module `auth`, écrire `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` dans `deploiement/.env.application`.
-4. Dans le dossier `deploiement`, lancer `docker compose up --build --detach --wait`.
-5. Se connecter une fois avec ce compte, puis retirer `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` de `deploiement/.env.application` et relancer l'étape 4.
+3. Dans le dossier `deploiement`, lancer `docker compose up --build --detach --wait`.
+4. Avec le module `auth`, créer l'administrateur : `docker compose run --rm migrations migrate superuser`.
 
-Ces deux fichiers contiennent des secrets. Git et Docker les ignorent.
+`deploiement/.env.application` reçoit les autres réglages de l'application, comme l'envoi de messages. Ces deux fichiers contiennent des secrets. Git et Docker les ignorent.
 
 ## Mettre à jour
 

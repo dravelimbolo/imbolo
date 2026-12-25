@@ -37,12 +37,12 @@ Routes::new()
 
 La règle est vérifiée avant l'exécution de la fonction. Sans module d'[identité](comptes.md), seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
 
-`Access::Authenticated` accepte toute personne connectée. Si l'inscription est ouverte, chacun peut donc s'inscrire puis lire ce que cette règle protège. Trois réponses existent :
+`Access::Authenticated` accepte toute personne connectée. L'inscription est fermée par défaut. Si vous l'ouvrez, chacun peut s'inscrire puis lire ce que cette règle protège. Trois réponses existent :
 
 | Besoin | Solution |
 |---|---|
 | Seule l'équipe lit | `Access::Role("nom")` sur la lecture |
-| Seules des personnes choisies ont un compte | `open_registration: false` dans `modules/auth/src/lib.rs` |
+| Seules des personnes choisies ont un compte | Garder `open_registration: false` dans `modules/auth/src/lib.rs` |
 | Chacun lit ses propres éléments | Garder l'identifiant du compte avec l'élément, et le comparer à `Identity` dans le service |
 
 ## Requêtes d'un autre site

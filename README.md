@@ -45,6 +45,7 @@ flowchart LR
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw generate demo` | Écrire les exemples d'un module, à adapter |
+| `fw superuser` | Créer le premier administrateur |
 | `fw demo` | Ajouter ces exemples dans des tables vides |
 | `fw serve` | Lancer l'application et la recharger après une modification |
 | `fw openapi` | Écrire la documentation OpenAPI |
@@ -67,10 +68,11 @@ cd ma-boutique
 fw add auth
 fw generate resource Produit nom:text prix:int --module catalogue
 fw migrate
+fw superuser
 fw serve
 ```
 
-L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` avant `fw serve`, puis se connecter avec ce compte sur `/auth/pages/connexion`. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
+L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, se connecter avec le compte créé par `fw superuser` sur `/auth/pages/connexion`. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
 
 Le projet créé utilise les crates `imbolo-…` publiées sur crates.io, dans la même version que l'outil. Pour travailler sur le framework lui-même, `cargo install --path crates/imbolo` depuis un clone crée des projets reliés à ce clone.
 

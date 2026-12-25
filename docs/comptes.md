@@ -3,11 +3,13 @@
 ```bash
 fw add auth
 fw migrate
+fw superuser
 ```
 
 | Requête | Effet | Accès |
 |---|---|---|
-| `POST /api/v1/auth/inscription` | Créer un compte | Tous |
+| `GET /api/v1/auth/inscription` | Savoir si chacun peut créer son compte | Tous |
+| `POST /api/v1/auth/inscription` | Créer son compte, si l'inscription est ouverte | Tous |
 | `POST /api/v1/auth/connexion` | Ouvrir une session | Tous |
 | `POST /api/v1/auth/deconnexion` | Fermer la session | Tous |
 | `GET /api/v1/auth/moi` | Lire son identité | Connecté |
@@ -24,6 +26,7 @@ fw migrate
 | `POST /api/v1/auth/externe/{fournisseur}/retrait` | Retirer un fournisseur, avec mot de passe et code | Connecté |
 | `GET /auth/externe/{fournisseur}/retour` | Terminer la connexion au retour | Public |
 | `GET /api/v1/auth/comptes` | Lister les comptes | Rôle `admin` |
+| `POST /api/v1/auth/comptes` | Créer le compte d'une autre personne | Rôle `admin` |
 | `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
 
 Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
@@ -40,7 +43,8 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 | Page | Contenu |
 |---|---|
 | `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
-| `/auth/pages/inscription` | Création d'un compte |
+| `/auth/pages/inscription` | Création de son compte, si l'inscription est ouverte |
+| `/auth/pages/comptes` et `/nouveau` | Liste des comptes et création, avec le rôle `admin` |
 | `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
 | `/auth/pages/liaison/{fournisseur}` et `/retrait` | Relier ou retirer un fournisseur, après confirmation du mot de passe |
 | `/auth/pages/preferences` | Langue et fuseau |
@@ -50,9 +54,28 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 
 Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est jamais réaffiché.
 
+## Qui peut avoir un compte
+
+L'inscription est fermée dans un projet neuf : un administrateur crée les comptes. Avec l'envoi de messages, il donne seulement l'adresse, et la personne choisit son mot de passe avec le lien reçu.
+
+Pour laisser chacun s'inscrire, écrire `open_registration: true` dans `modules/auth/src/lib.rs`. Toute personne connectée lit alors ce que protège `Access::Authenticated` : voir les [droits d'accès](securite.md).
+
 ## Premier administrateur
 
-Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion ou inscription, avant de l'examiner : personne ne peut prendre cette adresse avant. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
+```bash
+fw superuser
+fw superuser --email vous@exemple.fr
+```
+
+La commande demande l'adresse et deux fois le mot de passe, sans l'afficher. Un script donne le mot de passe sur l'entrée, jamais en argument : un argument reste visible dans l'historique et la liste des processus. Si le compte existe, la commande propose de lui donner le rôle `admin` sans toucher à son mot de passe. `--promote` répond oui.
+
+En production, `fw` est absent. Le programme de migration contient la même commande :
+
+```bash
+docker compose run --rm migrations migrate superuser
+```
+
+Sans accès à un terminal, une autre voie existe. Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion ou inscription, avant de l'examiner : personne ne peut prendre cette adresse avant. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
 
 ## Double authentification
 
