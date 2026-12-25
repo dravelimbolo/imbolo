@@ -1,6 +1,8 @@
 //! Accès aux bases de données : connexion et migrations par module.
 
+mod column;
 mod connection;
+pub mod decimal;
 pub mod events;
 pub mod files;
 pub mod links;
@@ -9,6 +11,7 @@ mod retry;
 pub mod search;
 pub mod tasks;
 pub mod time;
+pub mod unique;
 
 pub use connection::{
     AUTO_MIGRATE_VARIABLE, DIRECTORY_VARIABLE, DataError, Kind, connect, open, url_variable,
