@@ -34,6 +34,14 @@ struct App {
     language: &'static str,
 }
 
+/// Réglages d'une application où chacun peut s'inscrire.
+fn open() -> Settings {
+    Settings {
+        open_registration: true,
+        ..Settings::default()
+    }
+}
+
 fn languages() -> Languages {
     Languages::new(&["fr", "en"]).unwrap()
 }
@@ -112,7 +120,7 @@ async fn scenario(kind: Kind, url: &str) {
     let database = Database::connect(url).await.unwrap();
     let migrator = Migrator::new("auth", kind, imbolo_auth::migrations);
     migrator.apply(&database).await.unwrap();
-    let mut app = App::new(database.clone(), Settings::default());
+    let mut app = App::new(database.clone(), open());
     let account = register(&mut app).await;
     // Les comptes déjà créés traversent l'ajout des préférences.
     migrator.revert(&database, 1).await.unwrap();
@@ -391,7 +399,7 @@ async fn choose(app: &mut App, token: &str, password: &str) -> u16 {
 
 /// Une adresse est prouvée avant la création du compte, et un lien ne sert qu'une fois.
 async fn confirms_addresses(database: &DatabaseConnection) {
-    let (mut app, mailbox) = Mailbox::open(database, Settings::default());
+    let (mut app, mailbox) = Mailbox::open(database, open());
     let address = json!({ "email": "eve@exemple.fr" });
     let asked = app.call("POST", "/inscription", address).await;
     assert_eq!(asked, (202, Value::Null));
@@ -428,11 +436,11 @@ async fn replaces_a_forgotten_password(app: &mut App, mailbox: &Mailbox) {
 /// ne doit pas changer le mot de passe de l'autre.
 async fn distinguishes_similar_addresses(database: &DatabaseConnection) {
     let (victim, similar) = ("zoe@strasse.exemple.fr", "zoé@straße.exemple.fr");
-    let mut app = App::new(database.clone(), Settings::default());
+    let mut app = App::new(database.clone(), open());
     let account = json!({ "email": victim, "password": PASSWORD });
     assert_eq!(app.call("POST", "/inscription", account).await.0, 201);
 
-    let (mut app, mailbox) = Mailbox::open(database, Settings::default());
+    let (mut app, mailbox) = Mailbox::open(database, open());
     let address = json!({ "email": similar });
     let asked = app.call("POST", "/mot-de-passe/oubli", address.clone());
     assert_eq!(asked.await.0, 202);
@@ -486,7 +494,7 @@ async fn mysql() {
 
 #[tokio::test]
 async fn freine_sans_reveler_les_comptes() {
-    let mut app = App::new(memory().await, Settings::default());
+    let mut app = App::new(memory().await, open());
     let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
     app.call("POST", "/inscription", account).await;
     let wrong = |email: &str| json!({ "email": email, "password": "faux" });
@@ -510,7 +518,7 @@ async fn freine_sans_reveler_les_comptes() {
 async fn expire_et_ferme_les_inscriptions() {
     let settings = Settings {
         session: Duration::ZERO,
-        ..Settings::default()
+        ..open()
     };
     let database = memory().await;
     let mut app = App::new(database.clone(), settings);
@@ -534,23 +542,56 @@ async fn expire_et_ferme_les_inscriptions() {
     assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
     assert_eq!(app.call("GET", "/moi", Value::Null).await.0, 401);
 
-    let closed = Settings {
-        open_registration: false,
-        ..Settings::default()
-    };
-    let mut app = App::new(database, closed);
+    let mut app = App::new(database.clone(), Settings::default());
     let account = json!({ "email": "bob@exemple.fr", "password": PASSWORD });
-    assert_eq!(app.call("POST", "/inscription", account).await.0, 403);
+    assert_eq!(
+        app.call("POST", "/inscription", account.clone()).await.0,
+        403
+    );
+    let state = app.call("GET", "/inscription", Value::Null).await;
+    assert_eq!(state, (200, json!({ "open": false })));
+
+    // Un administrateur, et lui seul, crée encore des comptes.
+    assert_eq!(app.call("POST", "/comptes", account.clone()).await.0, 401);
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+    assert_eq!(app.call("POST", "/comptes", account.clone()).await.0, 403);
+    let insert = "INSERT INTO auth_roles (account_id, name) VALUES (1, 'admin')";
+    database.execute_unprepared(insert).await.unwrap();
+    for (body, expected) in [
+        (json!({ "email": "bob@exemple.fr" }), 422),
+        (
+            json!({ "email": "bob@exemple.fr", "password": "court" }),
+            422,
+        ),
+        (account.clone(), 201),
+        (account, 409),
+    ] {
+        let (status, answer) = app.call("POST", "/comptes", body).await;
+        assert_eq!(status, expected, "{answer}");
+    }
+    assert_eq!(app.login("bob@exemple.fr", PASSWORD).await, 200);
+    let me = app.call("GET", "/moi", Value::Null).await;
+    assert_eq!(me.1["roles"], json!([]));
+
+    // Avec les messages, la personne choisit elle-même son mot de passe.
+    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+    let invited = json!({ "email": "eve@exemple.fr" });
+    assert_eq!(app.call("POST", "/comptes", invited).await.0, 201);
+    let token = mailbox.token("eve@exemple.fr").await;
+    let choice = json!({ "token": token, "password": PASSWORD });
+    assert_eq!(app.call("POST", "/mot-de-passe/choix", choice).await.0, 204);
+    assert_eq!(app.login("eve@exemple.fr", PASSWORD).await, 200);
 }
 
 #[tokio::test]
 async fn repond_pareil_que_le_compte_existe_ou_non() {
     let database = memory().await;
-    let mut app = App::new(database.clone(), Settings::default());
+    let mut app = App::new(database.clone(), open());
     let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
     app.call("POST", "/inscription", account).await;
 
-    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    let (mut app, mailbox) = Mailbox::open(&database, open());
     let known = json!({ "email": "ada@exemple.fr" });
     let unknown = json!({ "email": "bob@exemple.fr" });
     for path in ["/mot-de-passe/oubli", "/inscription"] {
@@ -568,7 +609,7 @@ async fn repond_pareil_que_le_compte_existe_ou_non() {
 #[tokio::test]
 async fn ecrit_dans_la_langue_du_compte_puis_de_la_demande() {
     let database = memory().await;
-    let mut app = App::new(database.clone(), Settings::default());
+    let mut app = App::new(database.clone(), open());
     for (email, language) in [("ada@exemple.fr", "en"), ("bob@exemple.fr", "fr")] {
         let account = json!({ "email": email, "password": PASSWORD });
         app.call("POST", "/inscription", account).await;
@@ -576,7 +617,7 @@ async fn ecrit_dans_la_langue_du_compte_puis_de_la_demande() {
         let chosen = json!({ "language": language, "zone": null });
         assert_eq!(app.call("PUT", "/preferences", chosen).await.0, 200);
     }
-    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    let (mut app, mailbox) = Mailbox::open(&database, open());
     let english = ["Hello,", "It works only once", "If you did not request"];
     let french = ["Bonjour,", "Il fonctionne une seule", "Si vous n'avez rien"];
     for (browser, email, expected, first) in [
@@ -606,11 +647,11 @@ async fn ecrit_dans_la_langue_du_compte_puis_de_la_demande() {
 #[tokio::test]
 async fn limite_les_messages_et_oublie_les_liens_apres_un_changement() {
     let database = memory().await;
-    let mut app = App::new(database.clone(), Settings::default());
+    let mut app = App::new(database.clone(), open());
     let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
     app.call("POST", "/inscription", account).await;
 
-    let (mut app, mailbox) = Mailbox::open(&database, Settings::default());
+    let (mut app, mailbox) = Mailbox::open(&database, open());
     let address = json!({ "email": "ada@exemple.fr" });
     let path = "/mot-de-passe/oubli";
     assert_eq!(app.call("POST", path, address.clone()).await.0, 202);
@@ -637,7 +678,7 @@ async fn limite_les_messages_et_oublie_les_liens_apres_un_changement() {
 /// Le mot de passe est connu d'un tiers : ses codes faux sont comptés, d'où qu'ils viennent.
 #[tokio::test]
 async fn freine_les_codes_faux_de_toutes_les_adresses() {
-    let mut app = App::new(memory().await, Settings::default());
+    let mut app = App::new(memory().await, open());
     let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
     app.call("POST", "/inscription", account).await;
     app.login("ada@exemple.fr", PASSWORD).await;
@@ -660,7 +701,7 @@ async fn freine_les_codes_faux_de_toutes_les_adresses() {
 
 #[tokio::test]
 async fn limite_les_inscriptions_d_une_adresse() {
-    let mut app = App::new(memory().await, Settings::default());
+    let mut app = App::new(memory().await, open());
     let account = json!({ "email": "ada@exemple.fr", "password": "court" });
     for _ in 0..20 {
         let refused = app.call("POST", "/inscription", account.clone()).await;

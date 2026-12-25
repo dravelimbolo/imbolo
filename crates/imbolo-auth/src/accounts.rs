@@ -16,7 +16,7 @@ use crate::password::{self, Passwords};
 use crate::preferences::Preferences;
 use crate::store::{Account, Store};
 use crate::throttle::Throttle;
-use crate::{ADMIN_EMAIL_VARIABLE, ADMIN_PASSWORD_VARIABLE, ADMINISTRATOR, token};
+use crate::token;
 
 /// Échecs par minute pour un compte depuis une même adresse.
 const FAILURES_PER_ACCOUNT: u32 = 5;
@@ -32,12 +32,11 @@ const ADDRESS_SEPARATORS: [char; 10] = ['<', '>', '(', ')', '[', ']', ',', ';', 
 /// Remplace `FAILURES_PER_CLIENT`, par exemple pour un bureau qui partage une adresse.
 const CLIENT_LIMIT_VARIABLE: &str = "FW_LOGIN_LIMIT";
 const MAXIMUM_EMAIL_LENGTH: usize = 254;
-const MAXIMUM_ROLE_LENGTH: usize = 40;
 
 /// Choix de l'application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings {
-    /// Autorise chacun à créer son compte.
+    /// Autorise chacun à créer son compte. Fermé, seul un administrateur en crée.
     pub open_registration: bool,
     /// Nom affiché par l'application de double authentification.
     pub issuer: &'static str,
@@ -50,7 +49,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            open_registration: true,
+            open_registration: false,
             issuer: "Application",
             session: Duration::from_hours(7 * 24),
             password_page: "/auth/pages/mot-de-passe/choix",
@@ -163,9 +162,19 @@ impl Accounts {
         self.identity(account.id).await
     }
 
+    /// Indique si chacun peut créer son compte.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.settings.open_registration
+    }
+
     /// Refuse une inscription si l'application les a fermées.
-    pub(crate) fn ensure_open(&self) -> Result<()> {
-        if self.settings.open_registration {
+    ///
+    /// # Errors
+    ///
+    /// Renvoie [`ErrorKind::Forbidden`] si seul un administrateur crée les comptes.
+    pub fn ensure_open(&self) -> Result<()> {
+        if self.is_open() {
             return Ok(());
         }
         Err(Error::new(
@@ -333,72 +342,9 @@ impl Accounts {
         Err(wrong_password())
     }
 
-    pub(crate) async fn list(&self, page: u64, size: u64) -> Result<Vec<(String, Identity)>> {
-        let mut accounts = Vec::new();
-        for account in self.store.list(page, size).await? {
-            accounts.push((account.email, self.identity(account.id).await?));
-        }
-        Ok(accounts)
-    }
-
-    /// Remplace les rôles d'un compte. `author` ne peut pas se retirer l'administration.
-    pub(crate) async fn set_roles(
-        &self,
-        author: i64,
-        id: i64,
-        mut roles: Vec<String>,
-    ) -> Result<Identity> {
-        roles.sort();
-        roles.dedup();
-        if !roles.iter().all(|role| is_role(role)) {
-            return Err(Error::new(
-                ErrorKind::Invalid,
-                "un rôle s'écrit en minuscules, par exemple redacteur",
-            ));
-        }
-        if author == id && !roles.iter().any(|role| role == ADMINISTRATOR) {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                "un autre administrateur doit retirer ce rôle",
-            ));
-        }
-        self.store.find(id).await?.ok_or_else(unknown_account)?;
-        self.store.replace_roles(id, &roles).await?;
-        Ok(Identity { id, roles })
-    }
-
-    async fn identity(&self, id: i64) -> Result<Identity> {
+    pub(crate) async fn identity(&self, id: i64) -> Result<Identity> {
         let roles = self.store.roles(id).await?;
         Ok(Identity { id, roles })
-    }
-
-    /// Crée le premier administrateur. Un compte existant n'est jamais modifié.
-    async fn create_administrator(&self) -> Result<()> {
-        let variables = (
-            env::var(ADMIN_EMAIL_VARIABLE),
-            env::var(ADMIN_PASSWORD_VARIABLE),
-        );
-        let (Ok(email), Ok(password)) = variables else {
-            return Ok(());
-        };
-        let existing = self.store.find_by_email(&normalize_email(&email)?).await?;
-        if let Some(account) = existing {
-            let roles = self.store.roles(account.id).await?;
-            if !roles.iter().any(|role| role == ADMINISTRATOR) {
-                tracing::warn!(
-                    "{ADMIN_EMAIL_VARIABLE} désigne un compte sans le rôle {ADMINISTRATOR} : aucun administrateur n'est créé"
-                );
-            }
-            return Ok(());
-        }
-        match self
-            .create(&email, password, &[ADMINISTRATOR.to_owned()])
-            .await
-        {
-            // Un autre exemplaire de l'application vient de le créer.
-            Err(error) if error.kind == ErrorKind::Conflict => Ok(()),
-            created => created.map(|_| ()),
-        }
     }
 }
 
@@ -456,11 +402,6 @@ pub(crate) fn normalize_email(text: &str) -> Result<String> {
     ))
 }
 
-fn is_role(text: &str) -> bool {
-    let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
-    !text.is_empty() && text.len() <= MAXIMUM_ROLE_LENGTH && text.chars().all(allowed)
-}
-
 #[cfg(test)]
 mod tests {
     use imbolo_data::Kind;
@@ -503,6 +444,6 @@ mod tests {
     #[tokio::test]
     async fn une_page_demesuree_est_vide() {
         let accounts = accounts().await;
-        assert!(accounts.list(u64::MAX, 100).await.unwrap().is_empty());
+        assert!(accounts.list(u64::MAX).await.unwrap().is_empty());
     }
 }

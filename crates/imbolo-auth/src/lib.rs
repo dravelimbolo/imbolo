@@ -3,6 +3,7 @@
 //! Le code sensible reste ici : une correction profite à toutes les applications.
 
 mod accounts;
+mod administration;
 mod browser;
 mod external;
 mod http;
@@ -11,10 +12,12 @@ mod password;
 mod preferences;
 mod second_factor;
 mod store;
+pub mod superuser;
 mod throttle;
 mod token;
 
 pub use accounts::{Accounts, Settings};
+pub use administration::ACCOUNTS_PER_PAGE;
 pub use browser::{Browser, Cookies, Credentials, PasswordChange, Profile, Proof};
 pub use http::routes;
 pub use invitation::Reason;
