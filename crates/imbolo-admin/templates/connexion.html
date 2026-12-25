@@ -12,19 +12,27 @@
   </div>
   <div class="champ">
     <label for="password">{{ door.frame.t("Mot de passe") }}</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required{% if !form.value("email").is_empty() %} autofocus{% endif %}>
+    <div class="secret">
+      <input id="password" name="password" type="password" autocomplete="current-password" required{% if !form.value("email").is_empty() %} autofocus{% endif %}>
+      <button class="oeil" type="button" aria-label="{{ door.frame.t("Afficher le mot de passe") }}" aria-controls="password" aria-pressed="false" hidden>{% call ui::icone("eye") %}{% endcall %}{% call ui::icone("eye-off") %}{% endcall %}</button>
+    </div>
   </div>
   <details{% if !form.error("code").is_empty() || !form.value("code").is_empty() %} open{% endif %}>
     <summary>{{ door.frame.t("J'utilise la double authentification") }}</summary>
-    <div class="champ">
+    <div class="champ code">
       <label for="code">{{ door.frame.t("Code") }}</label>
-      <input id="code" name="code" autocomplete="one-time-code" aria-describedby="code-aide">
+      <div class="chiffres" data-label="{{ door.frame.t("Code à 6 chiffres") }}" data-help="{{ door.frame.t("Il s'affiche dans l'application de votre téléphone.") }}" data-other="{{ door.frame.t("Utiliser un code de secours") }}">
+        <input id="code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="code-aide">
+      </div>
       <p class="aide" id="code-aide">{{ door.frame.t("Code à 6 chiffres du téléphone, ou code de secours") }}</p>
+      <button class="autre" type="button" data-label="{{ door.frame.t("Code de secours") }}" data-help="{{ door.frame.t("Un des codes gardés à l'activation. Il ne sert qu'une fois.") }}" data-other="{{ door.frame.t("Utiliser le code du téléphone") }}" hidden></button>
     </div>
   </details>
   <button class="bouton principal" type="submit">{{ door.frame.t("Se connecter") }}</button>
 </form>
-{% for provider in providers %}<a class="bouton" href="/auth/externe/{{ provider }}">{{ door.with_provider(provider) }}</a>
+{% for provider in providers %}<a class="bouton borde" href="/auth/externe/{{ provider }}">{{ door.with_provider(provider) }}</a>
 {% endfor %}
+<script type="module" src="/administration/fichiers/mot-de-passe.js"></script>
+<script type="module" src="/administration/fichiers/code.js"></script>
 <p class="sortie"><a href="/">{{ door.frame.t("Voir le site") }}</a></p>
 {% endblock %}

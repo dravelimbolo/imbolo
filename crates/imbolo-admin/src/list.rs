@@ -4,11 +4,13 @@ use askama::Template;
 use axum::extract::{RawQuery, State};
 use axum::response::{IntoResponse, Response};
 use imbolo_runtime::access::Routes;
+use imbolo_runtime::file::FileInfo;
 use imbolo_runtime::input::FormState;
 use imbolo_runtime::page::{List, Page, Visit};
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde_json::Value;
 
+use crate::file::Attached;
 use crate::input::Input;
 use crate::resource::{Field, Resource};
 use crate::shell::Shell;
@@ -29,6 +31,9 @@ struct ListPage {
     rows: Vec<Row>,
     span: Span,
     can_add: bool,
+    can_edit: bool,
+    /// Vrai si une ligne montre une image.
+    has_images: bool,
     /// Raison pour laquelle la liste ne s'affiche pas, vide sinon.
     problem: String,
 }
@@ -36,6 +41,8 @@ struct ListPage {
 struct Row {
     page: String,
     title: String,
+    /// Adresse de son image, vide sinon.
+    image: String,
     cells: Vec<Cell>,
 }
 
@@ -160,6 +167,8 @@ async fn list(
     let page = Page(ListPage {
         icon: admin.0.settings.icon(resource).id(),
         can_add: shell.frame.allows(resource.access.create) && resource.unknown().is_none(),
+        can_edit: shell.frame.allows(resource.access.update) && resource.unknown().is_none(),
+        has_images: rows.iter().any(|row| !row.image.is_empty()),
         span: Span::new(&list, page, rows.len() as u64, total),
         shell,
         resource,
@@ -178,7 +187,13 @@ async fn list(
 }
 
 fn row(resource: &Resource, columns: &[&'static Field], item: &Value, reader: &Reader<'_>) -> Row {
+    let files = item["id"]
+        .as_i64()
+        .map(|id| Attached::all(resource, id, item));
+    let mut files = files.into_iter().flatten();
+    let image = files.find(|file| file.info.as_ref().is_some_and(FileInfo::is_image));
     Row {
+        image: image.map_or_else(String::new, |file| file.content),
         page: format!("{}/{}", resource.page, item["id"]),
         title: value::title(resource, item),
         cells: columns

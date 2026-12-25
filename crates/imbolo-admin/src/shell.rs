@@ -32,6 +32,8 @@ pub(crate) struct Shell {
 pub(crate) struct Group {
     pub(crate) title: &'static str,
     pub(crate) items: Vec<Item>,
+    /// Vrai pour le groupe déplié dans le menu.
+    pub(crate) is_open: bool,
 }
 
 /// Ressource que la personne peut lire.
@@ -66,11 +68,17 @@ fn menu(admin: &Admin, frame: &Frame) -> Vec<Group> {
             None => groups.push(Group {
                 title: resource.group,
                 items: vec![item],
+                is_open: false,
             }),
         }
     }
     if frame.has_role(ADMINISTRATOR) {
         groups.push(accounts());
+    }
+    let is_open = |group: &Group| group.items.iter().any(|item| frame.is_current(item.page));
+    let open = groups.iter().position(is_open).unwrap_or(0);
+    if let Some(group) = groups.get_mut(open) {
+        group.is_open = true;
     }
     groups
 }
@@ -97,6 +105,7 @@ fn accounts() -> Group {
         can_add: true,
     };
     Group {
+        is_open: false,
         title: "Comptes et droits",
         items: vec![
             item(

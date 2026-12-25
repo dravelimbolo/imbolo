@@ -10,7 +10,7 @@ use imbolo_runtime::page::{Page, Sent, Visit, done};
 use imbolo_runtime::{ErrorKind, Result};
 use serde_json::Value;
 
-use crate::resource::{Field, Resource};
+use crate::resource::Field;
 use crate::shell::Shell;
 use crate::value::{self, Cell};
 use crate::{Here, OPEN};
@@ -19,7 +19,6 @@ use crate::{Here, OPEN};
 #[template(path = "suppression.html")]
 struct DeletePage {
     shell: Shell,
-    resource: &'static Resource,
     title: String,
     item: String,
     lines: Vec<(&'static Field, Cell)>,
@@ -40,7 +39,6 @@ impl DeletePage {
             item: format!("{}/{id}", resource.page),
             lines: lines.collect(),
             shell,
-            resource,
             problem,
         }
     }

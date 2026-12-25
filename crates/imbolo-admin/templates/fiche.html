@@ -1,10 +1,10 @@
 {% extends "cadre.html" %}
 {% block titre %}{{ title }}{% endblock %}
-{% block chemin %}{% include "chemin.html" %}{% endblock %}
+{% block retour %}{% include "chemin.html" %}{% endblock %}
 {% block contenu %}
 <div class="titre"><h1>{{ title }}</h1></div>
 {% if !obstacle.is_empty() %}<p class="avis avis-note">{% call ui::icone("circle-alert") %}{% endcall %}<span>{{ shell.with("Le champ {} a un type écrit à la main : cette ressource se modifie seulement par son API.", obstacle) }}</span></p>{% endif %}
-<div class="colonnes{% if files.is_empty() && !can_delete %} seule{% endif %}">
+<div class="colonnes{% if files.is_empty() && !can_delete %} seule-colonne{% endif %}">
   <dl class="lecture">
     {% for (champ, cellule) in lines %}<div><dt>{{ shell.frame.t(champ.label) }}</dt><dd>{% call ui::valeur(cellule, true) %}{% endcall %}</dd></div>
     {% endfor %}
@@ -13,7 +13,7 @@
   <div class="marge">
     {% let can_edit = false %}
     {% include "fichiers.html" %}
-    {% if can_delete %}<a class="lien danger" href="{{ item }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
+    {% if can_delete %}<a class="bouton ecart" href="{{ item }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
   </div>
   {% endif %}
 </div>

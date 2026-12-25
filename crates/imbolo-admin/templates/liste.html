@@ -5,20 +5,16 @@
   <h1>{{ shell.frame.t(resource.title) }}</h1>
   {% if can_add %}<a class="bouton principal" href="{{ resource.page }}/ajouter">{% call ui::icone("plus") %}{% endcall %}{{ shell.frame.t("Ajouter") }}</a>{% endif %}
 </div>
-<form class="catalogue{% if filters.is_empty() %} sans-filtre{% endif %}" action="{{ resource.page }}" role="search">
+{% if resource.has_search() || !filters.is_empty() %}
+<form class="chercher" action="{{ resource.page }}" role="search">
   {% if !list.form.value("sort").is_empty() %}<input type="hidden" name="sort" value="{{ list.form.value("sort") }}">{% endif %}
   {% if resource.has_search() %}
-  <div class="recherche">
-    <div class="loupe">{% call ui::icone("search") %}{% endcall %}<input type="search" name="search" value="{{ list.form.value("search") }}" aria-label="{{ shell.frame.t("Rechercher") }}" placeholder="{{ shell.frame.t("Rechercher") }}" autocomplete="off"></div>
-    <button class="bouton" type="submit">{{ shell.frame.t("Rechercher") }}</button>
-  </div>
+  <div class="loupe"><input type="search" name="search" value="{{ list.form.value("search") }}" aria-label="{{ shell.frame.t("Rechercher") }}" placeholder="{{ shell.frame.t("Rechercher") }}" autocomplete="off"><button type="submit" aria-label="{{ shell.frame.t("Rechercher") }}">{% call ui::icone("search") %}{% endcall %}</button></div>
   {% endif %}
   {% if !filters.is_empty() %}
-  <div class="filtres">
-    <input class="bascule" type="checkbox" id="ouvrir-filtres" aria-controls="filtres">
-    <label class="ouvrir" for="ouvrir-filtres">{% call ui::icone("list-filter") %}{% endcall %}{{ shell.frame.t("Filtres") }}{% call ui::icone("chevron-down") %}{% endcall %}</label>
-    <div class="reglages" id="filtres">
-      <h2>{% call ui::icone("list-filter") %}{% endcall %}{{ shell.frame.t("Filtres") }}</h2>
+  <details class="filtres">
+    <summary>{% call ui::icone("list-filter") %}{% endcall %}{{ shell.frame.t("Filtres") }}{% call ui::icone("chevron-down") %}{% endcall %}</summary>
+    <div class="volet">
       {% for saisie in filters %}
       {% if !saisie.has_buttons() %}
       <div class="champ">
@@ -39,14 +35,13 @@
       </fieldset>
       {% endif %}
       {% endfor %}
-      <div class="suite">
-        <button class="bouton" type="submit">{{ shell.frame.t("Appliquer") }}</button>
-        {% if list.is_filtered() %}<a href="{{ resource.page }}">{{ shell.frame.t("Tout effacer") }}</a>{% endif %}
-      </div>
+      <button class="bouton principal" type="submit">{{ shell.frame.t("Appliquer") }}</button>
     </div>
-  </div>
+  </details>
   {% endif %}
-  <div class="resultats">
+  {% if list.is_filtered() %}<a class="bouton" href="{{ resource.page }}">{% call ui::icone("x") %}{% endcall %}{{ shell.frame.t("Tout effacer") }}</a>{% endif %}
+</form>
+{% endif %}
   {% if !problem.is_empty() %}
     {% call ui::refus(shell.frame.t(problem)) %}{% endcall %}
   {% else if rows.is_empty() %}
@@ -57,20 +52,22 @@
     </div>
   {% else %}
     <div class="tableau" role="region" aria-label="{{ shell.frame.t(resource.title) }}" tabindex="0">
-      <table>
+      <table class="lignes{% if has_images %} avec-image{% endif %}">
         <thead><tr>
           {% for champ in columns %}
           {% if resource.sorts.contains(&champ.name) %}<th scope="col"{% if champ.is_number() %} class="chiffre"{% endif %} aria-sort="{{ list.direction(champ.name) }}"><a href="{{ list.sorted(champ.name) }}">{{ shell.frame.t(champ.label) }}{% match list.direction(champ.name) %}{% when "ascending" %}{% call ui::icone("arrow-up") %}{% endcall %}{% when "descending" %}{% call ui::icone("arrow-down") %}{% endcall %}{% when _ %}{% call ui::icone("arrow-down-up") %}{% endcall %}{% endmatch %}</a></th>
           {% else %}<th scope="col"{% if champ.is_number() %} class="chiffre"{% endif %}>{{ shell.frame.t(champ.label) }}</th>{% endif %}
           {% endfor %}
+          {% if can_edit %}<td></td>{% endif %}
         </tr></thead>
         <tbody>
           {% for ligne in rows %}
           <tr>
             {% for cellule in ligne.cells %}
-            {% if loop.first %}<th scope="row"><a href="{{ ligne.page }}">{% if cellule.is_empty() %}{{ ligne.title }}{% else %}{% call ui::valeur(cellule, false) %}{% endcall %}{% endif %}</a></th>
+            {% if loop.first %}<th scope="row"><a href="{{ ligne.page }}">{% if !ligne.image.is_empty() %}<img class="vignette" src="{{ ligne.image }}" alt="" loading="lazy">{% else if has_images %}<span class="vignette sans-image">{% call ui::icone(icon) %}{% endcall %}</span>{% endif %}<span>{% if cellule.is_empty() %}{{ ligne.title }}{% else %}{% call ui::valeur(cellule, false) %}{% endcall %}{% endif %}</span></a></th>
             {% else %}<td{% if columns[loop.index0].is_number() %} class="chiffre"{% endif %}>{% call ui::valeur(cellule, false) %}{% endcall %}</td>{% endif %}
             {% endfor %}
+            {% if can_edit %}<td class="geste" aria-hidden="true"><span>{% call ui::icone("pencil") %}{% endcall %}{{ shell.frame.t("Modifier") }}</span></td>{% endif %}
           </tr>
           {% endfor %}
         </tbody>
@@ -79,14 +76,12 @@
     <nav class="pages" aria-label="{{ shell.frame.t("Pages") }}">
       <p>{{ shell.frame.t(span.text()) }}</p>
       {% if !span.is_alone() %}
+      {% if !span.previous.is_empty() %}<a class="bouton borde precedent" href="{{ span.previous }}" rel="prev">{% call ui::icone("arrow-left") %}{% endcall %}{{ shell.frame.t("Précédent") }}</a>{% endif %}
       <ul>
-        {% if !span.previous.is_empty() %}<li><a href="{{ span.previous }}" rel="prev" aria-label="{{ shell.frame.t("Page précédente") }}">{% call ui::icone("arrow-left") %}{% endcall %}</a></li>{% endif %}
         {% for page in span.links %}{% if page.address.is_empty() %}<li aria-hidden="true">…</li>{% else %}<li><a href="{{ page.address }}"{% if page.is_current %} aria-current="page"{% endif %} aria-label="{{ shell.with("Page {}", page.number) }}">{{ page.number }}</a></li>{% endif %}{% endfor %}
-        {% if !span.next.is_empty() %}<li><a href="{{ span.next }}" rel="next" aria-label="{{ shell.frame.t("Page suivante") }}">{% call ui::icone("arrow-right") %}{% endcall %}</a></li>{% endif %}
       </ul>
+      {% if !span.next.is_empty() %}<a class="bouton borde suivant" href="{{ span.next }}" rel="next">{{ shell.frame.t("Suivant") }}{% call ui::icone("arrow-right") %}{% endcall %}</a>{% endif %}
       {% endif %}
     </nav>
   {% endif %}
-  </div>
-</form>
 {% endblock %}
