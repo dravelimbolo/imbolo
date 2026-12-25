@@ -1,0 +1,30 @@
+{% extends "porte.html" %}
+{% block titre %}{{ door.frame.t("Connexion") }}{% endblock %}
+{% block contenu %}
+<h1>{{ door.frame.t("Connexion") }}</h1>
+{% if !form.message().is_empty() %}{% call ui::refus(door.frame.t(form.message())) %}{% endcall %}
+{% else if door.frame.notice() == "deconnecte" %}{% call ui::avis(door.frame.t("Vous êtes déconnecté.")) %}{% endcall %}{% endif %}
+<form method="post" action="/administration/connexion">
+  <input type="hidden" name="suite" value="{{ form.value("suite") }}">
+  <div class="champ">
+    <label for="email">{{ door.frame.t("Adresse électronique") }}</label>
+    <input id="email" name="email" type="email" value="{{ form.value("email") }}" autocomplete="username" required{% if form.value("email").is_empty() %} autofocus{% endif %}>
+  </div>
+  <div class="champ">
+    <label for="password">{{ door.frame.t("Mot de passe") }}</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required{% if !form.value("email").is_empty() %} autofocus{% endif %}>
+  </div>
+  <details{% if !form.error("code").is_empty() || !form.value("code").is_empty() %} open{% endif %}>
+    <summary>{{ door.frame.t("J'utilise la double authentification") }}</summary>
+    <div class="champ">
+      <label for="code">{{ door.frame.t("Code") }}</label>
+      <input id="code" name="code" autocomplete="one-time-code" aria-describedby="code-aide">
+      <p class="aide" id="code-aide">{{ door.frame.t("Code à 6 chiffres du téléphone, ou code de secours") }}</p>
+    </div>
+  </details>
+  <button class="bouton principal" type="submit">{{ door.frame.t("Se connecter") }}</button>
+</form>
+{% for provider in providers %}<a class="bouton" href="/auth/externe/{{ provider }}">{{ door.with_provider(provider) }}</a>
+{% endfor %}
+<p class="sortie"><a href="/">{{ door.frame.t("Voir le site") }}</a></p>
+{% endblock %}

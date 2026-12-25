@@ -1,0 +1,160 @@
+//! Accueil, fichiers publics et choix du thème.
+
+use askama::Template;
+use axum::Form;
+use axum::extract::{Query, State};
+use axum::http::header;
+use axum::response::{IntoResponse, Redirect, Response};
+use imbolo_runtime::Result;
+use imbolo_runtime::access::cookie::preference;
+use imbolo_runtime::access::{Access, Routes};
+use imbolo_runtime::page::{Count, Frame, Page, Visit, go_to};
+
+use crate::shell::{Item, LIGHT, Shell, THEME};
+use crate::{Admin, OPEN, PATH};
+
+const YEAR: u64 = 365 * 24 * 60 * 60;
+
+#[derive(Template)]
+#[template(path = "accueil.html")]
+struct Home {
+    shell: Shell,
+    groups: Vec<Counted>,
+    search: String,
+}
+
+struct Counted {
+    title: &'static str,
+    items: Vec<(Item, Option<Count>)>,
+}
+
+pub(crate) fn routes() -> Routes<Admin> {
+    const SVG: &str = "image/svg+xml";
+    let file = |name: &str| format!("{PATH}/fichiers/{name}");
+    Routes::new()
+        .page(PATH, OPEN, home)
+        // Choisir un thème ne montre ni ne change aucune donnée du projet.
+        .action(&format!("{PATH}/theme"), Access::Public, theme)
+        .asset(
+            &file("administration.css"),
+            "text/css; charset=utf-8",
+            include_str!("../styles/administration.css"),
+        )
+        .asset(
+            &file("icones.svg"),
+            SVG,
+            include_str!("../styles/icones.svg"),
+        )
+        .asset(
+            &file("symbole.svg"),
+            SVG,
+            include_str!("../styles/imbolo-symbole.svg"),
+        )
+        .asset(
+            &file("symbole-clair.svg"),
+            SVG,
+            include_str!("../styles/imbolo-symbole-clair.svg"),
+        )
+        .asset(
+            &file("paysage.svg"),
+            SVG,
+            include_str!("../styles/paysage.svg"),
+        )
+        .asset(
+            &file("paysage-nuit.svg"),
+            SVG,
+            include_str!("../styles/paysage-nuit.svg"),
+        )
+}
+
+async fn home(
+    State(admin): State<Admin>,
+    Query(query): Query<Vec<(String, String)>>,
+    visit: Visit,
+    shell: Shell,
+) -> Response {
+    let search = query.into_iter().find(|(name, _)| name == "q");
+    let search = search
+        .map(|(_, text)| text.trim().to_owned())
+        .unwrap_or_default();
+    let found = |item: &&Item| matches(&shell.frame, item.title, &search);
+    let items = shell
+        .menu
+        .iter()
+        .flat_map(|group| &group.items)
+        .filter(found);
+    let items: Vec<_> = items.copied().collect();
+    if let ([only], false) = (items.as_slice(), search.is_empty()) {
+        return Redirect::to(only.page).into_response();
+    }
+    let paths: Vec<_> = items.iter().filter_map(|item| item.api).collect();
+    let mut counts = admin.0.site.counts(&visit, &paths).await.into_iter();
+    let mut groups = Vec::new();
+    for group in &shell.menu {
+        let mut counted = Vec::new();
+        for item in group.items.iter().filter(found) {
+            let count = item.api.and_then(|_| counts.next()).flatten();
+            counted.push((*item, count));
+        }
+        if !counted.is_empty() {
+            groups.push(Counted {
+                title: group.title,
+                items: counted,
+            });
+        }
+    }
+    Page(Home {
+        shell,
+        groups,
+        search,
+    })
+    .into_response()
+}
+
+/// Sans tenir compte des majuscules ni des accents les plus courants.
+fn matches(frame: &Frame, title: &str, search: &str) -> bool {
+    plain(&frame.t(title)).contains(&plain(search))
+}
+
+fn plain(text: &str) -> String {
+    let letters = text.to_lowercase();
+    letters
+        .chars()
+        .map(|letter| match letter {
+            'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            other => other,
+        })
+        .collect()
+}
+
+async fn theme(Form(fields): Form<Vec<(String, String)>>) -> Result<Response> {
+    let value = |name: &str| {
+        let found = fields.iter().find(|(known, _)| known == name);
+        found.map_or("", |(_, value)| value.as_str())
+    };
+    let chosen = (value("theme") == LIGHT).then_some(LIGHT);
+    let cookie = preference(THEME, chosen, YEAR);
+    let mut response = go_to(value("retour"))?.into_response();
+    response
+        .headers_mut()
+        .extend(cookie.map(|cookie| (header::SET_COOKIE, cookie)));
+    Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trouve_une_ressource_sans_ses_accents() {
+        let frame = Frame::default();
+        assert!(matches(&frame, "Catégories", "categ"));
+        assert!(matches(&frame, "Catégories", ""));
+        assert!(!matches(&frame, "Produits", "categ"));
+    }
+}

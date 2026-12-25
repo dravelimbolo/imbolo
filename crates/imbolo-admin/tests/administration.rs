@@ -1,0 +1,497 @@
+//! L'espace d'administration devant une API en mémoire.
+
+#![allow(clippy::unwrap_used)]
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+use axum::body::{Body, Bytes, to_bytes};
+use axum::extract::{Json, Query, State};
+use axum::http::{Request, StatusCode, header};
+use axum::response::IntoResponse;
+use axum::{Form, Router};
+use imbolo_admin::{Field, Icon, Kind, Resource, Rules, Settings};
+use imbolo_runtime::access::cookie::SESSION;
+use imbolo_runtime::access::{Access, Guard, Identity, Routes};
+use imbolo_runtime::input::Path;
+use imbolo_runtime::page::Site;
+use imbolo_runtime::{Error, ErrorKind};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+const LIST: &str = "/administration/magasin/lampes";
+const ITEM: &str = "/administration/magasin/lampes/1";
+const READ: Access = Access::Permission("magasin.lampes.voir");
+const WRITE: Access = Access::Permission("magasin.lampes.modifier");
+
+const RESOURCES: &[Resource] = &[
+    resource(
+        "magasin.lampes",
+        LIST,
+        "/magasin/lampes",
+        &[NAME, STATE, TAGS, PHOTO],
+    ),
+    // Un type écrit à la main ne peut pas donner un formulaire.
+    resource(
+        "magasin.formes",
+        "/administration/magasin/formes",
+        "/magasin/lampes",
+        &[NAME, SHAPE],
+    ),
+    // Le service qui répond à cette adresse est arrêté.
+    resource(
+        "magasin.pannes",
+        "/administration/magasin/pannes",
+        "/magasin/pannes",
+        &[NAME],
+    ),
+];
+const NAME: Field = field("nom", "Nom", Kind::Text);
+const STATE: Field = field("etat", "État", Kind::Choice(&["neuf", "use"]));
+const TAGS: Field = field("etiquettes_ids", "Étiquettes", Kind::Links("etiquettes"));
+const PHOTO: Field = field("photo", "Photo", Kind::File);
+const SHAPE: Field = field("forme", "Forme", Kind::Unknown);
+
+const fn field(name: &'static str, label: &'static str, kind: Kind) -> Field {
+    Field {
+        name,
+        label,
+        hint: "",
+        initial: "",
+        kind,
+        is_required: true,
+        minimum: None,
+        maximum: None,
+    }
+}
+
+const fn resource(
+    name: &'static str,
+    page: &'static str,
+    api: &'static str,
+    fields: &'static [Field],
+) -> Resource {
+    Resource {
+        name,
+        group: "Magasin",
+        title: "Lampes",
+        page,
+        api,
+        access: Rules {
+            read: READ,
+            create: WRITE,
+            update: WRITE,
+            delete: WRITE,
+        },
+        fields,
+        sorts: &["nom"],
+        criteria: &["search"],
+    }
+}
+
+/// L'API ne propose qu'une partie des étiquettes, sauf celle demandée.
+async fn tags(Query(asked): Query<BTreeMap<String, i64>>) -> Json<Value> {
+    let mut tags = vec![json!({ "id": 1, "label": "Côte" })];
+    if asked.get("current") == Some(&2) {
+        tags.push(json!({ "id": 2, "label": "Mer" }));
+    }
+    Json(json!(tags))
+}
+
+/// Accepte seulement une image, comme le contrôle d'un vrai projet.
+async fn store(State(lamp): State<Lamp>, body: Bytes) -> Result<StatusCode, Error> {
+    if !body.starts_with(b"image") {
+        return Err(Error::new(ErrorKind::Invalid, "type de fichier refusé"));
+    }
+    lamp.lock().unwrap()["photo"] =
+        json!({ "name": "a.png", "media_type": "image/png", "size": body.len() });
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn discard(State(lamp): State<Lamp>) -> StatusCode {
+    lamp.lock().unwrap()["photo"] = Value::Null;
+    StatusCode::NO_CONTENT
+}
+
+type Lamp = Arc<Mutex<Value>>;
+
+async fn update(
+    State(lamp): State<Lamp>,
+    Path(_): Path<i64>,
+    Form(form): Form<BTreeMap<String, String>>,
+) -> Result<Json<Value>, Error> {
+    if form["nom"].is_empty() {
+        return Err(Error::invalid_fields([(
+            "nom",
+            "est obligatoire".to_owned(),
+        )]));
+    }
+    let mut saved = lamp.lock().unwrap();
+    saved["nom"] = json!(form["nom"]);
+    saved["etat"] = json!(form["etat"]);
+    Ok(Json(saved.clone()))
+}
+
+/// Le seul compte de l'essai. Sa session est la liste de ses droits.
+fn account() -> Routes {
+    let sign_in = async |Form(form): Form<BTreeMap<String, String>>| {
+        if form["password"] != "bon" || form.contains_key("suite") {
+            let error = Error::new(
+                ErrorKind::Unauthenticated,
+                "adresse ou mot de passe incorrect",
+            );
+            return error.into_response();
+        }
+        (
+            [(header::SET_COOKIE, SESSION.open(READER, 60).unwrap())],
+            "{}",
+        )
+            .into_response()
+    };
+    let sign_out = async || {
+        let cookies = [(header::SET_COOKIE, SESSION.close().unwrap())];
+        (StatusCode::NO_CONTENT, cookies)
+    };
+    Routes::new()
+        .post("/auth/connexion", Access::Public, sign_in)
+        .post("/auth/deconnexion", Access::Public, sign_out)
+}
+
+/// Application où la session est la liste des droits de la personne.
+fn application() -> (Router, Lamp) {
+    let lamp = Arc::new(Mutex::new(json!({
+        "id": 1, "nom": "Phare", "etat": "use",
+        "etiquettes": ["Mer", "Côte"], "etiquettes_ids": [2, 1],
+    })));
+    let read = async |State(lamp): State<Lamp>, Path(id): Path<i64>| match id {
+        1 => Ok(Json(lamp.lock().unwrap().clone())),
+        _ => Err(Error::new(ErrorKind::NotFound, "lampe introuvable")),
+    };
+    let list = async |State(lamp): State<Lamp>| {
+        let lamps = Json(json!([*lamp.lock().unwrap()]));
+        ([("x-total-count", "1")], lamps).into_response()
+    };
+    let stopped = async || Error::new(ErrorKind::Unavailable, "service arrêté").into_response();
+    let api = Routes::new()
+        .get("/magasin/lampes", READ, list)
+        .get("/magasin/lampes/choix/etiquettes_ids", READ, tags)
+        .get("/magasin/lampes/{id}", READ, read)
+        .put("/magasin/lampes/{id}", WRITE, update)
+        .put("/magasin/lampes/{id}/fichiers/photo", WRITE, store)
+        .delete("/magasin/lampes/{id}/fichiers/photo", WRITE, discard)
+        .get("/magasin/pannes", READ, stopped)
+        .with_state(Arc::clone(&lamp));
+    let api = api.merge(account());
+    let guard = Guard::new(|token: String| async move {
+        Ok(Identity {
+            id: 7,
+            roles: Vec::new(),
+            permissions: token.split('+').map(ToOwned::to_owned).collect(),
+        })
+    });
+    let public = api.into_router(guard.clone());
+    let settings = Settings::new()
+        .title("Essai")
+        .resource("magasin.lampes", |lampes| {
+            lampes
+                .icon(Icon::Package)
+                .choice("etat", &[("use", "Usé")])
+                .section("Images", &["photo"])
+        });
+    let site = Site::new(public.clone(), &[]);
+    let space = imbolo_admin::router(site, "essai", RESOURCES, settings, guard);
+    (public.merge(space), lamp)
+}
+
+const READER: &str = "administration.ouvrir+magasin.lampes.voir";
+const WRITER: &str = "administration.ouvrir+magasin.lampes.voir+magasin.lampes.modifier";
+
+async fn call(
+    application: &Router,
+    rights: &str,
+    path: &str,
+    form: Option<&str>,
+) -> (StatusCode, String) {
+    let method = if form.is_some() { "POST" } else { "GET" };
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::HOST, "essai.test")
+        .header(header::ORIGIN, "https://essai.test")
+        .header("sec-fetch-site", "same-origin")
+        .header(header::COOKIE, format!("{}={rights}", SESSION.name()))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(form.unwrap_or_default().to_owned()))
+        .unwrap();
+    let response = application.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+/// Empreinte que porte le formulaire affiché.
+fn fingerprint(page: &str) -> &str {
+    let (_, after) = page.split_once("name=\"_empreinte\" value=\"").unwrap();
+    after.split_once('"').unwrap().0
+}
+
+#[tokio::test]
+async fn montre_les_mots_et_l_icone_choisis() {
+    let (application, _) = application();
+    let (status, page) = call(&application, READER, LIST, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(page.contains("Phare") && page.contains("Usé"));
+    assert!(page.contains("icones.svg#package"));
+    assert!(!page.contains("/ajouter"));
+}
+
+#[tokio::test]
+async fn enregistrer_sans_changement_garde_l_element() {
+    let (application, lamp) = application();
+    let before = lamp.lock().unwrap().clone();
+    let (_, page) = call(&application, WRITER, ITEM, None).await;
+    let form = format!("_empreinte={}&nom=Phare&etat=use", fingerprint(&page));
+    let (status, _) = call(&application, WRITER, ITEM, Some(&form)).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(*lamp.lock().unwrap(), before);
+}
+
+#[tokio::test]
+async fn refuse_d_ecraser_le_travail_d_une_autre_personne() {
+    let (application, lamp) = application();
+    let (_, page) = call(&application, WRITER, ITEM, None).await;
+    lamp.lock().unwrap()["nom"] = json!("Balise");
+    let form = format!(
+        "_empreinte={}&nom=Lustre&etat=use&etiquettes_ids=1&etiquettes_ids=2",
+        fingerprint(&page)
+    );
+    let (status, page) = call(&application, WRITER, ITEM, Some(&form)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    // Les mêmes liens dans un autre ordre ne sont pas une différence.
+    assert_eq!(page.matches("entre-temps").count(), 1);
+    // Le menu montre toujours la ressource ouverte, et elle seule.
+    assert_eq!(page.matches("aria-current=\"page\"").count(), 1);
+    assert!(page.contains("Valeur enregistrée entre-temps : Balise"));
+    // La saisie n'est pas perdue, et un second envoi l'enregistre.
+    assert!(page.contains("value=\"Lustre\""));
+    let form = format!("_empreinte={}&nom=Lustre&etat=use", fingerprint(&page));
+    let (status, _) = call(&application, WRITER, ITEM, Some(&form)).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(lamp.lock().unwrap()["nom"], "Lustre");
+}
+
+#[tokio::test]
+async fn montre_la_faute_a_cote_du_champ() {
+    let (application, _) = application();
+    let (_, page) = call(&application, WRITER, ITEM, None).await;
+    let form = format!("_empreinte={}&nom=&etat=use", fingerprint(&page));
+    let (status, page) = call(&application, WRITER, ITEM, Some(&form)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(page.contains("aria-invalid=\"true\"") && page.contains("est obligatoire"));
+}
+
+#[tokio::test]
+async fn la_lecture_seule_ne_propose_ni_n_accepte_d_ecriture() {
+    let (application, lamp) = application();
+    let (status, page) = call(&application, READER, ITEM, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!page.contains("_empreinte") && !page.contains("/supprimer"));
+    for path in [ITEM, "/administration/magasin/lampes/ajouter"] {
+        let (status, _) = call(&application, READER, path, Some("nom=a&etat=use")).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
+    }
+    assert_eq!(lamp.lock().unwrap()["nom"], "Phare");
+    let closed = call(&application, "magasin.lampes.voir", "/administration", None).await;
+    assert_eq!(closed.0, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn une_adresse_hostile_ne_sort_pas_de_la_ressource() {
+    let (application, _) = application();
+    for id in ["..%2F..%2Fauth", "1%3Fa=b", "99999999999999999999"] {
+        let (status, _) = call(&application, WRITER, &format!("{LIST}/{id}"), None).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{id}");
+    }
+    let (status, _) = call(&application, WRITER, &format!("{LIST}/2"), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn un_type_inconnu_laisse_la_lecture_et_l_explique() {
+    let (application, _) = application();
+    let item = "/administration/magasin/formes/1";
+    let (status, page) = call(&application, WRITER, item, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(page.contains("Le champ Forme a un type écrit à la main"));
+    let (status, _) = call(&application, WRITER, item, Some("nom=a")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn un_service_arrete_n_arrete_pas_l_espace() {
+    let (application, _) = application();
+    let (status, page) = call(&application, READER, "/administration", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(page.contains("Indisponible") && page.contains("1 élément"));
+    let list = call(&application, READER, "/administration/magasin/pannes", None).await;
+    assert_eq!(list.0, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(list.1.contains("<h1>Lampes</h1>"));
+}
+
+/// Formulaire d'un fichier, tel qu'un navigateur l'envoie.
+async fn upload(application: &Router, content: &str) -> (StatusCode, String) {
+    let body = format!(
+        "--limite\r\nContent-Disposition: form-data; name=\"fichier\"; filename=\"a.png\"\r\n\r\n{content}\r\n--limite--\r\n"
+    );
+    let request = Request::builder()
+        .method("POST")
+        .uri(format!("{ITEM}/fichiers/photo"))
+        .header("sec-fetch-site", "same-origin")
+        .header(header::COOKIE, format!("{}={WRITER}", SESSION.name()))
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=limite")
+        .body(Body::from(body))
+        .unwrap();
+    let response = application.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+#[tokio::test]
+async fn envoie_refuse_et_retire_un_fichier() {
+    let (application, lamp) = application();
+    let (status, _) = upload(&application, "image d'un phare").await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(lamp.lock().unwrap()["photo"]["size"], 16);
+
+    // Le refus s'explique dans la page de l'élément, et l'ancien fichier reste.
+    let (status, page) = upload(&application, "autre chose").await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(page.contains("type de fichier refusé") && page.contains("value=\"Phare\""));
+    assert_eq!(lamp.lock().unwrap()["photo"]["size"], 16);
+
+    let removal = format!("{ITEM}/fichiers/photo/retirer");
+    let (status, _) = call(&application, WRITER, &removal, Some("")).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert!(lamp.lock().unwrap()["photo"].is_null());
+    let unknown = format!("{ITEM}/fichiers/nom/retirer");
+    let (status, _) = call(&application, WRITER, &unknown, Some("")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn garde_un_lien_que_l_api_ne_propose_plus() {
+    let (application, _) = application();
+    let (_, page) = call(&application, WRITER, ITEM, None).await;
+    assert!(page.contains("Mer"), "{page}");
+    let checked = page.matches("name=\"etiquettes_ids\"").count();
+    assert_eq!(checked, 2);
+}
+
+#[tokio::test]
+async fn un_fichier_dans_une_section_reste_un_fichier() {
+    let (application, _) = application();
+    let (_, page) = call(&application, WRITER, ITEM, None).await;
+    assert!(!page.contains("name=\"photo\""));
+    assert!(page.contains("type=\"file\""));
+}
+
+/// Demande d'un navigateur, avec les entêtes de la réponse.
+async fn browse(
+    application: &Router,
+    rights: &str,
+    path: &str,
+    form: Option<&str>,
+) -> axum::response::Response {
+    let method = if form.is_some() { "POST" } else { "GET" };
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header("sec-fetch-site", "same-origin")
+        .header(header::ACCEPT, "text/html")
+        .header(header::COOKIE, format!("{}={rights}", SESSION.name()))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(form.unwrap_or_default().to_owned()))
+        .unwrap();
+    application.clone().oneshot(request).await.unwrap()
+}
+
+#[tokio::test]
+async fn la_connexion_ouvre_l_espace_et_n_en_sort_pas() {
+    let (application, _) = application();
+    let page = "/administration/connexion";
+    let (status, text) = call(&application, "", page, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(text.contains("<h1>Connexion</h1>") && text.contains("Essai"));
+    for (next, expected) in [
+        ("%2Fadministration%2Fmagasin%2Flampes", LIST),
+        ("%2F%2Fpirate.test", "/administration"),
+        ("https%3A%2F%2Fpirate.test", "/administration"),
+        ("%2Fauth%2Fpages%2Fcompte", "/administration"),
+    ] {
+        let form = format!("email=a%40b.fr&password=bon&suite={next}");
+        let opened = browse(&application, "", page, Some(&form)).await;
+        assert_eq!(opened.status(), StatusCode::SEE_OTHER);
+        assert_eq!(opened.headers()[header::LOCATION], expected);
+        assert!(opened.headers().contains_key(header::SET_COOKIE));
+    }
+    let form = "email=a%40b.fr&password=secret-faux&suite=";
+    let (status, text) = call(&application, "", page, Some(form)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(text.contains("adresse ou mot de passe incorrect") && text.contains("a@b.fr"));
+    assert!(!text.contains("secret-faux"));
+}
+
+#[tokio::test]
+async fn un_refus_garde_le_style_de_l_espace() {
+    let (application, _) = application();
+    let unknown = browse(&application, READER, "/administration/rien/du/tout", None).await;
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    let closed = browse(&application, "autre", "/administration", None).await;
+    assert_eq!(closed.status(), StatusCode::FORBIDDEN);
+    let body = to_bytes(closed.into_body(), usize::MAX).await.unwrap();
+    let page = String::from_utf8(body.to_vec()).unwrap();
+    assert!(page.contains("<h1>Accès refusé</h1>") && page.contains("Changer de compte"));
+
+    let out = browse(
+        &application,
+        READER,
+        "/administration/deconnexion",
+        Some(""),
+    )
+    .await;
+    assert_eq!(
+        out.headers()[header::LOCATION],
+        "/administration/connexion?avis=deconnecte"
+    );
+    assert!(out.headers().contains_key(header::SET_COOKIE));
+}
+
+/// Une phrase oubliée resterait en français dans une page anglaise.
+#[test]
+fn chaque_phrase_a_sa_traduction_anglaise() {
+    let known = include_str!("../../imbolo-runtime/traductions/en.toml");
+    // Le nom entre accolades ne compte pas, seule sa place compte.
+    let shape = |text: &str| {
+        let mut parts = text.split('{');
+        let first = parts.next().unwrap_or_default().to_owned();
+        parts.fold(first, |text, part| {
+            text + "{}" + part.split_once('}').map_or(part, |(_, rest)| rest)
+        })
+    };
+    let known: Vec<_> = known
+        .lines()
+        .filter_map(|line| line.strip_prefix('"')?.split_once("\" = "))
+        .map(|(phrase, _)| shape(phrase))
+        .collect();
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/templates");
+    for file in std::fs::read_dir(folder).unwrap() {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        for start in ["frame.t(\"", "shell.with(\""] {
+            for part in text.split(start).skip(1) {
+                let phrase = part.split('"').next().unwrap().to_owned();
+                assert!(known.contains(&phrase), "« {phrase} » n'est pas traduit");
+            }
+        }
+    }
+}

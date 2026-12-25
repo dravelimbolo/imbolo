@@ -1,0 +1,68 @@
+{% import "pieces.html" as ui %}
+<!doctype html>
+<html lang="{{ shell.frame.lang() }}"{% if shell.is_light %} data-theme="clair"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block titre %}{% endblock %} | {{ shell.site }}</title>
+  <link rel="icon" href="/administration/fichiers/symbole-clair.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/administration/fichiers/symbole.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="/administration/fichiers/administration.css">
+</head>
+<body>
+<a class="evitement" href="#contenu">{{ shell.frame.t("Aller au contenu") }}</a>
+<header class="barre">
+  <a class="projet" href="/administration">
+    <img src="/administration/fichiers/symbole{% if !shell.is_light %}-clair{% endif %}.svg" alt="" width="34" height="34">
+    <span>{{ shell.site }}</span>
+  </a>
+  <div class="outils">
+    <a class="outil site" href="/">{{ shell.frame.t("Voir le site") }}{% call ui::icone("arrow-up-right") %}{% endcall %}</a>
+    <form method="post" action="/administration/theme">
+      <input type="hidden" name="retour" value="{{ shell.here }}">
+      {% if shell.is_light %}
+      <button class="outil carre" type="submit" name="theme" value="sombre" aria-label="{{ shell.frame.t("Passer au thème sombre") }}" title="{{ shell.frame.t("Passer au thème sombre") }}">{% call ui::icone("moon") %}{% endcall %}</button>
+      {% else %}
+      <button class="outil carre" type="submit" name="theme" value="clair" aria-label="{{ shell.frame.t("Passer au thème clair") }}" title="{{ shell.frame.t("Passer au thème clair") }}">{% call ui::icone("sun") %}{% endcall %}</button>
+      {% endif %}
+    </form>
+    <a class="outil" href="/auth/pages/compte" title="{{ shell.frame.t("Mon compte") }}">{% call ui::icone("user-round") %}{% endcall %}<span class="mot">{{ shell.frame.t("Mon compte") }}</span></a>
+    <form method="post" action="/administration/deconnexion">
+      <button class="outil" type="submit" title="{{ shell.frame.t("Se déconnecter") }}">{% call ui::icone("log-out") %}{% endcall %}<span class="mot">{{ shell.frame.t("Se déconnecter") }}</span></button>
+    </form>
+  </div>
+</header>
+<div class="cadre">
+  <div class="cote">
+    <input class="bascule" type="checkbox" id="ouvrir-menu" aria-controls="menu">
+    <label class="ouvrir" for="ouvrir-menu">{% call ui::icone("menu") %}{% endcall %}{{ shell.frame.t("Menu") }}{% call ui::icone("chevron-down") %}{% endcall %}</label>
+    <nav class="menu" id="menu" aria-label="{{ shell.frame.t("Administration") }}">
+      <a class="entree" href="/administration"{% if shell.is_home %} aria-current="page"{% endif %}>{% call ui::icone("house") %}{% endcall %}{{ shell.frame.t("Accueil") }}</a>
+      {% for groupe in shell.menu %}
+      <h2>{{ shell.frame.t(groupe.title) }}</h2>
+      <ul>
+        {% for element in groupe.items %}
+        <li{% if shell.frame.is_current(element.page) %} class="ouverte"{% endif %}>
+          <a class="entree" href="{{ element.page }}"{% if shell.frame.is_current(element.page) %} aria-current="page"{% endif %}>{% call ui::icone(element.icon) %}{% endcall %}{{ shell.frame.t(element.title) }}</a>
+          {% if element.can_add %}<a class="ajout" href="{{ element.add_page() }}" aria-label="{{ shell.with("Ajouter dans {}", shell.frame.t(element.title)) }}" title="{{ shell.with("Ajouter dans {}", shell.frame.t(element.title)) }}">{% call ui::icone("plus") %}{% endcall %}</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+      <a class="entree dehors" href="/">{% call ui::icone("arrow-up-right") %}{% endcall %}{{ shell.frame.t("Voir le site") }}</a>
+    </nav>
+  </div>
+  <main id="contenu" tabindex="-1">
+    {% block chemin %}{% endblock %}
+    {% match shell.frame.notice() %}
+      {% when "cree" %}{% call ui::avis(shell.frame.t("L'élément est créé.")) %}{% endcall %}
+      {% when "modifie" %}{% call ui::avis(shell.frame.t("Les modifications sont enregistrées.")) %}{% endcall %}
+      {% when "supprime" %}{% call ui::avis(shell.frame.t("L'élément est supprimé.")) %}{% endcall %}
+      {% when _ %}
+    {% endmatch %}
+    {% block contenu %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>
