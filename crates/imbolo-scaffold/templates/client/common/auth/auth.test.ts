@@ -43,6 +43,12 @@ test("connecte puis déconnecte une personne", async () => {
 test("n'ouvre jamais un autre site après la connexion", () => {
   const next = (suite: string) => nextPage(new URLSearchParams({ suite }));
   expect(next("/catalogue/produits?page=2")).toBe("/catalogue/produits?page=2");
-  for (const suite of ["https://mechant.fr", "//mechant.fr", "/\\mechant.fr"])
+  for (const suite of [
+    "https://mechant.fr",
+    "//mechant.fr",
+    "/\\mechant.fr",
+    "/\t/mechant.fr",
+    "/\n/mechant.fr",
+  ])
     expect(next(suite)).toBe("/");
 });
