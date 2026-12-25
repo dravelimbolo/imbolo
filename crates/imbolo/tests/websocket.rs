@@ -70,8 +70,8 @@ fn add_greeter(root: &Path) {
     fs::write(&manifest, text + entry).unwrap();
     edit(
         &root.join("app/tests/notifications.rs"),
-        "\"/notifications\", notify(recipient",
-        "\"/accueil\", notify(recipient",
+        "\"/api/v1/notifications\", notify(recipient",
+        "\"/api/v1/accueil\", notify(recipient",
     );
     succeeds(&fw(root, &["generate", "wiring"]));
 }
