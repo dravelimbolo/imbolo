@@ -32,6 +32,8 @@ struct App {
     preferences: Vec<String>,
     /// Langue du navigateur.
     language: &'static str,
+    /// Total annoncé par la dernière liste.
+    total: String,
 }
 
 const SEE: &str = "catalogue.produits.voir";
@@ -72,6 +74,7 @@ impl App {
             cookie: String::new(),
             preferences: Vec::new(),
             language: "fr",
+            total: String::new(),
         }
     }
 
@@ -101,6 +104,8 @@ impl App {
         if !preferences.is_empty() {
             self.preferences = preferences.into_iter().map(str::to_owned).collect();
         }
+        let total = response.headers().get("x-total-count");
+        self.total = total.map_or("", |total| total.to_str().unwrap()).to_owned();
         let status = response.status().as_u16();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
@@ -255,6 +260,7 @@ async fn grants_permissions(app: &mut App) {
     let session = std::mem::replace(&mut app.cookie, administrator.clone());
     refuses_wrong_groups(app).await;
     joins_a_group(app, &account).await;
+    pages_and_searches(app).await;
 
     app.cookie.clone_from(&session);
     refuses_a_member(app, &account).await;
@@ -288,6 +294,28 @@ async fn joins_a_group(app: &mut App, account: &str) {
     let roles = json!({ "roles": ["vendeurs"] });
     let (_, joined) = app.call("PUT", &format!("{account}/roles"), roles).await;
     assert_eq!(joined["permissions"], json!([ADD, SEE]));
+}
+
+/// Une liste annonce son total, même quand elle n'en montre qu'une page.
+async fn pages_and_searches(app: &mut App) {
+    for (path, count, total) in [
+        ("/comptes", 2, "2"),
+        ("/comptes?size=1", 1, "2"),
+        ("/comptes?size=1&page=1", 1, "2"),
+        ("/comptes?page=9", 0, "2"),
+        ("/comptes?search=MEMBRE", 1, "1"),
+        // `%` et `_` sont des lettres comme les autres.
+        ("/comptes?search=%25", 0, "0"),
+        ("/comptes?search=_", 0, "0"),
+        ("/groupes", 1, "1"),
+        ("/groupes?search=Vend&size=0", 1, "1"),
+        ("/groupes?search=autre", 0, "0"),
+        ("/groupes?page=18446744073709551615", 0, "1"),
+    ] {
+        let (status, found) = app.call("GET", path, Value::Null).await;
+        let found = (status, found.as_array().unwrap().len(), app.total.as_str());
+        assert_eq!(found, (200, count, total), "{path}");
+    }
 }
 
 /// Un membre ne peut ni lire ni changer les droits, même les siens.
@@ -677,7 +705,7 @@ async fn expire_et_ferme_les_inscriptions() {
         403
     );
     let state = app.call("GET", "/inscription", Value::Null).await;
-    assert_eq!(state, (200, json!({ "open": false })));
+    assert_eq!(state, (200, json!({ "open": false, "by_message": false })));
 
     // Un administrateur, et lui seul, crée encore des comptes.
     assert_eq!(app.call("POST", "/comptes", account.clone()).await.0, 401);

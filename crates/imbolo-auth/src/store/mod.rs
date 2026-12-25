@@ -13,8 +13,9 @@ use imbolo_data::sea_orm::ActiveValue::Set;
 use imbolo_data::sea_orm::sea_query::Expr;
 use imbolo_data::sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait,
-    QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
 };
+use imbolo_data::search::containing;
 use imbolo_runtime::Result;
 
 pub use migration::migrations;
@@ -69,8 +70,14 @@ impl Store {
             .map_err(failed)
     }
 
-    pub(crate) async fn list(&self, page: u64, size: u64) -> Result<Vec<Account>> {
-        let query = account::Entity::find().order_by_asc(account::Column::Id);
+    pub(crate) async fn count(&self, search: &str) -> Result<u64> {
+        let query = containing(account::Entity::find(), search, [account::Column::Email]);
+        query.count(&self.0).await.map_err(failed)
+    }
+
+    pub(crate) async fn list(&self, search: &str, page: u64, size: u64) -> Result<Vec<Account>> {
+        let query = containing(account::Entity::find(), search, [account::Column::Email]);
+        let query = query.order_by_asc(account::Column::Id);
         // La base refuse un décalage plus grand que son plus grand entier.
         let offset = page.saturating_mul(size).min(i64::MAX.unsigned_abs());
         let query = query.offset(offset).limit(size);

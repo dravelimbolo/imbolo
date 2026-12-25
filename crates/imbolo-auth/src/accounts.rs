@@ -448,6 +448,6 @@ mod tests {
     #[tokio::test]
     async fn une_page_demesuree_est_vide() {
         let accounts = accounts().await;
-        assert!(accounts.list(u64::MAX).await.unwrap().is_empty());
+        assert!(accounts.list("", u64::MAX, 20).await.unwrap().is_empty());
     }
 }

@@ -2,6 +2,7 @@
 
 mod addresses;
 mod groups;
+mod listing;
 
 use std::sync::Arc;
 
@@ -11,13 +12,14 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use imbolo_runtime::access::Identity;
 use imbolo_runtime::input::{Input, Path, Query};
-use imbolo_runtime::page::NO_STORE;
+use imbolo_runtime::page::{NO_STORE, Total};
 use imbolo_runtime::utoipa::{self, IntoParams, ToSchema};
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
 pub use addresses::routes;
 
+use self::listing::Listing;
 use crate::browser::{self, Browser, Cookies, PasswordChange, Proof};
 use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
 
@@ -96,6 +98,8 @@ struct NewAccount {
 #[derive(Serialize, ToSchema)]
 struct Registration {
     open: bool,
+    /// Vrai si une personne choisit son mot de passe avec un lien reçu par message.
+    by_message: bool,
 }
 
 /// Preuve demandée avant une action sensible.
@@ -162,12 +166,6 @@ struct Roles {
     roles: Vec<String>,
 }
 
-#[derive(Deserialize, IntoParams)]
-struct Page {
-    #[serde(default)]
-    page: u64,
-}
-
 #[derive(Serialize, ToSchema)]
 struct AccountResponse {
     email: String,
@@ -211,8 +209,10 @@ async fn register(
 }
 
 async fn registration_state(State(accounts): Service) -> Json<Registration> {
-    let open = accounts.is_open();
-    Json(Registration { open })
+    Json(Registration {
+        open: accounts.is_open(),
+        by_message: accounts.sends_messages(),
+    })
 }
 
 async fn add(
@@ -373,15 +373,12 @@ async fn deactivate(
 
 async fn list(
     State(accounts): Service,
-    Query(Page { page }): Query<Page>,
-) -> Result<Json<Vec<AccountResponse>>> {
-    let accounts = accounts.list(page).await?;
-    let accounts = accounts.into_iter();
-    Ok(Json(
-        accounts
-            .map(|(email, identity)| AccountResponse { email, identity })
-            .collect(),
-    ))
+    Query(Listing { page, size, search }): Query<Listing>,
+) -> Result<(Total, Json<Vec<AccountResponse>>)> {
+    let total = Total(accounts.count(&search).await?);
+    let accounts = accounts.list(&search, page, size).await?.into_iter();
+    let accounts = accounts.map(|(email, identity)| AccountResponse { email, identity });
+    Ok((total, Json(accounts.collect())))
 }
 
 async fn set_roles(

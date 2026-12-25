@@ -18,7 +18,7 @@ mod throttle;
 mod token;
 
 pub use accounts::{Accounts, Settings};
-pub use administration::ACCOUNTS_PER_PAGE;
+pub use administration::MAXIMUM_PAGE;
 pub use browser::{Browser, Cookies, Credentials, PasswordChange, Profile, Proof};
 pub use groups::{Group, Member, Scope};
 pub use http::routes;
