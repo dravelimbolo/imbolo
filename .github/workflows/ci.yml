@@ -83,8 +83,8 @@ jobs:
           workspaces: |
             .
             examples/boutique
-      # Le scénario des événements tourne dans le travail Évolution, plus court.
-      - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre
+      # Le scénario des événements tourne dans Évolution, celui des ressources dans Bases de données.
+      - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre --skip le_crud_fonctionne_sur_chaque_base
       - run: cargo run --locked -p imbolo -- check --only architecture --project examples/boutique
 
   evolution:
