@@ -1,4 +1,4 @@
-# Comptes, sessions et rôles
+# Comptes, sessions, groupes et droits
 
 ```bash
 fw add auth
@@ -27,7 +27,13 @@ fw superuser
 | `GET /auth/externe/{fournisseur}/retour` | Terminer la connexion au retour | Public |
 | `GET /api/v1/auth/comptes` | Lister les comptes | Rôle `admin` |
 | `POST /api/v1/auth/comptes` | Créer le compte d'une autre personne | Rôle `admin` |
-| `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
+| `GET /api/v1/auth/comptes/{id}` | Lire un compte et l'origine de ses droits | Rôle `admin` |
+| `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les groupes et les rôles d'un compte | Rôle `admin` |
+| `PUT /api/v1/auth/comptes/{id}/droits` | Remplacer les droits propres à un compte | Rôle `admin` |
+| `GET /api/v1/auth/droits` | Lister les droits que le code demande | Rôle `admin` |
+| `GET` et `POST /api/v1/auth/groupes` | Lister et créer les groupes | Rôle `admin` |
+| `PUT /api/v1/auth/groupes/{nom}/droits` | Remplacer les droits d'un groupe | Rôle `admin` |
+| `DELETE /api/v1/auth/groupes/{nom}` | Supprimer un groupe | Rôle `admin` |
 
 Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
 
@@ -45,6 +51,8 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 | `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
 | `/auth/pages/inscription` | Création de son compte, si l'inscription est ouverte |
 | `/auth/pages/comptes` et `/nouveau` | Liste des comptes et création, avec le rôle `admin` |
+| `/auth/pages/comptes/droits/{id}` | Groupes et droits d'un compte, avec le rôle `admin` |
+| `/auth/pages/groupes`, `/nouveau`, `/modifier/{nom}` et `/supprimer/{nom}` | Groupes et grille de leurs droits, avec le rôle `admin` |
 | `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
 | `/auth/pages/liaison/{fournisseur}` et `/retrait` | Relier ou retirer un fournisseur, après confirmation du mot de passe |
 | `/auth/pages/preferences` | Langue et fuseau |
@@ -58,7 +66,7 @@ Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est j
 
 L'inscription est fermée dans un projet neuf : un administrateur crée les comptes. Avec l'envoi de messages, il donne seulement l'adresse, et la personne choisit son mot de passe avec le lien reçu.
 
-Pour laisser chacun s'inscrire, écrire `open_registration: true` dans `modules/auth/src/lib.rs`. Toute personne connectée lit alors ce que protège `Access::Authenticated` : voir les [droits d'accès](securite.md).
+Pour laisser chacun s'inscrire, écrire `open_registration: true` dans `modules/auth/src/lib.rs`. Une personne inscrite n'a aucun droit au départ. Elle lit seulement ce que protège `Access::Authenticated` : voir les [droits d'accès](securite.md).
 
 ## Premier administrateur
 
@@ -76,6 +84,36 @@ docker compose run --rm migrations migrate superuser
 ```
 
 Sans accès à un terminal, une autre voie existe. Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion ou inscription, avant de l'examiner : personne ne peut prendre cette adresse avant. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
+
+## Groupes et droits
+
+Un droit porte sur un élément et une action, comme `catalogue.produits.ajouter`. Un groupe réunit des droits.
+
+```mermaid
+flowchart LR
+    G1["Groupe vendeurs<br>voir, ajouter"] --> P["Awa"]
+    D["Droit propre<br>modifier"] --> P
+    P --> R["voir, ajouter<br>et modifier"]
+```
+
+| Notion | Ce que c'est | Qui la définit |
+|---|---|---|
+| Droit | Ce que le code demande : `Access::Permission("catalogue.produits.ajouter")` | Le développeur |
+| Groupe | Un ensemble de droits, donné à plusieurs personnes | L'administrateur |
+| Droit propre | Un droit donné à une seule personne, en plus de ses groupes | L'administrateur |
+| Rôle `admin` | Tous les droits, et la gestion des comptes, groupes et droits | `fw superuser` ou un administrateur |
+
+`fw generate resource` écrit les quatre droits d'une ressource : `voir`, `ajouter`, `modifier` et `supprimer`. Pour un droit de plus, l'écrire dans une route puis lancer `fw generate wiring` : il apparaît dans la grille.
+
+```rust
+.post("/{id}/publication", Access::Permission("catalogue.produits.publier"), publish)
+```
+
+`fw generate wiring` relève ces droits dans le code des modules et les écrit dans `modules/auth/src/permissions.rs`. Seul un texte écrit dans l'appel est relevé, pas une constante. L'administrateur ne peut accorder que des droits de cette liste.
+
+Un droit accordé ou retiré s'applique dès la demande suivante, sans nouvelle connexion. Dans une page, `frame.can("catalogue.produits.ajouter")` montre ou cache une action. Dans un client, `can(session, "catalogue.produits.ajouter")` fait de même. L'API vérifie toujours.
+
+Un groupe est aussi un rôle : ses membres passent `Access::Role("vendeurs")`. Créer un groupe qui porte le nom d'un rôle existant donne donc ses droits aux comptes qui l'ont déjà. Supprimer un groupe retire ce rôle à tous ses membres.
 
 ## Double authentification
 
@@ -113,7 +151,7 @@ sequenceDiagram
     N->>A: requête et cookie
     A->>S: requête relayée
     S->>A: authenticate, avec le jeton interne
-    A-->>S: identité et rôles
+    A-->>S: identité, rôles et droits
     S-->>N: réponse, ou refus 401 ou 403
 ```
 
@@ -137,5 +175,6 @@ Les règles sensibles sont dans la crate `imbolo-auth` : une correction profite 
 
 1. Sans `fw add mail`, l'adresse électronique n'est pas confirmée et un mot de passe oublié est perdu.
 2. Sans `fw add mail`, l'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
-3. Les échecs de connexion et les codes faux sont comptés en mémoire, par processus. Un redémarrage les oublie.
+3. Les écrans d'administration sont des pages du serveur. Un projet avec un client React, Vue ou Angular gère les groupes par l'API.
+4. Les échecs de connexion et les codes faux sont comptés en mémoire, par processus. Un redémarrage les oublie.
 4. Le secret du téléphone est lisible dans la base, car il faut le relire pour vérifier un code. Protéger les accès et les sauvegardes de la base.

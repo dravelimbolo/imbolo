@@ -19,12 +19,18 @@ Ce projet suit le versionnement sémantique.
 11. Présentations d'une valeur dans une page : `money`, `number`, `long_date`, `ago` et `excerpt`, selon la langue.
 12. `fw superuser` crée un administrateur, ou rend administrateur un compte existant.
 13. Un administrateur crée les comptes, par l'API ou par une page.
+14. Groupes et droits : `Access::Permission`, quatre droits par ressource, droits propres à un compte.
+15. Écrans d'administration des comptes, des groupes et des droits, dans les pages du serveur.
 
 ### Modifié
 
 1. L'API est servie sous `/api/v1`. Les pages gardent leur adresse.
 2. Six noms de module sont réservés, dont `api`, `docs` et `health`.
 3. `fw generate resource` affiche l'adresse complète de l'API.
+4. Une ressource neuve demande un droit pour chaque action, lecture comprise. Le rôle `admin` les a tous. Une ressource déjà créée garde ses règles.
+5. Le menu montre seulement les écrans que la personne peut lire.
+
+Pour proposer les droits dans un projet existant, ajouter `mod permissions;` et `permissions: permissions::ALL,` dans les réglages de `modules/auth/src/lib.rs`, puis lancer `fw generate wiring` et `fw migrate`.
 
 ### Corrigé
 

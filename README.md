@@ -35,7 +35,7 @@ flowchart LR
 | `fw new <projet>` | Créer un projet |
 | `fw explain <architecture>` | Comprendre une architecture avant de la choisir |
 | `fw check` | Format, lint, règles, audit et tests |
-| `fw add auth` | Ajouter comptes, sessions et rôles |
+| `fw add auth` | Ajouter comptes, sessions, groupes et droits |
 | `fw add mail` | Envoyer des messages, confirmer les adresses, remplacer un mot de passe oublié |
 | `fw add websocket` | Prévenir les personnes connectées sans qu'elles rechargent la page |
 | `fw add dashboard` | Ajouter la page qui réunit les ressources |
