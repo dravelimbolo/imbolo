@@ -1,0 +1,14 @@
+{% extends "administration.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Supprimer le groupe") }}{% endblock %}
+
+{% block page %}
+<h1>{{ frame.t("Supprimer le groupe") }} {{ group.name }}</h1>
+<p>{{ frame.t("Ses membres gardent leur compte et perdent aussitôt les droits du groupe.") }}</p>
+<p>{{ frame.t("Membres") }} : {{ group.members }}</p>
+<form class="actions" method="post">
+  {% call ui::bouton(frame.t("Supprimer le groupe"), "danger") %}{% endcall %}
+  {% call ui::lien_bouton("/auth/pages/groupes", frame.t("Annuler"), "secondaire") %}{% endcall %}
+</form>
+{% endblock %}

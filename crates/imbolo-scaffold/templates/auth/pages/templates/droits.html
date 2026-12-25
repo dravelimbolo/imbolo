@@ -1,0 +1,46 @@
+{# Grille des droits : une ligne par élément, une colonne par action. #}
+{% macro case_droit(form, titre, droit) %}
+<label class="droit">
+  <input name="{{ droit.field }}" type="checkbox" aria-label="{{ frame.t(titre) }} : {{ frame.choice(droit.action) }}"{% if form.is_checked(droit.field) %} checked{% endif %}>
+  {% if droit.is_inherited %}<span class="champ-aide">{{ frame.t("par un groupe") }}</span>{% endif %}
+</label>
+{% endmacro %}
+
+{% macro grille(form, lignes) %}
+{% if lignes.is_empty() %}
+<p>{{ frame.t("Aucun élément de l'application ne demande de droit pour le moment.") }}</p>
+{% else %}
+<div class="tableau" role="region" aria-label="{{ frame.t("Droits") }}" tabindex="0">
+  <table>
+    <caption>{{ frame.t("Droits") }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ frame.t("Élément") }}</th>
+        <th scope="col">{{ frame.t("Voir") }}</th>
+        <th scope="col">{{ frame.t("Ajouter") }}</th>
+        <th scope="col">{{ frame.t("Modifier") }}</th>
+        <th scope="col">{{ frame.t("Supprimer") }}</th>
+        {% if crate::pages::groups::has_others(lignes) %}<th scope="col">{{ frame.t("Autres droits") }}</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for ligne in lignes %}
+      <tr>
+        <th scope="row">{{ frame.t(ligne.title) }}</th>
+        {% for droit in ligne.usual %}
+        <td>{% if let Some(droit) = droit %}{% call case_droit(form, ligne.title, droit) %}{% endcall %}{% endif %}</td>
+        {% endfor %}
+        {% if crate::pages::groups::has_others(lignes) %}
+        <td>
+          {% for droit in ligne.others %}
+          <span class="droit-autre">{% call case_droit(form, ligne.title, droit) %}{% endcall %} {{ frame.choice(droit.action) }}</span>
+          {% endfor %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endmacro %}

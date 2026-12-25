@@ -2,6 +2,7 @@
 
 mod administration;
 mod external;
+mod groups;
 mod messages;
 mod preferences;
 mod security;
@@ -91,6 +92,7 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
     let pages = pages.merge(external::routes(Arc::clone(&accounts)));
     let pages = pages.merge(preferences::routes(Arc::clone(&accounts)));
     let pages = pages.merge(administration::routes(Arc::clone(&accounts)));
+    let pages = pages.merge(groups::routes(Arc::clone(&accounts)));
     Routes::new().nest("/pages", pages.merge(messages::routes(accounts)))
 }
 

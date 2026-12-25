@@ -1,0 +1,18 @@
+{% extends "administration.html" %}
+{% import "composants.html" as ui %}
+{% import "droits.html" as droits %}
+
+{% block titre %}{% if let Some(name) = name %}{{ name }}{% else %}{{ frame.t("Créer un groupe") }}{% endif %}{% endblock %}
+
+{% block page %}
+<h1>{% if let Some(name) = name %}{{ frame.t("Groupe") }} {{ name }}{% else %}{{ frame.t("Créer un groupe") }}{% endif %}</h1>
+<form class="administration-formulaire" method="post">
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
+  {% if name.is_none() %}{% call ui::champ(form, "name", frame.t("Nom du groupe"), aide=frame.t("En minuscules, sans espace ni accent, par exemple vendeurs. Les comptes qui portent déjà ce rôle en deviennent membres.")) %}{% endcall %}{% endif %}
+  {% call droits::grille(form, rights) %}{% endcall %}
+  <div class="actions">
+    {% call ui::bouton(frame.t("Enregistrer le groupe")) %}{% endcall %}
+    {% call ui::lien_bouton("/auth/pages/groupes", frame.t("Annuler"), "secondaire") %}{% endcall %}
+  </div>
+</form>
+{% endblock %}

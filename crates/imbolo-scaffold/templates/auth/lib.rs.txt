@@ -1,8 +1,10 @@
-//! Module auth : comptes, sessions et rôles.
+//! Module auth : comptes, sessions, groupes et droits.
 //!
 //! Les règles sensibles viennent de `imbolo-auth`. Les choix de l'application se font ici.
 
-{{module}}use std::sync::Arc;
+{{module}}mod permissions;
+
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use auth_contract::{Auth, Identity};
@@ -34,6 +36,7 @@ fn settings() -> Settings {
         // Fermé, seul un administrateur crée des comptes. Ouvert, chacun peut s'inscrire.
         open_registration: false,
         issuer: "Application",
+        permissions: permissions::ALL,
 {{password_page}}        ..Settings::default()
     }
 }
