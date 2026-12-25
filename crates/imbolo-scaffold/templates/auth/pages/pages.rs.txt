@@ -1,5 +1,6 @@
 //! Pages des comptes. Mots de passe, sessions et limites restent dans `imbolo-auth`.
 
+mod external;
 mod messages;
 mod preferences;
 mod security;
@@ -12,7 +13,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use imbolo_auth::{Accounts, Browser, Cookies, Credentials, Profile, Reason};
 use imbolo_runtime::Result;
 use imbolo_runtime::access::{Access, Identity, Routes};
-use imbolo_runtime::input::{Form, FormState, Path, Query};
+use imbolo_runtime::input::{Form, FormState, Query};
 use imbolo_runtime::page::{Frame, Page, again, go_to, local};
 use serde::Deserialize;
 
@@ -44,15 +45,10 @@ struct SignUpPage {
 struct AccountPage {
     frame: Frame,
     profile: Profile,
+    /// Fournisseurs déjà reliés.
+    linked: Vec<String>,
+    /// Fournisseurs encore à relier.
     providers: Vec<String>,
-}
-
-#[derive(Template)]
-#[template(path = "liaison.html")]
-struct LinkPage {
-    frame: Frame,
-    provider: String,
-    url: String,
 }
 
 /// Page à ouvrir après la connexion.
@@ -87,9 +83,9 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .action("/inscription", Access::Public, sign_up)
         .action("/deconnexion", Access::Public, sign_out)
         .page("/compte", Access::Authenticated, account)
-        .action("/liaison/{provider}", Access::Authenticated, link)
         .with_state(Arc::clone(&accounts));
     let pages = pages.merge(security::routes(Arc::clone(&accounts)));
+    let pages = pages.merge(external::routes(Arc::clone(&accounts)));
     let pages = pages.merge(preferences::routes(Arc::clone(&accounts)));
     Routes::new().nest("/pages", pages.merge(messages::routes(accounts)))
 }
@@ -187,7 +183,7 @@ async fn create(
     email: String,
     password: String,
 ) -> Result<Response> {
-    accounts.register(&email, password.clone()).await?;
+    accounts.register(&browser, &email, password.clone()).await?;
     let credentials = Credentials {
         email,
         password,
@@ -206,25 +202,13 @@ async fn account(
     frame: Frame,
     identity: Identity,
 ) -> Result<Page<AccountPage>> {
+    let linked = accounts.linked_providers(identity.id).await?;
+    let mut providers = accounts.provider_names()?;
+    providers.retain(|provider| !linked.contains(provider));
     Ok(Page(AccountPage {
         frame,
         profile: accounts.profile(identity.id).await?,
-        providers: accounts.provider_names()?,
+        linked,
+        providers,
     }))
-}
-
-/// Les navigateurs refusent qu'un formulaire mène à un autre site : la personne suit un lien.
-async fn link(
-    State(accounts): Service,
-    Path(provider): Path<String>,
-    frame: Frame,
-    identity: Identity,
-) -> Result<(Cookies, Page<LinkPage>)> {
-    let (cookies, url) = accounts.leave(&provider, Some(identity.id)).await?;
-    let page = LinkPage {
-        frame,
-        provider,
-        url,
-    };
-    Ok((cookies, Page(page)))
 }

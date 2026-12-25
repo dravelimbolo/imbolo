@@ -115,6 +115,9 @@ async fn change_le_mot_de_passe_et_prepare_un_code() {
     let email = App::unique_email();
     app.register(&email, PASSWORD).await;
     assert_eq!(app.login(&email, PASSWORD).await, 200);
+    // Seul un fournisseur réglé peut être relié, et seul un fournisseur relié retiré.
+    assert_eq!(app.page("/auth/pages/liaison/inconnu").await.status, 404);
+    assert_eq!(app.page("/auth/pages/liaison/inconnu/retrait").await.status, 404);
     let path = "/auth/pages/double-authentification";
     let prepared = app.submit(path, &[("password", PASSWORD)]).await;
     assert!(prepared.body.contains("<svg"), "{}", prepared.body);
