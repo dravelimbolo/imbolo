@@ -196,6 +196,23 @@ fn applique_les_limites_du_manifeste() {
     );
 }
 
+/// Une correspondance simple compte une fois, quel que soit le nombre de ses lignes.
+#[test]
+fn compte_une_fois_une_correspondance() {
+    let complexity = |last: &str| {
+        let source = format!(
+            "pub fn nom(a: u8) -> u8 {{\n    match a {{\n        0 => 1,\n        1 => 2,\n        2 => 3,\n        {last}\n    }}\n}}\n"
+        );
+        let (directory, _) = project(&[("modules/a/src/adapters/x.rs", &source)]);
+        let manifest = format!("{MANIFEST}[limits]\ncomplexite = 1\n");
+        let found = check(directory.path(), &Manifest::parse(&manifest).unwrap()).unwrap();
+        found[0].message.clone()
+    };
+    assert!(complexity("_ => 4,").contains("complexité 2"));
+    assert!(complexity("_ => { calcul() }").contains("complexité 4"));
+    assert!(complexity("n if n > 9 => 4,\n        _ => 5,").contains("complexité 5"));
+}
+
 /// Le même contrôle, sur un projet qui déclare l'organisation N-tiers.
 #[track_caller]
 fn n_tiers(path: &str, text: &str, is_accepted: bool) {
