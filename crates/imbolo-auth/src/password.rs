@@ -15,7 +15,7 @@ use tokio::sync::{OnceCell, Semaphore};
 const MINIMUM_CHARACTERS: usize = 12;
 const MAXIMUM_BYTES: usize = 256;
 /// Attente avant de refuser un calcul : un afflux ne fait pas patienter tout le monde.
-const MAXIMUM_WAIT: Duration = Duration::from_secs(5);
+const MAXIMUM_WAIT: Duration = Duration::from_secs(10);
 
 /// Hache et vérifie, sans bloquer les autres requêtes.
 pub(crate) struct Passwords {
