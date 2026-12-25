@@ -6,6 +6,19 @@ export function shown(value: string | number | boolean | null | undefined) {
   return value?.toString() ?? t("Non renseigné");
 }
 
+/** Valeur d'un choix : `en_attente` devient « En attente », puis se traduit. */
+export function shownChoice(value: string | null | undefined) {
+  if (!value) return shown(null);
+  const text = value.replaceAll("_", " ");
+  return t(text.charAt(0).toUpperCase() + text.slice(1));
+}
+
+/** Nombre à virgule, avec le signe de la langue. Il reste un texte : aucun arrondi. */
+export function shownDecimal(value: string | null | undefined) {
+  const mark = t("1,5").charAt(1);
+  return value ? value.replace(".", mark) : shown(null);
+}
+
 /** Jour sans fuseau : le convertir le décalerait d'un jour à l'ouest de Londres. */
 export function shownDate(value: string | null | undefined) {
   return value ? written(t("%d/%m/%Y"), value) : shown(null);

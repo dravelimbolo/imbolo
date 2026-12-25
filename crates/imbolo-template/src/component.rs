@@ -45,16 +45,17 @@ const TITRE: (&str, &str) = ("titre", "titre");
 const FILTRE: (&str, &str) = ("filtre", "filtre");
 /// Le contraire du paramètre `requis`.
 const OPTIONAL: &str = "facultatif";
-const FIELD: [(&str, &str); 6] = [
+const FIELD: [(&str, &str); 7] = [
     NOM,
     LIBELLE,
     ("type", "genre"),
     ("aide", "aide"),
+    ("step", "pas"),
     (OPTIONAL, "requis"),
     ("autocomplete", "remplissage"),
 ];
 
-const KNOWN: [Known; 13] = [
+const KNOWN: [Known; 15] = [
     known("Bouton", &[GENRE], false, Content::Text("libelle")),
     known(
         "LienBouton",
@@ -72,6 +73,25 @@ const KNOWN: [Known; 13] = [
             NOM,
             LIBELLE,
             ("choix", "choix"),
+            (OPTIONAL, "requis"),
+            FILTRE,
+        ],
+        true,
+        Content::None,
+    ),
+    known(
+        "Zone",
+        &[NOM, LIBELLE, ("aide", "aide"), (OPTIONAL, "requis")],
+        true,
+        Content::None,
+    ),
+    known(
+        "ListeDeroulante",
+        &[
+            NOM,
+            LIBELLE,
+            ("valeurs", "valeurs"),
+            ("aide", "aide"),
             (OPTIONAL, "requis"),
             FILTRE,
         ],

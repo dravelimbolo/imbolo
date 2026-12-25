@@ -22,6 +22,11 @@ interface Props {
 defineOptions({ inheritAttrs: false });
 const { valeur, type = "text" } = defineProps<Props>();
 const saisie = ref(valeur);
+
+/** Garde le texte saisi : v-model ferait d'un prix un nombre arrondi. */
+function keep(event: Event) {
+  saisie.value = (event.target as HTMLInputElement).value;
+}
 </script>
 
 <template>
@@ -34,7 +39,7 @@ const saisie = ref(valeur);
     <p v-if="aide" :id="`${nom}-aide`" :class="classes.aide">{{ aide }}</p>
     <input
       :id="nom"
-      v-model="saisie"
+      :value="saisie"
       :class="classes.saisie"
       :name="nom"
       :type="type"
@@ -47,6 +52,7 @@ const saisie = ref(valeur);
           .join(' ') || undefined
       "
       v-bind="$attrs"
+      @input="keep"
     />
     <p v-if="erreur" :id="`${nom}-erreur`" :class="classes.erreur">
       {{ erreur }}

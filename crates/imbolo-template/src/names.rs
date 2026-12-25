@@ -19,7 +19,14 @@ const QUOTES: [(&str, char); 6] = [
     ("\"", '"'),
     ("'", '\''),
 ];
-const FORMS: [&str; 4] = ["Champ", "Case", "Choix", "OuiNon"];
+const FORMS: [&str; 6] = [
+    "Champ",
+    "Zone",
+    "Case",
+    "Choix",
+    "ListeDeroulante",
+    "OuiNon",
+];
 
 /// Vérifie tout le gabarit. `fields` contient les champs de la page.
 pub(crate) fn check(nodes: &[Node<'_>], fields: &[String]) -> Result<()> {

@@ -5,7 +5,7 @@ import { createMemoryHistory } from "vue-router";
 import { create } from "../app/create";
 import { fakeApi, type Replies } from "./api";
 
-export { screen, waitFor } from "@testing-library/dom";
+export { fireEvent, screen, waitFor } from "@testing-library/dom";
 
 let opened: App | undefined;
 
