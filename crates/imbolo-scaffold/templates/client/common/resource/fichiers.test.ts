@@ -37,7 +37,7 @@ test("remplace une image, visible aussitôt", async () => {
   });
   await user.click(await screen.findByRole("link", { name: "avant.png" }));
   const before = (await screen.findByRole("img")).getAttribute("src");
-  expect(new URL(before ?? "").pathname).toBe(CONTENT);
+  expect(new URL(before ?? "").pathname).toBe(`/api/v1${CONTENT}`);
 
   replies[`GET ${PATH}/3`] = [200, item("après.png")];
   const input = await field();

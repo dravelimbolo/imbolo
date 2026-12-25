@@ -27,6 +27,8 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
     let names = [
         ("{{model}}", path(style.layout().model)),
         ("{{date}}", date.to_owned()),
+        ("{{title}}", resource.title()),
+        ("{{label}}", resource.label()),
         ("{{labels}}", labels::resource_comment(resource)),
         ("{{module}}", resource.module.clone()),
         ("{{plural}}", resource.plural.clone()),

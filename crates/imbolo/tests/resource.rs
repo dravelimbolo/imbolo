@@ -72,13 +72,13 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let name = "\"><script>alert(1)</script>{{ 1 }}";
     let product =
         json!({ "nom": name, "prix": 3, "actif": true, "sortie": "2026-07-14T07:30:07Z" });
-    let (status, product) = app.post("/catalogue/produits", product).await;
+    let (status, product) = app.post("/api/v1/catalogue/produits", product).await;
     assert_eq!(status, 201);
     let pages = "/catalogue/pages/produits";
     let page = format!("{pages}/{}", product["id"]);
     let removal = format!("{page}/suppression");
     // Les autres tests du projet laissent des produits dans la même base.
-    let (_, all) = app.get("/catalogue/produits?size=100").await;
+    let (_, all) = app.get("/api/v1/catalogue/produits?size=100").await;
     let mut all = all.as_array().unwrap().iter();
     let position = all.position(|item| item["id"] == product["id"]).unwrap();
     let pages = format!("{pages}?page={}", position / 20);
@@ -95,7 +95,7 @@ async fn une_donnee_ne_devient_pas_du_code() {
     for number in 0..21 {
         let name = format!("lot & {number}");
         let product = json!({ "nom": name, "prix": number, "actif": number > 0 });
-        assert_eq!(app.post("/catalogue/produits", product).await.0, 201);
+        assert_eq!(app.post("/api/v1/catalogue/produits", product).await.0, 201);
     }
     let found = "/catalogue/pages/produits?search=LOT+%26&sort=-prix";
     let first = app.page(found).await.body;
@@ -119,7 +119,7 @@ async fn une_donnee_ne_devient_pas_du_code() {
     ];
     assert_eq!(app.submit(&page, &fields).await.status, 303);
     let (_, kept) = app
-        .get(&format!("/catalogue/produits/{}", product["id"]))
+        .get(&format!("/api/v1/catalogue/produits/{}", product["id"]))
         .await;
     assert_eq!(kept["sortie"], product["sortie"]);
     let fields = [("nom", "a"), ("prix", "3"), ("sortie", "2026-03-29T02:30")];
@@ -146,7 +146,7 @@ async fn accepte_le_rythme_des_tests() {
     }
     let app = App::start();
     for _ in 0..300 {
-        assert_eq!(app.get("/catalogue/ligne_tarifs").await.0, 200);
+        assert_eq!(app.get("/api/v1/catalogue/ligne_tarifs").await.0, 200);
     }
 }
 

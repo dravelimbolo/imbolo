@@ -12,11 +12,11 @@ use imbolo_manifest::Manifest;
 use reqwest::{Certificate, Client, Identity, StatusCode, header};
 use serde_json::json;
 
-const PATH: &str = "/catalogue/produits";
+const PATH: &str = "/api/v1/catalogue/produits";
 const PASSWORD: &str = "une phrase assez longue";
 
 async fn login(client: &Client, url: &str, email: &str, password: &str) -> String {
-    let request = client.post(format!("{url}/auth/connexion"));
+    let request = client.post(format!("{url}/api/v1/auth/connexion"));
     let request = request.json(&json!({ "email": email, "password": password }));
     let response = request.send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -25,7 +25,7 @@ async fn login(client: &Client, url: &str, email: &str, password: &str) -> Strin
 }
 
 async fn register(client: &Client, url: &str, email: &str) -> String {
-    let request = client.post(format!("{url}/auth/inscription"));
+    let request = client.post(format!("{url}/api/v1/auth/inscription"));
     let request = request.json(&json!({ "email": email, "password": PASSWORD }));
     assert_eq!(request.send().await.unwrap().status(), StatusCode::CREATED);
     login(client, url, email, PASSWORD).await
@@ -209,7 +209,7 @@ async fn chaque_processus_verifie_les_droits() {
     counts_what_each_person_can_read(&client, &application, &reader).await;
 
     // Une déconnexion vaut aussitôt partout.
-    let request = client.post(format!("{application}/auth/deconnexion"));
+    let request = client.post(format!("{application}/api/v1/auth/deconnexion"));
     request
         .header(header::COOKIE, &reader)
         .send()

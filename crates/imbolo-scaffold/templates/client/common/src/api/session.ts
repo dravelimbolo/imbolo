@@ -1,4 +1,4 @@
-import { ApiError } from "./call";
+import { API, ApiError } from "./call";
 import { t } from "./language";
 import { hasAccounts } from "../generated/settings";
 
@@ -11,7 +11,7 @@ export interface Session {
 /** Rend null si personne n'est connecté, ou si le projet n'a pas de comptes. */
 export async function readSession(): Promise<Session | null> {
   if (!hasAccounts) return null;
-  const response = await fetch("/auth/moi").catch(() => null);
+  const response = await fetch(`${API}/auth/moi`).catch(() => null);
   if (response?.ok) return (await response.json()) as Session;
   if (response?.status === 401) return null;
   const status = response?.status ?? 0;
@@ -19,7 +19,7 @@ export async function readSession(): Promise<Session | null> {
 }
 
 export async function signOut(): Promise<void> {
-  const request = fetch("/auth/deconnexion", { method: "POST" });
+  const request = fetch(`${API}/auth/deconnexion`, { method: "POST" });
   const status = (await request.catch(() => null))?.status ?? 0;
   // 401 : la session était déjà terminée.
   if (status !== 204 && status !== 401)
