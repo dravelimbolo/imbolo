@@ -33,6 +33,7 @@ Ce projet suit le versionnement sémantique.
 3. `fw generate resource` affiche l'adresse complète de l'API.
 4. Une ressource neuve demande un droit pour chaque action, lecture comprise. Le rôle `admin` les a tous. Une ressource déjà créée garde ses règles.
 5. Le menu montre seulement les écrans que la personne peut lire.
+6. `fw new` crée un projet avec ses pages, ses comptes et son administration. `--interface aucun` garde l'ancien comportement, et `--no-auth` retire les comptes.
 
 Pour proposer les droits dans un projet existant, ajouter `mod permissions;` et `permissions: permissions::ALL,` dans les réglages de `modules/auth/src/lib.rs`, puis lancer `fw generate wiring` et `fw migrate`.
 

@@ -8,7 +8,7 @@ use std::path::Path;
 use imbolo_manifest::{Database, Manifest};
 
 use crate::wiring::HEADER;
-use crate::{CodegenError, application_name};
+use crate::{CodegenError, administration, application_name};
 
 pub(crate) const PATH: &str = "interface/src/project.rs";
 
@@ -17,6 +17,7 @@ pub(crate) struct Project {
     deployment: &'static str,
     code: &'static str,
     database: String,
+    has_administration: bool,
 }
 
 impl Project {
@@ -27,6 +28,7 @@ impl Project {
             deployment: architecture.deployment.label(),
             code: architecture.code.label(),
             database: databases(manifest),
+            has_administration: administration::is_installed(root),
         })
     }
 
@@ -54,9 +56,10 @@ impl Project {
         let fields = facts.map(|(name, help, _)| format!("/// {help}\npub {name}: &'static str,"));
         let values = facts.map(|(name, _, value)| format!("{name}: {value:?},"));
         format!(
-            "//! Choix du projet, lus dans `fw.toml`. {HEADER}\n\n/// Ce que montre la page de bienvenue.\npub struct Project {{ {} }}\n\n/// Ce projet.\npub const PROJECT: Project = Project {{ {} }};\n",
+            "//! Choix du projet, lus dans `fw.toml`. {HEADER}\n\n/// Ce que montre la page de bienvenue.\npub struct Project {{ {}\n/// Vrai si le projet a son espace d'administration.\npub has_administration: bool, }}\n\n/// Ce projet.\npub const PROJECT: Project = Project {{ {} has_administration: {}, }};\n",
             fields.join("\n"),
-            values.concat()
+            values.concat(),
+            self.has_administration
         )
     }
 

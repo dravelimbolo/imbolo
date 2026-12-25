@@ -64,16 +64,15 @@ Rust 1.100 ou plus récent est nécessaire, avec rustfmt.
 
 ```bash
 cargo install imbolo --locked
-fw new ma-boutique --interface serveur
+fw new ma-boutique
 cd ma-boutique
-fw add auth
 fw generate resource Produit nom:text prix:int --module catalogue
 fw migrate
 fw superuser
 fw serve
 ```
 
-L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, se connecter avec le compte créé par `fw superuser` sur `/auth/pages/connexion`. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
+L'application répond sur `http://127.0.0.1:3000`. Se connecter sur `/administration` avec le compte créé par `fw superuser` : les produits, les comptes et les groupes s'y gèrent déjà. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
 
 Le projet créé utilise les crates `imbolo-…` publiées sur crates.io, dans la même version que l'outil. Pour travailler sur le framework lui-même, `cargo install --path crates/imbolo` depuis un clone crée des projets reliés à ce clone.
 

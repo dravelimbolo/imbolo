@@ -19,7 +19,7 @@
       <span class="version">{{ project.version }}</span>
     </div>
     <nav class="liens" aria-label="{{ frame.t("Ressources d'Imbolo") }}">
-      <a href="https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md"><span class="icone icone-documentation"></span>{{ frame.t("Documentation") }}</a>
+      <a href="https://dravelimbolo.github.io/imbolo-docs/"><span class="icone icone-documentation"></span>{{ frame.t("Documentation") }}</a>
       <a href="https://github.com/dravelimbolo/imbolo"><span class="icone icone-code"></span>{{ frame.t("Code source") }}</a>
     </nav>
   </div>
@@ -41,6 +41,20 @@
   <section class="etapes" aria-labelledby="titre-etapes">
     <h2 id="titre-etapes">{{ frame.t("Prochaines étapes") }}</h2>
     <ol role="list">
+      {% if project.has_administration %}
+      <li>
+        <span>{{ frame.t("Préparer la base de données") }}</span>
+        <code>fw migrate</code>
+      </li>
+      <li>
+        <span>{{ frame.t("Créer l'administrateur, puis ouvrir") }} <a href="/administration">/administration</a></span>
+        <code>fw superuser</code>
+      </li>
+      <li>
+        <span>{{ frame.t("Créer une première ressource") }}</span>
+        <code>fw generate resource Produit nom:text prix:int <span class="parametre">--module catalogue</span></code>
+      </li>
+      {% else %}
       <li>
         <span>{{ frame.t("Ajouter les comptes et les rôles") }}</span>
         <code>fw add auth</code>
@@ -53,6 +67,7 @@
         <span>{{ frame.t("Préparer la base de données") }}</span>
         <code>fw migrate</code>
       </li>
+      {% endif %}
       <li>
         <span>{{ frame.t("Relancer l'application à chaque modification") }}</span>
         <code>fw serve</code>

@@ -1,10 +1,11 @@
 # Comptes, sessions, groupes et droits
 
 ```bash
-fw add auth
 fw migrate
 fw superuser
 ```
+
+Un projet créé avec `fw new` a déjà ses comptes. `fw add auth` les ajoute à un projet créé avec `--no-auth`, `--interface aucun` ou un client séparé.
 
 | Requête | Effet | Accès |
 |---|---|---|

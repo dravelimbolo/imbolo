@@ -118,7 +118,14 @@ const WIDE_RESOURCE: [&str; 17] = [
 ];
 
 fn create(parent: &Path, interface: &str) -> PathBuf {
-    let arguments = ["new", "essai", "--no-git", "--interface", interface];
+    let arguments = [
+        "new",
+        "essai",
+        "--no-git",
+        "--no-auth",
+        "--interface",
+        interface,
+    ];
     succeeds(&fw(parent, &arguments));
     parent.join("essai")
 }

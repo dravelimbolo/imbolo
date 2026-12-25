@@ -11,7 +11,11 @@ use common::{fw, succeeds};
 use imbolo_manifest::{CodeStyle, Deployment, Manifest};
 
 fn architecture(parent: &Path, options: &[&str]) -> (CodeStyle, Deployment) {
-    let create = [&["new", "essai", "--no-git"], options].concat();
+    let create = [
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+        options,
+    ]
+    .concat();
     succeeds(&fw(parent, &create));
     let root = parent.join("essai");
     let text = fs::read_to_string(root.join("fw.toml")).unwrap();

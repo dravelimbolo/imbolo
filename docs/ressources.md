@@ -1,7 +1,6 @@
 # Générer une ressource
 
 ```bash
-fw add auth
 fw generate resource Produit nom:text prix:int actif:bool note:text? --module catalogue
 fw migrate
 cargo test --workspace

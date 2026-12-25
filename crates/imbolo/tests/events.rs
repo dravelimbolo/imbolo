@@ -117,7 +117,7 @@ impl Project {
         run(
             env!("CARGO_BIN_EXE_fw"),
             directory.path(),
-            "new essai --no-git",
+            "new essai --no-git --interface aucun",
         );
         let project = Self {
             root: directory.path().join("essai"),

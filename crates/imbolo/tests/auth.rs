@@ -24,7 +24,10 @@ fn ajoute_des_comptes_et_leurs_pages() {
 #[test]
 fn cree_un_super_utilisateur() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    succeeds(&fw(
+        parent.path(),
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+    ));
     let root = parent.path().join("essai");
     let refused = superuser(&root, &["--email", "ada@exemple.fr"], "");
     assert!(refused.1.contains("fw add auth"), "{refused:?}");
@@ -71,7 +74,10 @@ fn superuser(root: &Path, arguments: &[&str], input: &str) -> (bool, String) {
 #[test]
 fn refuse_un_tableau_de_bord_sans_pages() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    succeeds(&fw(
+        parent.path(),
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+    ));
     let root = parent.path().join("essai");
     let before = snapshot(&root);
     let refused = fw(&root, &["add", "dashboard"]);
@@ -84,7 +90,14 @@ fn refuse_un_tableau_de_bord_sans_pages() {
 /// Les messages s'ajoutent avant ou après les comptes, avec le même résultat.
 fn adds_accounts(interface: &str, additions: &[&str], opens: bool) {
     let parent = tempfile::tempdir().unwrap();
-    let create = ["new", "essai", "--no-git", "--interface", interface];
+    let create = [
+        "new",
+        "essai",
+        "--no-git",
+        "--no-auth",
+        "--interface",
+        interface,
+    ];
     succeeds(&fw(parent.path(), &create));
     let root = parent.path().join("essai");
 
@@ -122,7 +135,10 @@ fn adds_accounts(interface: &str, additions: &[&str], opens: bool) {
 #[test]
 fn ne_modifie_pas_un_module_personnalise() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    succeeds(&fw(
+        parent.path(),
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+    ));
     let root = parent.path().join("essai");
     succeeds(&fw(&root, &["add", "auth"]));
     let path = root.join("modules/auth/src/lib.rs");

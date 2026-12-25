@@ -192,7 +192,7 @@ fn target() -> PathBuf {
 fn un_module_fait_ses_taches_en_dehors_des_demandes() {
     let fw = env!("CARGO_BIN_EXE_fw");
     let directory = tempfile::tempdir().unwrap();
-    run(fw, directory.path(), "new essai --no-git");
+    run(fw, directory.path(), "new essai --no-git --interface aucun");
     let root = directory.path().join("essai");
     run(
         fw,

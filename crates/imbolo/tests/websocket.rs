@@ -80,7 +80,14 @@ fn add_greeter(root: &Path) {
 #[test]
 fn previent_toujours_apres_une_extraction() {
     let parent = tempfile::tempdir().unwrap();
-    let create = ["new", "essai", "--code", "hexagonal"];
+    let create = [
+        "new",
+        "essai",
+        "--code",
+        "hexagonal",
+        "--interface",
+        "aucun",
+    ];
     succeeds(&fw(parent.path(), &create));
     let root = &parent.path().join("essai");
     succeeds(&fw(root, &["add", "auth"]));
@@ -103,7 +110,14 @@ fn previent_toujours_apres_une_extraction() {
 #[test]
 fn demande_des_comptes_et_respecte_une_page_personnalisee() {
     let parent = tempfile::tempdir().unwrap();
-    let create = ["new", "essai", "--no-git", "--interface", "serveur"];
+    let create = [
+        "new",
+        "essai",
+        "--no-git",
+        "--no-auth",
+        "--interface",
+        "serveur",
+    ];
     succeeds(&fw(parent.path(), &create));
     let root = &parent.path().join("essai");
     let refuses = |expected: &str| {

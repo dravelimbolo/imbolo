@@ -1,23 +1,29 @@
 # Administration
 
-L'espace d'administration réunit toutes les ressources du projet : une liste, un formulaire et une suppression pour chacune. Il se trouve sur `/administration` et demande un projet créé avec `--interface serveur`.
+L'espace d'administration réunit toutes les ressources du projet : une liste, un formulaire et une suppression pour chacune. Il se trouve sur `/administration`.
 
-## Activer l'espace
+## Ouvrir l'espace
+
+Un projet créé avec `fw new` a déjà cet espace. Il reste à préparer la base et à créer le premier administrateur :
 
 ```bash
-fw add auth
-fw add admin
+fw migrate
 fw superuser
 cargo run
 ```
+
+Ouvrir `/administration` : l'espace a sa propre page de connexion, avec la double authentification et les comptes extérieurs du projet. Une ressource créée ensuite avec `fw generate resource` y apparaît sans autre geste.
+
+### Dans un projet qui ne l'a pas encore
+
+Un projet créé avec `--no-auth`, ou avant cette version, reçoit l'espace en deux commandes, suivies de `fw migrate` :
 
 | Commande | Effet |
 |---|---|
 | `fw add auth` | Ajoute les comptes et les droits, à lancer une seule fois |
 | `fw add admin` | Ajoute l'espace et ses réglages |
-| `fw superuser` | Crée le premier administrateur |
 
-Ouvrir `/administration` : l'espace a sa propre page de connexion, avec la double authentification et les comptes extérieurs du projet. Une ressource créée ensuite avec `fw generate resource` y apparaît sans autre geste.
+Avec un client React, Vue ou Angular seul, cet espace n'existe pas : il est fait de pages du serveur.
 
 ## Fonctionnement
 

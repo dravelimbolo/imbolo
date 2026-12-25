@@ -21,7 +21,7 @@ const file = useTemplateRef<HTMLElement>("file");
       </div>
       <nav class="liens" :aria-label="t('Ressources d\'Imbolo')">
         <a
-          href="https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md"
+          href="https://dravelimbolo.github.io/imbolo-docs/"
         >
           <span class="icone icone-documentation" />{{ t("Documentation") }}
         </a>

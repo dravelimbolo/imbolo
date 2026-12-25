@@ -57,10 +57,13 @@ fn recharge_survit_a_une_erreur_et_s_arrete_proprement() {
         command
     };
     assert!(
-        fw(parent.path(), &["new", "essai", "--no-git"])
-            .status()
-            .unwrap()
-            .success()
+        fw(
+            parent.path(),
+            &["new", "essai", "--no-git", "--interface", "aucun"]
+        )
+        .status()
+        .unwrap()
+        .success()
     );
     let root = parent.path().join("essai");
     let port = TcpListener::bind("127.0.0.1:0")
@@ -110,7 +113,10 @@ fn refuse_un_port_occupe() {
         command.args(arguments).current_dir(directory);
         command.stdin(Stdio::null()).output().unwrap()
     };
-    let created = fw(parent.path(), &["new", "essai", "--no-git"]);
+    let created = fw(
+        parent.path(),
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+    );
     assert!(created.status.success());
     // Une autre application, qui répond à la question « es-tu prête ? ».
     let other = TcpListener::bind("127.0.0.1:0").unwrap();
