@@ -102,8 +102,27 @@
   gap: var(--espace-1);
 }
 
-.champ label {
+.champ label,
+.champ legend {
   font-weight: 600;
+}
+
+fieldset.champ {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  column-gap: var(--espace-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.champ > :not(.case) {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+.champ .case label {
+  font-weight: 400;
 }
 
 .champ-aide,

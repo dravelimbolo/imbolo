@@ -55,7 +55,7 @@ const FIELD: [(&str, &str); 7] = [
     ("autocomplete", "remplissage"),
 ];
 
-const KNOWN: [Known; 15] = [
+const KNOWN: [Known; 16] = [
     known("Bouton", &[GENRE], false, Content::Text("libelle")),
     known(
         "LienBouton",
@@ -76,6 +76,12 @@ const KNOWN: [Known; 15] = [
             (OPTIONAL, "requis"),
             FILTRE,
         ],
+        true,
+        Content::None,
+    ),
+    known(
+        "Cases",
+        &[NOM, LIBELLE, ("choix", "choix")],
         true,
         Content::None,
     ),

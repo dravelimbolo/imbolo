@@ -19,6 +19,11 @@ export function shownDecimal(value: string | null | undefined) {
   return value ? value.replace(".", mark) : shown(null);
 }
 
+/** Noms des éléments liés. */
+export function shownList(values: readonly string[] | null | undefined) {
+  return values?.length ? values.join(", ") : t("Aucun");
+}
+
 /** Jour sans fuseau : le convertir le décalerait d'un jour à l'ouest de Londres. */
 export function shownDate(value: string | null | undefined) {
   return value ? written(t("%d/%m/%Y"), value) : shown(null);

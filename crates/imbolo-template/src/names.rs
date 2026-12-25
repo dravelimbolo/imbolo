@@ -19,10 +19,11 @@ const QUOTES: [(&str, char); 6] = [
     ("\"", '"'),
     ("'", '\''),
 ];
-const FORMS: [&str; 6] = [
+const FORMS: [&str; 7] = [
     "Champ",
     "Zone",
     "Case",
+    "Cases",
     "Choix",
     "ListeDeroulante",
     "OuiNon",
