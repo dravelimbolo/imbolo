@@ -31,5 +31,6 @@ export const choosePassword = (token: string, password: string) =>
 /** Page demandée avant la connexion. Une adresse extérieure est refusée. */
 export function nextPage(search: URLSearchParams): string {
   const next = search.get("suite") ?? "/";
-  return /^\/(?![/\\])/.test(next) ? next : "/";
+  // Un navigateur retire les tabulations et les retours à la ligne : « /⇥/site » en sortirait.
+  return /^\/(?![/\\])[^\s\\]*$/.test(next) ? next : "/";
 }

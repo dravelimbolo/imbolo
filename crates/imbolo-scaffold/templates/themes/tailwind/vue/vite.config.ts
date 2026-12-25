@@ -11,7 +11,8 @@ export default defineConfig({
   // La politique de sécurité refuse les fichiers écrits dans la page.
   build: { assetsInlineLimit: 0 },
   server: {
-    fs: { allow: [".."] },
+    // Ni la base, ni les messages, ni les secrets du projet ne sont servis.
+    fs: { allow: [".", "../interface/styles"] },
     // L'hôte reste celui du navigateur : l'application vérifie l'origine des requêtes.
     proxy: { "^/(?!app/)": { target: api, ws: true } },
   },
