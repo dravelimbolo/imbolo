@@ -23,8 +23,12 @@ struct NewOrder {
 
 pub fn routes(service: Arc<OrderService>) -> Routes {
     Routes::new()
+        .about("Commandes des clients")
         .post("/", Access::Public, place)
+        .summary("Passer une commande")
+        .description("Le stock est réservé avant l'enregistrement.")
         .get("/{reference}", Access::Public, find)
+        .summary("Commande : lire")
         .with_state(service)
 }
 

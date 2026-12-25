@@ -23,9 +23,13 @@ struct NewProduct {
 
 pub fn routes(service: Arc<CatalogueService>) -> Routes {
     Routes::new()
+        .about("Produits vendus par la boutique")
         .get("/produits", Access::Public, list)
+        .summary("Produits : lister")
         .post("/produits", Access::Public, create)
+        .summary("Produit : ajouter")
         .get("/produits/{id}", Access::Public, find)
+        .summary("Produit : lire")
         .with_state(service)
 }
 
