@@ -98,41 +98,40 @@ fn resources(
         path(layout.service),
         path(layout.storage),
     );
-    let mut services = String::new();
+    let mut functions = String::new();
     let mut routes = String::new();
     let mut migrations = String::new();
-    let mut emits = false;
-    for name in names {
-        let events = if module::repository_emits(root, module, style, name)? {
-            emits = true;
-            ", events.clone()"
+    let emitting = names
+        .iter()
+        .map(|name| module::repository_emits(root, module, style, name));
+    let emitting = emitting.collect::<Result<Vec<_>, _>>()?;
+    for (name, emits) in names.iter().zip(&emitting) {
+        let (parameter, argument, events) = if *emits {
+            (", events: &Events", ", events", ", events.clone()")
         } else {
-            ""
+            ("", "", "")
         };
-        let built = format!(
-            "{service}::{name}::service({storage}::{name}::repository(database.clone(){events}))"
-        );
-        if navigation::screen(root, module, style, name)?.is_some() {
-            let _ = writeln!(services, "let {name} = {built};");
-            let _ = write!(
-                routes,
-                ".nest({http}::{name}::PATH, {http}::{name}::routes({name}.clone())).nest({http}::{name}_pages::PATH, {http}::{name}_pages::routes({name}))"
-            );
+        let pages = if navigation::screen(root, module, style, name)?.is_some() {
+            format!(".nest({http}::{name}_pages::PATH, {http}::{name}_pages::routes({name}))")
         } else {
-            let _ = write!(
-                routes,
-                ".nest({http}::{name}::PATH, {http}::{name}::routes({built}))"
-            );
-        }
+            String::new()
+        };
+        let shared = if pages.is_empty() { "" } else { ".clone()" };
+        // Une fonction par ressource : aucune ne s'allonge quand le module grandit.
+        let _ = write!(
+            functions,
+            "\n\nfn {name}_routes(database: &DatabaseConnection{parameter}) -> Routes {{\nlet {name} = {service}::{name}::service({storage}::{name}::repository(database.clone(){events}));\nRoutes::new().nest({http}::{name}::PATH, {http}::{name}::routes({name}{shared})){pages}\n}}"
+        );
+        let _ = write!(routes, ".merge({name}_routes(database{argument}))");
         let _ = write!(migrations, ".chain({storage}::{name}::migrations())");
     }
-    let (import, parameter) = if emits {
+    let (import, parameter) = if emitting.contains(&true) {
         ("use imbolo_data::events::Events;\n", ", events: &Events")
     } else {
         ("", "")
     };
     Ok(format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use imbolo_data::migration::Migrations;\nuse imbolo_data::sea_orm::DatabaseConnection;\nuse imbolo_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ {services} Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use imbolo_data::migration::Migrations;\nuse imbolo_data::sea_orm::DatabaseConnection;\nuse imbolo_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ Routes::new(){routes} }}{functions}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
     ))
 }
 
