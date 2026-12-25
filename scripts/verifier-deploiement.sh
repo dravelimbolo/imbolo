@@ -47,9 +47,8 @@ await_site() {
 }
 
 cd "$work"
-"$fw" new "$name" --database "$database" --interface serveur >/dev/null
+"$fw" new "$name" --database "$database" >/dev/null
 cd "$name"
-"$fw" add auth >/dev/null
 "$fw" generate resource Produit nom:text sortie:datetime --module catalogue >/dev/null
 "$fw" add react >/dev/null
 # L'image ne contient aucun fichier de fuseau : le programme fournit les siens.

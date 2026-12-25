@@ -18,7 +18,12 @@ fn alone() -> MutexGuard<'static, ()> {
 }
 
 fn create(parent: &Path, name: &str, options: &[&str]) -> PathBuf {
-    succeeds(&fw(parent, &[&["new", name, "--no-git"], options].concat()));
+    // Sans choix de l'essai, le projet se réduit à son API.
+    let bare = ["--interface", "aucun"];
+    let has_interface = options.contains(&"--interface");
+    let interface = if has_interface { &[][..] } else { &bare };
+    let create = [&["new", name, "--no-git", "--no-auth"], options, interface].concat();
+    succeeds(&fw(parent, &create));
     parent.join(name)
 }
 

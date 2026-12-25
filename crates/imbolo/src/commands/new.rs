@@ -15,6 +15,11 @@ use inquire::{Select, Text};
 /// Présent dans tout dossier qui contient les crates du framework.
 const RUNTIME_MANIFEST: &str = "imbolo-runtime/Cargo.toml";
 
+const ADMINISTERED: &str = "  fw migrate      prépare la base de données\n\
+    \x20 fw superuser    crée le premier administrateur\n\
+    \x20 cargo run       lance l'application\n\n\
+    L'espace d'administration est sur /administration";
+
 #[derive(Debug, Args)]
 pub struct Arguments {
     /// Nom du projet, qui devient celui de son dossier
@@ -22,7 +27,7 @@ pub struct Arguments {
     /// Base de données proposée aux modules
     #[arg(long, value_enum)]
     database: Option<DatabaseChoice>,
-    /// Écrans fournis avec le projet [défaut : aucun]
+    /// Écrans fournis avec le projet [défaut : serveur]
     #[arg(long, value_enum)]
     interface: Option<super::interface::Choice>,
     /// Apparence des écrans [défaut : riviere]
@@ -31,6 +36,9 @@ pub struct Arguments {
     /// Syntaxe des pages du serveur : askama, proche de Twig, ou vue [défaut : askama]
     #[arg(long, value_enum)]
     gabarits: Option<SyntaxChoice>,
+    /// Crée le projet sans comptes ni espace d'administration
+    #[arg(long)]
+    no_auth: bool,
     #[command(flatten)]
     architecture: super::architecture::Preferences,
     /// Ne pose aucune question : le nom est obligatoire, les autres réponses ont une valeur par défaut
@@ -96,10 +104,10 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
     let interface = match arguments.interface {
         Some(choice) => choice.0,
         None if interactive => super::interface::ask()?.0,
-        None => None,
+        None => Some(InterfaceKind::Server),
     };
     let theme = match (arguments.theme, interface) {
-        (Some(_), None) => bail!("--theme demande des écrans : ajouter --interface"),
+        (Some(_), None) => bail!("--theme demande des écrans : retirer --interface aucun"),
         (Some(choice), Some(_)) => choice.0,
         (None, Some(_)) if interactive => super::theme::ask()?,
         (None, _) => Theme::default(),
@@ -119,6 +127,7 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
         deployment,
         database,
         interface,
+        has_accounts: !arguments.no_auth,
         theme,
         syntax,
         runtime,
@@ -132,6 +141,8 @@ pub fn run(arguments: Arguments) -> anyhow::Result<ExitCode> {
     println!("\nPour continuer :\n  cd {}", options.name);
     if has_client {
         println!("{}", crate::client::NEXT_STEPS);
+    } else if options.administered() {
+        println!("{ADMINISTERED}");
     } else {
         println!("  cargo run");
     }

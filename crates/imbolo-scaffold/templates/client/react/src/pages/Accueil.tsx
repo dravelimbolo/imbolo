@@ -59,7 +59,7 @@ function Entete() {
         <span className="version">{project.version}</span>
       </div>
       <nav className="liens" aria-label={t("Ressources d'Imbolo")}>
-        <a href="https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md">
+        <a href="https://dravelimbolo.github.io/imbolo-docs/">
           <span className="icone icone-documentation" />
           {t("Documentation")}
         </a>

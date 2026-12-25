@@ -23,7 +23,14 @@ fn diagnostique_sans_reveler_de_secret() {
     assert!(
         fw(
             parent.path(),
-            &["new", "essai", "--database", "postgres"],
+            &[
+                "new",
+                "essai",
+                "--database",
+                "postgres",
+                "--interface",
+                "aucun"
+            ],
             url
         )
         .status

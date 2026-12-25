@@ -19,6 +19,7 @@ fn options(name: &str) -> Options {
         deployment: Deployment::ModularMonolith,
         database: Database::Postgres,
         interface: None,
+        has_accounts: true,
         theme: Theme::default(),
         syntax: TemplateSyntax::default(),
         runtime: RuntimeSource::Path(runtime.canonicalize().unwrap()),

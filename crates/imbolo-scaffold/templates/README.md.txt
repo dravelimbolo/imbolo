@@ -8,7 +8,7 @@
 | `generated` | Câblage produit par `fw`, à ne pas modifier |
 
 ```bash
-cargo run
+{{start}}cargo run
 cargo test --workspace
 fw check
 ```

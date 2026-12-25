@@ -2,7 +2,28 @@
 
 ```bash
 fw new ma-boutique
+cd ma-boutique
+fw migrate
+fw superuser
+cargo run
 ```
+
+Le projet neuf a déjà ses pages, ses comptes et son [espace d'administration](administration.md), même sans aucune donnée.
+
+```mermaid
+flowchart LR
+    A["fw new<br>le projet"] --> B["fw migrate<br>la base"]
+    B --> C["fw superuser<br>l'administrateur"]
+    C --> D["cargo run<br>l'application"]
+    D --> E["/administration"]
+```
+
+| Commande | Rôle |
+|---|---|
+| `fw new` | Écrit le projet, avec les pages, les comptes et l'administration |
+| `fw migrate` | Crée les tables de la base |
+| `fw superuser` | Crée la personne qui a tous les droits |
+| `cargo run` | Lance l'application |
 
 Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un script, ou avec `--no-input`, il n'en pose aucune : seul le nom est obligatoire.
 
@@ -20,7 +41,8 @@ Dans un terminal, `fw` pose les questions dont la réponse manque. Dans un scrip
 
 | Option | Effet |
 |---|---|
-| `--interface <nom>` | `serveur`, `react`, `vue`, `angular` ou `aucun`, voir [Interface](interface.md), `aucun` par défaut |
+| `--interface <nom>` | `serveur`, `react`, `vue`, `angular` ou `aucun`, voir [Interface](interface.md), `serveur` par défaut |
+| `--no-auth` | Ni comptes ni administration. `fw add auth` puis `fw add admin` les ajoutent plus tard |
 | `--theme <nom>` | Apparence des écrans, voir [Thèmes](themes.md), `riviere` par défaut |
 | `--gabarits <nom>` | `askama` ou `vue` : [syntaxe des pages du serveur](gabarits-vue.md), `askama` par défaut |
 | `--database <base>` | `sqlite`, `postgres` ou `mysql`, proposée aux nouveaux modules, `sqlite` par défaut |

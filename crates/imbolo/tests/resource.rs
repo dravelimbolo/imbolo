@@ -169,7 +169,14 @@ const FULL: &str = "Fiche nom:text,min=2,max=80 courriel:email,unique adresse:sl
 fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>) -> Api {
     let runner = Runner { url };
     let parent = tempfile::tempdir().unwrap();
-    let options = ["--no-git", "--database", database, "--code", code];
+    let options = [
+        "--no-git",
+        "--no-auth",
+        "--database",
+        database,
+        "--code",
+        code,
+    ];
     let options = [&options[..], &["--interface"], interface].concat();
     let create = [&["new", "essai"][..], &options].concat();
     runner.fw(parent.path(), &create);
@@ -304,7 +311,10 @@ fn works_with(database: &str, variable: &str) {
 #[test]
 fn un_refus_ne_laisse_aucune_trace() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    succeeds(&fw(
+        parent.path(),
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+    ));
     let root = parent.path().join("essai");
     let refused = |arguments: &[&str]| {
         let before = snapshot(&root);

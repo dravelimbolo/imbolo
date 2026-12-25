@@ -4,6 +4,8 @@
 fw new ma-boutique --interface serveur
 ```
 
+`serveur` est la valeur sans réponse : ces pages accompagnent les comptes et l'[administration](administration.md).
+
 | Interface | Convient à |
 |---|---|
 | `serveur` | Gestion, formulaires, équipe Rust sans client séparé |

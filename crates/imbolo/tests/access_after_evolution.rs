@@ -52,13 +52,11 @@ async fn login_as_administrator(client: &Client, running: &Running) -> String {
 
 /// `fw evolve` relance tous les tests du projet, pages comprises, avant et après.
 fn extract_catalogue(parent: &Path) -> PathBuf {
-    let create = ["new", "essai", "--interface", "serveur"];
+    let create = ["new", "essai"];
     succeeds(&fw(parent, &create));
     let root = &parent.join("essai");
-    succeeds(&fw(root, &["add", "auth"]));
     // Une ressource créée ensuite rejoint le tableau de bord sans autre geste.
     succeeds(&fw(root, &["add", "dashboard"]));
-    succeeds(&fw(root, &["add", "admin"]));
     let resource = [
         "generate",
         "resource",

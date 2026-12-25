@@ -26,6 +26,9 @@ use imbolo_manifest::{
 
 pub use name::validate as validate_name;
 
+/// Premières commandes d'un projet qui a des comptes.
+const START: &str = "fw migrate\nfw superuser\n";
+
 /// Origine des crates du framework dans le projet créé.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeSource {
@@ -48,12 +51,22 @@ pub struct Options {
     pub database: Database,
     /// Écrans du projet, ou `None` pour ne fournir que des API.
     pub interface: Option<InterfaceKind>,
+    /// Comptes et espace d'administration, si le projet a des pages.
+    pub has_accounts: bool,
     /// Apparence des écrans.
     pub theme: Theme,
     /// Syntaxe des pages du serveur.
     pub syntax: TemplateSyntax,
     /// Origine du runtime.
     pub runtime: RuntimeSource,
+}
+
+impl Options {
+    /// Indique si le projet naît avec son espace d'administration, qui est fait de pages.
+    #[must_use]
+    pub fn administered(&self) -> bool {
+        self.has_accounts && self.interface == Some(InterfaceKind::Server)
+    }
 }
 
 /// Raison pour laquelle le projet n'a pas été créé.
@@ -151,10 +164,26 @@ pub fn create(destination: &Path, options: &Options) -> Result<(), ScaffoldError
         .map_err(failed)?;
     let project = draft.path().join("project");
     write_files(&project, options)?;
+    if options.administered() {
+        add_accounts(&project, options.database)?;
+    }
     if destination.exists() {
         fs::remove_dir(destination).map_err(failed)?;
     }
     fs::rename(&project, destination).map_err(failed)
+}
+
+/// Ajoute les comptes et l'administration, comme `fw add auth` puis `fw add admin`.
+fn add_accounts(root: &Path, database: Database) -> Result<(), ScaffoldError> {
+    let manifest = || {
+        let path = root.join(FILE_NAME);
+        let text = fs::read_to_string(&path);
+        let text = text.map_err(|source| ScaffoldError::Io { path, source })?;
+        Manifest::parse(&text).map_err(ScaffoldError::from)
+    };
+    auth::add(root, &manifest()?, database)?;
+    admin::add(root, &manifest()?)?;
+    Ok(())
 }
 
 fn ensure_free(destination: &Path) -> Result<(), ScaffoldError> {
@@ -177,6 +206,7 @@ fn write_files(root: &Path, options: &Options) -> Result<(), ScaffoldError> {
             .replace("{{database}}", options.database.as_str())
             .replace("{{runtime}}", &source(&options.runtime, "imbolo-runtime"))
             .replace("{{data}}", &source(&options.runtime, "imbolo-data"))
+            .replace("{{start}}", if options.administered() { START } else { "" })
     };
     let manifest = render(include_str!("../templates/fw.toml.txt"));
     let files = [
