@@ -12,10 +12,6 @@ use crate::wiring::HEADER;
 use crate::{CodegenError, administration, contract, permissions};
 
 pub(crate) const PATH: &str = "interface/templates/generated/navigation.html";
-const ADMINISTRATION: &str = r#"{% if frame.has_role("admin") %}
-  <a href="/auth/pages/comptes"{% if frame.is_current("/auth/pages/comptes") || frame.is_current("/auth/pages/groupes") %} aria-current="page"{% endif %}>{{ frame.t("Administration") }}</a>
-{% endif %}
-"#;
 /// Lien vers l'espace ajouté par `fw add admin`, qui mène aussi aux comptes.
 const SPACE: &str = r#"{% if frame.can("administration.ouvrir") %}
   <a href="/administration"{% if frame.is_current("/administration") %} aria-current="page"{% endif %}>{{ frame.t("Administration") }}</a>
@@ -28,8 +24,6 @@ const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
   <a class="compte" href="/auth/pages/connexion"{% if frame.is_current("/auth/pages/connexion") %} aria-current="page"{% endif %}>{{ frame.t("Se connecter") }}</a>
 {% endif %}
 "#;
-
-const ADMINISTRATION_PAGES: &str = "modules/auth/src/pages/groups.rs";
 
 /// Écran d'une ressource.
 pub(crate) struct Screen {
@@ -198,8 +192,6 @@ pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, Codegen
     }
     if administration::is_installed(root) {
         links += SPACE;
-    } else if root.join(ADMINISTRATION_PAGES).is_file() {
-        links += ADMINISTRATION;
     }
     let accounts = if has_accounts(root) { ACCOUNTS } else { "" };
     if links.is_empty() && accounts.is_empty() {
