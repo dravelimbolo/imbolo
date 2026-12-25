@@ -70,9 +70,10 @@ impl<'a> Workspace<'a> {
     }
 
     fn save(&mut self, path: &Path, content: &str) -> Result<(), ScaffoldError> {
-        let original = fs::read(self.root.join(path)).ok();
+        let target = imbolo_codegen::resolve(self.root, path)?;
+        let original = fs::read(&target).ok();
         self.originals.entry(path.to_owned()).or_insert(original);
-        write(&self.root.join(path), content)
+        write(&target, content)
     }
 
     /// Retient l'état d'un fichier qu'un autre programme va modifier.
@@ -92,7 +93,7 @@ impl<'a> Workspace<'a> {
             path: path.to_owned(),
             source,
         };
-        let target = self.root.join(path);
+        let target = imbolo_codegen::resolve(self.root, path)?;
         let original = fs::read(&target).map_err(failed)?;
         self.originals
             .entry(path.to_owned())
@@ -284,4 +285,22 @@ pub(crate) fn reversible(
         workspace.restore();
     }
     outcome.map(|()| workspace.files())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// Un dépôt reçu d'un tiers peut remplacer un dossier par un lien vers un autre.
+    #[test]
+    fn n_ecrit_pas_a_travers_un_lien() {
+        let (project, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        fs::create_dir(project.path().join("app")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), project.path().join("app/tests")).unwrap();
+        let written = reversible(project.path(), |workspace| {
+            workspace.create(Path::new("app/tests/essai.txt"), "texte")
+        });
+        assert!(matches!(written, Err(ScaffoldError::Codegen(_))));
+        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+    }
 }
