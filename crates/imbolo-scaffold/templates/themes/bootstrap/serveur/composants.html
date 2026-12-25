@@ -70,11 +70,13 @@
   {%- if !form.error(nom).is_empty() %} aria-describedby="{{ nom }}-erreur"{% endif %}>
   <legend class="form-label fw-semibold fs-6">{{ libelle }} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span></legend>
   {% if choix.is_empty() %}<p class="form-text mt-0">{{ frame.t("Aucun choix pour le moment") }}</p>{% endif %}
+  <div class="row row-cols-1 row-cols-sm-2 gx-0">
   {% for element in choix %}
-  <div class="form-check ps-0">
+  <div class="form-check col ps-0">
     <label class="form-check-label"><input class="form-check-input" name="{{ nom }}" type="checkbox" value="{{ element.id }}"{% if form.ids(nom).contains(&element.id) %} checked{% endif %}> {{ element.label }}</label>
   </div>
   {% endfor %}
+  </div>
   {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
 </fieldset>
 {% endmacro %}
