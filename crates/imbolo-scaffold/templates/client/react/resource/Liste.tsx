@@ -32,7 +32,7 @@ export function Liste() {
           <thead>
             <tr>
               <Entetes{{react_headers_attribute}} />
-              {(rights.change || rights.remove) && <th scope="col">{t("Actions")}</th>}
+              <EnteteActions rights={rights} />
             </tr>
           </thead>
           <tbody>
@@ -87,9 +87,17 @@ function Vide({ criteria, pages, canAdd }: VideProps) {
   );
 }
 
-interface LigneProps {
-  item: Item;
+interface ActionsProps {
   rights: { change: boolean; remove: boolean };
+}
+
+function EnteteActions({ rights }: ActionsProps) {
+  if (!rights.change && !rights.remove) return null;
+  return <th scope="col">{t("Actions")}</th>;
+}
+
+interface LigneProps extends ActionsProps {
+  item: Item;
 }
 
 function Ligne({ item, rights }: LigneProps) {
