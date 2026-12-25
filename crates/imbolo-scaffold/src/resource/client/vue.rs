@@ -2,7 +2,7 @@
 
 use super::super::{Field, FieldType, Resource};
 use super::choices::{load_error, variable};
-use super::{attributes, component, displayed, help, search, start, when};
+use super::{attributes, choices_list, component, displayed, search, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -13,11 +13,15 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         "const { data: session } = useSession();\nconst canWrite = computed(() => hasRole(session.value, \"admin\"));\n"
     };
+    let listed = |line: &dyn Fn(&Field) -> String| {
+        let fields = resource.fields.iter().filter(|field| field.is_listed());
+        fields.map(line).collect()
+    };
     vec![
-        ("{{vue_headers}}", each(&search::vue_header)),
+        ("{{vue_headers}}", listed(&search::vue_header)),
         (
             "{{vue_cells}}",
-            each(&|f| format!("        <td>{{{{ {} }}}}</td>\n", displayed(f))),
+            listed(&|f| format!("        <td>{{{{ {} }}}}</td>\n", displayed(f))),
         ),
         ("{{vue_details}}", each(&detail)),
         ("{{vue_inputs}}", each(&input)),
@@ -42,7 +46,7 @@ fn detail(field: &Field) -> String {
 
 fn input(field: &Field) -> String {
     let (name, label, component) = (&field.name, field.label(), component(field));
-    let value = start(field, &format!("item?.{name}"));
+    let value = start(field, &format!("item?.{name}"), '\'');
     let common = format!("nom=\"{name}\" :libelle=\"t('{label}')\" :valeur=\"{value}\"");
     if component == "Choix" {
         let (base, choices, error) = (field.base(), variable(field), load_error(field));
@@ -51,11 +55,19 @@ fn input(field: &Field) -> String {
             "    <Choix {common} :texte=\"item?.{base}\" :choix=\"{choices}\" :erreur=\"errors.{name} ?? {error}?.message\"{optional} />\n"
         );
     }
-    if component != "Champ" {
+    if !["Champ", "ListeDeroulante", "Zone"].contains(&component) {
         return format!("    <{component} {common} />\n");
     }
     let kind: String = attributes(field).map(|text| format!(" {text}")).collect();
-    let help = help(field).map_or_else(String::new, |text| format!(" :aide=\"t('{text}')\""));
+    let help = field.help();
+    let help = help.map_or_else(String::new, |help| {
+        format!(" :aide=\"{}\"", help.call('\''))
+    });
+    let choices = if component == "ListeDeroulante" {
+        format!(" :valeurs=\"{}\"", choices_list(field, '\''))
+    } else {
+        String::new()
+    };
     // Vue ne pose pas l'attribut value, d'où le navigateur déduirait les secondes admises.
     let step = if field.kind == FieldType::Instant {
         " step=\"any\""
@@ -63,5 +75,7 @@ fn input(field: &Field) -> String {
         ""
     };
     let optional = if field.optional { " facultatif" } else { "" };
-    format!("    <Champ {common}{kind}{help}{step} :erreur=\"errors.{name}\"{optional} />\n")
+    format!(
+        "    <{component} {common}{choices}{kind}{help}{step} :erreur=\"errors.{name}\"{optional} />\n"
+    )
 }

@@ -8,7 +8,7 @@ use imbolo_manifest::{Layout, Manifest};
 
 use super::render::path;
 use super::target::Target;
-use super::{Field, FieldType, Resource};
+use super::{Field, FieldType, Resource, TextFormat};
 use crate::ScaffoldError;
 
 const TEMPLATE: &str = include_str!("../../templates/resource/demo.rs.txt");
@@ -174,7 +174,7 @@ fn targets(resource: &Resource) -> (String, String) {
 
 fn fields(resource: &Resource) -> String {
     // Le premier texte est celui que montrent les liens.
-    let shown = |field: &&Field| field.kind == FieldType::Text && !field.optional;
+    let shown = |field: &&Field| field.is_name();
     let shown = resource.fields.iter().find(shown);
     let fields = resource.fields.iter().map(|field| {
         let title = if Some(field) == shown {
@@ -192,12 +192,76 @@ fn fields(resource: &Resource) -> String {
     fields.collect::<Vec<_>>().join(", ")
 }
 
+/// Texte à la forme et à la longueur attendues.
+fn text(field: &Field, title: &str) -> String {
+    let length = usize::try_from(field.details.length()).unwrap_or(usize::MAX);
+    let minimum = usize::try_from(field.details.minimum.unwrap_or(0)).unwrap_or(0);
+    match field.details.format {
+        TextFormat::Plain | TextFormat::Long | TextFormat::Slug => {
+            let (title, space) = if field.details.format == TextFormat::Slug {
+                ("exemple", "-")
+            } else {
+                (title, " ")
+            };
+            let letters = title.chars().count() + space.len();
+            // Un texte court garde seulement son numéro, sur deux chiffres au plus.
+            if length < letters + 2 {
+                return format!("format!(\"{{number:0{}}}\")", minimum.max(length.min(2)));
+            }
+            match minimum.saturating_sub(letters) {
+                0 | 1 => format!("format!(\"{title}{space}{{number}}\")"),
+                width => format!("format!(\"{title}{space}{{number:0{width}}}\")"),
+            }
+        }
+        TextFormat::Email => "format!(\"exemple{number}@example.org\")".to_owned(),
+        TextFormat::Url => "format!(\"https://example.org/{number}\")".to_owned(),
+        TextFormat::Phone => "format!(\"+33 1 23 45 67 {number:02}\")".to_owned(),
+        TextFormat::Color => "format!(\"#0f5c{number:02}\")".to_owned(),
+        TextFormat::Choice => {
+            let choices = &field.details.choices;
+            format!(
+                "if number % 2 == 0 {{ \"{}\" }} else {{ \"{}\" }}.to_owned()",
+                choices[0], choices[1]
+            )
+        }
+    }
+}
+
+/// Nombre entre les limites du champ.
+fn number(field: &Field) -> String {
+    let (minimum, maximum) = (field.details.minimum, field.details.maximum);
+    let start = minimum.unwrap_or_else(|| maximum.map_or(0, |maximum| maximum.min(1)));
+    let count = maximum.map(|maximum| maximum.saturating_sub(start).saturating_add(1));
+    let changing = match (minimum, count) {
+        (None, None) => return "number * 10".to_owned(),
+        (_, None) => "number".to_owned(),
+        (_, Some(1)) => return start.to_string(),
+        (_, Some(count)) => format!("number % {count}"),
+    };
+    if start == 0 {
+        changing
+    } else {
+        format!("{start} + {changing}")
+    }
+}
+
 /// Valeur qui change à chaque exemple, pour que les tris et la recherche se voient.
 fn value(field: &Field, title: &str) -> String {
     let value = match (&field.target, field.kind) {
         (Some(target), _) => format!("{}_id", target.snake_name()),
-        (None, FieldType::Text) => format!("format!(\"{title} {{number}}\")"),
-        (None, FieldType::Integer | FieldType::Link) => "number * 10".to_owned(),
+        (None, FieldType::Text) => text(field, title),
+        (None, FieldType::Integer | FieldType::Link) => number(field),
+        (None, FieldType::Decimal) => {
+            let scale = field.details.scale();
+            let one = 10_i64.pow(scale);
+            format!(
+                "imbolo_runtime::decimal::Decimal::from_units(({}) * {one})",
+                number(field)
+            )
+        }
+        (None, FieldType::Time) => {
+            "imbolo_runtime::time::Time::from_seconds(number * 1_800)?".to_owned()
+        }
         (None, FieldType::Boolean) => "number % 2 == 0".to_owned(),
         (None, FieldType::Date) => {
             "imbolo_runtime::time::Date::from_days(FIRST_DAY + number)?".to_owned()
@@ -218,6 +282,7 @@ mod tests {
     use imbolo_manifest::{CodeStyle, Database};
 
     use super::*;
+    use crate::resource::Details;
 
     /// Limite de `fw check` dans les projets.
     const MAXIMUM_LINES: usize = 60;
@@ -232,6 +297,7 @@ mod tests {
                 optional: false,
                 target: None,
                 label: None,
+                details: Details::default(),
             };
             let resource = Resource {
                 name: format!("Ressource{index}"),

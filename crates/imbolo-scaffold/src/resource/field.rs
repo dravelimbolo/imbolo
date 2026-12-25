@@ -1,20 +1,25 @@
-//! Champs d'une ressource, écrits `nom:type` ou `nom:type?`.
+//! Champs d'une ressource, écrits `nom:type`, `nom:type?` ou `nom:type,attribut`.
 
 use std::str::FromStr;
 
+use super::details::Details;
 use super::{Target, is_identifier};
 
 /// Type d'un champ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldType {
-    /// Texte de 255 caractères au plus.
+    /// Texte, dont la forme est donnée par [`Details::format`].
     Text,
     /// Entier signé de 64 bits.
     Integer,
+    /// Nombre à virgule exact.
+    Decimal,
     /// Vrai ou faux.
     Boolean,
     /// Jour du calendrier, sans fuseau.
     Date,
+    /// Heure d'une journée, sans date ni fuseau.
+    Time,
     /// Moment précis, enregistré en UTC.
     Instant,
     /// Lien vers un élément d'une autre ressource du module.
@@ -22,9 +27,12 @@ pub enum FieldType {
 }
 
 impl FieldType {
-    /// Indique si l'affichage dépend du fuseau ou de l'ordre du jour et du mois.
-    pub(super) const fn is_time(self) -> bool {
-        matches!(self, Self::Date | Self::Instant)
+    /// Indique si le type vient d'Imbolo, avec sa propre colonne.
+    pub(super) const fn is_provided(self) -> bool {
+        matches!(
+            self,
+            Self::Decimal | Self::Date | Self::Time | Self::Instant
+        )
     }
 }
 
@@ -41,6 +49,8 @@ pub struct Field {
     pub target: Option<Target>,
     /// Libellé choisi. Sans lui, le nom sert de libellé.
     pub label: Option<String>,
+    /// Forme d'un texte et attributs.
+    pub details: Details,
 }
 
 impl FromStr for Field {
@@ -53,24 +63,42 @@ impl FromStr for Field {
         if !is_identifier(name) || name == "id" {
             return Err(format!("nom de champ « {name} » invalide ou réservé"));
         }
+        let mut parts = kind.split(',');
+        let kind = parts.next().unwrap_or_default();
         let (kind, optional) = match kind.strip_suffix('?') {
             Some(kind) => (kind, true),
             None => (kind, false),
         };
-        if kind.starts_with(|first: char| first.is_ascii_uppercase()) {
-            return Self::link(name, kind, optional);
+        let mut field = if kind.starts_with(|first: char| first.is_ascii_uppercase()) {
+            Self::link(name, kind, optional)?
+        } else {
+            Self::simple(name, kind, optional)?
+        };
+        for attribute in parts {
+            field.set(attribute)?;
         }
-        let kind = match kind {
-            "text" => FieldType::Text,
-            "int" => FieldType::Integer,
-            "bool" => FieldType::Boolean,
-            "date" => FieldType::Date,
-            "datetime" => FieldType::Instant,
-            _ => {
-                return Err(format!(
-                    "type « {kind} » inconnu : text, int, bool, date, datetime, file? ou le nom d'une ressource comme Categorie, suivi de ? si facultatif"
-                ));
-            }
+        field.validate()?;
+        Ok(field)
+    }
+}
+
+impl Field {
+    fn simple(name: &str, kind: &str, optional: bool) -> Result<Self, String> {
+        let (kind, details) = match kind {
+            "int" => (FieldType::Integer, Details::default()),
+            "decimal" => (FieldType::Decimal, Details::default()),
+            "bool" => (FieldType::Boolean, Details::default()),
+            "date" => (FieldType::Date, Details::default()),
+            "time" => (FieldType::Time, Details::default()),
+            "datetime" => (FieldType::Instant, Details::default()),
+            _ => match Details::text(kind) {
+                Some(details) => (FieldType::Text, details?),
+                None => {
+                    return Err(format!(
+                        "type « {kind} » inconnu : text, longtext, email, url, phone, color, slug, choice=a/b, int, decimal, bool, date, time, datetime, file? ou le nom d'une ressource comme Categorie, suivi de ? si facultatif"
+                    ));
+                }
+            },
         };
         Ok(Self {
             name: name.to_owned(),
@@ -78,11 +106,10 @@ impl FromStr for Field {
             optional,
             target: None,
             label: None,
+            details,
         })
     }
-}
 
-impl Field {
     /// Lien nommé `categorie`, enregistré dans `categorie_id`.
     pub(super) fn link(name: &str, target: &str, optional: bool) -> Result<Self, String> {
         let column = format!("{name}_id");
@@ -96,6 +123,7 @@ impl Field {
             optional,
             target: Some(Target::named(target)),
             label: None,
+            details: Details::default(),
         })
     }
 
@@ -114,38 +142,35 @@ impl Field {
 
     pub(super) fn rust_type(&self) -> String {
         let name = match self.kind {
+            FieldType::Decimal => {
+                let scale = self.details.scale();
+                return self.wrapped(&format!("imbolo_runtime::decimal::Decimal<{scale}>"));
+            }
             FieldType::Text => "String",
             FieldType::Integer | FieldType::Link => "i64",
             FieldType::Boolean => "bool",
             FieldType::Date => "imbolo_runtime::time::Date",
+            FieldType::Time => "imbolo_runtime::time::Time",
             FieldType::Instant => "imbolo_runtime::time::Instant",
         };
         self.wrapped(name)
-    }
-
-    /// Décrit une date comme un texte dans la documentation de l'API.
-    ///
-    /// Avec `inline`, un commentaire sur le champ en ferait aussi un objet.
-    pub(super) fn schema(&self) -> String {
-        let (format, example) = match self.kind {
-            FieldType::Date => ("Date", "2026-07-14"),
-            FieldType::Instant => ("DateTime", "2026-07-14T07:30:00Z"),
-            _ => return String::new(),
-        };
-        let name = self.wrapped("String");
-        format!("#[schema(value_type = {name}, format = {format}, examples(\"{example}\"))]\n")
     }
 
     /// Type de la colonne, dans le stockage.
     pub(super) fn row_type(&self) -> String {
         match self.kind {
             FieldType::Date => self.wrapped("imbolo_data::time::DateColumn"),
+            FieldType::Decimal => {
+                let scale = self.details.scale();
+                self.wrapped(&format!("imbolo_data::decimal::DecimalColumn<{scale}>"))
+            }
+            FieldType::Time => self.wrapped("imbolo_data::time::TimeColumn"),
             FieldType::Instant => self.wrapped("imbolo_data::time::InstantColumn"),
             _ => self.rust_type(),
         }
     }
 
-    fn wrapped(&self, name: &str) -> String {
+    pub(super) fn wrapped(&self, name: &str) -> String {
         if self.optional {
             format!("Option<{name}>")
         } else {
@@ -155,7 +180,7 @@ impl Field {
 
     /// Passage entre le métier et le stockage, dans un sens ou dans l'autre.
     pub(super) const fn conversion(&self) -> &'static str {
-        match (self.kind.is_time(), self.optional) {
+        match (self.kind.is_provided(), self.optional) {
             (false, _) => "",
             (true, false) => ".into()",
             (true, true) => ".map(Into::into)",
@@ -164,53 +189,17 @@ impl Field {
 
     /// Colonne de migration, avec les fonctions de SeaORM.
     pub(super) fn column(&self) -> String {
-        let function = match self.kind {
-            FieldType::Text => "string",
-            FieldType::Integer | FieldType::Link => "big_integer",
-            FieldType::Boolean => "boolean",
-            FieldType::Date => "date",
-            FieldType::Instant => "date_time",
+        let (function, length) = match self.kind {
+            FieldType::Text => self.details.column(),
+            FieldType::Integer | FieldType::Decimal | FieldType::Link => {
+                ("big_integer", String::new())
+            }
+            FieldType::Boolean => ("boolean", String::new()),
+            FieldType::Date => ("date", String::new()),
+            FieldType::Time => ("time", String::new()),
+            FieldType::Instant => ("date_time", String::new()),
         };
         let suffix = if self.optional { "_null" } else { "" };
-        format!("schema::{function}{suffix}(\"{}\")", self.name)
-    }
-
-    /// Valeur d'exemple, en Rust.
-    pub(super) fn rust_sample(&self) -> String {
-        let value = match self.kind {
-            FieldType::Text => "\"Exemple\".to_owned()",
-            FieldType::Integer | FieldType::Link => "42",
-            FieldType::Boolean => "true",
-            FieldType::Date => "\"2026-07-14\".parse().unwrap()",
-            FieldType::Instant => "\"2026-07-14T07:30:00Z\".parse().unwrap()",
-        };
-        if self.optional {
-            format!("Some({value})")
-        } else {
-            value.to_owned()
-        }
-    }
-
-    /// Valeur d'exemple, en JSON.
-    pub(super) fn json_sample(&self) -> &'static str {
-        match self.kind {
-            FieldType::Text => "\"Exemple\"",
-            FieldType::Integer | FieldType::Link => "42",
-            FieldType::Boolean => "true",
-            FieldType::Date => "\"2026-07-14\"",
-            FieldType::Instant => "\"2026-07-14T07:30:00Z\"",
-        }
-    }
-
-    /// Valeur d'exemple, telle qu'un navigateur l'envoie.
-    pub(super) fn form_sample(&self) -> &'static str {
-        match (self.kind, self.optional) {
-            (FieldType::Text, _) => "Exemple",
-            (FieldType::Integer | FieldType::Link, _) => "42",
-            (FieldType::Boolean, false) => "on",
-            (FieldType::Boolean, true) => "true",
-            (FieldType::Date, _) => "2026-07-14",
-            (FieldType::Instant, _) => "2026-07-14T09:30",
-        }
+        format!("schema::{function}{suffix}(\"{}\"{length})", self.name)
     }
 }

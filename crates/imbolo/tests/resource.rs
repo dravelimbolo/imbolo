@@ -162,6 +162,9 @@ async fn accepte_de_nombreuses_connexions() {
 }
 "#;
 
+/// Chaque type et chaque attribut.
+const FULL: &str = "Fiche nom:text,min=2,max=80 courriel:email,unique adresse:slug,unique telephone:phone? site:url? teinte:color,default=#0f5c4a fond:color? texte:longtext? note:int,min=1,max=5,default=3 age:int?,min=18 points:int,max=100 statut:choice=actif/en_attente,default=en_attente niveau:choice=debutant/expert? numero:int,unique ville:text,index accepte:bool,default=true tarif:decimal,min=0,default=9.90 poids:decimal?,scale=3 ouverture:time,default=08:30 depart:time? --hint ville=Commune";
+
 fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>) -> Api {
     let runner = Runner { url };
     let parent = tempfile::tempdir().unwrap();
@@ -177,6 +180,9 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
         "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif? photo:file?",
         "Avis note:int article:Article --plural avis",
+        FULL,
+        // Une seule carte par fiche, et des valeurs uniques courtes.
+        "Carte fiche:Fiche,unique code:text,max=4,unique rang:int?,unique",
         // Rien que des liens.
         "Classement article:Article produit:Produit?",
     ] {
@@ -291,7 +297,9 @@ fn un_refus_ne_laisse_aucune_trace() {
         &["produit", "nom:text"][..],
         &["Produit"],
         &["Produit", "nom"],
-        &["Produit", "nom:decimal"],
+        &["Produit", "nom:nombre"],
+        &["Produit", "nom:text,max=300", "etat:choice"],
+        &["Produit", "nom:text", "--hint", "absent=Aide"],
         &["Produit", "id:int"],
         &["Produit", "type:text"],
         &["Produit", "a:int", "a:text"],

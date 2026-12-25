@@ -6,7 +6,7 @@ use std::path::Path;
 
 use imbolo_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
 
-use super::{Field, FieldType, Resource, files, search};
+use super::{Field, FieldType, Resource, TextFormat, files, rules, search};
 use crate::ScaffoldError;
 use crate::interface::TRANSLATOR;
 use crate::workspace::Workspace;
@@ -143,6 +143,10 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
     let template =
         |name| format!("#[derive(Template)]\n#[template(path = \"{{{{name}}}}/{name}.html\")]");
+    let listed = |line: &dyn Fn(&Field) -> String| {
+        let fields = resource.fields.iter().filter(|field| field.is_listed());
+        fields.map(line).collect()
+    };
     vec![
         ("{{use_template}}", "use askama::Template;\n".to_owned()),
         ("{{template:liste}}", template("liste")),
@@ -155,7 +159,7 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{headers}}",
-            each(&|f| {
+            listed(&|f| {
                 let (name, label) = (&f.name, text(f));
                 if search::is_sortable(f) {
                     format!(
@@ -168,7 +172,7 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{cells}}",
-            each(&|f| format!("      <td>{}</td>\n", displayed(f))),
+            listed(&|f| format!("      <td>{}</td>\n", displayed(f))),
         ),
         (
             "{{details}}",
@@ -228,6 +232,21 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     ]
 }
 
+/// Formulaire d'un nouvel élément, avec les valeurs `default`.
+pub(super) fn start(resource: &Resource) -> (&'static str, String) {
+    let values = resource.fields.iter().filter_map(|field| {
+        let value = field.details.default.as_ref()?;
+        Some(format!("(\"{}\", \"{value}\")", field.name))
+    });
+    let values: Vec<_> = values.collect();
+    let form = if values.is_empty() {
+        "FormState::default()".to_owned()
+    } else {
+        format!("FormState::filled([{}])", values.join(", "))
+    };
+    ("{{form_start}}", form)
+}
+
 /// `ligne_tarif` devient `Ligne tarif`.
 pub(super) fn label(name: &str) -> String {
     let text = name.replace('_', " ");
@@ -268,6 +287,9 @@ fn displayed(field: &Field) -> String {
         return format!("{{{{ frame.shown(item.links.{}) }}}}", field.base());
     }
     let path = format!("item.content.{}", field.name);
+    if field.is_format(TextFormat::Choice) {
+        return format!("{{{{ frame.choice({path}) }}}}");
+    }
     if matches!(field.kind, FieldType::Text | FieldType::Integer) && !field.optional {
         format!("{{{{ {path} }}}}")
     } else {
@@ -289,6 +311,7 @@ fn filter_form(resource: &Resource) -> String {
         let (name, label) = (&field.name, field.label());
         let call = match field.kind {
             FieldType::Link => format!("choix(form, \"{name}\", frame.t(\"{label}\"), choices.{name}, requis=false, filtre=true)"),
+            FieldType::Text => format!("liste_deroulante(form, \"{name}\", frame.t(\"{label}\"), {}, requis=false, filtre=true)", rules::list(&field.details.choices, '"')),
             _ => format!("oui_non(form, \"{name}\", frame.t(\"{label}\"), filtre=true)"),
         };
         format!("  {{% call ui::{call} %}}{{% endcall %}}\n")
@@ -316,13 +339,25 @@ fn input(field: &Field) -> String {
             format!("choix(form, \"{name}\", {label}, choices.{name}{suffix})")
         }
         _ => {
-            let kind = match field.kind {
-                FieldType::Integer => ", \"number\", aide=frame.t(\"Nombre entier\")",
-                FieldType::Date => ", \"date\"",
-                FieldType::Instant => ", \"datetime-local\", aide=frame.t(frame.zone.help())",
-                FieldType::Text | FieldType::Boolean | FieldType::Link => "",
+            let kind = field.input_type();
+            let kind = kind.map_or_else(String::new, |kind| format!(", \"{kind}\""));
+            let step = field.step();
+            let step = step.map_or_else(String::new, |step| format!(", pas=\"{step}\""));
+            let help = match field.help() {
+                Some(help) => format!(", aide=frame.t(\"{}\")", help.filled()),
+                None if field.kind == FieldType::Instant => {
+                    ", aide=frame.t(frame.zone.help())".to_owned()
+                }
+                None => String::new(),
             };
-            format!("champ(form, \"{name}\", {label}{kind}{suffix})")
+            match field.details.format {
+                TextFormat::Long => format!("zone(form, \"{name}\", {label}{help}{suffix})"),
+                TextFormat::Choice => {
+                    let choices = rules::list(&field.details.choices, '"');
+                    format!("liste_deroulante(form, \"{name}\", {label}, {choices}{help}{suffix})")
+                }
+                _ => format!("champ(form, \"{name}\", {label}{kind}{help}{step}{suffix})"),
+            }
         }
     };
     format!("  {{% call ui::{call} %}}{{% endcall %}}\n")

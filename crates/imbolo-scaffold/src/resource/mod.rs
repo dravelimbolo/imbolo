@@ -2,23 +2,30 @@
 //!
 //! Les fichiers créés appartiennent au développeur : ils ne sont jamais réécrits.
 
+mod attributes;
 mod client;
 pub(crate) mod demo;
+mod details;
 mod existing;
 mod field;
 mod files;
+mod inputs;
 mod labels;
 mod links;
 mod pages;
 mod render;
+mod rules;
 mod sample;
 mod search;
 mod target;
+mod unique;
+mod values;
 
 use std::path::{Path, PathBuf};
 
 use imbolo_manifest::{Database, Manifest};
 
+pub use details::{Details, TextFormat};
 pub use field::{Field, FieldType};
 pub use files::{Attachment, Part};
 pub use labels::{Label, Labels};

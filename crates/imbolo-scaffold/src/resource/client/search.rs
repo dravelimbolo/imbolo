@@ -3,7 +3,7 @@
 use super::super::search::{filters, has_form, has_text, is_sortable};
 use super::super::{Field, FieldType, Resource};
 use super::choices::variable;
-use super::when;
+use super::{choices_list, when};
 
 const TEST: &str = r#"test("cherche, puis efface la recherche", async () => {
   const { address, replies, sent, user } = open(`${PATH}?sort=-id&page=1`, {
@@ -116,6 +116,7 @@ fn components(resource: &Resource) -> Vec<&'static str> {
         (has_form(resource), "Bouton"),
         (has_text(resource), "Champ"),
         (has(FieldType::Link), "Choix"),
+        (has(FieldType::Text), "ListeDeroulante"),
         (has(FieldType::Boolean), "OuiNon"),
     ];
     let found = found.into_iter().filter(|(is_used, _)| *is_used);
@@ -150,7 +151,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
 fn readers(resource: &Resource) -> Vec<&'static str> {
     let has = |wanted: fn(&Field) -> bool| filters(resource).any(wanted);
     let found = [
-        (has(|field| !is_link(field)), "flagOf"),
+        (has(|field| field.kind == FieldType::Boolean), "flagOf"),
         (has(is_link), "numberOf"),
     ];
     let found = found.into_iter().filter(|(is_used, _)| *is_used);
@@ -174,6 +175,11 @@ fn react_filters(resource: &Resource) -> String {
             let choices = variable(field);
             format!(
                 "      <Choix {common} valeur={{numberOf(values.{name})}} choix={{{choices}.data}} erreur={{{choices}.error?.message}} filtre />\n"
+            )
+        } else if field.kind == FieldType::Text {
+            let choices = choices_list(field, '"');
+            format!(
+                "      <ListeDeroulante {common} valeurs={{{choices}}} valeur={{values.{name}}} filtre />\n"
             )
         } else {
             format!("      <OuiNon {common} valeur={{flagOf(values.{name})}} filtre />\n")
@@ -268,6 +274,11 @@ fn vue(resource: &Resource) -> Vec<(&'static str, String)> {
             format!(
                 "    <Choix {common} :valeur=\"numberOf(criteria.values.{name})\" :choix=\"{choices}.data.value\" :erreur=\"{choices}.error.value?.message\" filtre />\n"
             )
+        } else if field.kind == FieldType::Text {
+            let choices = choices_list(field, '\'');
+            format!(
+                "    <ListeDeroulante {common} :valeurs=\"{choices}\" :valeur=\"criteria.values.{name}\" filtre />\n"
+            )
         } else {
             format!("    <OuiNon {common} :valeur=\"flagOf(criteria.values.{name})\" filtre />\n")
         }
@@ -322,6 +333,11 @@ fn angular(resource: &Resource) -> Vec<(&'static str, String)> {
             let choices = variable(field);
             format!(
                 "      <app-choix {common} [valeur]=\"numberOf(values['{name}'])\" [choix]=\"{choices}.data()\" [erreur]=\"{choices}.error()?.message\" filtre />\n"
+            )
+        } else if field.kind == FieldType::Text {
+            let choices = choices_list(field, '\'');
+            format!(
+                "      <app-liste-deroulante {common} [valeurs]=\"{choices}\" [valeur]=\"values['{name}']\" filtre />\n"
             )
         } else {
             format!("      <app-oui-non {common} [valeur]=\"flagOf(values['{name}'])\" filtre />\n")

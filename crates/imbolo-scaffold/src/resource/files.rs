@@ -106,7 +106,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         (
             "{{files_response}}",
             each(resource, |file| {
-                let label = labels::field_comment(file.label.as_ref());
+                let label = labels::field_comment(file.label.as_ref(), None);
                 format!(
                     "/// Fichier joint, en lecture seule. L'envoyer à `/fichiers/{0}`.\n{label}{0}: Option<imbolo_runtime::file::FileInfo>,\n",
                     file.name

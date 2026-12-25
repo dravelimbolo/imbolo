@@ -31,7 +31,11 @@ pub enum Target {
 pub struct Arguments {
     /// Nom au singulier, par exemple Produit
     name: String,
-    /// Champs nom:type avec text, int, bool, date, datetime ou une ressource du module, comme categorie:Categorie ; ajouter ? si la valeur est facultative. photo:file? joint un fichier
+    /// Champs nom:type,attribut comme note:int,min=1,max=5
+    ///
+    /// Types : text, longtext, email, url, phone, color, slug, choice=a/b, int, bool, date, datetime, file? pour un fichier joint, ou une ressource du module, comme categorie:Categorie.
+    ///
+    /// Ajouter ? après le type si la valeur est facultative, puis les attributs, séparés par des virgules : unique, index, min=1, max=80, default=valeur.
     #[arg(required = true, value_name = "CHAMP")]
     fields: Vec<Part>,
     /// Module qui reçoit la ressource, créé au besoin [défaut : nom au pluriel]
@@ -46,6 +50,9 @@ pub struct Arguments {
     /// Texte affiché pour un champ, la ressource ou son pluriel, comme echeance=Échéance. Peut se répéter
     #[arg(long = "label", value_name = "NOM=TEXTE")]
     labels: Vec<Label>,
+    /// Aide affichée sous le libellé d'un champ, comme isbn="13 chiffres". Peut se répéter
+    #[arg(long = "hint", value_name = "CHAMP=TEXTE")]
+    hints: Vec<Label>,
 }
 
 pub fn run(project: &Project, target: &Target) -> anyhow::Result<ExitCode> {
@@ -126,6 +133,7 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         labels: resource::Labels::default(),
     };
     resource.set_labels(&arguments.labels)?;
+    resource.set_hints(&arguments.hints)?;
     let date = jiff::Timestamp::now()
         .strftime("m%Y%m%d_%H%M%S")
         .to_string();

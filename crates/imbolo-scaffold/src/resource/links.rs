@@ -342,8 +342,8 @@ fn stored(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)
         (
             "{{stored_insert}}",
             pick(
-                "        let saved = row(content).insert(&self.database).await;\n        saved.map(Into::into).map_err(|e| imbolo_data::error(&e))\n",
-                "        let links = self.links(&content).await?;\n        let saved = row(content).insert(&self.database).await;\n        let saved = saved.map_err(|e| imbolo_data::error(&e))?;\n        Ok({{Name}} { links, ..saved.into() })\n",
+                "        let saved = row(content).insert(&self.database).await;\n        saved.map(Into::into).map_err(|e| {{refused}}(&e))\n",
+                "        let links = self.links(&content).await?;\n        let saved = row(content).insert(&self.database).await;\n        let saved = saved.map_err(|e| {{refused}}(&e))?;\n        Ok({{Name}} { links, ..saved.into() })\n",
             ),
         ),
         (
@@ -411,8 +411,8 @@ fn http(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     ]
 }
 
-const CREATE_PAGE: &str = "async fn create_page(frame: Frame) -> Page<FormPage> {\n    Page(FormPage::new(frame, FormState::default(), None))\n}\n\n";
-const CREATE_PAGE_WITH_CHOICES: &str = "async fn create_page(State(service): Service, frame: Frame) -> Result<Page<FormPage>> {\n    let form = FormState::default();\n    let choices = Choices::read(&service, &form).await?;\n    Ok(Page(FormPage::new(frame, form, choices, None)))\n}\n\n";
+const CREATE_PAGE: &str = "async fn create_page(frame: Frame) -> Page<FormPage> {\n    Page(FormPage::new(frame, {{form_start}}, None))\n}\n\n";
+const CREATE_PAGE_WITH_CHOICES: &str = "async fn create_page(State(service): Service, frame: Frame) -> Result<Page<FormPage>> {\n    let form = {{form_start}};\n    let choices = Choices::read(&service, &form).await?;\n    Ok(Page(FormPage::new(frame, form, choices, None)))\n}\n\n";
 
 fn pages(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     let members = each(links, |link| format!("{}: Vec<Choice>,\n", link.field.name));

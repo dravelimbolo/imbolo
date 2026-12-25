@@ -66,6 +66,35 @@ const PUBLIC_RESOURCE: [&str; 10] = [
     "avis",
 ];
 
+/// Chaque saisie, avec ses attributs et sa valeur de départ.
+const FULL_RESOURCE: [&str; 25] = [
+    "generate",
+    "resource",
+    "Fiche",
+    "nom:text,min=2,max=80",
+    "courriel:email,unique",
+    "adresse:slug",
+    "telephone:phone?",
+    "site:url?",
+    "teinte:color,default=#0f5c4a",
+    "texte:longtext?",
+    "note:int,min=1,max=5,default=3",
+    "age:int?,min=18",
+    "statut:choice=actif/en_attente,default=en_attente",
+    "niveau:choice=debutant/expert?",
+    "accepte:bool,default=true",
+    "tarif:decimal,min=0,default=9.90",
+    "poids:decimal?,scale=3",
+    "ouverture:time,default=08:30",
+    "depart:time?",
+    "--public",
+    "--module",
+    "annuaire",
+    "--hint",
+    "nom=Prénom et nom",
+    "--label=niveau=Niveau d'étude",
+];
+
 /// Nom déjà pris par un composant, libellés qui commencent pareil et beaucoup de champs.
 const WIDE_RESOURCE: [&str; 17] = [
     "generate",
@@ -109,6 +138,7 @@ fn ajoute_un_client_sans_toucher_aux_pages_du_serveur() {
     let root = &create(parent.path(), "serveur");
     succeeds(&fw(root, &["add", "auth"]));
     succeeds(&fw(root, &RESOURCE));
+    succeeds(&fw(root, &FULL_RESOURCE));
     let written = ["app", "interface", "modules"];
     let before = contents(root, &written);
     succeeds(&fw(root, &["add", "react"]));
@@ -123,6 +153,7 @@ fn ajoute_un_client_sans_toucher_aux_pages_du_serveur() {
     let other = &create(parent.path(), "react");
     succeeds(&fw(other, &["add", "auth"]));
     succeeds(&fw(other, &RESOURCE));
+    succeeds(&fw(other, &FULL_RESOURCE));
     let screens = ["client/src"];
     assert_eq!(contents(root, &screens), contents(other, &screens));
     let module = fs::read_to_string(other.join("modules/auth/src/lib.rs")).unwrap();
@@ -202,6 +233,7 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &LINKED_RESOURCE));
     succeeds(&fw(root, &PUBLIC_RESOURCE));
     succeeds(&fw(root, &WIDE_RESOURCE));
+    succeeds(&fw(root, &FULL_RESOURCE));
     run("npm", &["ci", "--prefix", "client", "--no-fund"]);
     // Un composant que Prettier modifierait passerait ensuite pour personnalisé.
     let ui = [

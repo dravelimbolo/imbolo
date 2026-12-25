@@ -1,6 +1,8 @@
 //! Pages d'une ressource à la syntaxe de Vue.
 
-use super::{Field, FieldType, Resource, displayed, files, files_line, search, text};
+use super::{
+    Field, FieldType, Resource, TextFormat, displayed, files, files_line, rules, search, text,
+};
 
 const FORM_PAGE: &str = "        let (title, action) = match id {
             Some(id) => (frame.t(\"modification\"), format!(\"{LIST}/{id}\")),
@@ -17,6 +19,10 @@ const FORM_PAGE: &str = "        let (title, action) = match id {
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
+    let listed = |line: &dyn Fn(&Field) -> String| {
+        let fields = resource.fields.iter().filter(|field| field.is_listed());
+        fields.map(line).collect()
+    };
     let template = |name| format!("#[imbolo_template::vue(\"{{{{name}}}}/{name}.vue.html\")]");
     vec![
         ("{{use_template}}", String::new()),
@@ -30,7 +36,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{form_page}}", FORM_PAGE.to_owned()),
         (
             "{{headers}}",
-            each(&|f| {
+            listed(&|f| {
                 let (name, label) = (&f.name, text(f));
                 if search::is_sortable(f) {
                     format!(
@@ -43,7 +49,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ),
         (
             "{{cells}}",
-            each(&|f| format!("          <td>{}</td>\n", displayed(f))),
+            listed(&|f| format!("          <td>{}</td>\n", displayed(f))),
         ),
         (
             "{{details}}",
@@ -84,6 +90,13 @@ fn filter_form(resource: &Resource) -> String {
         let (name, label) = (&field.name, field.label());
         let (component, choices) = match field.kind {
             FieldType::Link => ("Choix", format!(" :choix=\"choices.{name}\" facultatif")),
+            FieldType::Text => {
+                let choices = rules::list(&field.details.choices, '\'');
+                (
+                    "ListeDeroulante",
+                    format!(" :valeurs=\"{choices}\" facultatif"),
+                )
+            }
             _ => ("OuiNon", String::new()),
         };
         format!(
@@ -108,15 +121,28 @@ fn input(field: &Field) -> String {
         (FieldType::Boolean, true) => ("OuiNon", String::new()),
         (FieldType::Link, _) => ("Choix", format!(" :choix=\"choices.{name}\"{suffix}")),
         _ => {
-            let kind = match field.kind {
-                FieldType::Integer => " type=\"number\" :aide=\"frame.t('Nombre entier')\"",
-                FieldType::Date => " type=\"date\"",
-                FieldType::Instant => {
-                    " type=\"datetime-local\" :aide=\"frame.t(frame.zone.help())\""
+            let kind = field.input_type();
+            let kind = kind.map_or_else(String::new, |kind| format!(" type=\"{kind}\""));
+            let step = field.step();
+            let step = step.map_or_else(String::new, |step| format!(" step=\"{step}\""));
+            let help = match field.help() {
+                Some(help) => format!(" :aide=\"frame.t('{}')\"", help.filled()),
+                None if field.kind == FieldType::Instant => {
+                    " :aide=\"frame.t(frame.zone.help())\"".to_owned()
                 }
-                FieldType::Text | FieldType::Boolean | FieldType::Link => "",
+                None => String::new(),
             };
-            ("Champ", format!("{kind}{suffix}"))
+            match field.details.format {
+                TextFormat::Long => ("Zone", format!("{help}{suffix}")),
+                TextFormat::Choice => {
+                    let choices = rules::list(&field.details.choices, '\'');
+                    (
+                        "ListeDeroulante",
+                        format!(" :valeurs=\"{choices}\"{help}{suffix}"),
+                    )
+                }
+                _ => ("Champ", format!("{kind}{step}{help}{suffix}")),
+            }
         }
     };
     format!("      <{component} nom=\"{name}\" :libelle=\"frame.t('{label}')\"{suffix} />\n")
