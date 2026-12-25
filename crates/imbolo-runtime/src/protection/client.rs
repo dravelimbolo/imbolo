@@ -71,7 +71,8 @@ impl Origins {
         let forwarded = headers.get_all(FORWARDED_HEADER).iter();
         let forwarded: Vec<_> = forwarded
             .flat_map(|value| value.to_str().unwrap_or_default().split(','))
-            .map(|text| text.trim().parse::<IpAddr>())
+            // Un intermédiaire peut écrire une adresse IPv4 sous sa forme IPv6.
+            .map(|text| text.trim().parse::<IpAddr>().map(|ip| ip.to_canonical()))
             .collect();
         for address in forwarded.into_iter().rev() {
             match address {
@@ -137,6 +138,10 @@ mod tests {
         assert_eq!(
             client("10.0.0.1", &[("x-forwarded-for", "1.1.1.1, faux")]),
             "10.0.0.1"
+        );
+        assert_eq!(
+            client("10.0.0.1", &[("x-forwarded-for", "::ffff:1.1.1.1")]),
+            "1.1.1.1"
         );
         let address = ("x-fw-client", "2.2.2.2");
         assert_eq!(client("9.9.9.9", &[address]), "9.9.9.9");
