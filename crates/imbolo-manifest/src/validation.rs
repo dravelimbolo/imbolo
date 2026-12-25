@@ -16,6 +16,9 @@ const RESERVED_SERVICES: [&str; 7] = [
     "postgres",
 ];
 
+/// Premiers mots d'adresse que l'application sert elle-même.
+const RESERVED_ADDRESSES: [&str; 6] = ["api", "app", "docs", "documentation", "health", "sante"];
+
 pub(crate) fn check_service_name(name: &str, execution: Execution) -> Result<(), ManifestError> {
     if execution == Execution::Service && RESERVED_SERVICES.contains(&name) {
         return Err(ManifestError::ReservedService(name.to_owned()));
@@ -32,6 +35,9 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
     for (name, module) in &content.modules {
         if !is_valid_name(name) {
             return Err(ManifestError::InvalidName(name.escape_debug().to_string()));
+        }
+        if RESERVED_ADDRESSES.contains(&name.as_str()) {
+            return Err(ManifestError::ReservedAddress(name.clone()));
         }
         // Ces noms servent à construire des chemins.
         if !module.resources.iter().all(|name| is_valid_name(name)) {

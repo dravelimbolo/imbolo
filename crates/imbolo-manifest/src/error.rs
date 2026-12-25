@@ -19,6 +19,9 @@ pub enum ManifestError {
         "modules.{0} : nom invalide, utiliser des minuscules, des chiffres et _ en commençant par une lettre"
     )]
     InvalidName(String),
+    /// Nom dont l'adresse est déjà prise par l'application.
+    #[error("modules.{0} : l'adresse /{0} est réservée, choisir un autre nom")]
+    ReservedAddress(String),
     /// Dépendance vers un module absent.
     #[error("modules.{module}.depend_de : le module « {dependency} » n'existe pas")]
     UnknownDependency {

@@ -11,6 +11,7 @@ use imbolo_manifest::{
 };
 
 use crate::contract::{Contract, Operation};
+use crate::deployment::application_name;
 use crate::imports::imports;
 use crate::module::{self, Input};
 use crate::topology::{
@@ -515,6 +516,18 @@ impl Generator<'_> {
         })
     }
 
+    /// Documentation du processus et des services qu'il relaie.
+    fn documentation(&self) -> Result<String, CodegenError> {
+        let name = application_name(self.root)?;
+        let mut text = format!(
+            ";\nlet documentation = Documentation::new(routes.document()).titled({name:?}, env!(\"CARGO_PKG_VERSION\"))"
+        );
+        for name in self.relayed() {
+            let _ = write!(text, ".with_service(\"{}\")?", public_url_variable(&name));
+        }
+        Ok(text)
+    }
+
     fn routers(&self, exposed: &[String]) -> Result<String, CodegenError> {
         let mut text = "let routes = Routes::new()".to_owned();
         let pages = self.pages();
@@ -525,10 +538,7 @@ impl Generator<'_> {
         for name in &self.process.modules {
             let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
-        text += ";\nlet documentation = Documentation::new(routes.document())";
-        for name in self.relayed() {
-            let _ = write!(text, ".with_service(\"{}\")?", public_url_variable(&name));
-        }
+        text += &self.documentation()?;
         let dashboard = self.dashboard()?;
         let guard = if dashboard.is_some() {
             "guard.clone()"
@@ -538,7 +548,7 @@ impl Generator<'_> {
         let _ = write!(text, ";\nlet public = routes.into_router({guard})");
         for name in self.relayed() {
             let variable = public_url_variable(&name);
-            let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");
+            let _ = write!(text, ".merge(remote::proxy({name:?}, \"{variable}\")?)");
         }
         text += ";\n";
         text += &dashboard.unwrap_or_default();
