@@ -32,6 +32,13 @@ pub(super) async fn add(State(development): State<bool>, request: Request, next:
             .entry(name)
             .or_insert(HeaderValue::from_static(value));
     }
+    // Une réponse de l'API peut contenir des données personnelles : aucun cache ne la garde.
+    let content = headers.get(header::CONTENT_TYPE);
+    if content.is_some_and(|value| value.as_bytes().starts_with(b"application/json")) {
+        headers
+            .entry(header::CACHE_CONTROL)
+            .or_insert(HeaderValue::from_static("no-store"));
+    }
     if !development {
         headers
             .entry(header::STRICT_TRANSPORT_SECURITY)
