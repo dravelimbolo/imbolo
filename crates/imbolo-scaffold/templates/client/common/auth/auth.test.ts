@@ -30,7 +30,10 @@ test("connecte puis déconnecte une personne", async () => {
   await waitFor(() =>
     expect(screen.queryByLabelText("Mot de passe")).toBeNull(),
   );
-  expect(sent.at(-1)).toEqual({
+  const connections = sent.filter(
+    ({ route }) => route === "POST /auth/connexion",
+  );
+  expect(connections.at(-1)).toEqual({
     route: "POST /auth/connexion",
     query: {},
     body: { email: "ada@exemple.fr", password: "une phrase", code: null },
