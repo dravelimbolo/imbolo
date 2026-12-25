@@ -260,7 +260,6 @@ async fn grants_permissions(app: &mut App) {
     let session = std::mem::replace(&mut app.cookie, administrator.clone());
     refuses_wrong_groups(app).await;
     joins_a_group(app, &account).await;
-    pages_and_searches(app).await;
 
     app.cookie.clone_from(&session);
     refuses_a_member(app, &account).await;
@@ -294,6 +293,7 @@ async fn joins_a_group(app: &mut App, account: &str) {
     let roles = json!({ "roles": ["vendeurs"] });
     let (_, joined) = app.call("PUT", &format!("{account}/roles"), roles).await;
     assert_eq!(joined["permissions"], json!([ADD, SEE]));
+    pages_and_searches(app).await;
 }
 
 /// Une liste annonce son total, même quand elle n'en montre qu'une page.
