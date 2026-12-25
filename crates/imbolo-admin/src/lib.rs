@@ -3,15 +3,18 @@
 //! Les écrans appellent l'API du projet avec la session de la personne. Les règles de chaque
 //! adresse s'appliquent donc comme à tout autre client, au même endroit.
 
+mod accounts;
 mod delete;
 mod door;
 mod file;
 mod form;
+mod groups;
 mod home;
 mod icon;
 mod input;
 mod list;
 mod resource;
+mod rights;
 mod settings;
 mod shell;
 mod value;
@@ -69,6 +72,7 @@ pub fn router(
     guard: Guard,
 ) -> Router {
     settings.check(resources);
+    let settings = accounts::present(settings);
     let admin = Admin(Arc::new(Inner {
         site,
         title: settings.name(project),
@@ -87,6 +91,14 @@ pub fn router(
             .merge(file::routes(resource.page))
             .merge(delete::routes(resource.page));
         routes.merge(pages.with_state(here))
+    });
+    let accounts = accounts::RESOURCES
+        .iter()
+        .zip([accounts::routes(), groups::routes()]);
+    let routes = accounts.fold(routes, |routes, (resource, pages)| {
+        let admin = admin.clone();
+        let pages = pages.merge(list::routes(resource.page));
+        routes.merge(pages.with_state(Here { admin, resource }))
     });
     let router = routes.into_router(guard);
     router.layer(from_fn_with_state(admin, door::present))

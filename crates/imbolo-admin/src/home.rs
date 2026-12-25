@@ -114,14 +114,13 @@ async fn home(
     if let ([only], false) = (items.as_slice(), search.is_empty()) {
         return Redirect::to(only.page).into_response();
     }
-    let paths: Vec<_> = items.iter().filter_map(|item| item.api).collect();
+    let paths: Vec<_> = items.iter().map(|item| item.api).collect();
     let mut counts = admin.0.site.counts(&visit, &paths).await.into_iter();
     let mut groups = Vec::new();
     for group in &shell.menu {
         let mut counted = Vec::new();
         for item in group.items.iter().filter(found) {
-            let count = item.api.and_then(|_| counts.next()).flatten();
-            counted.push((*item, count));
+            counted.push((*item, counts.next().flatten()));
         }
         if !counted.is_empty() {
             groups.push(Counted {

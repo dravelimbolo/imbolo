@@ -17,17 +17,19 @@ use crate::{Here, OPEN};
 
 #[derive(Template)]
 #[template(path = "suppression.html")]
-struct DeletePage {
+pub(crate) struct DeletePage {
     shell: Shell,
     title: String,
     item: String,
     lines: Vec<(&'static Field, Cell)>,
+    /// Ce que la suppression entraîne.
+    warning: &'static str,
     /// Raison du refus, vide avant la première demande.
     problem: String,
 }
 
 impl DeletePage {
-    fn new(here: &Here, shell: Shell, id: i64, item: &Value, problem: String) -> Self {
+    pub(crate) fn new(here: &Here, shell: Shell, item: &Value, problem: String) -> Self {
         let resource = here.resource;
         let columns = here.admin.0.settings.columns(resource);
         let reader = here.admin.0.settings.reader(resource, &shell.frame);
@@ -36,11 +38,16 @@ impl DeletePage {
             .map(|field| (field, reader.cell(field, item)));
         Self {
             title: value::title(resource, item),
-            item: format!("{}/{id}", resource.page),
+            item: format!("{}/{}", resource.page, value::key(item)),
             lines: lines.collect(),
+            warning: "Cette action est définitive.",
             shell,
             problem,
         }
+    }
+
+    pub(crate) fn warning(self, warning: &'static str) -> Self {
+        Self { warning, ..self }
     }
 }
 
@@ -64,13 +71,7 @@ async fn confirm(
         ));
     }
     let item = here.item(&visit, id).await?;
-    Ok(Page(DeletePage::new(
-        &here,
-        shell,
-        id,
-        &item,
-        String::new(),
-    )))
+    Ok(Page(DeletePage::new(&here, shell, &item, String::new())))
 }
 
 async fn delete(
@@ -90,7 +91,7 @@ async fn delete(
         Err(error) if matches!(error.kind, ErrorKind::Conflict | ErrorKind::Invalid) => {
             let item = here.item(&visit, id).await?;
             let status = error.kind.status();
-            let page = DeletePage::new(&here, shell, id, &item, error.message);
+            let page = DeletePage::new(&here, shell, &item, error.message);
             Ok((status, Page(page)).into_response())
         }
         Err(error) => Err(error),
