@@ -10,6 +10,7 @@ La première commande choisit le thème à la création. La deuxième le change 
 
 | Thème | Apparence |
 |---|---|
+| `riviere` | Charte d'Imbolo, sombre pour tout le monde, appliquée si rien n'est choisi |
 | `neutre` | Gris et formes simples, à personnaliser |
 | `registre` | Grands textes, angles discrets et bandeau foncé, pour un service ou une administration |
 | `galet` | Pilules, coins très arrondis et page blanche, pour un service grand public |
@@ -42,7 +43,7 @@ Ces bibliothèques créent des styles pendant la visite. L'application les autor
 
 ## Tailwind
 
-Dans un client, toutes les classes de Tailwind sont disponibles. Les couleurs de `tokens.css` y portent leur nom : `bg-action`, `text-discret`, `border-separateur`. Elles changent seules en mode sombre.
+Dans un client, toutes les classes de Tailwind sont disponibles. Les couleurs de `tokens.css` y portent leur nom : `bg-action`, `text-discret`, `border-separateur`. Elles suivent `tokens.css`, donc aussi son mode sombre.
 
 Les pages du serveur reprennent les couleurs et les formes, mais pas les classes : Tailwind a besoin de Node, que ces pages évitent.
 
@@ -50,7 +51,7 @@ Ce thème change aussi les paquets npm.
 
 ## Personnaliser
 
-Les couleurs, les textes, les espaces et les formes se règlent dans `interface/styles/tokens.css`. Un test refuse une couleur illisible, en clair ou en sombre.
+Les couleurs, les textes, les espaces et les formes se règlent dans `interface/styles/tokens.css`. Un test refuse une couleur illisible, dans chaque mode.
 
 Les classes des composants se règlent dans `interface/templates/composants.html` pour les pages du serveur, et dans `client/src/ui/classes.ts` pour le client.
 

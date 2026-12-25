@@ -33,7 +33,14 @@ fn change_le_theme_sans_toucher_aux_ecrans() {
         let tokens = root.join("interface/styles/tokens.css");
         assert!(fs::read_to_string(&tokens).unwrap().contains("Galet"));
 
-        for theme in ["tailwind", "material", "bootstrap", "registre", "neutre"] {
+        for theme in [
+            "tailwind",
+            "material",
+            "bootstrap",
+            "registre",
+            "neutre",
+            "riviere",
+        ] {
             succeeds(&fw(root, &["theme", theme]));
             assert_eq!(screens(root), before, "{kind} {theme}");
             let manifest = fs::read_to_string(root.join("fw.toml")).unwrap();
@@ -66,7 +73,7 @@ fn garde_les_paquets_du_developpeur() {
     assert!(String::from_utf8_lossy(&changed.stdout).contains("npm install --prefix client"));
     let themed = fs::read_to_string(&package).unwrap();
     assert!(themed.contains(own) && themed.contains("@mui/material"));
-    succeeds(&fw(root, &["theme", "neutre"]));
+    succeeds(&fw(root, &["theme", "riviere"]));
     assert_eq!(fs::read_to_string(&package).unwrap(), text);
 }
 
@@ -78,7 +85,7 @@ fn garde_une_apparence_personnalisee() {
     let root = &parent.path().join("essai");
     let tokens = root.join("interface/styles/tokens.css");
     let text = fs::read_to_string(&tokens).unwrap();
-    fs::write(&tokens, text.replace("#262626", "#202020")).unwrap();
+    fs::write(&tokens, text.replace("#5cc4a4", "#5cc4a5")).unwrap();
     let before = snapshot(root);
     let refused = fw(root, &["theme", "registre"]);
     assert!(!refused.status.success());

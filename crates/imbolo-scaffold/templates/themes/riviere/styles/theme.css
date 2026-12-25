@@ -1,0 +1,43 @@
+/* Rivière : le caïman dans la barre, la vallée en bas de page. Chargé avant les styles du projet. */
+.marque::before {
+  content: "";
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-end: 0.625rem;
+  background: url("riviere/symbole.svg") center / contain no-repeat;
+}
+
+.barre .navigation a {
+  color: var(--couleur-texte-discret);
+}
+
+.barre .navigation a:hover,
+.barre .navigation a[aria-current="page"] {
+  color: var(--couleur-texte);
+  text-decoration-color: var(--couleur-action);
+  text-underline-offset: 0.5em;
+}
+
+h1 {
+  letter-spacing: -0.02em;
+}
+
+main a:not(.bouton) {
+  color: #83dabd;
+}
+
+.tableau tbody tr:hover {
+  background: var(--couleur-secondaire);
+}
+
+body::after {
+  content: "";
+  flex: none;
+  height: clamp(6rem, 12vw, 11rem);
+  background: url("riviere/paysage.svg") bottom / 100% 100% no-repeat;
+}
+
+/* L'accueil a déjà sa vallée. */
+body:has(.bienvenue)::after {
+  content: none;
+}

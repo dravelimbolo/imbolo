@@ -25,7 +25,7 @@ execution = "local"
 | `architecture.deploiement` | `monolithe`, `monolithe-modulaire`, `evenementiel`, `microservices` | Obligatoire |
 | `defaults.database` | `postgres`, `mysql`, `sqlite` | Aucune base proposée |
 | `interface.clients` | Liste : `serveur`, `react`, `vue`, `angular` | Aucune interface |
-| `interface.theme` | `neutre`, `registre`, `galet`, `bootstrap`, `material`, `tailwind` | `neutre` |
+| `interface.theme` | `riviere`, `neutre`, `registre`, `galet`, `bootstrap`, `material`, `tailwind` | `riviere` |
 | `interface.gabarits` | `askama`, `vue` : syntaxe des nouvelles pages du serveur | `askama` |
 | `interface.fuseau` | Nom comme `Europe/Paris` : heures des pages du serveur. Lancer ensuite `fw generate wiring` | `UTC` |
 | `langues` | Codes comme `["fr", "en"]`, au début du fichier. Voir [les langues](langues.md) | Une seule langue |

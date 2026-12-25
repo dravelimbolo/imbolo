@@ -25,7 +25,7 @@ pub struct Arguments {
     /// Écrans fournis avec le projet [défaut : aucun]
     #[arg(long, value_enum)]
     interface: Option<super::interface::Choice>,
-    /// Apparence des écrans [défaut : neutre]
+    /// Apparence des écrans [défaut : riviere]
     #[arg(long, value_enum, value_name = "NOM")]
     theme: Option<super::theme::Choice>,
     /// Syntaxe des pages du serveur : askama, proche de Twig, ou vue [défaut : askama]
