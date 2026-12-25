@@ -1878,6 +1878,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "imbolo-admin"
+version = "0.1.0"
+dependencies = [
+ "askama",
+ "axum",
+ "imbolo-runtime",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "tokio",
+ "tower",
+ "tracing",
+]
+
+[[package]]
 name = "imbolo-arch"
 version = "0.1.0"
 dependencies = [
@@ -1930,6 +1945,7 @@ name = "imbolo-codegen"
 version = "0.1.0"
 dependencies = [
  "imbolo-manifest",
+ "proc-macro2",
  "quote",
  "sha2 0.10.9",
  "syn 2.0.119",

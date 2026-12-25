@@ -1,0 +1,22 @@
+{% extends "cadre.html" %}
+{% block titre %}{{ shell.frame.t("Supprimer") }}{% endblock %}
+{% block chemin %}<nav class="chemin" aria-label="{{ shell.frame.t("Fil d'Ariane") }}"><ol>
+  <li><a href="/administration">{{ shell.frame.t("Accueil") }}</a></li>
+  <li><a href="{{ resource.page }}">{{ shell.frame.t(resource.title) }}</a></li>
+  <li><a href="{{ item }}">{{ title }}</a></li>
+</ol></nav>{% endblock %}
+{% block contenu %}
+<div class="etroite">
+  <h1>{{ shell.with("Supprimer « {} » ?", title) }}</h1>
+  {% if !problem.is_empty() %}{% call ui::refus(shell.frame.t(problem)) %}{% endcall %}{% endif %}
+  <dl class="lecture">
+    {% for (champ, cellule) in lines %}<div><dt>{{ shell.frame.t(champ.label) }}</dt><dd>{% call ui::valeur(cellule, false) %}{% endcall %}</dd></div>
+    {% endfor %}
+  </dl>
+  <p>{{ shell.frame.t("Cette action est définitive.") }}</p>
+  <form class="actions" method="post" action="{{ item }}/supprimer">
+    <button class="bouton destructif" type="submit">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</button>
+    <a href="{{ item }}">{{ shell.frame.t("Annuler") }}</a>
+  </form>
+</div>
+{% endblock %}

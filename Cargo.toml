@@ -15,6 +15,7 @@ repository = "https://github.com/dravelimbolo/imbolo"
 anyhow = "1"
 argon2 = "0.6"
 async-trait = "0.1"
+askama = "0.16"
 aws-lc-rs = "1"
 base64 = "0.22"
 axum = { version = "0.8", features = ["macros", "ws"] }

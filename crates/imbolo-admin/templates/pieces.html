@@ -1,0 +1,34 @@
+{# Pièces communes aux écrans de l'administration. #}
+
+{# L'icône double toujours un texte ou un aria-label : elle reste muette. #}
+{% macro icone(nom) %}<svg class="icone" aria-hidden="true"><use href="/administration/fichiers/icones.svg#{{ nom }}"/></svg>{% endmacro %}
+
+{% macro avis(texte) %}
+<p class="avis" role="status"><svg class="icone" aria-hidden="true"><use href="/administration/fichiers/icones.svg#circle-check"/></svg><span>{{ texte }}</span></p>
+{% endmacro %}
+
+{% macro refus(texte) %}
+<p class="avis avis-refus" role="alert"><svg class="icone" aria-hidden="true"><use href="/administration/fichiers/icones.svg#circle-alert"/></svg><span>{{ texte }}</span></p>
+{% endmacro %}
+
+{# lien : une adresse s'ouvre depuis la fiche, pas depuis la liste. #}
+{% macro valeur(cellule, lien) %}
+{%- match cellule -%}
+  {%- when Cell::Empty -%}<span class="absent">{{ shell.frame.t("Non renseigné") }}</span>
+  {%- when Cell::Text with (texte) -%}{{ texte }}
+  {%- when Cell::Link with (adresse, texte) -%}{% if lien %}<a href="{{ adresse }}" rel="noreferrer">{{ texte }}</a>{% else %}{{ texte }}{% endif %}
+  {%- when Cell::Color with (couleur) -%}<svg class="couleur" aria-hidden="true"><rect width="100%" height="100%" fill="{{ couleur }}"/></svg>{{ couleur }}
+{%- endmatch -%}
+{% endmacro %}
+
+{% macro etiquette(saisie) %}{{ shell.frame.t(saisie.field.label) }}{% if !saisie.field.is_required %} <span class="option">{{ shell.frame.t("(facultatif)") }}</span>{% endif %}{% endmacro %}
+
+{% macro description(saisie) %}
+{%- if !saisie.error.is_empty() %} aria-invalid="true"{% endif %}
+{%- if !saisie.error.is_empty() || !saisie.help(shell.frame).is_empty() %} aria-describedby="{% if !saisie.help(shell.frame).is_empty() %}{{ saisie.field.name }}-aide {% endif %}{% if !saisie.error.is_empty() %}{{ saisie.field.name }}-erreur{% endif %}"{% endif %}
+{%- endmacro %}
+
+{% macro dessous(saisie) %}
+{% if !saisie.help(shell.frame).is_empty() %}<p class="aide" id="{{ saisie.field.name }}-aide">{{ saisie.help(shell.frame) }}</p>{% endif %}
+{% if !saisie.error.is_empty() %}<p class="faute" id="{{ saisie.field.name }}-erreur"><svg class="icone" aria-hidden="true"><use href="/administration/fichiers/icones.svg#circle-alert"/></svg>{{ shell.frame.t(saisie.error) }}</p>{% endif %}
+{% endmacro %}

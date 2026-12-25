@@ -1,0 +1,20 @@
+{# Fichiers joints. Attend `files`, `shell` et `can_edit`. #}
+{% for joint in files %}
+<section class="joint">
+  <h2>{{ shell.frame.t(joint.field.label) }}</h2>
+  {% if let Some(fichier) = joint.info %}
+  {% if fichier.is_image() %}<a href="{{ joint.content }}"><img src="{{ joint.content }}" alt="{{ fichier.name }}"></a>
+  {% else %}<p><a href="{{ joint.content }}">{% call ui::icone("download") %}{% endcall %}{{ fichier.name }}</a></p>{% endif %}
+  {% else %}<p class="absent">{{ shell.frame.t("Aucun fichier") }}</p>{% endif %}
+  {% if can_edit %}
+  <form method="post" action="{{ joint.action }}" enctype="multipart/form-data">
+    <input type="file" name="fichier" aria-label="{{ shell.frame.t(joint.field.label) }}" required>
+    <button class="bouton" type="submit">{% call ui::icone("upload") %}{% endcall %}{% if joint.info.is_some() %}{{ shell.frame.t("Remplacer") }}{% else %}{{ shell.frame.t("Envoyer") }}{% endif %}</button>
+  </form>
+  {% if joint.info.is_some() %}<details class="retrait">
+    <summary class="lien">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Retirer le fichier") }}</summary>
+    <form method="post" action="{{ joint.action }}/retirer"><button class="bouton destructif" type="submit">{{ shell.frame.t("Confirmer le retrait") }}</button></form>
+  </details>{% endif %}
+  {% endif %}
+</section>
+{% endfor %}

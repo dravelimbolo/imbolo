@@ -1,0 +1,34 @@
+{% extends "cadre.html" %}
+{% block titre %}{{ title }}{% endblock %}
+{% block chemin %}{% include "chemin.html" %}{% endblock %}
+{% block contenu %}
+<div class="titre"><h1>{{ title }}</h1></div>
+{% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
+<div class="colonnes{% if item.is_empty() || files.is_empty() && !can_delete %} seule{% endif %}">
+  <form class="fiche" method="post" action="{% if item.is_empty() %}{{ resource.page }}/ajouter{% else %}{{ item }}{% endif %}">
+    {% if !item.is_empty() %}<input type="hidden" name="_empreinte" value="{{ fingerprint }}">{% endif %}
+    {% for (nom, saisies) in sections %}
+    <div class="partie">
+      {% if !nom.is_empty() %}<h2>{{ shell.frame.t(nom) }}</h2>{% endif %}
+      <div class="grille">
+        {% for saisie in saisies %}{% include "champ.html" %}{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    {% if item.is_empty() && resource.files().next().is_some() %}<p class="aide joindre">{{ shell.frame.t("Un fichier se joint après l'enregistrement.") }}</p>{% endif %}
+    <div class="actions">
+      <button class="bouton principal" type="submit">{% call ui::icone("check") %}{% endcall %}{{ shell.frame.t("Enregistrer") }}</button>
+      <button class="bouton" type="submit" name="_suite" value="rester">{{ shell.frame.t("Enregistrer et continuer") }}</button>
+      <button class="bouton" type="submit" name="_suite" value="autre">{{ shell.frame.t("Enregistrer et ajouter un autre") }}</button>
+      <a href="{{ resource.page }}">{{ shell.frame.t("Annuler") }}</a>
+    </div>
+  </form>
+  {% if !item.is_empty() && (!files.is_empty() || can_delete) %}
+  <div class="marge">
+    {% let can_edit = true %}
+    {% include "fichiers.html" %}
+    {% if can_delete %}<a class="lien danger" href="{{ item }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
