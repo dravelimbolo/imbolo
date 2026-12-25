@@ -19,7 +19,9 @@ fw migrate
 | `POST /api/v1/auth/double-authentification/retrait` | Retirer la protection, avec mot de passe et code | Connecté |
 | `GET /api/v1/auth/externe` | Lister les fournisseurs externes | Public |
 | `GET /auth/externe/{fournisseur}` | Partir vers le fournisseur | Public |
-| `POST /api/v1/auth/externe/{fournisseur}/liaison` | Relier le fournisseur au compte ouvert, rend l'adresse à ouvrir | Connecté |
+| `GET /api/v1/auth/externe/liaisons` | Lister les fournisseurs reliés à son compte | Connecté |
+| `POST /api/v1/auth/externe/{fournisseur}/liaison` | Relier le fournisseur au compte ouvert, avec mot de passe et code, rend l'adresse à ouvrir | Connecté |
+| `POST /api/v1/auth/externe/{fournisseur}/retrait` | Retirer un fournisseur, avec mot de passe et code | Connecté |
 | `GET /auth/externe/{fournisseur}/retour` | Terminer la connexion au retour | Public |
 | `GET /api/v1/auth/comptes` | Lister les comptes | Rôle `admin` |
 | `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
@@ -40,6 +42,7 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 | `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
 | `/auth/pages/inscription` | Création d'un compte |
 | `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
+| `/auth/pages/liaison/{fournisseur}` et `/retrait` | Relier ou retirer un fournisseur, après confirmation du mot de passe |
 | `/auth/pages/preferences` | Langue et fuseau |
 | `/auth/pages/mot-de-passe` | Changement de mot de passe |
 | `/auth/pages/mot-de-passe/oubli` et `/choix` | Mot de passe oublié, avec l'envoi de messages |
@@ -49,11 +52,13 @@ Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est j
 
 ## Premier administrateur
 
-Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
+Définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD`, puis se connecter avec ces valeurs. Le compte est créé à la première connexion ou inscription, avant de l'examiner : personne ne peut prendre cette adresse avant. Un compte existant n'est jamais modifié. Retirer ensuite ces deux variables.
 
 ## Double authentification
 
 La connexion demande alors un champ `code` : celui du téléphone, ou un code de secours. Un code ne sert qu'une fois, même si deux connexions arrivent ensemble. Les codes de secours sont affichés une seule fois et seule leur empreinte est stockée.
+
+L'activation ferme les autres sessions du compte. Après 20 codes faux en une heure, d'où qu'ils viennent, les codes du téléphone sont suspendus pour ce compte. Les codes de secours restent acceptés. Seule une personne qui connaît le mot de passe peut en arriver là : le journal le signale, et il faut alors changer ce mot de passe.
 
 ## Connexion par un fournisseur externe
 
@@ -69,11 +74,11 @@ La connexion demande alors un champ `code` : celui du téléphone, ou un code de
 
 L'adresse de retour à déclarer chez le fournisseur est `<FW_PUBLIC_URL>/auth/externe/<nom>/retour`. Elle ne porte pas de version : le fournisseur la connaît, et une nouvelle version de l'API ne doit pas la changer.
 
-Un compte existant n'est jamais relié sur la seule foi de son adresse électronique. La personne se connecte d'abord à son compte, puis demande la liaison. Suivre un simple lien ne relie jamais rien.
+Un compte existant n'est jamais relié sur la seule foi de son adresse électronique. La personne se connecte d'abord à son compte, puis demande la liaison. Suivre un simple lien ne relie jamais rien. Une liaison ouvre ensuite le compte sans mot de passe : le mot de passe est donc demandé pour la créer et pour la retirer. Changer de mot de passe annule les liaisons commencées, mais garde celles qui existent : les vérifier dans la page du compte.
 
 Le fournisseur doit placer `email` et `email_verified` dans le jeton d'identité pour créer un compte. Certains ne le font pas : la création est alors refusée.
 
-La connexion externe ne demande pas le code de double authentification : cette vérification revient au fournisseur. Un compte créé ainsi n'a pas de mot de passe connu, donc il ne peut ni le changer ni activer la double authentification ici.
+La connexion externe ne demande pas le code de double authentification : cette vérification revient au fournisseur. Un compte créé ainsi n'a pas de mot de passe connu, donc il ne peut ni le changer, ni activer la double authentification, ni relier un autre fournisseur ici. Avec l'envoi de messages, « Mot de passe oublié » permet d'en choisir un.
 
 ## Où est vérifiée l'identité
 
@@ -100,6 +105,8 @@ Chaque processus vérifie les droits lui-même. Appeler un service sans passer p
 | Cookie | `HttpOnly`, `SameSite=Lax`, `Secure` et préfixe `__Host-` hors développement |
 | Durée d'une session | 7 jours |
 | Échecs de connexion | 5 par minute pour un compte depuis une adresse, 20 par minute depuis une adresse, inscriptions par message comprises. Pour un bureau qui partage une adresse, changer cette seconde limite avec `FW_LOGIN_LIMIT` |
+| Inscriptions et départs vers un fournisseur | 20 par minute depuis une adresse, avec la même variable |
+| Codes faux | 20 par heure pour un compte, toutes adresses confondues |
 
 Les règles sensibles sont dans la crate `imbolo-auth` : une correction profite au projet dès la mise à jour. Le module `modules/auth` appartient au développeur, qui y règle la durée des sessions et l'ouverture des inscriptions.
 
@@ -107,5 +114,5 @@ Les règles sensibles sont dans la crate `imbolo-auth` : une correction profite 
 
 1. Sans `fw add mail`, l'adresse électronique n'est pas confirmée et un mot de passe oublié est perdu.
 2. Sans `fw add mail`, l'inscription révèle qu'une adresse est déjà utilisée. La connexion ne le révèle pas.
-3. Les échecs de connexion sont comptés en mémoire, par processus.
+3. Les échecs de connexion et les codes faux sont comptés en mémoire, par processus. Un redémarrage les oublie.
 4. Le secret du téléphone est lisible dans la base, car il faut le relire pour vérifier un code. Protéger les accès et les sauvegardes de la base.

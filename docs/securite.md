@@ -5,6 +5,7 @@ Ces protections sont actives dans tous les processus, sans aucun réglage.
 | Protection | Valeur par défaut | Réglage |
 |---|---|---|
 | Taille d'une requête | 1 Mio | `FW_BODY_LIMIT`, en octets |
+| Champs d'un formulaire | 2 000, cases cochées comprises | |
 | Taille d'un envoi de fichier | 5 Mio | `FW_FILE_LIMIT`, en octets |
 | Durée de traitement | 30 secondes | `FW_TIMEOUT`, en secondes |
 | Requête d'un autre site | Écriture refusée (CSRF) | `FW_TRUSTED_ORIGINS`, adresses séparées par des virgules |
@@ -34,6 +35,14 @@ Routes::new()
 | `Access::Role("nom")` | Les personnes ayant ce rôle | 401 ou 403 |
 
 La règle est vérifiée avant l'exécution de la fonction. Sans module d'[identité](comptes.md), seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
+
+`Access::Authenticated` accepte toute personne connectée. Si l'inscription est ouverte, chacun peut donc s'inscrire puis lire ce que cette règle protège. Trois réponses existent :
+
+| Besoin | Solution |
+|---|---|
+| Seule l'équipe lit | `Access::Role("nom")` sur la lecture |
+| Seules des personnes choisies ont un compte | `open_registration: false` dans `modules/auth/src/lib.rs` |
+| Chacun lit ses propres éléments | Garder l'identifiant du compte avec l'élément, et le comparer à `Identity` dans le service |
 
 ## Requêtes d'un autre site
 

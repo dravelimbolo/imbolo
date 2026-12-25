@@ -1,5 +1,7 @@
 # Application témoin
 
+Cet exemple n'est pas fait pour être mis en ligne : sans comptes, chacun peut y ajouter un produit.
+
 Cette boutique sert à éprouver `fw evolve`. Le stockage est en mémoire : les données disparaissent à l'arrêt.
 
 ```mermaid
