@@ -39,6 +39,15 @@ impl List {
             .any(|name| !self.form.value(name).is_empty())
     }
 
+    /// Indique si un filtre, en plus du texte cherché, réduit la liste.
+    #[must_use]
+    pub fn is_narrowed(&self) -> bool {
+        let filters = self.filters.iter().filter(|name| **name != "search");
+        filters
+            .into_iter()
+            .any(|name| !self.form.value(name).is_empty())
+    }
+
     /// Adresse d'une page, avec les mêmes critères.
     #[must_use]
     pub fn at(&self, page: u64) -> String {

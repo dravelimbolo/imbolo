@@ -5,9 +5,9 @@
 <button class="bouton bouton-{{ genre }}" type="submit">{{ libelle }}</button>
 {% endmacro %}
 
-{# Même apparence qu'un bouton, pour ouvrir une page. #}
-{% macro lien_bouton(href, libelle, genre="principal") %}
-<a class="bouton bouton-{{ genre }}" href="{{ href }}">{{ libelle }}</a>
+{# Même apparence qu'un bouton, pour ouvrir une page. icone : nom d'un dessin placé avant le texte. #}
+{% macro lien_bouton(href, libelle, genre="principal", icone="") %}
+<a class="bouton bouton-{{ genre }}" href="{{ href }}">{% if !icone.is_empty() %}{% call icone(icone) %}{% endcall %}{% endif %}{{ libelle }}</a>
 {% endmacro %}
 
 {# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe ou un code n'est jamais réaffiché. #}
@@ -113,9 +113,9 @@
 
 {# Texte à chercher dans une liste. #}
 {% macro recherche(form, libelle) %}
-<div class="champ">
-  <label for="search">{{ libelle }}</label>
-  <input id="search" name="search" type="search" autocomplete="off" value="{{ form.value("search") }}">
+<div class="loupe">
+  <input id="search" name="search" type="search" autocomplete="off" value="{{ form.value("search") }}" aria-label="{{ libelle }}" placeholder="{{ libelle }}">
+  <button type="submit" aria-label="{{ frame.t("Rechercher") }}">{% call icone("chercher") %}{% endcall %}</button>
 </div>
 {% endmacro %}
 
@@ -164,4 +164,27 @@
   <p>{{ message }}</p>
   {{ caller() }}
 </div>
+{% endmacro %}
+
+{# Dessins de Lucide, sous licence ISC. Un dessin accompagne un texte : il n'est jamais lu. #}
+{% macro icone(nom) %}<svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% match nom %}{% when "plus" %}<path d="M5 12h14M12 5v14"/>{% when "modifier" %}<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4"/>{% when "supprimer" %}<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>{% when "chercher" %}<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>{% when "retour" %}<path d="m12 19-7-7 7-7M19 12H5"/>{% when "suite" %}<path d="M5 12h14M12 5l7 7-7 7"/>{% when "cle" %}<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4M21 2l-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>{% when "bouclier" %}<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>{% when "langue" %}<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>{% when "lien" %}<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>{% when "image" %}<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>{% when _ %}{% endmatch %}</svg>{% endmacro %}
+
+{# Image d'un élément. Sans adresse, un dessin garde sa place. #}
+{% macro image(adresse) %}
+{% if adresse.is_empty() %}<span class="objet-image sans-image">{% call icone("image") %}{% endcall %}</span>
+{% else %}<img class="objet-image" src="{{ adresse }}" alt="" loading="lazy">{% endif %}
+{% endmacro %}
+
+{# etendue : Span, préparé par le contrôleur. #}
+{% macro pagination(etendue) %}
+<nav class="pages" aria-label="{{ frame.t("Pages de la liste") }}">
+  <p>{{ frame.t(etendue.text()) }}</p>
+  {% if !etendue.is_alone() %}
+  {% if !etendue.previous.is_empty() %}<a class="bouton bouton-secondaire" href="{{ etendue.previous }}" rel="prev">{% call icone("retour") %}{% endcall %}{{ frame.t("Page précédente") }}</a>{% endif %}
+  <ul role="list">
+    {% for page in etendue.links %}{% if page.address.is_empty() %}<li aria-hidden="true">…</li>{% else %}<li><a href="{{ page.address }}"{% if page.is_current %} aria-current="page"{% endif %} aria-label="{{ frame.t("Page " ~ page.number) }}">{{ page.number }}</a></li>{% endif %}{% endfor %}
+  </ul>
+  {% if !etendue.next.is_empty() %}<a class="bouton bouton-secondaire" href="{{ etendue.next }}" rel="next">{{ frame.t("Page suivante") }}{% call icone("suite") %}{% endcall %}</a>{% endif %}
+  {% endif %}
+</nav>
 {% endmacro %}

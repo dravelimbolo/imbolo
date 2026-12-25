@@ -35,7 +35,7 @@ use crate::ScaffoldError;
 use crate::workspace::{Workspace, reversible};
 use render::render;
 
-const RESERVED_FILE_NAMES: [&str; 16] = [
+const RESERVED_FILE_NAMES: [&str; 17] = [
     "check_links",
     "complete",
     "content",
@@ -43,6 +43,7 @@ const RESERVED_FILE_NAMES: [&str; 16] = [
     "create",
     "database",
     "delete",
+    "fiche",
     "find",
     "insert",
     "links",

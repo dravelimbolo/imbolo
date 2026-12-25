@@ -4,36 +4,54 @@
 {% block titre %}{{ frame.t("Mon compte") }}{% endblock %}
 
 {% block contenu %}
-<h1>{{ frame.t("Mon compte") }}</h1>
-<p>{{ profile.email }}</p>
-<div class="cartes">
-  {% call ui::carte(frame.t("Mot de passe")) %}
-  <p>{{ frame.t("Le changer ferme toutes les sessions ouvertes.") }}</p>
-  <p><a href="/auth/pages/mot-de-passe">{{ frame.t("Changer le mot de passe") }}</a></p>
-  {% endcall %}
-  {% call ui::carte(frame.t("Double authentification")) %}
-  {% if profile.has_second_factor %}
-  <p>{{ frame.t("Active : un code est demandé à chaque connexion.") }}</p>
-  <p><a href="/auth/pages/double-authentification/retrait">{{ frame.t("Retirer la double authentification") }}</a></p>
-  {% else %}
-  <p>{{ frame.t("Inactive : le mot de passe suffit pour se connecter.") }}</p>
-  <p><a href="/auth/pages/double-authentification">{{ frame.t("Activer la double authentification") }}</a></p>
-  {% endif %}
-  {% endcall %}
-  {% call ui::carte(frame.t("Langue et fuseau")) %}
-  <p>{{ frame.t("Ils changent les textes, les dates et les courriels.") }}</p>
-  <p><a href="/auth/pages/preferences">{{ frame.t("Changer la langue ou le fuseau") }}</a></p>
-  {% endcall %}
-  {% if !providers.is_empty() || !linked.is_empty() %}
-  {% call ui::carte(frame.t("Connexion externe")) %}
-  <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>
-  {% for provider in linked %}
-  <p><a href="/auth/pages/liaison/{{ provider }}/retrait">{{ frame.t("Retirer " ~ provider) }}</a></p>
-  {% endfor %}
-  {% for provider in providers %}
-  <p><a href="/auth/pages/liaison/{{ provider }}">{{ frame.t("Relier " ~ provider) }}</a></p>
-  {% endfor %}
-  {% endcall %}
-  {% endif %}
+<div class="entete">
+  <h1>{{ frame.t("Mon compte") }}</h1>
+  <p>{{ profile.email }}</p>
 </div>
+<ul class="reglages" role="list">
+  <li>
+    {% call ui::icone("cle") %}{% endcall %}
+    <div>
+      <h2>{{ frame.t("Mot de passe") }}</h2>
+      <p>{{ frame.t("Le changer ferme toutes les sessions ouvertes.") }}</p>
+    </div>
+    <div class="actions"><a class="bouton bouton-secondaire" href="/auth/pages/mot-de-passe">{{ frame.t("Changer le mot de passe") }}</a></div>
+  </li>
+  <li>
+    {% call ui::icone("bouclier") %}{% endcall %}
+    <div>
+      <h2>{{ frame.t("Double authentification") }}</h2>
+      <p>{% if profile.has_second_factor %}{{ frame.t("Active : un code est demandé à chaque connexion.") }}{% else %}{{ frame.t("Inactive : le mot de passe suffit pour se connecter.") }}{% endif %}</p>
+    </div>
+    <div class="actions">
+      {% if profile.has_second_factor %}<a class="bouton bouton-secondaire" href="/auth/pages/double-authentification/retrait">{{ frame.t("Retirer la double authentification") }}</a>
+      {% else %}<a class="bouton bouton-secondaire" href="/auth/pages/double-authentification">{{ frame.t("Activer la double authentification") }}</a>{% endif %}
+    </div>
+  </li>
+  <li>
+    {% call ui::icone("langue") %}{% endcall %}
+    <div>
+      <h2>{{ frame.t("Langue et fuseau") }}</h2>
+      <p>{{ frame.t("Ils changent les textes, les dates et les courriels.") }}</p>
+    </div>
+    <div class="actions"><a class="bouton bouton-secondaire" href="/auth/pages/preferences">{{ frame.t("Changer la langue ou le fuseau") }}</a></div>
+  </li>
+  {% if !providers.is_empty() || !linked.is_empty() %}
+  <li>
+    {% call ui::icone("lien") %}{% endcall %}
+    <div>
+      <h2>{{ frame.t("Connexion externe") }}</h2>
+      <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>
+    </div>
+    <div class="actions">
+      {% for provider in linked %}
+      <a class="bouton bouton-secondaire" href="/auth/pages/liaison/{{ provider }}/retrait">{{ frame.t("Retirer " ~ provider) }}</a>
+      {% endfor %}
+      {% for provider in providers %}
+      <a class="bouton bouton-secondaire" href="/auth/pages/liaison/{{ provider }}">{{ frame.t("Relier " ~ provider) }}</a>
+      {% endfor %}
+    </div>
+  </li>
+  {% endif %}
+</ul>
 {% endblock %}

@@ -80,14 +80,54 @@
 }
 
 .filtres {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
+  display: grid;
   gap: var(--espace-4);
 }
 
-.filtres > :has(input[type="search"]) {
-  min-width: 12rem;
+.loupe {
+  position: relative;
+  max-width: 32rem;
+}
+
+.loupe input {
+  width: 100%;
+  min-height: var(--cible);
+  padding-inline: var(--espace-4) calc(var(--cible) + var(--espace-2));
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--couleur-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.loupe input::placeholder {
+  color: var(--couleur-texte-discret);
+  opacity: 1;
+}
+
+.loupe button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--cible);
+  border: 0;
+  background: none;
+  color: var(--couleur-texte-discret);
+  cursor: pointer;
+}
+
+.volet summary {
+  width: fit-content;
+  font-weight: 600;
+}
+
+.volet-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--espace-4);
+  padding-block: var(--espace-2) var(--espace-4);
 }
 
 /* Champ */
@@ -315,4 +355,239 @@ dt {
   background: var(--couleur-surface);
   border: 1px solid var(--couleur-separateur);
   border-radius: var(--arrondi);
+}
+
+/* Dessin placé à côté d'un texte. */
+.icone {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.bouton:has(.icone) {
+  gap: var(--espace-2);
+}
+
+.retour a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: var(--cible);
+  text-decoration: none;
+}
+
+.geste {
+  gap: var(--espace-2);
+  padding-inline: var(--espace-2);
+  text-decoration: none;
+}
+
+/* Grille d'images */
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--espace-12) var(--espace-8);
+  padding: 0;
+  list-style: none;
+}
+
+.objet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--espace-1) var(--espace-3);
+  text-decoration: none;
+}
+
+.objet-image {
+  display: grid;
+  grid-column: 1 / -1;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-block-end: var(--espace-2);
+  object-fit: cover;
+  background: var(--couleur-secondaire);
+  color: var(--couleur-texte-discret);
+}
+
+.sans-image .icone {
+  width: 3rem;
+  height: 3rem;
+}
+
+.objet-nom {
+  font-size: var(--texte-section);
+  font-weight: 600;
+}
+
+.objet:is(:hover, :focus-visible) .objet-nom {
+  text-decoration: underline;
+}
+
+.objet-montant {
+  font-size: var(--texte-section);
+  font-variant-numeric: tabular-nums;
+}
+
+.objet-faits {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 var(--espace-4);
+  color: var(--couleur-texte-discret);
+}
+
+/* Lu par un lecteur d'écran, invisible ailleurs. */
+.lu {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Fiche d'un élément */
+.fiche-texte {
+  display: grid;
+  align-content: start;
+  gap: var(--espace-6);
+}
+
+.fiche-recit {
+  white-space: pre-line;
+}
+
+.valeurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  column-gap: var(--espace-8);
+}
+
+.valeurs div {
+  padding-block: var(--espace-3);
+  border-block-end: 1px solid var(--couleur-separateur);
+}
+
+.fiche-tarif {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espace-2) var(--espace-6);
+  padding-block-end: var(--espace-6);
+  border-block-end: 1px solid var(--couleur-separateur);
+}
+
+.fiche-tarif .objet-montant {
+  font-size: var(--texte-titre);
+  font-weight: 600;
+}
+
+@media (min-width: 60rem) {
+  .fiche-illustree {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--espace-12);
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .fiche-illustree {
+    display: grid;
+    gap: var(--espace-6);
+  }
+}
+
+/* Pages d'une liste */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-3);
+}
+
+.pages p {
+  margin-inline-end: auto;
+  color: var(--couleur-texte-discret);
+  font-variant-numeric: tabular-nums;
+}
+
+.pages ul {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+}
+
+.pages li {
+  display: grid;
+  place-items: center;
+  min-width: var(--cible);
+  min-height: var(--cible);
+}
+
+.pages li a {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--arrondi-bouton);
+  text-decoration: none;
+}
+
+.pages li a:hover {
+  background: var(--couleur-secondaire);
+}
+
+.pages li a[aria-current="page"] {
+  background: var(--couleur-secondaire);
+  font-weight: 700;
+}
+
+/* Formulaire d'un élément : les champs courts se placent côte à côte. */
+.formulaire-large {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  column-gap: var(--espace-8);
+  max-width: none;
+}
+
+.formulaire-large > :is(.alerte, .actions, fieldset, :has(> textarea)) {
+  grid-column: 1 / -1;
+}
+
+/* Réglages, un par ligne. */
+.reglages {
+  padding: 0;
+  list-style: none;
+}
+
+.reglages li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-4);
+  padding-block: var(--espace-6);
+  border-block-end: 1px solid var(--couleur-separateur);
+}
+
+.reglages p {
+  color: var(--couleur-texte-discret);
+}
+
+.reglages .icone {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (max-width: 40rem) {
+  .reglages li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .reglages li > .actions {
+    grid-column: 2;
+  }
 }

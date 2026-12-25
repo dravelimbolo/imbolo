@@ -7,7 +7,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use imbolo_runtime::Result;
 use imbolo_runtime::access::Routes;
 use imbolo_runtime::input::{ {{choice_import}}Criteria, Form, FormState, Path};
-use imbolo_runtime::page::{Frame, List, Page, again, done};
+use imbolo_runtime::page::{Frame, List, Page, Span, again, done};
 
 use super::{{name}}::{{{Name}}Query, {{Name}}Request, CREATE, DELETE, READ, UPDATE};
 use {{service}}::{{name}}::{{Name}}Service;
@@ -32,7 +32,15 @@ struct ListPage {
 {{list_members}}    items: Vec<{{Name}}>,
     page: u64,
     pages: u64,
+    span: Span,
     can_create: bool,
+{{row_members}}}
+
+/// Un élément, avec tous ses champs.
+{{template:fiche}}
+struct SheetPage {
+    frame: Frame,
+    item: {{Name}},
     can_update: bool,
     can_delete: bool,
 }
@@ -63,6 +71,7 @@ pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
         .page("/ajout", CREATE, create_page)
         .page("/{id}", UPDATE, update_page)
         .action("/{id}", UPDATE, update)
+        .page("/{id}/fiche", READ, sheet)
         .page("/{id}/suppression", DELETE, delete_page)
         .action("/{id}/suppression", DELETE, delete)
 {{file_page_routes}}        .with_state(service)
@@ -77,19 +86,33 @@ async fn list(
     let page = query.page;
     let search = query.criteria()?;
     let items = service.list(&search, page, PAGE_SIZE).await?;
-    let pages = service.count(&search).await?.div_ceil(PAGE_SIZE);
+    let total = service.count(&search).await?;
+    let pages = total.div_ceil(PAGE_SIZE);
     let can_create = frame.allows(CREATE);
-    let can_update = frame.allows(UPDATE);
-    let can_delete = frame.allows(DELETE);
-{{list_choices}}    Ok(Page(ListPage {
-        list: List::new(LIST, FILTERS, {{list_form}}),
+{{row_rights}}{{list_choices}}    let list = List::new(LIST, FILTERS, {{list_form}});
+    let span = Span::new(&list, page, PAGE_SIZE, items.len() as u64, Some(total));
+    Ok(Page(ListPage {
+        list,
         frame,
         {{list_values}}        items,
         page,
         pages,
+        span,
         can_create,
-        can_update,
-        can_delete,
+{{row_values}}    }))
+}
+
+async fn sheet(
+    State(service): Service,
+    frame: Frame,
+    Path(id): Path<i64>,
+) -> Result<Page<SheetPage>> {
+    let item = service.find(id).await?;
+    Ok(Page(SheetPage {
+        can_update: frame.allows(UPDATE),
+        can_delete: frame.allows(DELETE),
+        frame,
+        item,
     }))
 }
 
