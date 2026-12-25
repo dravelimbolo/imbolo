@@ -28,26 +28,28 @@ fn options(name: &str) -> Options {
 
 #[test]
 fn le_projet_compile_et_ses_tests_passent() {
-    compiles("projet", None);
+    compiles("projet", None, Database::Postgres);
 }
 
 #[test]
 fn le_projet_avec_des_pages_compile_et_ses_tests_passent() {
-    compiles("pages", Some(InterfaceKind::Server));
+    // Les tests des comptes ouvrent leur base : seule SQLite ne demande aucun serveur.
+    compiles("pages", Some(InterfaceKind::Server), Database::Sqlite);
 }
 
-fn compiles(target: &str, interface: Option<InterfaceKind>) {
+fn compiles(target: &str, interface: Option<InterfaceKind>, database: Database) {
     let parent = tempfile::tempdir().unwrap();
     let root = parent.path().join("ma-boutique");
     fs::create_dir(&root).unwrap();
     let options = Options {
         interface,
+        database,
         ..options("ma-boutique")
     };
     create(&root, &options).unwrap();
     assert_eq!(fs::read_dir(parent.path()).unwrap().count(), 1);
     let manifest = Manifest::parse(&fs::read_to_string(root.join("fw.toml")).unwrap()).unwrap();
-    assert_eq!(manifest.defaults().database, Some(Database::Postgres));
+    assert_eq!(manifest.defaults().database, Some(database));
 
     let cargo = |arguments: &[&str]| {
         let output = Command::new("cargo")
