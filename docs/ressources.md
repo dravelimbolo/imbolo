@@ -9,7 +9,8 @@ cargo test --workspace
 
 | Élément | Valeur |
 |---|---|
-| Types | `text` (255 caractères), `int` (64 bits), `bool`, `date`, `datetime` |
+| Types | `text`, `longtext`, `email`, `url`, `phone`, `color`, `slug`, `choice`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, voir [les types](#types-de-champs) |
+| Attributs | `unique`, `index`, `min`, `max`, `scale`, `default`, voir [les attributs](#attributs-de-champs) |
 | Lien | `categorie:Categorie`, vers une ressource du même module |
 | Fichier | `photo:file?`, toujours facultatif |
 | Champ facultatif | Ajouter `?` au type |
@@ -17,6 +18,93 @@ cargo test --workspace
 | `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
 | `--plural` | Pluriel des URL et de la table. Par défaut, le nom suivi de `s` |
 | `--label` | Texte affiché, voir ci-dessous. Peut se répéter |
+| `--hint` | Aide affichée sous le libellé d'un champ, comme `--hint "isbn=13 chiffres"`. Peut se répéter |
+
+## Décrire une entité complète
+
+Un champ s'écrit `nom:type`, puis `?` s'il est facultatif, puis ses attributs séparés par des virgules.
+
+```text
+note:int?,min=1,max=5
+ │    │ │  └─ attributs
+ │    │ └─ facultatif
+ │    └─ type
+ └─ nom
+```
+
+```bash
+fw generate resource Membre --module annuaire \
+  nom:text,min=2,max=80 \
+  courriel:email,unique \
+  "telephone:phone?" \
+  "presentation:longtext?" \
+  statut:choice=actif/en_attente/suspendu,default=en_attente \
+  note:int,min=1,max=5,default=3 \
+  cotisation:decimal,min=0,default=25.00 \
+  inscrit_le:date \
+  "arrivee:time?" \
+  --hint "cotisation=En euros, pour une année"
+```
+
+Les guillemets évitent que le terminal interprète le `?`.
+
+### Types de champs
+
+| Type | Pour | Contrôle | Saisie | Longueur sans `max` |
+|---|---|---|---|---|
+| `text` | Un nom, un titre | Rempli | Une ligne | 255 |
+| `longtext` | Une description, un article | Rempli | Plusieurs lignes, absent de la liste | 10 000, 16 000 au plus |
+| `email` | Une adresse électronique | Un nom, `@` et un domaine | Clavier adapté | 254 |
+| `url` | L'adresse d'une page | `http` ou `https` seulement | Clavier adapté | 500 |
+| `phone` | Un téléphone | De 6 à 15 chiffres | Clavier numérique | 30 |
+| `color` | Une couleur | `#` et six chiffres hexadécimaux | Sélecteur, ou texte si facultative | 7 |
+| `slug` | Un nom dans une adresse, comme `mon-article` | Minuscules, chiffres et tirets | Une ligne | 100, 255 au plus |
+| `choice=a/b` | Une valeur parmi 2 à 50 | Une des valeurs | Liste déroulante | 40 |
+| `int` | Une quantité, une note | Entier de 64 bits | Nombre | |
+| `decimal` | Un prix, un poids | Nombre exact, sans arrondi | Nombre, avec le bon pas | |
+| `bool` | Oui ou non | | Case, ou liste si facultatif | |
+| `date` | Une naissance, une échéance | Date qui existe | Calendrier | |
+| `time` | Une heure d'ouverture | De 00:00 à 23:59 | Heure | |
+| `datetime` | Un moment précis | Moment avec son fuseau | Date et heure | |
+
+Un champ refusé donne 422, avec son explication dans `fields`. Un champ facultatif laissé vide n'est pas contrôlé.
+
+Un choix s'écrit en minuscules, sans accent : `en_attente` s'affiche « En attente ». Ce texte se traduit dans `traductions/en.toml`.
+
+Seul un message envoyé prouve qu'une adresse électronique existe : `email` arrête les fautes de frappe.
+
+### Attributs de champs
+
+| Attribut | Effet | Types |
+|---|---|---|
+| `min=1`, `max=5` | Limites d'un nombre, en nombres entiers | `int`, `decimal` |
+| `min=2`, `max=80` | Longueur en caractères | `text`, `longtext`, `slug` |
+| `scale=3` | Chiffres après la virgule, de 1 à 6. Deux par défaut | `decimal` |
+| `default=3` | Valeur déjà écrite dans le formulaire d'ajout | Tous, sauf dates, liens et champs facultatifs ou uniques |
+| `unique` | Refuse deux éléments avec la même valeur : 409, avec le champ dans `fields` | Textes courts, `int` et liens |
+| `index` | Accélère les recherches exactes et les tris sur ce champ | Tous, sauf `longtext`, liens et champs uniques |
+
+`default` aide la personne, il ne complète pas l'API : un appel sans ce champ reste refusé. Un remplacement incomplet ne peut donc pas effacer une valeur en silence.
+
+`unique` est garanti par la base, même si deux demandes arrivent ensemble. SQLite et PostgreSQL distinguent les majuscules, MySQL non. Plusieurs éléments peuvent laisser vide un champ unique et facultatif. Sur un lien, `membre:Membre,unique` donne au plus une carte par membre : c'est une relation un à un.
+
+### Changer une règle ensuite
+
+Les règles sont dans la fonction `errors` du métier, une ligne par champ :
+
+```rust
+let mut check = imbolo_runtime::rule::Check::new();
+check.text("nom", self.nom.as_str()).required().minimum(2).maximum(80);
+check.text("courriel", self.courriel.as_str()).required().maximum(254).email();
+check.number("note", self.note).minimum(1).maximum(5);
+check.decimal("cotisation", self.cotisation).minimum(0);
+if self.statut == "suspendu" && self.note > 3 {
+    check.refuse("note", "un membre suspendu ne dépasse pas 3");
+}
+check.errors()
+```
+
+Chaque champ garde sa première erreur. L'API, les pages et les clients reçoivent la même. Le commentaire `/// Champ : email,unique.` de la requête garde les attributs, pour qu'un client ajouté plus tard les retrouve. Voir la [décision](adr/031-types-et-attributs.md).
 
 ## Afficher un autre texte que le nom
 
@@ -62,9 +150,9 @@ Un élément absent donne 404 et un contenu refusé 422. Les tests du service ut
 
 | Paramètre | Effet | Champs concernés |
 |---|---|---|
-| `search` | Garde les éléments dont un texte contient cette valeur, sans tenir compte des majuscules | `text` |
-| `sort` | Trie du plus petit au plus grand, ou l'inverse avec `-` devant. `sort=-id` montre les plus récents | `id` et tous les champs, sauf les liens |
-| Nom du champ | Garde les éléments qui ont cette valeur : `actif=true`, `categorie_id=3` | `bool` et liens |
+| `search` | Garde les éléments dont un texte contient cette valeur, sans tenir compte des majuscules | Textes, sauf `color` et `choice` |
+| `sort` | Trie du plus petit au plus grand, ou l'inverse avec `-` devant. `sort=-id` montre les plus récents | `id` et tous les champs, sauf les liens et `longtext` |
+| Nom du champ | Garde les éléments qui ont cette valeur : `actif=true`, `categorie_id=3`, `statut=actif` | `bool`, `choice` et liens |
 
 Les critères se cumulent. Un paramètre vide ne compte pas, et un ordre inconnu donne 422. Les valeurs absentes sont toujours en dernier.
 
@@ -113,11 +201,25 @@ Les choix suivent la règle `READ` de la ressource, car ils servent aussi à fil
 
 Pour un lien vers un autre module, enregistrer l'identifiant dans un champ `int` et lire l'élément par le [contrat](regles-architecture.md) de ce module : chacun peut ainsi devenir un service. Voir la [décision](adr/023-relations.md).
 
+## Nombres à virgule
+
+`decimal` compte en unités entières : 12,50 est gardé `1250` dans la base. Le nombre reste exact, et l'ordre est le même avec SQLite, PostgreSQL et MySQL.
+
+| Endroit | Écriture |
+|---|---|
+| API | Texte `"12.50"`, car JavaScript arrondirait un nombre |
+| Formulaire | `12,5` ou `12.5` |
+| Page | `12,50` en français, `12.50` en anglais |
+| Code | `Decimal<2>` : `"12.50".parse()`, `Decimal::from(12)` ou `Decimal::from_units(1250)` |
+
+Un chiffre de trop après la virgule est refusé, jamais arrondi. Les calculs `checked_add`, `checked_sub` et `checked_mul` rendent `None` si le résultat est trop grand.
+
 ## Dates et heures
 
 | Type | Pour | Dans l'API | Dans la base |
 |---|---|---|---|
 | `date` | Une naissance, une échéance | `2026-07-14` | Date, sans fuseau |
+| `time` | Une ouverture, un départ | `09:30` | Heure, sans date ni fuseau |
 | `datetime` | Un moment précis, à la seconde | `2026-07-14T07:30:00Z` | Date et heure en UTC |
 
 L'API accepte tout décalage, comme `2026-07-14T09:30:00+02:00`, et répond toujours en UTC. Une heure sans fuseau est refusée. Les années vont de 1000 à 9999.
@@ -134,7 +236,7 @@ Lancer ensuite `fw generate wiring`. Avec des comptes, chaque personne peut [cho
 
 Au changement d'heure, une heure n'existe pas et une autre existe deux fois. La saisie est alors refusée avec une explication, plutôt que devinée. L'API permet de la préciser avec son décalage.
 
-Dans le code, `imbolo_runtime::time` fournit `Date`, `Instant` et la bibliothèque `jiff` pour les calculs. Voir la [décision](adr/020-dates.md).
+Dans le code, `imbolo_runtime::time` fournit `Date`, `Time`, `Instant` et la bibliothèque `jiff` pour les calculs. Voir la [décision](adr/020-dates.md).
 
 ## Exemples
 
@@ -185,6 +287,6 @@ Si une étape échoue, le projet retrouve son état initial.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
 3. Un lien va vers un seul élément. Un élément lié à plusieurs autres demande une ressource intermédiaire, et une ressource ne peut pas se viser elle-même.
 4. Une liste ne se trie pas par le nom d'un élément lié. Un filtre ne garde pas les éléments sans valeur.
-5. Un `bool` nommé `page`, `size`, `search`, `sort` ou `avis` n'a pas de filtre : la liste emploie déjà ces noms.
+5. Un `bool` ou un `choice` nommé `page`, `size`, `search`, `sort` ou `avis` n'a pas de filtre : la liste emploie déjà ces noms.
 6. Avec SQLite, la recherche distingue `É` de `é`. La place des accents dans l'ordre dépend de la base.
-4. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.
+7. Un rendez-vous futur garde son moment en UTC. Si un pays change ses règles entre-temps, son heure locale change.

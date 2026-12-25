@@ -52,8 +52,10 @@ struct ListPage {
 | `Bouton` | `genre` | Texte |
 | `LienBouton` | `to`, `genre` | Texte |
 | `Alerte` | `genre` | Texte |
-| `Champ` | `nom`, `libelle`, `type`, `aide`, `facultatif`, `autocomplete` | Aucun |
+| `Champ` | `nom`, `libelle`, `type`, `aide`, `step`, `facultatif`, `autocomplete` | Aucun |
 | `Case` | `nom`, `libelle` | Aucun |
+| `Zone` | `nom`, `libelle`, `aide`, `facultatif` | Aucun |
+| `ListeDeroulante` | `nom`, `libelle`, `valeurs`, `aide`, `facultatif`, `filtre` | Aucun |
 | `OuiNon` | `nom`, `libelle`, `filtre` | Aucun |
 | `Choix` | `nom`, `libelle`, `choix`, `facultatif`, `filtre` | Aucun |
 | `Recherche` | `libelle` | Aucun |

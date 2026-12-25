@@ -66,7 +66,8 @@ Les icônes viennent de Lucide. Leur licence est dans `styles/bienvenue/LICENCE-
 | Composant | Usage |
 |---|---|
 | `bouton`, `lien_bouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
-| `champ`, `case`, `oui_non` | Saisie avec libellé, aide et erreur |
+| `champ`, `zone`, `case`, `oui_non` | Saisie avec libellé, aide et erreur |
+| `choix`, `liste_deroulante` | Un élément lié, ou une valeur parmi des valeurs fixes |
 | `identifiant` | Adresse du compte, cachée, pour les gestionnaires de mots de passe |
 | `fichier`, `apercu` | Choix d'un fichier, et image déjà envoyée |
 | `carte` | Groupe d'informations |

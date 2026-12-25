@@ -11,6 +11,11 @@ Ce projet suit le versionnement sémantique.
 3. Pages de la boutique témoin : catalogue, fiche, commande, reçu et refus.
 4. Titres, descriptions et présentation des modules dans Swagger, avec le nom et la version du projet.
 5. Adresses `/docs` et `/health`, en plus de `/documentation` et `/sante`.
+6. Neuf types de champs : `longtext`, `email`, `url`, `phone`, `color`, `slug`, `choice`, `decimal` et `time`.
+7. Attributs de champs : `unique`, `index`, `min`, `max`, `scale` et `default`, et l'option `--hint`.
+8. Relation un à un, avec un lien `unique`.
+9. Règles de champs réutilisables dans `imbolo_runtime::rule`, et nombres exacts dans `imbolo_runtime::decimal`.
+10. Composants `Zone` et `ListeDeroulante`, dans les pages du serveur et les trois clients.
 
 ### Modifié
 
@@ -23,6 +28,9 @@ Ce projet suit le versionnement sémantique.
 1. La documentation de `POST /notifications` annonçait 200 au lieu de 202.
 2. Un client refusait une date obligatoire avec un libellé.
 3. `fw check` échouait avec un tableau de bord et aucune ressource.
+4. `fw check` refusait une ressource de plus de onze champs : une correspondance simple compte maintenant une fois.
+5. `fw check` refusait un module de plus de cinq ressources avec pages : chacune a maintenant sa fonction dans `resources.rs`.
+6. Le client Vue arrondissait le texte d'une saisie de nombre.
 
 ## 0.1.0, à dater le jour de la publication
 
