@@ -18,7 +18,7 @@ use crate::topology::{
     APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
 use crate::{
-    CodegenError, certificates, client, deployment, events, navigation,
+    CodegenError, certificates, client, deployment, events, navigation, permissions,
     project::{self, Project},
 };
 
@@ -66,6 +66,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         };
         generator.write(&mut files)?;
     }
+    permissions::generate(root, manifest, &mut files)?;
     if manifest.has_interface(InterfaceKind::Server) {
         files.insert(navigation::PATH.into(), navigation::render(root, manifest)?);
         files.insert(project::PATH.into(), Project::read(root, manifest)?.rust());

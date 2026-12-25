@@ -107,6 +107,54 @@ fn inclut_seulement_les_traductions_presentes() {
 }
 
 #[test]
+fn propose_les_droits_exiges_par_les_modules() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let auth = "mod permissions;\npub fn build(database: DatabaseConnection) -> Module {}\n";
+    let contract =
+        "pub trait Auth { async fn authenticate(&self, token: String) -> Result<Identity>; }\n";
+    let article = "pub const PATH: &str = \"/articles\";\nconst READ: Access = Access::Permission(\"stock.articles.voir\");\nconst CREATE: Access = Access::Permission(\"stock.articles.ajouter\");\n";
+    let export = "fn routes() { Routes::new().get(\"/\", Access::Permission(\"stock.exports.lancer\"), run); }\n";
+    let files = [
+        ("modules/auth/src/lib.rs", auth),
+        ("modules/auth/Cargo.toml", ""),
+        ("contracts/auth/src/lib.rs", contract),
+        ("modules/stock/src/controllers/article.rs", article),
+        ("modules/stock/src/controllers/export.rs", export),
+    ];
+    for (path, text) in FILES.into_iter().chain(files) {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let manifest = "[architecture]\ncode = \"n-tiers\"\ndeploiement = \"evenementiel\"\n[interface]\nclients = [\"serveur\"]\n[modules.auth]\ndatabase = \"sqlite\"\n[modules.stock]\ndatabase = \"sqlite\"\nresources = [\"article\"]\n";
+    let generate = || imbolo_codegen::generate(root, &Manifest::parse(manifest).unwrap());
+    let files = generate().unwrap();
+    let list: String = files[Path::new("modules/auth/src/permissions.rs")]
+        .split_whitespace()
+        .collect();
+    for expected in [
+        "title:\"Articles\",permissions:&[\"stock.articles.voir\",\"stock.articles.ajouter\"]",
+        "title:\"Exports\",permissions:&[\"stock.exports.lancer\"]",
+    ] {
+        assert!(list.contains(expected), "{list}");
+    }
+    let menu = &files[Path::new("interface/templates/generated/navigation.html")];
+    assert!(
+        menu.contains("{% if frame.can(\"stock.articles.voir\") %}"),
+        "{menu}"
+    );
+
+    fs::write(
+        root.join("modules/stock/src/controllers/export.rs"),
+        export.replace("lancer", "Lancer tout"),
+    )
+    .unwrap();
+    let error = generate().unwrap_err().to_string();
+    assert!(error.contains("Lancer tout"), "{error}");
+}
+
+#[test]
 fn n_importe_rien_d_inutile_pour_un_tableau_de_bord_vide() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
