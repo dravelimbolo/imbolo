@@ -33,3 +33,4 @@
 | [029](029-exemples.md) | Remplir les tables par le code du module | Acceptée |
 | [030](030-version-de-l-api.md) | Servir l'API sous /api/v1 | Acceptée |
 | [031](031-types-et-attributs.md) | Décrire les champs par un type et des attributs | Acceptée |
+| [032](032-plusieurs-a-plusieurs.md) | Relier plusieurs éléments à plusieurs autres par une table de liaison | Acceptée |

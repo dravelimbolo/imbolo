@@ -59,6 +59,7 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 |---|---|
 | `Bouton`, `LienBouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
 | `Champ`, `Zone`, `Case`, `Choix`, `ListeDeroulante`, `OuiNon` | Saisie avec libellé, aide et erreur. Avec `filtre`, saisie d'une recherche, jamais obligatoire |
+| `Cases` | Plusieurs éléments liés, à cocher |
 | `Fichier`, `Apercu` | Choix d'un fichier, et image déjà envoyée |
 | `Carte` | Groupe d'informations |
 | `Tableau` | Liste, qui défile dans son cadre sur un petit écran |
