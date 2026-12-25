@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titre %}{% endblock %} · Boutique témoin</title>
-  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  {# Firefox ignore media et garde la dernière icône : celle de jour reste en second. #}
+  <link rel="icon" href="/images/symbole-nuit.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/icone.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
