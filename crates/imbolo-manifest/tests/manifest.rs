@@ -282,3 +282,14 @@ fn verifie_les_langues() {
         );
     }
 }
+
+#[test]
+fn refuse_un_module_qui_cacherait_une_adresse_de_l_application() {
+    for name in ["api", "docs", "health"] {
+        let text = with_modules(&format!("[modules.{name}]\n"));
+        assert!(
+            matches!(error(&text), ManifestError::ReservedAddress(_)),
+            "{name}"
+        );
+    }
+}
