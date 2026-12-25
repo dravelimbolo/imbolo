@@ -24,8 +24,8 @@ Avec `fw add auth`, chaque personne choisit sa langue et son fuseau dans « Mon 
 
 | Adresse | Effet |
 |---|---|
-| `GET /auth/preferences` | Lire le choix |
-| `PUT /auth/preferences` | L'enregistrer, par exemple `{"language": "en", "zone": "Europe/Paris"}`. `null` le retire |
+| `GET /api/v1/auth/preferences` | Lire le choix |
+| `PUT /api/v1/auth/preferences` | L'enregistrer, par exemple `{"language": "en", "zone": "Europe/Paris"}`. `null` le retire |
 
 Le choix vaut sur tous les appareils après la connexion. Il est effacé du navigateur à la déconnexion, pour ne pas s'appliquer à la personne suivante. Un compte sans choix suit le navigateur pour la langue, et le projet pour le fuseau.
 

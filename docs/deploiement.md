@@ -78,7 +78,7 @@ curl http://127.0.0.1:9100/metrics
 ```
 
 ```text
-http_request_duration_seconds_count{route="/catalogue/produits/{id}",method="GET",status="200"} 42
+http_request_duration_seconds_count{route="/api/v1/catalogue/produits/{id}",method="GET",status="200"} 42
 ```
 
 | Question | Requête Prometheus |

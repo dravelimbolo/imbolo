@@ -44,11 +44,11 @@ flowchart LR
 
 | Requête | Effet | Succès |
 |---|---|---|
-| `GET /catalogue/produits?page=0&size=20` | Lister, 100 éléments au plus | 200 |
-| `POST /catalogue/produits` | Créer | 201 |
-| `GET /catalogue/produits/{id}` | Lire | 200 |
-| `PUT /catalogue/produits/{id}` | Remplacer | 200 |
-| `DELETE /catalogue/produits/{id}` | Supprimer | 204 |
+| `GET /api/v1/catalogue/produits?page=0&size=20` | Lister, 100 éléments au plus | 200 |
+| `POST /api/v1/catalogue/produits` | Créer | 201 |
+| `GET /api/v1/catalogue/produits/{id}` | Lire | 200 |
+| `PUT /api/v1/catalogue/produits/{id}` | Remplacer | 200 |
+| `DELETE /api/v1/catalogue/produits/{id}` | Supprimer | 204 |
 
 La lecture demande une session et l'écriture le rôle `admin`. Ces deux règles, `READ` et `WRITE`, se changent en tête du fichier `adapters/http`.
 
@@ -58,7 +58,7 @@ Un élément absent donne 404 et un contenu refusé 422. Les tests du service ut
 
 ## Chercher, trier et filtrer
 
-`GET /catalogue/produits?search=lampe&actif=true&sort=-prix&page=1`
+`GET /api/v1/catalogue/produits?search=lampe&actif=true&sort=-prix&page=1`
 
 | Paramètre | Effet | Champs concernés |
 |---|---|---|
@@ -77,13 +77,13 @@ Pour une condition de plus, l'ajouter à `ProduitSearch` dans `domain`, à la fo
 ```bash
 fw generate resource Produit nom:text photo:file? --module catalogue
 curl -X PUT -H "Content-Type: application/octet-stream" --data-binary @lampe.png \
-  "http://127.0.0.1:3000/catalogue/produits/1/fichiers/photo?name=lampe.png"
+  "http://127.0.0.1:3000/api/v1/catalogue/produits/1/fichiers/photo?name=lampe.png"
 ```
 
 | Requête | Effet | Règle |
 |---|---|---|
-| `GET /catalogue/produits/1` | `photo` : nom, type et taille, ou `null` | `READ` |
-| `GET /catalogue/produits/1/fichiers/photo` | Contenu du fichier | `READ` |
+| `GET /api/v1/catalogue/produits/1` | `photo` : nom, type et taille, ou `null` | `READ` |
+| `GET /api/v1/catalogue/produits/1/fichiers/photo` | Contenu du fichier | `READ` |
 | `PUT` à la même adresse | Ajouter ou remplacer | `WRITE` |
 | `DELETE` à la même adresse | Retirer | `WRITE` |
 
@@ -102,10 +102,10 @@ La ressource visée se crée en premier. Le lien `categorie` est enregistré dan
 
 | Requête | Réponse |
 |---|---|
-| `GET /catalogue/articles/1` | `categorie_id`, et `categorie` : le nom de l'élément lié, en lecture seule |
+| `GET /api/v1/catalogue/articles/1` | `categorie_id`, et `categorie` : le nom de l'élément lié, en lecture seule |
 | `POST` ou `PUT` avec un `categorie_id` inconnu | 422, avec l'erreur dans `fields.categorie_id` |
 | `DELETE` d'une catégorie encore employée | 409 |
-| `GET /catalogue/articles/choix/categorie_id?current=3` | Éléments à proposer, 500 au plus, avec l'élément 3 |
+| `GET /api/v1/catalogue/articles/choix/categorie_id?current=3` | Éléments à proposer, 500 au plus, avec l'élément 3 |
 
 Le nom affiché est le premier texte obligatoire de la ressource visée, sinon son identifiant. Il se change dans le fichier de stockage, constante `CATEGORIE_LINK`. Une page de la liste demande une seule requête par lien.
 

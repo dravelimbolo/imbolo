@@ -7,29 +7,29 @@ fw migrate
 
 | Requête | Effet | Accès |
 |---|---|---|
-| `POST /auth/inscription` | Créer un compte | Tous |
-| `POST /auth/connexion` | Ouvrir une session | Tous |
-| `POST /auth/deconnexion` | Fermer la session | Tous |
-| `GET /auth/moi` | Lire son identité | Connecté |
-| `GET /auth/preferences` | Lire sa langue et son fuseau | Connecté |
-| `PUT /auth/preferences` | Choisir sa langue et son fuseau | Connecté |
-| `PUT /auth/mot-de-passe` | Changer de mot de passe et fermer toutes ses sessions | Connecté |
-| `POST /auth/double-authentification` | Obtenir le secret à enregistrer dans le téléphone | Connecté |
-| `POST /auth/double-authentification/activation` | Activer avec un premier code, recevoir 10 codes de secours | Connecté |
-| `POST /auth/double-authentification/retrait` | Retirer la protection, avec mot de passe et code | Connecté |
-| `GET /auth/externe` | Lister les fournisseurs externes | Public |
+| `POST /api/v1/auth/inscription` | Créer un compte | Tous |
+| `POST /api/v1/auth/connexion` | Ouvrir une session | Tous |
+| `POST /api/v1/auth/deconnexion` | Fermer la session | Tous |
+| `GET /api/v1/auth/moi` | Lire son identité | Connecté |
+| `GET /api/v1/auth/preferences` | Lire sa langue et son fuseau | Connecté |
+| `PUT /api/v1/auth/preferences` | Choisir sa langue et son fuseau | Connecté |
+| `PUT /api/v1/auth/mot-de-passe` | Changer de mot de passe et fermer toutes ses sessions | Connecté |
+| `POST /api/v1/auth/double-authentification` | Obtenir le secret à enregistrer dans le téléphone | Connecté |
+| `POST /api/v1/auth/double-authentification/activation` | Activer avec un premier code, recevoir 10 codes de secours | Connecté |
+| `POST /api/v1/auth/double-authentification/retrait` | Retirer la protection, avec mot de passe et code | Connecté |
+| `GET /api/v1/auth/externe` | Lister les fournisseurs externes | Public |
 | `GET /auth/externe/{fournisseur}` | Partir vers le fournisseur | Public |
-| `POST /auth/externe/{fournisseur}/liaison` | Relier le fournisseur au compte ouvert, rend l'adresse à ouvrir | Connecté |
+| `POST /api/v1/auth/externe/{fournisseur}/liaison` | Relier le fournisseur au compte ouvert, rend l'adresse à ouvrir | Connecté |
 | `GET /auth/externe/{fournisseur}/retour` | Terminer la connexion au retour | Public |
-| `GET /auth/comptes` | Lister les comptes | Rôle `admin` |
-| `PUT /auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
+| `GET /api/v1/auth/comptes` | Lister les comptes | Rôle `admin` |
+| `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les rôles d'un compte | Rôle `admin` |
 
 Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
 
 | Requête | Effet | Accès |
 |---|---|---|
-| `POST /auth/mot-de-passe/oubli` | Recevoir un lien | Tous |
-| `POST /auth/mot-de-passe/choix` | Choisir un mot de passe avec le jeton du lien | Porteur du lien |
+| `POST /api/v1/auth/mot-de-passe/oubli` | Recevoir un lien | Tous |
+| `POST /api/v1/auth/mot-de-passe/choix` | Choisir un mot de passe avec le jeton du lien | Porteur du lien |
 
 ## Pages
 
@@ -67,7 +67,7 @@ La connexion demande alors un champ `code` : celui du téléphone, ou un code de
 | `FW_AUTH_<NOM>_CLIENT_SECRET` | Secret donné par le fournisseur |
 | `FW_AUTH_<NOM>_ISSUER` | Émetteur, pour un fournisseur inconnu |
 
-L'adresse de retour à déclarer chez le fournisseur est `<FW_PUBLIC_URL>/auth/externe/<nom>/retour`.
+L'adresse de retour à déclarer chez le fournisseur est `<FW_PUBLIC_URL>/auth/externe/<nom>/retour`. Elle ne porte pas de version : le fournisseur la connaît, et une nouvelle version de l'API ne doit pas la changer.
 
 Un compte existant n'est jamais relié sur la seule foi de son adresse électronique. La personne se connecte d'abord à son compte, puis demande la liaison. Suivre un simple lien ne relie jamais rien.
 
