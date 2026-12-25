@@ -187,7 +187,7 @@ impl Project<'_> {
     /// Seul ce programme voit la clé de l'autorité et celles de tous les processus.
     fn certificates(&self) -> String {
         let mut text = format!(
-            "\n  certificats:\n    <<: *processus\n    command: [{:?}]\n    restart: \"no\"\n    healthcheck: {{ disable: true }}\n    network_mode: none\n    environment:\n      FW_TLS_DIRECTORY: /tls\n    volumes:\n",
+            "\n  certificats:\n    <<: *processus\n    env_file: []\n    command: [{:?}]\n    restart: \"no\"\n    healthcheck: {{ disable: true }}\n    network_mode: none\n    environment:\n      FW_TLS_DIRECTORY: /tls\n    volumes:\n",
             certificates::PACKAGE
         );
         for name in self.certificate_names() {
@@ -218,7 +218,7 @@ impl Project<'_> {
             .replace("{{contexts}}", &contexts)
             .replace("{{name}}", &self.name);
         if self.migrates {
-            text += "\n  migrations:\n    <<: *processus\n    command: [\"migrate\", \"up\"]\n    restart: \"no\"\n    healthcheck: { disable: true }\n    networks: [interne, donnees]\n";
+            text += "\n  migrations:\n    <<: *processus\n    env_file: []\n    command: [\"migrate\", \"up\"]\n    restart: \"no\"\n    healthcheck: { disable: true }\n    networks: [interne, donnees]\n";
             text += &self.waits_for_servers();
             text += "    environment:\n";
             text += &self.databases(self.manifest.modules().keys());
