@@ -1,7 +1,8 @@
-//! Stockage des comptes, des rôles et des sessions.
+//! Stockage des comptes, des groupes et des sessions.
 
 mod account;
 mod external;
+mod group;
 mod invitation;
 mod migration;
 mod role;

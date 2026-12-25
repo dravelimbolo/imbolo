@@ -51,15 +51,19 @@ impl Accounts {
     ///
     /// Renvoie une erreur si la base ne répond pas.
     pub async fn list(&self, page: u64) -> Result<Vec<(String, Identity)>> {
-        let mut accounts = Vec::new();
-        for account in self.store.list(page, ACCOUNTS_PER_PAGE).await? {
-            accounts.push((account.email, self.identity(account.id).await?));
-        }
-        Ok(accounts)
+        let accounts = self.store.list(page, ACCOUNTS_PER_PAGE).await?;
+        let ids: Vec<_> = accounts.iter().map(|account| account.id).collect();
+        let identities = self.store.identities(&ids).await?;
+        let emails = accounts.into_iter().map(|account| account.email);
+        Ok(emails.zip(identities).collect())
     }
 
     /// Remplace les rôles d'un compte. `author` ne peut pas se retirer l'administration.
-    pub(crate) async fn set_roles(
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le compte est inconnu, ou si un rôle est mal écrit.
+    pub async fn set_roles(
         &self,
         author: i64,
         id: i64,
@@ -81,7 +85,7 @@ impl Accounts {
         }
         self.store.find(id).await?.ok_or_else(unknown_account)?;
         self.store.replace_roles(id, &roles).await?;
-        Ok(Identity { id, roles })
+        self.identity(id).await
     }
 
     /// Crée le premier administrateur. Un compte existant n'est jamais modifié.
@@ -114,7 +118,7 @@ impl Accounts {
     }
 }
 
-fn is_role(text: &str) -> bool {
+pub(crate) fn is_role(text: &str) -> bool {
     let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
     !text.is_empty() && text.len() <= MAXIMUM_ROLE_LENGTH && text.chars().all(allowed)
 }
