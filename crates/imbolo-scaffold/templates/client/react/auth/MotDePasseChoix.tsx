@@ -1,7 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 
-import { choosePassword } from "../../api/accounts";
+import { choosePassword, registration } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { text } from "../../api/form";
 import { t } from "../../api/language";
@@ -13,6 +13,7 @@ export function MotDePasseChoix() {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const token = search.get("jeton") ?? "";
+  const { data: registered } = useQuery(registration);
   const choose = useMutation({
     mutationFn: (form: FormData) =>
       choosePassword(token, text(form, "password")),
@@ -51,9 +52,11 @@ export function MotDePasseChoix() {
       </form>
       {choose.error && !error && (
         <div className="actions">
-          <LienBouton to="/auth/inscription" genre="secondaire">
-            {t("Créer un compte")}
-          </LienBouton>
+          {registered?.open && (
+            <LienBouton to="/auth/inscription" genre="secondaire">
+              {t("Créer un compte")}
+            </LienBouton>
+          )}
           <LienBouton to="/auth/mot-de-passe/oubli" genre="secondaire">
             {t("Mot de passe oublié")}
           </LienBouton>

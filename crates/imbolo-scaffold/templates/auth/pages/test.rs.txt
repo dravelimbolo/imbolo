@@ -5,6 +5,7 @@ mod support;
 use support::App;
 
 const PASSWORD: &str = "une phrase assez longue";
+const SIGN_UP: &str = "/auth/pages/inscription";
 
 /// Ouvre le lien reçu et enregistre un mot de passe. Le lien ne sert qu'une fois.
 async fn choose_password(app: &mut App, email: &str, password: &str) {
@@ -47,13 +48,14 @@ async fn inscrit_puis_ouvre_le_compte() {
     assert_eq!((compte.status, compte.location.as_str()), (303, connexion));
 
     let email = App::unique_email();
-    let created = app.submit("/auth/pages/inscription", &[("email", &email), ("password", PASSWORD)]).await;
-    assert_eq!(created.status, 303);
-    // Avec les messages, le compte n'existe qu'après l'ouverture du lien.
-    if created.location == "/auth/pages/message-envoye" {
-        assert_eq!(app.page(&created.location).await.status, 200);
-        choose_password(&mut app, &email, PASSWORD).await;
+    if app.page(SIGN_UP).await.status == 403 {
+        // Inscription fermée : aucune page ne la propose.
+        assert!(!app.page("/auth/pages/connexion").await.body.contains(SIGN_UP));
+        assert_eq!(app.submit(SIGN_UP, &[("email", &email)]).await.status, 403);
+        app.register(&email, PASSWORD).await;
         assert_eq!(app.login(&email, PASSWORD).await, 200);
+    } else {
+        sign_up(&mut app, &email).await;
     }
     let compte = app.page("/auth/pages/compte").await;
     assert_eq!(compte.status, 200);
@@ -61,6 +63,41 @@ async fn inscrit_puis_ouvre_le_compte() {
 
     app.submit("/auth/pages/deconnexion", &[]).await;
     assert_eq!(app.page("/auth/pages/compte").await.status, 303);
+}
+
+async fn sign_up(app: &mut App, email: &str) {
+    assert!(app.page("/auth/pages/connexion").await.body.contains(SIGN_UP));
+    let created = app.submit("/auth/pages/inscription", &[("email", email), ("password", PASSWORD)]).await;
+    assert_eq!(created.status, 303);
+    // Avec les messages, le compte n'existe qu'après l'ouverture du lien.
+    if created.location == "/auth/pages/message-envoye" {
+        assert_eq!(app.page(&created.location).await.status, 200);
+        choose_password(app, email, PASSWORD).await;
+        assert_eq!(app.login(email, PASSWORD).await, 200);
+    }
+}
+
+#[tokio::test]
+async fn l_administrateur_cree_un_compte() {
+    let mut app = App::start();
+    let list = "/auth/pages/comptes";
+    let new = "/auth/pages/comptes/nouveau";
+    let email = App::unique_email();
+    let fields = [("email", email.as_str()), ("password", PASSWORD)];
+    app.register(&App::unique_email(), PASSWORD).await;
+    assert_eq!(app.page(list).await.status, 303);
+    app.login_as_administrator().await;
+    let refused = app.submit(new, &[("email", "ada"), ("password", PASSWORD)]).await;
+    assert_eq!(refused.status, 422);
+    assert!(refused.body.contains("value=\"ada\""));
+    assert_eq!(app.submit(new, &fields).await.status, 303);
+    assert!(app.page(list).await.body.contains(&email));
+
+    // Une personne sans ce rôle ne voit ni la liste ni le lien.
+    assert_eq!(app.login(&email, PASSWORD).await, 200);
+    assert_eq!(app.page(list).await.status, 403);
+    assert_eq!(app.submit(new, &fields).await.status, 403);
+    assert!(!app.page("/auth/pages/compte").await.body.contains(list));
 }
 
 #[tokio::test]
@@ -83,12 +120,16 @@ async fn garde_le_fuseau_choisi() {
 async fn reaffiche_une_saisie_refusee_sans_le_mot_de_passe() {
     let mut app = App::start();
     let fields = [("email", "ada"), ("password", "trop court")];
-    let refused = app.submit("/auth/pages/inscription", &fields).await;
-    assert_eq!(refused.status, 422);
-    assert!(refused.body.contains("value=\"ada\""));
-    assert!(!refused.body.contains("trop court"));
+    if app.page(SIGN_UP).await.status == 200 {
+        let refused = app.submit(SIGN_UP, &fields).await;
+        assert_eq!(refused.status, 422);
+        assert!(refused.body.contains("value=\"ada\""));
+        assert!(!refused.body.contains("trop court"));
+    }
     let refused = app.submit("/auth/pages/connexion", &fields).await;
     assert_eq!(refused.status, 401);
+    assert!(refused.body.contains("value=\"ada\""));
+    assert!(!refused.body.contains("trop court"));
     assert!(refused.body.contains("adresse ou mot de passe incorrect"));
 }
 

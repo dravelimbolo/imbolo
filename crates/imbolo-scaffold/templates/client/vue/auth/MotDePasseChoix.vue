@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useMutation } from "@tanstack/vue-query";
+import { useMutation, useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { choosePassword } from "../../api/accounts";
+import { choosePassword, registration } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { sent, text } from "../../api/form";
 import { t } from "../../api/language";
@@ -14,6 +14,7 @@ import { Alerte, Bouton, Champ, LienBouton } from "../../ui";
 const route = useRoute();
 const router = useRouter();
 const token = route.query.jeton?.toString() ?? "";
+const { data: registered } = useQuery(registration);
 const { mutate, error, isPending } = useMutation({
   mutationFn: (form: FormData) => choosePassword(token, text(form, "password")),
   onSuccess: async () => {
@@ -41,7 +42,11 @@ const fieldError = computed(() => fieldsOf(error.value).password);
     }}</Bouton>
   </form>
   <div v-if="error && !fieldError" class="actions">
-    <LienBouton to="/auth/inscription" genre="secondaire">
+    <LienBouton
+      v-if="registered?.open"
+      to="/auth/inscription"
+      genre="secondaire"
+    >
       {{ t("Créer un compte") }}
     </LienBouton>
     <LienBouton to="/auth/mot-de-passe/oubli" genre="secondaire">

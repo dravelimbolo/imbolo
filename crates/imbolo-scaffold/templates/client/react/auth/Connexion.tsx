@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
-import { nextPage, signIn } from "../../api/accounts";
+import { nextPage, registration, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, text } from "../../api/form";
 import { refreshLanguage, t } from "../../api/language";
@@ -13,6 +13,7 @@ export function Connexion() {
   const queries = useQueryClient();
   const navigate = useNavigate();
   const [search] = useSearchParams();
+  const { data: registered } = useQuery(registration);
   const enter = useMutation({
     mutationFn: (form: FormData) =>
       signIn({
@@ -77,10 +78,12 @@ export function Connexion() {
           </Link>
         </p>
       )}
-      <p>
-        {t("Pas encore de compte ?")}{" "}
-        <Link to="/auth/inscription">{t("Créer un compte")}</Link>
-      </p>
+      {registered?.open && (
+        <p>
+          {t("Pas encore de compte ?")}{" "}
+          <Link to="/auth/inscription">{t("Créer un compte")}</Link>
+        </p>
+      )}
     </>
   );
 }

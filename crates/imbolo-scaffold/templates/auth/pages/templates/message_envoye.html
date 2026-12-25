@@ -8,7 +8,7 @@
 <p>{{ frame.t("Si l'adresse est correcte, un lien vient d'y être envoyé. Il fonctionne une seule fois, pendant une heure.") }}</p>
 <p>{{ frame.t("Rien reçu ? Regardez dans les courriers indésirables, puis recommencez.") }}</p>
 <div class="actions">
-  {% call ui::lien_bouton("/auth/pages/inscription", frame.t("Créer un compte"), "secondaire") %}{% endcall %}
+  {% if is_open %}{% call ui::lien_bouton("/auth/pages/inscription", frame.t("Créer un compte"), "secondaire") %}{% endcall %}{% endif %}
   {% call ui::lien_bouton("/auth/pages/mot-de-passe/oubli", frame.t("Mot de passe oublié"), "secondaire") %}{% endcall %}
 </div>
 {% endblock %}

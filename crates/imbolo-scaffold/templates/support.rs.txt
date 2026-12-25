@@ -108,18 +108,16 @@ impl App {
         format!("{}@exemple.test", Uuid::new_v4().simple())
     }
 
-    /// Crée un compte. Si l'application envoie des messages, suit le lien reçu.
+    /// Fait créer un compte par l'administrateur, que l'inscription soit ouverte ou non.
     pub async fn register(&self, email: &str, password: &str) {
+        let (address, secret) = &self.administrator;
+        let body = serde_json::json!({ "email": address, "password": secret });
+        let url = format!("{}/api/v1/auth", self.url);
+        let request = self.client.post(format!("{url}/connexion")).json(&body);
+        let administrator = cookie(&request.send().await.unwrap()).unwrap();
         let account = serde_json::json!({ "email": email, "password": password });
-        if self.post("/api/v1/auth/inscription", account).await.0 == 201 {
-            return;
-        }
-        let address = serde_json::json!({ "email": email });
-        assert_eq!(self.post("/api/v1/auth/inscription", address).await.0, 202);
-        let token = self.token(email).await;
-        let choice = serde_json::json!({ "token": token, "password": password });
-        let path = "/api/v1/auth/mot-de-passe/choix";
-        assert_eq!(self.post(path, choice).await.0, 204);
+        let request = self.client.post(format!("{url}/comptes")).json(&account);
+        assert_eq!(send(request.header("cookie", administrator)).await.0, 201);
     }
 
     /// Attend un message adressé à `to`, le retire et rend le jeton de son lien.

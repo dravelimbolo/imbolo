@@ -1,8 +1,8 @@
 import { Component, computed, inject, input } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import { injectMutation } from "@tanstack/angular-query";
+import { injectMutation, injectQuery } from "@tanstack/angular-query";
 
-import { choosePassword } from "../../api/accounts";
+import { choosePassword, registration } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { sent, text } from "../../api/form";
 import { t } from "../../api/language";
@@ -23,6 +23,7 @@ export class MotDePasseChoix {
   /** Lu dans l'adresse. */
   readonly jeton = input("");
 
+  protected readonly registered = injectQuery(() => registration);
   protected readonly choose = injectMutation(() => ({
     mutationFn: (form: FormData) =>
       choosePassword(this.jeton(), text(form, "password")),

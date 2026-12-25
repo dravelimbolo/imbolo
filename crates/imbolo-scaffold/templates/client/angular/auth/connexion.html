@@ -39,7 +39,9 @@
     }}</a>
   </p>
 }
-<p>
-  {{ t("Pas encore de compte ?") }}
-  <a routerLink="/auth/inscription">{{ t("Créer un compte") }}</a>
-</p>
+@if (registered.data()?.open) {
+  <p>
+    {{ t("Pas encore de compte ?") }}
+    <a routerLink="/auth/inscription">{{ t("Créer un compte") }}</a>
+  </p>
+}
