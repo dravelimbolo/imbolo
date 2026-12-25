@@ -1,9 +1,9 @@
-{% extends "gabarits/page.html" %}
+{% extends "administration.html" %}
 {% import "composants.html" as ui %}
 
 {% block titre %}{{ frame.t("Créer un compte") }}{% endblock %}
 
-{% block contenu %}
+{% block page %}
 <h1>{{ frame.t("Créer un compte") }}</h1>
 <form class="formulaire" method="post">
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}

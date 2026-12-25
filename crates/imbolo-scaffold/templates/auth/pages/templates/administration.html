@@ -1,0 +1,16 @@
+{% extends "gabarits/page.html" %}
+
+{% block styles %}<link rel="stylesheet" href="/auth/pages/administration.css">{% endblock %}
+
+{% block contenu %}
+<div class="administration">
+  <nav class="administration-menu" aria-label="{{ frame.t("Administration") }}">
+    <p class="administration-titre">{{ frame.t("Administration") }}</p>
+    <a href="/auth/pages/comptes"{% if frame.is_current("/auth/pages/comptes") %} aria-current="page"{% endif %}>{{ frame.t("Comptes") }}</a>
+    <a href="/auth/pages/groupes"{% if frame.is_current("/auth/pages/groupes") %} aria-current="page"{% endif %}>{{ frame.t("Groupes et droits") }}</a>
+  </nav>
+  <div class="administration-page">
+    {% block page %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
