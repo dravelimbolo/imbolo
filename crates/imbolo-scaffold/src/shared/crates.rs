@@ -10,6 +10,9 @@ use crate::ScaffoldError;
 use crate::workspace::Workspace;
 
 const SECTIONS: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
+/// Autres tables d'un module. Tout le reste est refusé : Cargo accepte par exemple
+/// `dev_dependencies`, qui échapperait à la liste montrée avant l'accord.
+const OTHER_TABLES: [&str; 5] = ["package", "features", "lints", "lib", "target"];
 /// Réglages acceptés. Les autres, comme `git` ou `path`, prendraient du code ailleurs.
 const SETTINGS: [&str; 5] = [
     "version",
@@ -73,6 +76,7 @@ impl Crates {
                 continue;
             };
             let document = parse(text, &path)?;
+            refuse_unknown_tables(&document, &path)?;
             let package = document.get("package");
             let found = package.and_then(|package| package.get("name"));
             if found.and_then(Item::as_str) != Some(&name) {
@@ -186,6 +190,25 @@ impl Crates {
             workspace.add_missing_dependency(name, item)?;
         }
         Ok(())
+    }
+}
+
+/// Une table inconnue pourrait apporter du code sans être montrée.
+fn refuse_unknown_tables(document: &DocumentMut, path: &Path) -> Result<(), ScaffoldError> {
+    let known = |name: &str| SECTIONS.contains(&name) || OTHER_TABLES.contains(&name);
+    let roots = document.iter().filter(|(name, _)| !known(name));
+    let targets = document.get("target").and_then(Item::as_table_like);
+    let targets = targets.into_iter().flat_map(|targets| targets.iter());
+    let targets = targets.filter_map(|(_, item)| item.as_table_like());
+    let nested = targets.flat_map(|target| target.iter());
+    let nested = nested.filter(|(name, _)| !SECTIONS.contains(name));
+    match roots.chain(nested).next() {
+        Some((name, _)) => Err(refused(format!(
+            "{} : table {} non prise en charge",
+            path.display(),
+            name.escape_debug()
+        ))),
+        None => Ok(()),
     }
 }
 
