@@ -31,3 +31,4 @@
 | [027](027-mesures.md) | Mesurer les demandes sur une adresse à part | Acceptée |
 | [028](028-cache.md) | Donner un cache en mémoire, sans rien garder par défaut | Acceptée |
 | [029](029-exemples.md) | Remplir les tables par le code du module | Acceptée |
+| [030](030-version-de-l-api.md) | Servir l'API sous /api/v1 | Acceptée |

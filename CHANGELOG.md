@@ -9,6 +9,17 @@ Ce projet suit le versionnement sémantique.
 1. Page de bienvenue des projets neufs, pour les pages du serveur et les clients React, Vue et Angular, avec les choix du projet et des commandes à copier.
 2. Symbole d'Imbolo comme icône d'un projet neuf, en vert clair dans les onglets sombres.
 3. Pages de la boutique témoin : catalogue, fiche, commande, reçu et refus.
+4. Titres, descriptions et présentation des modules dans Swagger, avec le nom et la version du projet.
+5. Adresses `/docs` et `/health`, en plus de `/documentation` et `/sante`.
+
+### Modifié
+
+1. L'API est servie sous `/api/v1`. Les pages gardent leur adresse.
+2. Six noms de module sont réservés, dont `api`, `docs` et `health`.
+
+### Corrigé
+
+1. La documentation de `POST /notifications` annonçait 200 au lieu de 202.
 
 ## 0.1.0, à dater le jour de la publication
 
