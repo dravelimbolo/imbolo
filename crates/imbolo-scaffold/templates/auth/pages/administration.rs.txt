@@ -1,0 +1,98 @@
+//! Comptes vus par un administrateur.
+
+use std::sync::Arc;
+
+use askama::Template;
+use axum::response::{IntoResponse, Response};
+use imbolo_auth::{ACCOUNTS_PER_PAGE, ADMINISTRATOR, Accounts, Browser};
+use imbolo_runtime::Result;
+use imbolo_runtime::access::{Access, Identity, Routes};
+use imbolo_runtime::input::{Form, FormState, Query};
+use imbolo_runtime::page::{Frame, Page, again, done};
+use serde::Deserialize;
+
+use super::Service;
+
+const LIST: &str = "/auth/pages/comptes";
+
+#[derive(Template)]
+#[template(path = "comptes.html")]
+struct ListPage {
+    frame: Frame,
+    accounts: Vec<(String, Identity)>,
+    page: u64,
+    has_next: bool,
+}
+
+#[derive(Template)]
+#[template(path = "compte_nouveau.html")]
+struct NewPage {
+    frame: Frame,
+    form: FormState,
+    sends_messages: bool,
+}
+
+#[derive(Deserialize)]
+struct Position {
+    #[serde(default)]
+    page: u64,
+}
+
+/// Ce type contient un mot de passe : il n'est pas affichable.
+#[derive(Deserialize)]
+struct NewForm {
+    email: String,
+    /// Vide si la personne choisit le sien avec le lien reçu.
+    password: Option<String>,
+}
+
+pub(super) fn routes(accounts: Arc<Accounts>) -> Routes {
+    let administrator = Access::Role(ADMINISTRATOR);
+    Routes::new()
+        .page("/comptes", administrator, list)
+        .page("/comptes/nouveau", administrator, new)
+        .action("/comptes/nouveau", administrator, create)
+        .with_state(accounts)
+}
+
+async fn list(
+    accounts: Service,
+    frame: Frame,
+    Query(Position { page }): Query<Position>,
+) -> Result<Page<ListPage>> {
+    let accounts = accounts.list(page).await?;
+    Ok(Page(ListPage {
+        frame,
+        has_next: accounts.len() as u64 == ACCOUNTS_PER_PAGE,
+        accounts,
+        page,
+    }))
+}
+
+async fn new(accounts: Service, frame: Frame) -> Page<NewPage> {
+    Page(NewPage {
+        frame,
+        form: FormState::default(),
+        sends_messages: accounts.sends_messages(),
+    })
+}
+
+async fn create(
+    accounts: Service,
+    frame: Frame,
+    browser: Browser,
+    Form { state, content }: Form<NewForm>,
+) -> Result<Response> {
+    let created = match content {
+        Ok(NewForm { email, password }) => accounts.add(&browser, &email, password).await,
+        Err(error) => Err(error),
+    };
+    match created {
+        Ok(_) => Ok(done(LIST, "cree")?.into_response()),
+        Err(error) => again(state, error, |form| NewPage {
+            frame,
+            form,
+            sends_messages: accounts.sends_messages(),
+        }),
+    }
+}

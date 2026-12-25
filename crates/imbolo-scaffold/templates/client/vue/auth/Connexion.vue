@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useMutation, useQueryClient } from "@tanstack/vue-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { computed } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
-import { nextPage, signIn } from "../../api/accounts";
+import { nextPage, registration, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, sent, text } from "../../api/form";
 import { refreshLanguage, t } from "../../api/language";
@@ -14,6 +14,7 @@ import { Alerte, Bouton, Champ } from "../../ui";
 const queries = useQueryClient();
 const route = useRoute();
 const router = useRouter();
+const { data: registered } = useQuery(registration);
 const { mutate, error, isPending } = useMutation({
   mutationFn: (form: FormData) =>
     signIn({
@@ -71,7 +72,7 @@ const errors = computed(() => fieldsOf(error.value));
       t("Mot de passe oublié ?")
     }}</RouterLink>
   </p>
-  <p>
+  <p v-if="registered?.open">
     {{ t("Pas encore de compte ?") }}
     <RouterLink to="/auth/inscription">{{ t("Créer un compte") }}</RouterLink>
   </p>

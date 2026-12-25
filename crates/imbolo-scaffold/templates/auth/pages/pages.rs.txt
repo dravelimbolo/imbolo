@@ -1,5 +1,6 @@
 //! Pages des comptes. Mots de passe, sessions et limites restent dans `imbolo-auth`.
 
+mod administration;
 mod external;
 mod messages;
 mod preferences;
@@ -30,6 +31,8 @@ struct SignInPage {
     form: FormState,
     providers: Vec<String>,
     sends_messages: bool,
+    /// Vrai si chacun peut créer son compte.
+    is_open: bool,
 }
 
 #[derive(Template)]
@@ -87,6 +90,7 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
     let pages = pages.merge(security::routes(Arc::clone(&accounts)));
     let pages = pages.merge(external::routes(Arc::clone(&accounts)));
     let pages = pages.merge(preferences::routes(Arc::clone(&accounts)));
+    let pages = pages.merge(administration::routes(Arc::clone(&accounts)));
     Routes::new().nest("/pages", pages.merge(messages::routes(accounts)))
 }
 
@@ -100,6 +104,7 @@ async fn sign_in_page(
         form: FormState::filled([("suite", suite)]),
         providers: accounts.provider_names()?,
         sends_messages: accounts.sends_messages(),
+        is_open: accounts.is_open(),
     }))
 }
 
@@ -139,17 +144,19 @@ async fn sign_in(
                 form,
                 providers,
                 sends_messages: accounts.sends_messages(),
+                is_open: accounts.is_open(),
             })
         }
     }
 }
 
-async fn sign_up_page(State(accounts): Service, frame: Frame) -> Page<SignUpPage> {
-    Page(SignUpPage {
+async fn sign_up_page(State(accounts): Service, frame: Frame) -> Result<Page<SignUpPage>> {
+    accounts.ensure_open()?;
+    Ok(Page(SignUpPage {
         frame,
         form: FormState::default(),
         sends_messages: accounts.sends_messages(),
-    })
+    }))
 }
 
 async fn sign_up(
@@ -158,6 +165,7 @@ async fn sign_up(
     browser: Browser,
     Form { state, content }: Form<SignUpForm>,
 ) -> Result<Response> {
+    accounts.ensure_open()?;
     let created = match content {
         Ok(SignUpForm { email, .. }) if accounts.sends_messages() => {
             messages::invite(&accounts, &browser, &email, Reason::Registration)

@@ -5,6 +5,7 @@
 
 {% block contenu %}
 <h1>{{ frame.t("Tableau de bord") }}</h1>
+{% if frame.has_role("admin") %}<p><a href="/auth/pages/comptes">{{ frame.t("Gérer les comptes") }}</a></p>{% endif %}
 {% if resources.is_empty() %}
 {% call ui::etat_vide(frame.t("Rien à afficher"), frame.t("Les ressources que vous pouvez consulter apparaîtront ici.")) %}{% endcall %}
 {% else %}

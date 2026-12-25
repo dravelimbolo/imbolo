@@ -31,7 +31,8 @@ pub fn build(database: DatabaseConnection{{mailer}}) -> Module {
 /// Réglages des comptes, à adapter à l'application.
 fn settings() -> Settings {
     Settings {
-        open_registration: true,
+        // Fermé, seul un administrateur crée des comptes. Ouvert, chacun peut s'inscrire.
+        open_registration: false,
         issuer: "Application",
 {{password_page}}        ..Settings::default()
     }

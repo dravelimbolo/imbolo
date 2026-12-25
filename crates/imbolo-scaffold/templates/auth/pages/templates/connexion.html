@@ -24,5 +24,5 @@
 </div>
 {% endif %}
 {% if sends_messages %}<p><a href="/auth/pages/mot-de-passe/oubli">{{ frame.t("Mot de passe oublié ?") }}</a></p>{% endif %}
-<p>{{ frame.t("Pas encore de compte ?") }} <a href="/auth/pages/inscription">{{ frame.t("Créer un compte") }}</a></p>
+{% if is_open %}<p>{{ frame.t("Pas encore de compte ?") }} <a href="/auth/pages/inscription">{{ frame.t("Créer un compte") }}</a></p>{% endif %}
 {% endblock %}
