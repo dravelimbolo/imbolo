@@ -39,7 +39,7 @@ const YEAR: u64 = 365 * DAY;
 
 impl Frame {
     /// Signe entre les unités et les décimales.
-    pub(super) fn decimal_mark(&self) -> String {
+    pub fn decimal_mark(&self) -> String {
         self.t(DECIMAL).chars().skip(1).take(1).collect()
     }
 

@@ -16,6 +16,7 @@ mod presentation;
 mod shown;
 mod site;
 mod total;
+mod visit;
 
 use std::fmt::{Display, Write as _};
 
@@ -37,6 +38,7 @@ pub use list::List;
 pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
 pub use total::Total;
+pub use visit::{Answer, Sent, Visit};
 
 /// Une page peut montrer des données personnelles : aucun cache ne la garde.
 pub const NO_STORE: [(HeaderName, HeaderValue); 1] =

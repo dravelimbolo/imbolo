@@ -2,21 +2,13 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
-use axum::body::Body;
-use axum::extract::{FromRequestParts, Request};
+use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
-use axum::http::{StatusCode, header};
-use tower::ServiceExt;
 
-use super::Total;
-use crate::access::API_PREFIX;
-use crate::protection::Client;
-
-/// Temps laissé à une ressource avant de la dire indisponible.
-const PATIENCE: Duration = Duration::from_secs(2);
+use super::visit::{Answer, Visit};
+use crate::ErrorKind;
 
 /// Ressource qui a des pages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +38,7 @@ pub enum Count {
 /// pour un module local. Les droits restent donc vérifiés à un seul endroit.
 #[derive(Clone)]
 pub struct Site {
-    router: Router,
+    pub(super) router: Router,
     entries: Arc<[Entry]>,
 }
 
@@ -60,21 +52,32 @@ impl Site {
         }
     }
 
-    async fn counts(&self, parts: &Parts) -> Vec<(Entry, Count)> {
-        let tasks: Vec<_> = self
-            .entries
+    /// Compte les éléments de chaque adresse, sans attendre l'une pour lire l'autre.
+    ///
+    /// Rend `None` pour une ressource que la personne ne peut pas lire.
+    pub async fn counts(&self, visit: &Visit, paths: &[&'static str]) -> Vec<Option<Count>> {
+        let tasks: Vec<_> = paths
             .iter()
-            .map(|entry| {
-                let request = request(entry, parts);
-                tokio::spawn(count(self.router.clone(), *entry, request))
+            .map(|path| {
+                let (site, visit, path) = (self.clone(), visit.clone(), *path);
+                tokio::spawn(async move { site.count(&visit, path).await })
             })
             .collect();
         let mut counts = Vec::new();
-        for (entry, task) in self.entries.iter().zip(tasks) {
-            let found = task.await.unwrap_or(Some(Count::Unavailable));
-            counts.extend(found.map(|count| (*entry, count)));
+        for task in tasks {
+            counts.push(task.await.unwrap_or(Some(Count::Unavailable)));
         }
         counts
+    }
+
+    async fn count(&self, visit: &Visit, path: &str) -> Option<Count> {
+        match self.read(visit, &format!("{path}?size=1")).await {
+            Ok(Answer { total, .. }) => Some(total.map_or(Count::Unknown, Count::Known)),
+            Err(error) => match error.kind {
+                ErrorKind::Unauthenticated | ErrorKind::Forbidden => None,
+                _ => Some(Count::Unavailable),
+            },
+        }
     }
 }
 
@@ -89,40 +92,10 @@ impl FromRequestParts<Site> for Overview {
         parts: &mut Parts,
         site: &Site,
     ) -> std::result::Result<Self, Self::Rejection> {
-        Ok(Self(site.counts(parts).await))
+        let paths: Vec<_> = site.entries.iter().map(|entry| entry.api).collect();
+        let counts = site.counts(&Visit::of(parts), &paths).await;
+        let known = site.entries.iter().zip(counts);
+        let known = known.filter_map(|(entry, count)| Some((*entry, count?)));
+        Ok(Self(known.collect()))
     }
-}
-
-/// Seule la session est transmise.
-fn request(entry: &Entry, visit: &Parts) -> Request {
-    let mut request = Request::new(Body::empty());
-    if let Ok(uri) = format!("{API_PREFIX}{}?size=1", entry.api).parse() {
-        *request.uri_mut() = uri;
-    }
-    for cookie in visit.headers.get_all(header::COOKIE) {
-        request.headers_mut().append(header::COOKIE, cookie.clone());
-    }
-    if let Some(client) = visit.extensions.get::<Client>() {
-        request.extensions_mut().insert(*client);
-    }
-    request
-}
-
-/// Rend `None` si la personne ne peut pas lire cette ressource.
-async fn count(router: Router, entry: Entry, request: Request) -> Option<Count> {
-    let answer = tokio::time::timeout(PATIENCE, router.oneshot(request)).await;
-    let Ok(Ok(response)) = answer else {
-        tracing::warn!(api = entry.api, "ressource trop lente");
-        return Some(Count::Unavailable);
-    };
-    let status = response.status();
-    if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
-        return None;
-    }
-    if !status.is_success() {
-        return Some(Count::Unavailable);
-    }
-    let total = response.headers().get(Total::HEADER);
-    let total = total.and_then(|total| total.to_str().ok()?.parse().ok());
-    Some(total.map_or(Count::Unknown, Count::Known))
 }
