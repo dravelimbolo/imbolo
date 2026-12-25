@@ -41,7 +41,7 @@ pub(crate) const STYLES: [(&str, &str); 6] = files![
     "styles/icone-nuit.svg" from "styles/bienvenue/symbole-nuit.svg",
 ];
 /// Apparence de la page de bienvenue, la même pour toutes les interfaces.
-const WELCOME: [(&str, &str); 13] = files![
+const WELCOME: [(&str, &str); 10] = files![
     "styles/bienvenue/LICENCE-LUCIDE.txt" from "styles/bienvenue/LICENCE-LUCIDE.txt",
     "styles/bienvenue/bienvenue.css" from "styles/bienvenue/bienvenue.css",
     "styles/bienvenue/book-open.svg" from "styles/bienvenue/book-open.svg",
@@ -50,11 +50,8 @@ const WELCOME: [(&str, &str); 13] = files![
     "styles/bienvenue/copy.svg" from "styles/bienvenue/copy.svg",
     "styles/bienvenue/file-code.svg" from "styles/bienvenue/file-code.svg",
     "styles/bienvenue/logo-nuit.svg" from "styles/bienvenue/logo-nuit.svg",
-    "styles/bienvenue/logo.svg" from "styles/bienvenue/logo.svg",
     "styles/bienvenue/paysage-nuit.svg" from "styles/bienvenue/paysage-nuit.svg",
-    "styles/bienvenue/paysage.svg" from "styles/bienvenue/paysage.svg",
     "styles/bienvenue/symbole-nuit.svg" from "styles/bienvenue/symbole-nuit.svg",
-    "styles/bienvenue/symbole.svg" from "styles/bienvenue/symbole.svg",
 ];
 /// Version acceptée par les gabarits fournis.
 const ASKAMA: &str = "0.16";
