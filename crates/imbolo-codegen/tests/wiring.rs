@@ -105,3 +105,23 @@ fn inclut_seulement_les_traductions_presentes() {
     let text = wiring("");
     assert!(text.contains("languages: None"), "{text}");
 }
+
+#[test]
+fn n_importe_rien_d_inutile_pour_un_tableau_de_bord_vide() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    for (path, text) in FILES {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    for (resources, is_imported) in [("", false), ("resources = [\"article\"]\n", true)] {
+        let manifest = format!(
+            "[architecture]\ncode = \"n-tiers\"\ndeploiement = \"evenementiel\"\n[interface]\nclients = [\"serveur\"]\n[modules.stock]\ndatabase = \"sqlite\"\n{resources}"
+        );
+        let files = imbolo_codegen::generate(root, &Manifest::parse(&manifest).unwrap()).unwrap();
+        let wiring = &files[Path::new("generated/wiring/src/lib.rs")];
+        assert!(wiring.contains("page::Site;"), "{wiring}");
+        assert_eq!(wiring.contains("page::Entry;"), is_imported, "{wiring}");
+    }
+}
