@@ -31,12 +31,14 @@ pub(crate) const SERVER: [(&str, &str); 11] = files![
     "tests/contrastes.rs" from "tests/contrastes.rs.txt",
 ];
 /// Apparence, la même pour toutes les interfaces.
-pub(crate) const STYLES: [(&str, &str); 5] = files![
+pub(crate) const STYLES: [(&str, &str); 6] = files![
     "styles/theme.css" from "styles/theme.css",
     "styles/tokens.css" from "styles/tokens.css",
     "styles/base.css" from "styles/base.css",
     "styles/composants.css" from "styles/composants.css",
     "styles/icone.svg" from "styles/icone.svg",
+    // Une copie : la page de bienvenue et ses dessins peuvent être retirés.
+    "styles/icone-nuit.svg" from "styles/bienvenue/symbole-nuit.svg",
 ];
 /// Apparence de la page de bienvenue, la même pour toutes les interfaces.
 const WELCOME: [(&str, &str); 13] = files![
