@@ -9,6 +9,8 @@ use axum::http::{HeaderMap, HeaderName};
 use axum::middleware::Next;
 use axum::response::Response;
 
+use super::Limits;
+use super::places::{Place, Places};
 use crate::token::Token;
 
 /// Adresse du client, transmise par l'application principale à un service.
@@ -84,6 +86,41 @@ impl Origins {
         peer
     }
 }
+
+/// Connexions qu'une même adresse peut garder ouvertes.
+///
+/// Un serveur frontal connu en ouvre pour tous ses clients : il n'est pas compté.
+pub(crate) struct Door {
+    proxies: Arc<[IpAddr]>,
+    places: Places,
+}
+
+impl Door {
+    pub(crate) fn from_env(limits: &Limits) -> io::Result<Self> {
+        Ok(Self::new(Origins::from_env()?, limits))
+    }
+
+    fn new(origins: Origins, limits: &Limits) -> Self {
+        Self {
+            proxies: origins.proxies,
+            places: Places::new(u32::MAX, limits.connections_per_client),
+        }
+    }
+
+    /// `Ok(None)` pour un serveur frontal, `Err` si l'adresse a trop de connexions.
+    pub(crate) fn enter(&self, peer: IpAddr) -> Result<Option<Place>, TooManyConnections> {
+        let peer = peer.to_canonical();
+        if self.proxies.contains(&peer) {
+            return Ok(None);
+        }
+        let place = self.places.take(Client(peer).network());
+        place.map(Some).ok_or(TooManyConnections)
+    }
+}
+
+/// Refus d'une nouvelle connexion.
+#[derive(Debug)]
+pub(crate) struct TooManyConnections;
 
 pub(super) async fn identify(
     State(origins): State<Origins>,

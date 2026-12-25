@@ -219,3 +219,108 @@ async fn traduit_les_refus_a_la_sortie() {
     let (_, body) = ask("/a", "*/*", "en", Some("https://autre.example")).await;
     assert!(body.contains("request sent by another site"), "{body}");
 }
+
+/// Un site de la liste lit les réponses, refus compris. Les autres n'obtiennent aucun en-tête.
+#[tokio::test]
+async fn ouvre_la_lecture_aux_sites_de_confiance() {
+    let trusted = TrustedOrigins::new("https://admin.exemple.fr").unwrap();
+    let router = Router::new().route("/corps", post(|body: String| async move { body }));
+    let origins = Origins::from_env().unwrap();
+    let limits = Limits {
+        requests_per_second: 0,
+        ..limits()
+    };
+    let router = protect(router, &limits, origins, trusted, None, None);
+    let ask = async |method: &str, path: &str, origin: &str, body: &str| {
+        let request = Request::builder().method(method).uri(path);
+        let request = request.header(header::ORIGIN, origin);
+        let request = request.header("access-control-request-method", "POST");
+        let (status, headers, _) = call(&router, 1, request, body).await;
+        (status.as_u16(), headers)
+    };
+    let allowed = header::ACCESS_CONTROL_ALLOW_ORIGIN;
+    let site = "https://admin.exemple.fr";
+    let (status, headers) = ask("OPTIONS", "/corps", site, "").await;
+    assert_eq!((status, &headers[&allowed]), (200, &site.parse().unwrap()));
+    assert_eq!(headers["access-control-allow-credentials"], "true");
+    for (path, body, expected) in [
+        ("/corps", "a", 200),
+        ("/absent", "", 404),
+        ("/corps", "0123456789x", 413),
+    ] {
+        let (status, headers) = ask("POST", path, site, body).await;
+        assert_eq!(
+            (status, &headers[&allowed]),
+            (expected, &site.parse().unwrap())
+        );
+        let varies = headers.get_all(header::VARY).iter();
+        let mut varies = varies.filter_map(|value| value.to_str().ok());
+        assert!(varies.any(|value| value.contains("origin")), "{path}");
+    }
+    for stranger in [
+        "https://mechant.fr",
+        "null",
+        "https://admin.exemple.fr.mechant.fr",
+    ] {
+        let (_, headers) = ask("OPTIONS", "/corps", stranger, "").await;
+        assert!(!headers.contains_key(&allowed), "{stranger}");
+        let (status, headers) = ask("POST", "/corps", stranger, "a").await;
+        assert!(!headers.contains_key(&allowed), "{stranger}");
+        assert_eq!(status, 403, "{stranger}");
+    }
+}
+
+#[tokio::test]
+async fn borne_les_demandes_en_cours() {
+    let limits = Limits {
+        requests: 3,
+        requests_per_client: 2,
+        requests_per_second: 0,
+        duration: Duration::from_secs(1),
+        ..limits()
+    };
+    let router = application(&limits);
+    let slow = |client| {
+        let router = router.clone();
+        tokio::spawn(async move { call(&router, client, Request::get("/lent"), "").await.0 })
+    };
+    let running = [slow(1), slow(1), slow(2)];
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    for client in [1, 2, 3] {
+        let (status, headers, body) = call(&router, client, Request::get("/"), "").await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(headers.contains_key(header::RETRY_AFTER));
+        assert!(body.contains("trop de demandes en cours"), "{body}");
+    }
+    for request in running {
+        assert_eq!(request.await.unwrap(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+    let (status, ..) = call(&router, 1, Request::get("/"), "").await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+/// Un middleware de l'application s'exécute à l'intérieur : il ne retire aucune protection.
+#[tokio::test]
+async fn un_ajout_du_developpeur_reste_a_l_interieur() {
+    let router = Router::new().route("/corps", post(|body: String| async move { body }));
+    let router = router.layer(middleware::from_fn(
+        |request: Request, next: Next| async move {
+            let mut response = next.run(request).await;
+            let headers = response.headers_mut();
+            headers.remove(header::CONTENT_SECURITY_POLICY);
+            headers.insert("x-ajout", HeaderValue::from_static("oui"));
+            response
+        },
+    ));
+    let router = public(router, &limits(), None, None).unwrap();
+    let (status, headers, _) = call(&router, 1, Request::post("/corps"), "a").await;
+    assert_eq!(
+        (status, &headers["x-ajout"]),
+        (StatusCode::OK, &"oui".parse().unwrap())
+    );
+    assert!(headers.contains_key(header::CONTENT_SECURITY_POLICY));
+    let foreign = Request::post("/corps").header("sec-fetch-site", "cross-site");
+    let (status, headers, _) = call(&router, 1, foreign, "a").await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(!headers.contains_key("x-ajout"));
+}

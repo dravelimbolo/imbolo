@@ -17,6 +17,7 @@ use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
 use http_body_util::Limited;
 
 use super::Client;
+use super::places::Places;
 use crate::{Error, ErrorKind};
 
 /// Limites appliquées à chaque requête.
@@ -30,6 +31,14 @@ pub struct Limits {
     pub duration: Duration,
     /// Requêtes par seconde et par client. Zéro désactive cette limite.
     pub requests_per_second: u32,
+    /// Requêtes traitées ensemble.
+    pub requests: u32,
+    /// Requêtes d'un client traitées ensemble.
+    pub requests_per_client: u32,
+    /// Connexions ouvertes ensemble par une adresse.
+    pub connections_per_client: u32,
+    /// Attente maximale des en-têtes, et de la demande suivante sur une connexion.
+    pub patience: Duration,
     /// Connexions WebSocket ouvertes ensemble.
     pub sockets: u32,
     /// Connexions WebSocket ouvertes ensemble par un client.
@@ -45,6 +54,11 @@ impl Default for Limits {
             file: 5 * 1024 * 1024,
             duration: Duration::from_secs(30),
             requests_per_second: 50,
+            requests: 1000,
+            requests_per_client: 100,
+            connections_per_client: 500,
+            // Plus long que l'attente des serveurs frontaux courants : eux ferment les premiers.
+            patience: Duration::from_secs(75),
             sockets: 1000,
             sockets_per_client: 20,
             socket_interval: Duration::from_secs(30),
@@ -53,8 +67,9 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// Lit `FW_BODY_LIMIT`, `FW_FILE_LIMIT`, `FW_TIMEOUT`, `FW_RATE_LIMIT`, `FW_SOCKET_LIMIT`,
-    /// `FW_SOCKET_LIMIT_PER_CLIENT` et `FW_SOCKET_INTERVAL`.
+    /// Lit `FW_BODY_LIMIT`, `FW_FILE_LIMIT`, `FW_TIMEOUT`, `FW_RATE_LIMIT`, `FW_REQUEST_LIMIT`,
+    /// `FW_REQUEST_LIMIT_PER_CLIENT`, `FW_CONNECTION_LIMIT_PER_CLIENT`, `FW_HEADER_TIMEOUT`,
+    /// `FW_SOCKET_LIMIT`, `FW_SOCKET_LIMIT_PER_CLIENT` et `FW_SOCKET_INTERVAL`.
     ///
     /// # Errors
     ///
@@ -66,6 +81,18 @@ impl Limits {
             file: number("FW_FILE_LIMIT", default.file)?,
             duration: Duration::from_secs(number("FW_TIMEOUT", default.duration.as_secs())?),
             requests_per_second: number("FW_RATE_LIMIT", default.requests_per_second)?,
+            requests: number("FW_REQUEST_LIMIT", default.requests)?,
+            requests_per_client: number(
+                "FW_REQUEST_LIMIT_PER_CLIENT",
+                default.requests_per_client,
+            )?,
+            connections_per_client: number(
+                "FW_CONNECTION_LIMIT_PER_CLIENT",
+                default.connections_per_client,
+            )?,
+            patience: Duration::from_secs(
+                number("FW_HEADER_TIMEOUT", default.patience.as_secs())?.max(1),
+            ),
             sockets: number("FW_SOCKET_LIMIT", default.sockets)?,
             sockets_per_client: number("FW_SOCKET_LIMIT_PER_CLIENT", default.sockets_per_client)?,
             socket_interval: Duration::from_secs(
@@ -169,6 +196,23 @@ pub(super) async fn check_rate(
     let headers = response.headers_mut();
     headers.insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
     response
+}
+
+/// Refuse aussitôt au lieu de faire attendre : une file sans fin épuiserait la mémoire.
+pub(super) async fn check_places(
+    State(places): State<Places>,
+    Extension(client): Extension<Client>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let Some(_place) = places.take(client.network()) else {
+        let busy = Error::new(ErrorKind::Unavailable, "trop de demandes en cours");
+        let mut response = busy.into_response();
+        let headers = response.headers_mut();
+        headers.insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+        return response;
+    };
+    next.run(request).await
 }
 
 #[cfg(test)]

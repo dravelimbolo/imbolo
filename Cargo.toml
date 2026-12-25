@@ -34,8 +34,8 @@ moka = { version = "0.12", default-features = false, features = ["future"] }
 jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 http-body-util = "0.1"
-hyper = "1"
-hyper-util = { version = "0.1", features = ["tokio"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
 inquire = "0.9"
 lettre = { version = "0.11", default-features = false, features = ["aws-lc-rs", "builder", "hostname", "pool", "rustls-platform-verifier", "smtp-transport", "tokio1-rustls"] }
 notify = "8"
@@ -67,7 +67,7 @@ toml_edit = { version = "0.25", features = ["serde"] }
 qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 totp-rs = { version = "6", features = ["otpauth"] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["catch-panic", "fs", "limit"] }
+tower-http = { version = "0.6", features = ["catch-panic", "cors", "fs", "limit"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
 utoipa = "6"

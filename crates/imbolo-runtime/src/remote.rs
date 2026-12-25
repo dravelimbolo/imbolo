@@ -11,7 +11,7 @@ use std::{env, io};
 
 use crate::access::API_PREFIX;
 use crate::event::{Envelope, Receipt, Subscriber};
-use crate::protection::{CLIENT_HEADER, Client, Connections, Permit, RELAY_HEADER, is_socket};
+use crate::protection::{CLIENT_HEADER, Client, Connections, Place, RELAY_HEADER, is_socket};
 use crate::tls::Identity;
 pub use crate::token::Token;
 use crate::{Error, ErrorKind, Result};
@@ -298,7 +298,7 @@ fn leaves_module(path: &str) -> bool {
 /// Connexion WebSocket relayée telle quelle : le service en vérifie le contenu.
 struct Tunnel {
     client: OnUpgrade,
-    permit: Permit,
+    permit: Place,
 }
 
 impl Tunnel {

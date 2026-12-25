@@ -51,6 +51,7 @@
 "session terminée" = "session ended"
 "traitement trop long" = "processing took too long"
 "trop de connexions ouvertes" = "too many open connections"
+"trop de demandes en cours" = "too many requests in progress"
 "trop de requêtes, réessayer plus tard" = "too many requests, try again later"
 "trop de tentatives, réessayer dans une minute" = "too many attempts, try again in a minute"
 "un autre administrateur doit retirer ce rôle" = "another administrator must remove this role"

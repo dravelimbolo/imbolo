@@ -1,13 +1,16 @@
 //! Démarrage d'un processus HTTP.
 
+mod connection;
+
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
+use std::time::Duration;
 
 use axum::Router;
 use axum::routing::get;
-use axum::serve::{Listener, ListenerExt};
+use axum::serve::Listener;
 use tokio::net::TcpListener;
 use tokio::signal;
 use tokio::task::JoinSet;
@@ -17,7 +20,7 @@ use crate::documentation::{self, Documentation};
 use crate::language::Languages;
 use crate::metrics::{METRICS_ADDRESS_VARIABLE, Metrics};
 use crate::page::Pages;
-use crate::protection::{self, Limits};
+use crate::protection::{self, Door, Limits};
 
 /// Variable qui fixe l'adresse d'écoute.
 pub const ADDRESS_VARIABLE: &str = "FW_ADDRESS";
@@ -83,6 +86,7 @@ pub async fn serve(app: App) -> io::Result<()> {
             listener,
             callers,
             watch(protection::internal(router, &limits)),
+            limits.patience,
         )?);
     }
     let listener = bind(ADDRESS_VARIABLE, "127.0.0.1:3000").await?;
@@ -100,7 +104,7 @@ pub async fn serve(app: App) -> io::Result<()> {
     )?);
     if let Some(metrics) = metrics.clone() {
         let listener = bind(METRICS_ADDRESS_VARIABLE, "").await?;
-        servers.spawn(run(listener, metrics.router()));
+        servers.spawn(run(listener, metrics.router(), None, limits.patience));
     }
     // La sonde reste disponible quand un client atteint sa limite.
     let health = Router::new()
@@ -109,11 +113,12 @@ pub async fn serve(app: App) -> io::Result<()> {
     let public = health.clone().fallback_service(public);
     if let Some(relay) = app.relay {
         let probe = bind(HEALTH_ADDRESS_VARIABLE, "127.0.0.1:3001").await?;
-        servers.spawn(run_reserved(listener, &[relay], public)?);
-        servers.spawn(run(probe, health));
+        servers.spawn(run_reserved(listener, &[relay], public, limits.patience)?);
+        servers.spawn(run(probe, health, None, limits.patience));
         println!("écoute sur https://{address}");
     } else {
-        servers.spawn(run(listener, public));
+        let door = Door::from_env(&limits)?;
+        servers.spawn(run(listener, public, Some(door), limits.patience));
         println!("{READY_PREFIX}{address}");
     }
     // Abandonner cet ensemble, à la fin de la fonction, arrête les tâches.
@@ -155,10 +160,11 @@ fn run_reserved(
     listener: TcpListener,
     callers: &[&'static str],
     router: Router,
+    patience: Duration,
 ) -> io::Result<impl Future<Output = io::Result<()>> + use<>> {
     use crate::tls::{Identity, TlsListener};
     let listener = TlsListener::new(listener, Identity::from_env()?, callers)?;
-    Ok(run(listener, router))
+    Ok(run(listener, router, None, patience))
 }
 
 #[cfg(not(feature = "remote"))]
@@ -166,19 +172,20 @@ fn run_reserved(
     _: TcpListener,
     _: &[&'static str],
     _: Router,
+    _: Duration,
 ) -> io::Result<std::future::Ready<io::Result<()>>> {
     Err(io::Error::other(
         "la fonctionnalité remote de imbolo-runtime est nécessaire pour plusieurs processus",
     ))
 }
 
-async fn run(listener: impl Listener<Addr = SocketAddr>, router: Router) -> io::Result<()> {
-    // `tap_io` donne l'adresse du client, quel que soit le type d'écoute.
-    let listener = listener.tap_io(|_| {});
-    let service = router.into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, service)
-        .with_graceful_shutdown(stop_requested())
-        .await
+async fn run(
+    listener: impl Listener<Addr = SocketAddr>,
+    router: Router,
+    door: Option<Door>,
+    patience: Duration,
+) -> io::Result<()> {
+    connection::run(listener, router, door, patience, stop_requested()).await
 }
 
 async fn stop_requested() {
