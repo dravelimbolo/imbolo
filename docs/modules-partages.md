@@ -41,8 +41,11 @@ Le code copié appartient ensuite au projet : il se modifie comme les autres mod
 | Nom de ressource qui n'est pas un simple nom | Il sert à construire des chemins |
 | Lien ou fichier binaire | Son contenu ne peut pas être montré |
 | Crate prise dans un dossier ou un dépôt Git | L'audit ne contrôle que le registre de Cargo |
+| Table inconnue dans le `Cargo.toml` du module | Elle pourrait apporter une crate sans la montrer |
 
 ## Sécurité
+
+Avant l'accord, `fw` signale les fichiers qui ouvrent des adresses à tous, sans compte.
 
 Compiler un module exécute du code : ses macros, ses crates et son éventuel `build.rs`. La compilation ne commence donc qu'après l'accord. `fw` ne juge pas ce code : installer seulement un module de confiance, puis lancer `fw check`, qui contrôle aussi les vulnérabilités connues.
 

@@ -28,6 +28,24 @@ Ce projet suit le versionnement sémantique.
 
 1. La documentation de `POST /notifications` annonçait 200 au lieu de 202.
 2. Un client refusait une date obligatoire avec un libellé.
+3. Une commande entre plusieurs modules est annulée si la personne coupe la connexion au milieu.
+4. Une page démesurée de la liste des comptes est vide, au lieu d'échouer.
+
+### Sécurité
+
+1. Un formulaire de plusieurs milliers de champs n'occupe plus le serveur : il est refusé au-delà de 2 000.
+2. Avec MySQL, un lien de mot de passe oublié ne vaut plus pour une adresse voisine, comme `ß` et `ss`.
+3. Les codes faux de double authentification sont comptés par compte, toutes adresses confondues.
+4. Relier ou retirer un fournisseur externe demande le mot de passe et le code.
+5. Une connexion commencée avec un ancien mot de passe n'ouvre plus de session après son changement.
+6. Activer la double authentification ferme les autres sessions.
+7. Les inscriptions et les départs vers un fournisseur sont limités par adresse, et un afflux de mots de passe est refusé au lieu de faire attendre.
+8. L'adresse du premier administrateur ne peut plus être prise avant lui.
+9. Une adresse électronique qui en contient une autre est refusée.
+10. Une requête relayée ne peut plus sortir des adresses de son module.
+11. `fw add module` refuse les tables inconnues de `Cargo.toml` et signale les adresses ouvertes à tous.
+12. `fw` n'écrit plus à travers un lien symbolique du projet.
+13. Un caractère nul est refusé dans toutes les saisies.
 3. `fw check` échouait avec un tableau de bord et aucune ressource.
 4. `fw check` refusait une ressource de plus de onze champs : une correspondance simple compte maintenant une fois.
 5. `fw check` refusait un module de plus de cinq ressources avec pages : chacune a maintenant sa fonction dans `resources.rs`.

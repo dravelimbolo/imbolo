@@ -26,6 +26,7 @@ Il faut un serveur avec Docker, les ports 80 et 443 ouverts et un nom de domaine
 2. Copier `deploiement/.env.example` sous le nom `deploiement/.env` et remplir chaque valeur.
 3. Avec le module `auth`, écrire `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` dans `deploiement/.env.application`.
 4. Dans le dossier `deploiement`, lancer `docker compose up --build --detach --wait`.
+5. Se connecter une fois avec ce compte, puis retirer `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` de `deploiement/.env.application` et relancer l'étape 4.
 
 Ces deux fichiers contiennent des secrets. Git et Docker les ignorent.
 
@@ -102,5 +103,5 @@ Sans cette variable, rien n'est mesuré. Plusieurs processus sur une même machi
 1. Une seule machine : la répartition sur plusieurs serveurs n'est pas fournie.
 2. Aucune sauvegarde automatique des bases.
 3. Tous les modules partagent la base fournie. Donner une adresse par module pour les séparer.
-4. Une base MySQL externe qui exige `caching_sha2_password` doit déjà connaître la connexion ou accepter une connexion chiffrée, que `fw` n'active pas encore. La base fournie fonctionne.
+4. Une base MySQL externe qui exige `caching_sha2_password` doit déjà connaître la connexion ou accepter une connexion chiffrée, que `fw` n'active pas encore. Les échanges avec elle passent donc en clair : la garder sur un réseau privé. La base fournie fonctionne.
 5. Les étiquettes des images de base suivent leurs mises à jour. Pour une construction identique dans le temps, conserver l'image produite.
