@@ -1,13 +1,14 @@
 //! Noms acceptés pour un projet.
 
 /// Noms déjà pris par la structure du projet, Cargo ou ses dépendances.
-const RESERVED: [&str; 17] = [
+const RESERVED: [&str; 18] = [
     "app",
     "axum",
     "build",
     "core",
     "examples",
     "fw",
+    "imbolo-admin",
     "imbolo-auth",
     "imbolo-certificates",
     "imbolo-data",

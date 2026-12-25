@@ -58,6 +58,7 @@ fn extract_catalogue(parent: &Path) -> PathBuf {
     succeeds(&fw(root, &["add", "auth"]));
     // Une ressource créée ensuite rejoint le tableau de bord sans autre geste.
     succeeds(&fw(root, &["add", "dashboard"]));
+    succeeds(&fw(root, &["add", "admin"]));
     let resource = [
         "generate",
         "resource",
@@ -164,6 +165,27 @@ async fn counts_what_each_person_can_read(client: &Client, application: &str, re
     assert!(!page.contains("Produits"), "{page}");
 }
 
+async fn administration(client: &Client, application: &str, cookie: &str) -> (u16, String) {
+    let page = format!("{application}/administration/catalogue/produits");
+    let request = client.get(page).header(header::COOKIE, cookie);
+    let response = request.send().await.unwrap();
+    (response.status().as_u16(), response.text().await.unwrap())
+}
+
+/// L'espace lit et écrit dans le service par les mêmes adresses que les autres clients.
+async fn administers_a_service(client: &Client, application: &str, admin: &str) {
+    let page = format!("{application}/administration/catalogue/produits/ajouter");
+    let request = client.post(page).header(header::COOKIE, admin);
+    let request = request.header("sec-fetch-site", "same-origin");
+    let request = request.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+    let request = request.body("nom=Lampe+du+service");
+    let response = request.send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK, "la liste suit l'ajout");
+    let (status, page) = administration(client, application, admin).await;
+    assert_eq!(status, 200);
+    assert!(page.contains("Lampe du service"), "{page}");
+}
+
 async fn dashboard_survives_a_stopped_service(client: &Client, mut running: Running) {
     let application = running.base_url.clone();
     let admin = login_as_administrator(client, &running).await;
@@ -173,6 +195,9 @@ async fn dashboard_survives_a_stopped_service(client: &Client, mut running: Runn
     let page = dashboard(client, &application, &reader).await;
     assert!(page.contains("<h2>Produits</h2>"), "{page}");
     assert!(page.contains("Indisponible pour le moment"), "{page}");
+    let (status, page) = administration(client, &application, &admin).await;
+    assert_eq!(status, 503);
+    assert!(page.contains("<h1>Produits</h1>"), "{page}");
 }
 
 #[tokio::test]
@@ -225,6 +250,7 @@ async fn chaque_processus_verifie_les_droits() {
 
     describes_every_process(&running);
     counts_what_each_person_can_read(&client, &application, &reader).await;
+    administers_a_service(&client, &application, &admin).await;
 
     // Une déconnexion vaut aussitôt partout.
     let request = client.post(format!("{application}/api/v1/auth/deconnexion"));

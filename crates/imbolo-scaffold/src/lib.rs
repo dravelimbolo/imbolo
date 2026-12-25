@@ -1,5 +1,6 @@
 //! Création d'un projet complet, écrit en une seule opération.
 
+pub mod admin;
 pub mod auth;
 pub mod client;
 pub mod dashboard;
@@ -81,6 +82,14 @@ pub enum ScaffoldError {
     /// Le projet ne fournit que des API.
     #[error("le tableau de bord est une page : il demande un projet créé avec --interface serveur")]
     MissingInterface,
+    /// L'espace d'administration est fait de pages.
+    #[error(
+        "l'espace d'administration est fait de pages : il demande un projet créé avec --interface serveur"
+    )]
+    MissingPages,
+    /// Personne ne pourrait ouvrir l'espace d'administration.
+    #[error("l'espace d'administration demande des comptes : lancer d'abord fw add auth")]
+    MissingAdministrator,
     /// Aucun écran à présenter autrement.
     #[error("ce projet n'a pas d'écrans : lancer d'abord fw add react, vue ou angular")]
     MissingScreens,
