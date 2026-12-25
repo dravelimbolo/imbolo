@@ -7,12 +7,13 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use imbolo_runtime::Result;
 use imbolo_runtime::access::{Access, Identity, Routes};
-use imbolo_runtime::input::{Input, Path};
+use imbolo_runtime::input::{Input, Path, Query};
+use imbolo_runtime::page::Total;
 use imbolo_runtime::utoipa::{self, ToSchema};
 use serde::{Deserialize, Serialize};
 
-use super::Service;
-use crate::{ADMINISTRATOR, Accounts, Group, Member, Scope};
+use super::{Listing, Service};
+use crate::{ADMINISTRATOR, Accounts, Group, MAXIMUM_PAGE, Member, Scope};
 
 /// Droits d'un même élément.
 #[derive(Serialize, ToSchema)]
@@ -88,6 +89,7 @@ pub(super) fn routes() -> Routes<Arc<Accounts>> {
         .returns_list::<ScopeResponse>(StatusCode::OK)
         .get("/groupes", administrator, list)
         .summary("Groupes : lister")
+        .parameters::<Listing>()
         .returns_list::<GroupResponse>(StatusCode::OK)
         .post("/groupes", administrator, add)
         .summary("Groupe : ajouter")
@@ -115,9 +117,20 @@ async fn scopes(State(accounts): Service) -> Json<Vec<ScopeResponse>> {
     Json(accounts.scopes().iter().map(Into::into).collect())
 }
 
-async fn list(State(accounts): Service) -> Result<Json<Vec<GroupResponse>>> {
-    let groups = accounts.groups().await?.into_iter();
-    Ok(Json(groups.map(Into::into).collect()))
+/// Une application a peu de groupes : la page est découpée ici, pas dans la base.
+async fn list(
+    State(accounts): Service,
+    Query(Listing { page, size, search }): Query<Listing>,
+) -> Result<(Total, Json<Vec<GroupResponse>>)> {
+    let search = search.trim().to_lowercase();
+    let mut groups = accounts.groups().await?;
+    groups.retain(|group| group.name.contains(&search));
+    let total = Total(groups.len() as u64);
+    let size = size.clamp(1, MAXIMUM_PAGE);
+    let first = usize::try_from(page.saturating_mul(size)).unwrap_or(usize::MAX);
+    let size = usize::try_from(size).unwrap_or(usize::MAX);
+    let groups = groups.into_iter().skip(first).take(size);
+    Ok((total, Json(groups.map(Into::into).collect())))
 }
 
 async fn add(

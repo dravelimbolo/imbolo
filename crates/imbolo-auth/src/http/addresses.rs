@@ -40,7 +40,7 @@ pub fn routes(accounts: Arc<Accounts>) -> Routes {
         .answers(StatusCode::NO_CONTENT)
         .get("/comptes", administrator, list)
         .summary("Comptes : lister")
-        .parameters::<Page>()
+        .parameters::<Listing>()
         .returns_list::<AccountResponse>(StatusCode::OK)
         .post("/comptes", administrator, add)
         .summary("Créer le compte d'une autre personne")

@@ -11,8 +11,8 @@ use crate::{
     ADMIN_EMAIL_VARIABLE, ADMIN_PASSWORD_VARIABLE, ADMINISTRATOR, Accounts, Browser, Reason, token,
 };
 
-/// Nombre de comptes rendus par [`Accounts::list`].
-pub const ACCOUNTS_PER_PAGE: u64 = 100;
+/// Nombre de comptes rendus au plus par [`Accounts::list`].
+pub const MAXIMUM_PAGE: u64 = 100;
 const MAXIMUM_ROLE_LENGTH: usize = 40;
 
 impl Accounts {
@@ -45,13 +45,28 @@ impl Accounts {
         self.identity(account.id).await
     }
 
-    /// Lit une page de comptes, avec l'adresse de chacun.
+    /// Compte les comptes dont l'adresse contient ce texte. Un texte vide les compte tous.
     ///
     /// # Errors
     ///
     /// Renvoie une erreur si la base ne répond pas.
-    pub async fn list(&self, page: u64) -> Result<Vec<(String, Identity)>> {
-        let accounts = self.store.list(page, ACCOUNTS_PER_PAGE).await?;
+    pub async fn count(&self, search: &str) -> Result<u64> {
+        self.store.count(search).await
+    }
+
+    /// Lit une page de comptes, avec l'adresse de chacun. `size` va de 1 à [`MAXIMUM_PAGE`].
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si la base ne répond pas.
+    pub async fn list(
+        &self,
+        search: &str,
+        page: u64,
+        size: u64,
+    ) -> Result<Vec<(String, Identity)>> {
+        let size = size.clamp(1, MAXIMUM_PAGE);
+        let accounts = self.store.list(search, page, size).await?;
         let ids: Vec<_> = accounts.iter().map(|account| account.id).collect();
         let identities = self.store.identities(&ids).await?;
         let emails = accounts.into_iter().map(|account| account.email);
