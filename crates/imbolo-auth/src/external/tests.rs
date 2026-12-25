@@ -193,9 +193,17 @@ impl Scene {
     }
 }
 
+/// Réglages d'une application où chacun peut s'inscrire.
+fn open() -> Settings {
+    Settings {
+        open_registration: true,
+        ..Settings::default()
+    }
+}
+
 #[tokio::test]
 async fn retrouve_le_meme_compte_a_chaque_connexion() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let first = scene.sign_in("entreprise", None).await.ok().unwrap();
     assert_eq!(scene.email(first.identity.id).await, "ada@exemple.fr");
     let opened = scene.accounts.authenticate(&first.token).await.unwrap();
@@ -210,7 +218,7 @@ async fn retrouve_le_meme_compte_a_chaque_connexion() {
 
 #[tokio::test]
 async fn refuse_un_retour_etranger_ou_rejoue() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let arrive = async |provider: &str, code: &str, state: &str, cookie: Option<&str>| {
         let cookie = cookie.map(str::to_owned);
         let session = scene.accounts.arrive(provider, code, state, cookie).await;
@@ -245,7 +253,7 @@ async fn refuse_un_retour_etranger_ou_rejoue() {
 
 #[tokio::test]
 async fn refuse_un_jeton_incorrect() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     for changes in [
         json!({ "nonce": "autre" }),
         json!({ "nonce": null }),
@@ -271,7 +279,7 @@ async fn refuse_un_jeton_incorrect() {
 
 #[tokio::test]
 async fn ne_relie_un_compte_existant_que_s_il_est_ouvert() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let password = "une phrase assez longue".to_owned();
     let owner = scene.accounts.create("ada@exemple.fr", password, &[]).await;
     let owner = owner.unwrap();
@@ -293,11 +301,7 @@ async fn ne_relie_un_compte_existant_que_s_il_est_ouvert() {
 
 #[tokio::test]
 async fn respecte_la_fermeture_des_inscriptions() {
-    let settings = Settings {
-        open_registration: false,
-        ..Settings::default()
-    };
-    let scene = Scene::new(settings).await;
+    let scene = Scene::new(Settings::default()).await;
     assert_eq!(scene.refusal().await, ErrorKind::Forbidden);
 }
 
@@ -387,7 +391,7 @@ const SIGN_IN: &str = "__Host-connexion";
 
 #[tokio::test]
 async fn ouvre_une_session_dans_le_navigateur() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let mut browser = Browser::new(scene.accounts);
     let departure = browser.call("GET", "/externe/entreprise").await;
     assert_eq!(departure.status, 303);
@@ -410,7 +414,7 @@ async fn ouvre_une_session_dans_le_navigateur() {
 /// Un site hostile peut faire suivre un lien : cela ne doit rien relier.
 #[tokio::test]
 async fn un_simple_lien_ne_relie_pas_le_compte_ouvert() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let victim = scene.sign_in("github", None).await.ok().unwrap();
     let mut browser = Browser::new(scene.accounts);
     browser.cookies.insert(SESSION.to_owned(), victim.token);
@@ -423,7 +427,7 @@ async fn un_simple_lien_ne_relie_pas_le_compte_ouvert() {
 /// Une session volée ne suffit pas à créer un accès durable, et le propriétaire peut le retirer.
 #[tokio::test]
 async fn relie_et_retire_un_fournisseur_avec_le_mot_de_passe() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let password = "une phrase assez longue";
     let owner = scene
         .accounts
@@ -467,7 +471,7 @@ async fn relie_et_retire_un_fournisseur_avec_le_mot_de_passe() {
 /// Une liaison commencée avant le changement de mot de passe ne lui survit pas.
 #[tokio::test]
 async fn un_nouveau_mot_de_passe_annule_les_liaisons_commencees() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let password = "une phrase assez longue".to_owned();
     let owner = scene.accounts.create("eve@exemple.fr", password, &[]);
     let owner = owner.await.unwrap().id;

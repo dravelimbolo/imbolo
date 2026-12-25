@@ -20,8 +20,6 @@ pub use addresses::routes;
 use crate::browser::{self, Browser, Cookies, PasswordChange, Proof};
 use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
 
-const MAXIMUM_PAGE_SIZE: u64 = 100;
-
 type Service = State<Arc<Accounts>>;
 
 // Une requête contient un mot de passe : ce type n'est pas affichable.
@@ -82,6 +80,21 @@ struct Code {
 struct PasswordAndCode {
     password: String,
     code: String,
+}
+
+/// Compte créé par un administrateur pour une autre personne.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct NewAccount {
+    email: String,
+    /// Absent, la personne reçoit un lien pour le choisir, si l'application envoie des messages.
+    password: Option<String>,
+}
+
+/// Dit si chacun peut créer son compte.
+#[derive(Serialize, ToSchema)]
+struct Registration {
+    open: bool,
 }
 
 /// Preuve demandée avant une action sensible.
@@ -193,6 +206,20 @@ async fn register(
     Input(Credentials { email, password }): Input<Credentials>,
 ) -> Result<(StatusCode, Json<Identity>)> {
     let identity = accounts.register(&browser, &email, password).await?;
+    Ok((StatusCode::CREATED, Json(identity)))
+}
+
+async fn registration_state(State(accounts): Service) -> Json<Registration> {
+    let open = accounts.is_open();
+    Json(Registration { open })
+}
+
+async fn add(
+    State(accounts): Service,
+    browser: Browser,
+    Input(NewAccount { email, password }): Input<NewAccount>,
+) -> Result<(StatusCode, Json<Identity>)> {
+    let identity = accounts.add(&browser, &email, password).await?;
     Ok((StatusCode::CREATED, Json(identity)))
 }
 
@@ -347,7 +374,7 @@ async fn list(
     State(accounts): Service,
     Query(Page { page }): Query<Page>,
 ) -> Result<Json<Vec<AccountResponse>>> {
-    let accounts = accounts.list(page, MAXIMUM_PAGE_SIZE).await?;
+    let accounts = accounts.list(page).await?;
     let accounts = accounts.into_iter();
     Ok(Json(
         accounts

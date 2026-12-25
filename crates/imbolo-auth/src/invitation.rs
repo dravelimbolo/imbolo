@@ -61,18 +61,26 @@ impl Accounts {
     /// Renvoie une erreur si l'adresse est mal écrite, si les inscriptions sont fermées ou
     /// après trop de demandes.
     pub fn invite(self: &Arc<Self>, browser: &Browser, email: &str, reason: Reason) -> Result<()> {
-        let mailer = self.mailer.clone().ok_or_else(|| {
-            Error::new(
-                ErrorKind::NotFound,
-                "cette application n'envoie pas de message",
-            )
-        })?;
+        if !self.sends_messages() {
+            return Err(no_messages());
+        }
         if reason == Reason::Registration {
             self.ensure_open()?;
         }
         let email = normalize_email(email)?;
         // La tentative reste comptée : seul le nombre de demandes importe.
         self.attempt(&format!("message {email}"), browser.client)?;
+        self.send_link(browser, email, reason)
+    }
+
+    /// Prépare le message après la réponse.
+    pub(crate) fn send_link(
+        self: &Arc<Self>,
+        browser: &Browser,
+        email: String,
+        reason: Reason,
+    ) -> Result<()> {
+        let mailer = self.mailer.clone().ok_or_else(no_messages)?;
         let accounts = Arc::clone(self);
         let wording = Wording {
             language: browser.language.clone(),
@@ -155,6 +163,13 @@ impl Accounts {
             }
         }
     }
+}
+
+fn no_messages() -> Error {
+    Error::new(
+        ErrorKind::NotFound,
+        "cette application n'envoie pas de message",
+    )
 }
 
 fn expired() -> Error {
