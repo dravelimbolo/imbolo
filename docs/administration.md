@@ -70,6 +70,7 @@ pub fn settings() -> Settings {
                 .icon(Icon::Package)
                 .columns(&["nom", "categorie_id", "prix", "stock", "etat"])
                 .choice("etat", &[("epuise", "Épuisé"), ("retire", "Retiré")])
+                .alert("etat", &["epuise"])
                 .section("Prix et stock", &["prix", "stock", "etat"])
         })
 }
@@ -79,11 +80,34 @@ pub fn settings() -> Settings {
 |---|---|---|
 | `title` | Nom en haut de l'espace | Nom du projet |
 | `icon` | Icône du menu | Une liste |
-| `columns` | Colonnes, la première ouvre l'élément | Les six premiers champs |
+| `columns` | Colonnes, la première ouvre l'élément | Les cinq premiers champs |
 | `choice` | Mots affichés pour les valeurs d'un choix | La valeur, avec une majuscule |
+| `alert` | Valeurs d'un choix qui attendent une action, montrées en ocre avec une icône | Aucune |
 | `section` | Titre au-dessus d'un groupe de champs | Un seul groupe |
 
 Un nom qui ne désigne rien est signalé au démarrage. Les icônes viennent de Lucide, sous licence ISC, et sont servies par l'application.
+
+## Se repérer
+
+```mermaid
+flowchart LR
+    A["Colonne<br>projet et rubriques"] --> B["Liste<br>recherche et filtres"]
+    B --> C["Fiche<br>champs et fichiers"]
+```
+
+| Endroit | Contenu |
+|---|---|
+| Haut de la colonne | Nom du projet, qui ramène à l'accueil |
+| Milieu de la colonne | Rubriques rangées par module, un seul module ouvert à la fois |
+| Bas de la colonne | Mon compte, le site, le thème et la déconnexion |
+| Liste | Vingt éléments par page, avec les numéros, précédent et suivant |
+| Première colonne d'une liste | Image jointe à l'élément, s'il en a une |
+
+Sur un téléphone, la colonne devient un bouton « Menu ». Un projet sans ressource montre la commande qui crée la première.
+
+## Connexion
+
+L'œil affiche le mot de passe. Le code à 6 chiffres se saisit ou se colle dans six cases, et un lien passe au code de secours. Sans JavaScript, ces deux champs restent des saisies ordinaires.
 
 ## Icônes
 
@@ -135,7 +159,7 @@ Un nom qui ne désigne rien est signalé au démarrage. Les icônes viennent de 
 
 ## Apparence
 
-L'espace est sombre au départ. Le bouton de la barre passe au thème clair, et ce choix est gardé dans un cookie.
+L'espace est sombre au départ. Le soleil, en bas de la colonne, passe au thème clair, et ce choix est gardé dans un cookie.
 
 ## Deux personnes sur le même élément
 
