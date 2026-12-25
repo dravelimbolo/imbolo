@@ -24,11 +24,14 @@
   <p>{{ frame.t("Ils changent les textes, les dates et les courriels.") }}</p>
   <p><a href="/auth/pages/preferences">{{ frame.t("Changer la langue ou le fuseau") }}</a></p>
   {% endcall %}
-  {% if !providers.is_empty() %}
+  {% if !providers.is_empty() || !linked.is_empty() %}
   {% call ui::carte(frame.t("Connexion externe")) %}
   <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>
+  {% for provider in linked %}
+  <p><a href="/auth/pages/liaison/{{ provider }}/retrait">{{ frame.t("Retirer " ~ provider) }}</a></p>
+  {% endfor %}
   {% for provider in providers %}
-  <form method="post" action="/auth/pages/liaison/{{ provider }}">{% call ui::bouton(frame.t("Relier " ~ provider), "secondaire") %}{% endcall %}</form>
+  <p><a href="/auth/pages/liaison/{{ provider }}">{{ frame.t("Relier " ~ provider) }}</a></p>
   {% endfor %}
   {% endcall %}
   {% endif %}
