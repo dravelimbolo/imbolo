@@ -150,6 +150,9 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         println!("Attention : chacun peut lire et modifier ces données sans se connecter");
     } else {
         println!("Lecture : personnes connectées. Écriture : rôle admin");
+        println!(
+            "Attention : tant que l'inscription est ouverte dans modules/auth/src/lib.rs, chacun peut s'inscrire puis lire ces données"
+        );
     }
     println!("Préparer la base : fw migrate\nLancer les tests : cargo test --workspace");
     if project.manifest.client().is_some() {
