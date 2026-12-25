@@ -390,16 +390,16 @@ async fn ouvre_une_session_dans_le_navigateur() {
     let back = browser.come_back(&scene.fake, &departure.location).await;
     assert_eq!((back.status, back.location.as_str()), (303, "/"));
     assert!(!browser.cookies.contains_key(SIGN_IN));
-    assert_eq!(browser.call("GET", "/moi").await.status, 200);
+    assert_eq!(browser.call("GET", "/api/v1/moi").await.status, 200);
 
     // Une nouvelle connexion ferme la session précédente.
     let first = browser.cookies[SESSION].clone();
     let departure = browser.call("GET", "/externe/entreprise").await;
     browser.come_back(&scene.fake, &departure.location).await;
     let second = browser.cookies.insert(SESSION.to_owned(), first).unwrap();
-    assert_eq!(browser.call("GET", "/moi").await.status, 401);
+    assert_eq!(browser.call("GET", "/api/v1/moi").await.status, 401);
     browser.cookies.insert(SESSION.to_owned(), second);
-    assert_eq!(browser.call("GET", "/moi").await.status, 200);
+    assert_eq!(browser.call("GET", "/api/v1/moi").await.status, 200);
 }
 
 /// Un site hostile peut faire suivre un lien : cela ne doit rien relier.
@@ -411,7 +411,7 @@ async fn un_simple_lien_ne_relie_pas_le_compte_ouvert() {
     browser.cookies.insert(SESSION.to_owned(), victim.token);
     let departure = browser.call("GET", "/externe/entreprise").await;
     browser.come_back(&scene.fake, &departure.location).await;
-    let opened = browser.call("GET", "/moi").await.body;
+    let opened = browser.call("GET", "/api/v1/moi").await.body;
     assert_ne!(opened["id"], json!(victim.identity.id));
 }
 
@@ -420,12 +420,12 @@ async fn relie_le_compte_sur_demande_explicite() {
     let scene = Scene::new(Settings::default()).await;
     let owner = scene.sign_in("github", None).await.ok().unwrap();
     let mut browser = Browser::new(scene.accounts);
-    let path = "/externe/entreprise/liaison";
+    let path = "/api/v1/externe/entreprise/liaison";
     assert_eq!(browser.call("POST", path).await.status, 401);
     browser.cookies.insert(SESSION.to_owned(), owner.token);
     let departure = browser.call("POST", path).await;
     let url = departure.body["url"].as_str().unwrap().to_owned();
     assert_eq!(browser.come_back(&scene.fake, &url).await.status, 303);
-    let opened = browser.call("GET", "/moi").await.body;
+    let opened = browser.call("GET", "/api/v1/moi").await.body;
     assert_eq!(opened["id"], json!(owner.identity.id));
 }

@@ -64,7 +64,7 @@ impl App {
         let client = Client(IpAddr::from([10, 0, 0, self.client]));
         let request = Request::builder()
             .method(method)
-            .uri(format!("/auth{path}"))
+            .uri(format!("/api/v1/auth{path}"))
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::COOKIE, &self.cookie)
             .extension(client)

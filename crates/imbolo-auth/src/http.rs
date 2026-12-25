@@ -1,17 +1,21 @@
 //! URL des comptes.
 
+mod addresses;
+
 use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use imbolo_runtime::access::{Access, Identity, Routes};
+use imbolo_runtime::access::Identity;
 use imbolo_runtime::input::{Input, Path, Query};
 use imbolo_runtime::page::NO_STORE;
 use imbolo_runtime::utoipa::{self, IntoParams, ToSchema};
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
+
+pub use addresses::routes;
 
 use crate::browser::{self, Browser, Cookies, PasswordChange};
 use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
@@ -20,7 +24,7 @@ const MAXIMUM_PAGE_SIZE: u64 = 100;
 
 type Service = State<Arc<Accounts>>;
 
-/// Une requête contient un mot de passe : ce type n'est pas affichable.
+// Une requête contient un mot de passe : ce type n'est pas affichable.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct Credentials {
@@ -34,7 +38,7 @@ struct Address {
     email: String,
 }
 
-/// Une requête contient un mot de passe : ce type n'est pas affichable.
+// Une requête contient un mot de passe : ce type n'est pas affichable.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct Choice {
@@ -140,80 +144,6 @@ struct AccountResponse {
     email: String,
     #[serde(flatten)]
     identity: Identity,
-}
-
-/// URL d'inscription, de connexion et de gestion des comptes.
-pub fn routes(accounts: Arc<Accounts>) -> Routes {
-    let administrator = Access::Role(ADMINISTRATOR);
-    registration(accounts.sends_messages())
-        .post("/connexion", Access::Public, login)
-        .accepts::<Login>()
-        .returns::<Identity>(StatusCode::OK)
-        .post("/deconnexion", Access::Public, logout)
-        .answers(StatusCode::NO_CONTENT)
-        .get("/moi", Access::Authenticated, me)
-        .returns::<Identity>(StatusCode::OK)
-        .get("/preferences", Access::Authenticated, preferences)
-        .returns::<PreferencesBody>(StatusCode::OK)
-        .put("/preferences", Access::Authenticated, set_preferences)
-        .accepts::<PreferencesBody>()
-        .returns::<PreferencesBody>(StatusCode::OK)
-        .put("/mot-de-passe", Access::Authenticated, change_password)
-        .accepts::<NewPassword>()
-        .answers(StatusCode::NO_CONTENT)
-        .post("/double-authentification", Access::Authenticated, enrol)
-        .accepts::<Password>()
-        .returns::<EnrolmentResponse>(StatusCode::OK)
-        .post(
-            "/double-authentification/activation",
-            Access::Authenticated,
-            activate,
-        )
-        .accepts::<Code>()
-        .returns::<RecoveryCodes>(StatusCode::OK)
-        .post(
-            "/double-authentification/retrait",
-            Access::Authenticated,
-            deactivate,
-        )
-        .accepts::<PasswordAndCode>()
-        .answers(StatusCode::NO_CONTENT)
-        .get("/externe", Access::Public, providers)
-        .returns_list::<String>(StatusCode::OK)
-        .get("/externe/{provider}", Access::Public, depart)
-        .answers(StatusCode::SEE_OTHER)
-        .post("/externe/{provider}/liaison", Access::Authenticated, link)
-        .returns::<LinkResponse>(StatusCode::OK)
-        .get("/externe/{provider}/retour", Access::Public, arrive)
-        .parameters::<Return>()
-        .answers(StatusCode::SEE_OTHER)
-        .get("/comptes", administrator, list)
-        .parameters::<Page>()
-        .returns_list::<AccountResponse>(StatusCode::OK)
-        .put("/comptes/{id}/roles", administrator, set_roles)
-        .accepts::<Roles>()
-        .returns::<Identity>(StatusCode::OK)
-        .with_state(accounts)
-}
-
-/// Avec les messages, l'adresse est confirmée avant la création du compte.
-fn registration(sends_messages: bool) -> Routes<Arc<Accounts>> {
-    if !sends_messages {
-        return Routes::new()
-            .post("/inscription", Access::Public, register)
-            .accepts::<Credentials>()
-            .returns::<Identity>(StatusCode::CREATED);
-    }
-    Routes::new()
-        .post("/inscription", Access::Public, invite)
-        .accepts::<Address>()
-        .answers(StatusCode::ACCEPTED)
-        .post("/mot-de-passe/oubli", Access::Public, forget)
-        .accepts::<Address>()
-        .answers(StatusCode::ACCEPTED)
-        .post("/mot-de-passe/choix", Access::Public, choose)
-        .accepts::<Choice>()
-        .answers(StatusCode::NO_CONTENT)
 }
 
 async fn invite(
