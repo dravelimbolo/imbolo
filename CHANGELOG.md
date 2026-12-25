@@ -23,6 +23,8 @@ Ce projet suit le versionnement sémantique.
 15. Écrans d'administration des comptes, des groupes et des droits, dans les pages du serveur.
 16. En-têtes CORS pour les sites de `FW_TRUSTED_ORIGINS`, qui peuvent maintenant lire les réponses.
 17. Thème `riviere`, sombre, appliqué par défaut aux pages et aux clients d'un projet neuf. `neutre` reste disponible.
+18. Espace d'administration sur `/administration`, avec `fw add admin` : listes, recherche, filtres, pagination, formulaires, fichiers et sa propre page de connexion.
+19. Dans l'administration, `alert` fait ressortir les valeurs d'un choix qui attendent une action.
 
 ### Modifié
 
