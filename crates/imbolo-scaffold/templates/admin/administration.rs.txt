@@ -1,0 +1,20 @@
+//! Présentation de l'espace d'administration.
+//!
+//! Chaque ressource y apparaît seule. Ce fichier sert à choisir une icône, des colonnes ou des
+//! titres dans un formulaire :
+//!
+//! ```text
+//! Settings::new().resource("catalogue.produits", |produits| {
+//!     produits
+//!         .icon(Icon::Package)
+//!         .columns(&["nom", "prix", "stock"])
+//!         .section("Prix et stock", &["prix", "stock"])
+//! })
+//! ```
+
+use imbolo_admin::{{imports}};
+
+/// Réglages lus au démarrage.
+pub fn settings() -> Settings {
+    Settings::new(){{resources}}
+}

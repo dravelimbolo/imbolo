@@ -13,6 +13,8 @@ use crate::project::Project;
 pub enum Addition {
     /// Comptes, sessions et rôles
     Auth,
+    /// Espace d'administration : liste, formulaire et suppression de chaque ressource
+    Admin,
     /// Page qui réunit les ressources du projet
     Dashboard,
     /// Envoi de messages, adresses confirmées et mot de passe oublié
@@ -42,6 +44,11 @@ const WEBSOCKET: &str = "Flux disponible sur /notifications/flux, pour les perso
     et `notifications: Arc<dyn Notifications>` à sa fonction build";
 const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
     Les ressources qui ont des pages s'y ajoutent seules";
+
+const ADMIN: &str = "Espace d'administration disponible sur /administration\n\
+    Ouvrir l'espace à une personne : lui donner le droit administration.ouvrir\n\
+    Créer le premier administrateur : fw superuser\n\
+    Choisir les icônes et les colonnes : interface/src/administration.rs";
 
 fn add_client(
     project: &Project,
@@ -75,6 +82,10 @@ pub fn run(project: &Project, addition: &Addition) -> anyhow::Result<ExitCode> {
             imbolo_scaffold::mail::add(&project.root, &project.manifest)?,
             MAIL,
         ),
+        Addition::Admin => {
+            let files = imbolo_scaffold::admin::add(&project.root, &project.manifest)?;
+            (files, ADMIN)
+        }
         Addition::Dashboard => {
             let files = imbolo_scaffold::dashboard::add(&project.root, &project.manifest)?;
             (files, DASHBOARD)

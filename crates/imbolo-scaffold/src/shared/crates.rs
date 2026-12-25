@@ -21,7 +21,8 @@ const SETTINGS: [&str; 5] = [
     "optional",
     "package",
 ];
-const FRAMEWORK: [&str; 5] = [
+const FRAMEWORK: [&str; 6] = [
+    "imbolo-admin",
     "imbolo-auth",
     "imbolo-data",
     "imbolo-mail",
