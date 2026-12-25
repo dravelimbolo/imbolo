@@ -12,6 +12,9 @@ const RECOVERY_CODES: &str = "auth_recovery_codes";
 const EXTERNAL_IDENTITIES: &str = "auth_external_identities";
 const EXTERNAL_FLOWS: &str = "auth_external_flows";
 const INVITATIONS: &str = "auth_invitations";
+const GROUPS: &str = "auth_groups";
+const GROUP_PERMISSIONS: &str = "auth_group_permissions";
+const ACCOUNT_PERMISSIONS: &str = "auth_account_permissions";
 
 /// Migrations des comptes, dans leur ordre d'application.
 #[must_use]
@@ -22,6 +25,7 @@ pub fn migrations() -> Migrations {
         Box::new(CreateExternalIdentities),
         Box::new(CreateInvitations),
         Box::new(AddPreferences),
+        Box::new(CreateGroups),
     ]
 }
 
@@ -235,5 +239,62 @@ impl MigrationTrait for AddPreferences {
             manager.alter_table(change).await?;
         }
         Ok(())
+    }
+}
+
+struct CreateGroups;
+
+impl MigrationName for CreateGroups {
+    fn name(&self) -> &'static str {
+        "m20261225_000006_ajouter_les_groupes_et_les_droits"
+    }
+}
+
+/// Les membres d'un groupe sont dans la table des rôles, qui portent le même nom.
+#[async_trait]
+impl MigrationTrait for CreateGroups {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut groups = Table::create();
+        groups
+            .table(Alias::new(GROUPS))
+            .col(schema::string_len("name", 40).primary_key())
+            .col(schema::big_integer("created_at"));
+        manager.create_table(groups).await?;
+
+        let mut owned_by_group = ForeignKey::create();
+        owned_by_group
+            .name(format!("fk_{GROUP_PERMISSIONS}_group"))
+            .from(Alias::new(GROUP_PERMISSIONS), Alias::new("group_name"))
+            .to(Alias::new(GROUPS), Alias::new("name"))
+            .on_delete(ForeignKeyAction::Cascade);
+        let mut of_groups = Table::create();
+        of_groups
+            .table(Alias::new(GROUP_PERMISSIONS))
+            .col(schema::string_len("group_name", 40))
+            .col(schema::string_len("permission", 190))
+            .primary_key(
+                Index::create()
+                    .col(Alias::new("group_name"))
+                    .col(Alias::new("permission")),
+            )
+            .foreign_key(&mut owned_by_group);
+        manager.create_table(of_groups).await?;
+
+        let mut of_accounts = Table::create();
+        of_accounts
+            .table(Alias::new(ACCOUNT_PERMISSIONS))
+            .col(schema::big_integer("account_id"))
+            .col(schema::string_len("permission", 190))
+            .primary_key(
+                Index::create()
+                    .col(Alias::new("account_id"))
+                    .col(Alias::new("permission")),
+            )
+            .foreign_key(&mut owned_by_account(ACCOUNT_PERMISSIONS));
+        manager.create_table(of_accounts).await
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        drop_tables(manager, &[ACCOUNT_PERMISSIONS, GROUP_PERMISSIONS, GROUPS]).await
     }
 }

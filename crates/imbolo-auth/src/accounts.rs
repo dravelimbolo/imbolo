@@ -12,6 +12,7 @@ use tokio::sync::OnceCell;
 
 use crate::browser::{Browser, Credentials, PasswordChange};
 use crate::external::Providers;
+use crate::groups::Scope;
 use crate::password::{self, Passwords};
 use crate::preferences::Preferences;
 use crate::store::{Account, Store};
@@ -44,6 +45,8 @@ pub struct Settings {
     pub session: Duration,
     /// Page où choisir un mot de passe, ouverte par le lien d'un message.
     pub password_page: &'static str,
+    /// Droits que l'administrateur peut accorder, tenus à jour par `fw generate wiring`.
+    pub permissions: &'static [Scope],
 }
 
 impl Default for Settings {
@@ -53,6 +56,7 @@ impl Default for Settings {
             issuer: "Application",
             session: Duration::from_hours(7 * 24),
             password_page: "/auth/pages/mot-de-passe/choix",
+            permissions: &[],
         }
     }
 }
@@ -343,8 +347,8 @@ impl Accounts {
     }
 
     pub(crate) async fn identity(&self, id: i64) -> Result<Identity> {
-        let roles = self.store.roles(id).await?;
-        Ok(Identity { id, roles })
+        let mut identities = self.store.identities(&[id]).await?;
+        identities.pop().ok_or_else(unknown_account)
     }
 }
 

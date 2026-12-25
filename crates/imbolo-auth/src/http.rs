@@ -1,6 +1,7 @@
 //! URL des comptes.
 
 mod addresses;
+mod groups;
 
 use std::sync::Arc;
 

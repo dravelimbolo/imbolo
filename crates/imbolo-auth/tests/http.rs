@@ -10,7 +10,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use imbolo_auth::{Accounts, Settings};
+use imbolo_auth::{Accounts, Scope, Settings};
 use imbolo_data::Kind;
 use imbolo_data::migration::Migrator;
 use imbolo_data::sea_orm::{ConnectionTrait, Database, DatabaseConnection, Statement};
@@ -34,10 +34,17 @@ struct App {
     language: &'static str,
 }
 
+const SEE: &str = "catalogue.produits.voir";
+const ADD: &str = "catalogue.produits.ajouter";
+
 /// Réglages d'une application où chacun peut s'inscrire.
 fn open() -> Settings {
     Settings {
         open_registration: true,
+        permissions: &[Scope {
+            title: "Produits",
+            permissions: &[SEE, ADD],
+        }],
         ..Settings::default()
     }
 }
@@ -122,18 +129,20 @@ async fn scenario(kind: Kind, url: &str) {
     migrator.apply(&database).await.unwrap();
     let mut app = App::new(database.clone(), open());
     let account = register(&mut app).await;
-    // Les comptes déjà créés traversent l'ajout des préférences.
-    migrator.revert(&database, 1).await.unwrap();
+    // Les comptes déjà créés traversent l'ajout des préférences et des groupes.
+    migrator.revert(&database, 2).await.unwrap();
     migrator.apply(&database).await.unwrap();
     remembers_preferences(&mut app).await;
     replaces_sessions(&mut app, &database, &account).await;
     manages_roles(&mut app, &database, account["id"].as_i64().unwrap()).await;
+    grants_permissions(&mut app).await;
+    app.client = 1;
     protects_with_a_code(&mut app).await;
     app.client = 4;
     changes_password(&mut app).await;
     confirms_addresses(&database).await;
     distinguishes_similar_addresses(&database).await;
-    migrator.revert(&database, 5).await.unwrap();
+    migrator.revert(&database, 6).await.unwrap();
 }
 
 async fn register(app: &mut App) -> Value {
@@ -232,6 +241,125 @@ async fn manages_roles(app: &mut App, database: &DatabaseConnection, id: i64) {
         (status, &changed["roles"]),
         (200, &json!(["admin", "redacteur"]))
     );
+}
+
+/// Les droits d'un groupe suivent la session déjà ouverte de ses membres.
+async fn grants_permissions(app: &mut App) {
+    app.client = 9;
+    let account = json!({ "email": "membre@exemple.fr", "password": PASSWORD });
+    let (_, member) = app.call("POST", "/comptes", account).await;
+    let account = format!("/comptes/{}", member["id"]);
+    // Une autre personne, donc un autre navigateur.
+    let administrator = std::mem::take(&mut app.cookie);
+    assert_eq!(app.login("membre@exemple.fr", PASSWORD).await, 200);
+    let session = std::mem::replace(&mut app.cookie, administrator.clone());
+    refuses_wrong_groups(app).await;
+    joins_a_group(app, &account).await;
+
+    app.cookie.clone_from(&session);
+    refuses_a_member(app, &account).await;
+    assert_eq!(permissions(app, &session).await, json!([ADD, SEE]));
+
+    app.cookie.clone_from(&administrator);
+    reduces_a_group(app).await;
+    assert_eq!(permissions(app, &session).await, json!([SEE]));
+
+    app.cookie.clone_from(&administrator);
+    leaves_a_deleted_group(app, &account).await;
+    assert_eq!(permissions(app, &session).await, json!([ADD]));
+    app.cookie = administrator;
+}
+
+async fn reduces_a_group(app: &mut App) {
+    let rights = json!({ "permissions": [SEE] });
+    let reduced = app.call("PUT", "/groupes/vendeurs/droits", rights);
+    assert_eq!(reduced.await.1["members"], json!(1));
+}
+
+fn sellers() -> Value {
+    json!({ "name": "vendeurs", "permissions": [ADD, SEE, SEE] })
+}
+
+async fn joins_a_group(app: &mut App, account: &str) {
+    let (status, created) = app.call("POST", "/groupes", sellers()).await;
+    let expected = json!({ "name": "vendeurs", "members": 0, "permissions": [ADD, SEE] });
+    assert_eq!((status, created), (201, expected));
+    assert_eq!(app.call("POST", "/groupes", sellers()).await.0, 409);
+    let roles = json!({ "roles": ["vendeurs"] });
+    let (_, joined) = app.call("PUT", &format!("{account}/roles"), roles).await;
+    assert_eq!(joined["permissions"], json!([ADD, SEE]));
+}
+
+/// Un membre ne peut ni lire ni changer les droits, même les siens.
+async fn refuses_a_member(app: &mut App, account: &str) {
+    let rights = json!({ "permissions": [SEE] });
+    let own = format!("{account}/droits");
+    for (method, path, body) in [
+        ("GET", "/droits", Value::Null),
+        ("GET", "/groupes", Value::Null),
+        ("POST", "/groupes", sellers()),
+        ("PUT", "/groupes/vendeurs/droits", rights.clone()),
+        ("DELETE", "/groupes/vendeurs", Value::Null),
+        ("GET", account, Value::Null),
+        ("PUT", own.as_str(), rights),
+    ] {
+        assert_eq!(app.call(method, path, body).await.0, 403, "{method} {path}");
+    }
+}
+
+/// Un droit propre au compte reste quand le groupe disparaît.
+async fn leaves_a_deleted_group(app: &mut App, account: &str) {
+    let direct = json!({ "permissions": [ADD] });
+    let own = format!("{account}/droits");
+    let (status, member) = app.call("PUT", &own, direct).await;
+    let origins = (&member["permissions"], &member["direct_permissions"]);
+    assert_eq!(
+        (status, origins),
+        (200, (&json!([ADD, SEE]), &json!([ADD])))
+    );
+    assert_eq!(app.call("GET", account, Value::Null).await.1, member);
+    let (_, accounts) = app.call("GET", "/comptes", Value::Null).await;
+    let mut listed = accounts.as_array().unwrap().iter();
+    let listed = listed.find(|listed| listed["id"] == member["id"]);
+    assert_eq!(listed.unwrap()["permissions"], json!([ADD, SEE]));
+    let deleted = app.call("DELETE", "/groupes/vendeurs", Value::Null);
+    assert_eq!(deleted.await.0, 204);
+    // Recréé avec le même nom, il ne retrouve pas ses anciens membres.
+    let (_, again) = app.call("POST", "/groupes", sellers()).await;
+    assert_eq!(again["members"], json!(0));
+}
+
+async fn refuses_wrong_groups(app: &mut App) {
+    let (_, scopes) = app.call("GET", "/droits", Value::Null).await;
+    assert_eq!(
+        scopes,
+        json!([{ "title": "Produits", "permissions": [SEE, ADD] }])
+    );
+    for (name, permission) in [
+        ("admin", SEE),
+        ("Vendeurs", SEE),
+        ("", SEE),
+        ("vendeurs", "catalogue.produits.tout"),
+    ] {
+        let group = json!({ "name": name, "permissions": [permission] });
+        assert_eq!(app.call("POST", "/groupes", group).await.0, 422, "{name}");
+    }
+    let none = json!({ "permissions": [] });
+    for path in ["/groupes/inconnu/droits", "/comptes/999/droits"] {
+        assert_eq!(app.call("PUT", path, none.clone()).await.0, 404, "{path}");
+    }
+    let unknown = app.call("DELETE", "/groupes/admin", Value::Null);
+    assert_eq!(unknown.await.0, 404);
+    assert_eq!(
+        app.call("GET", "/groupes", Value::Null).await,
+        (200, json!([]))
+    );
+}
+
+/// Droits vus par une session.
+async fn permissions(app: &mut App, session: &str) -> Value {
+    session.clone_into(&mut app.cookie);
+    app.call("GET", "/moi", Value::Null).await.1["permissions"].clone()
 }
 
 /// Code de l'intervalle demandé, comme le ferait un téléphone.
