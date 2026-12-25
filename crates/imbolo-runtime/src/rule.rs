@@ -21,6 +21,9 @@ use axum::http::Uri;
 
 use crate::decimal::Decimal;
 
+/// Nombre d'éléments qu'un seul peut lier, égal à celui des choix proposés.
+const MAXIMUM_LINKS: usize = 500;
+
 /// Erreurs trouvées dans les champs d'un contenu.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Check {
@@ -60,6 +63,13 @@ impl Check {
         Amount {
             rule: Rule::new(self, name),
             value: value.into(),
+        }
+    }
+
+    /// Limite le nombre d'éléments liés à un autre.
+    pub fn links(&mut self, name: &'static str, ids: &[i64]) {
+        if ids.len() > MAXIMUM_LINKS {
+            self.refuse(name, format!("{MAXIMUM_LINKS} éléments au maximum"));
         }
     }
 

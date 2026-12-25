@@ -58,8 +58,8 @@ fn parse<T: DeserializeOwned>(source: &Source, bytes: &[u8]) -> Result<T> {
             Err(_) => return Err(invalid("JSON incorrect")),
         },
         Source::Form(_) => {
-            let pairs = pairs(bytes)?.into_iter();
-            pairs
+            let values = form::joined(pairs(bytes)?).into_iter();
+            values
                 .map(|(name, text)| (name, Value::String(text)))
                 .collect::<Map<_, _>>()
         }
