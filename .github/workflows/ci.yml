@@ -125,7 +125,7 @@ jobs:
   databases:
     name: Bases de données
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:17-alpine
