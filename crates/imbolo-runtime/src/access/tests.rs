@@ -21,6 +21,7 @@ fn routes(calls: &Calls) -> Routes {
         .get("/", Access::Public, count)
         .post("/", Access::Role("redacteur"), count)
         .delete("/{id}", Access::Authenticated, count)
+        .put("/{id}", Access::Permission("articles.modifier"), count)
         .get("/moi", Access::Authenticated, |me: Identity| async move {
             me.id.to_string()
         })
@@ -36,10 +37,23 @@ fn guard() -> Guard {
         let roles = match token.as_str() {
             "lecteur" => Vec::new(),
             "redacteur" => vec!["redacteur".to_owned()],
+            "admin" => vec![ADMINISTRATOR.to_owned()],
+            "correcteur" => {
+                let permissions = vec!["articles.modifier".to_owned()];
+                return Ok(Identity {
+                    id: 8,
+                    roles: Vec::new(),
+                    permissions,
+                });
+            }
             "panne" => return Err(Error::new(ErrorKind::Unavailable, "panne")),
             _ => return Err(Error::new(ErrorKind::Unauthenticated, "inconnu")),
         };
-        Ok(Identity { id: 7, roles })
+        Ok(Identity {
+            id: 7,
+            roles,
+            permissions: Vec::new(),
+        })
     })
 }
 
@@ -73,6 +87,12 @@ async fn applique_la_regle_de_chaque_methode() {
     expect(Method::POST, "/articles", "lecteur", 403, 0).await;
     expect(Method::POST, "/articles", "panne", 503, 0).await;
     expect(Method::POST, "/articles", "redacteur", 200, 1).await;
+    // Un rôle est exact, alors que l'administrateur a tous les droits.
+    expect(Method::POST, "/articles", "admin", 403, 0).await;
+    expect(Method::PUT, "/articles/1", "admin", 200, 1).await;
+    expect(Method::PUT, "/articles/1", "correcteur", 200, 1).await;
+    expect(Method::PUT, "/articles/1", "redacteur", 403, 0).await;
+    expect(Method::PUT, "/articles/1", "", 401, 0).await;
     expect(Method::DELETE, "/articles/1", "", 401, 0).await;
     expect(Method::DELETE, "/articles/1", "lecteur", 200, 1).await;
     expect(Method::GET, "/articles/moi", "lecteur", 200, 0).await;

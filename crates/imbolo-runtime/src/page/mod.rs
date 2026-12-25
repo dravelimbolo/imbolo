@@ -143,14 +143,18 @@ impl Frame {
         visitor.is_some_and(|identity| identity.has_role(role))
     }
 
+    /// Indique si la personne a ce droit. Sert à l'affichage, jamais à protéger une URL.
+    #[must_use]
+    pub fn can(&self, permission: &str) -> bool {
+        let visitor = self.visitor.as_ref();
+        visitor.is_some_and(|identity| identity.can(permission))
+    }
+
     /// Indique si la personne passerait cette règle. Sert à montrer ou non une action.
     #[must_use]
     pub fn allows(&self, access: Access) -> bool {
-        match access {
-            Access::Public => true,
-            Access::Authenticated => self.is_signed_in(),
-            Access::Role(role) => self.has_role(role),
-        }
+        let visitor = self.visitor.as_ref();
+        access == Access::Public || visitor.is_some_and(|identity| identity.passes(access))
     }
 
     /// Indique si la page ouverte est `path` ou l'une de ses pages.

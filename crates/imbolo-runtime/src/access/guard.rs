@@ -50,13 +50,11 @@ pub(crate) async fn admit(
     access: Access,
     headers: &HeaderMap,
 ) -> Result<Option<Identity>> {
-    let role = match access {
-        Access::Public => return Ok(None),
-        Access::Authenticated => None,
-        Access::Role(role) => Some(role),
-    };
+    if access == Access::Public {
+        return Ok(None);
+    }
     let identity = guard.identify(headers).await?;
-    if role.is_some_and(|role| !identity.has_role(role)) {
+    if !identity.passes(access) {
         return Err(Error::new(ErrorKind::Forbidden, "droit insuffisant"));
     }
     Ok(Some(identity))

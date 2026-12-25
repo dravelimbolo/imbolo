@@ -34,7 +34,11 @@ pub(crate) fn guard(is_open: &Arc<AtomicBool>) -> Guard {
         async move {
             if is_open {
                 let roles = vec![token];
-                Ok(Identity { id: 7, roles })
+                Ok(Identity {
+                    id: 7,
+                    roles,
+                    permissions: Vec::new(),
+                })
             } else {
                 Err(Error::new(ErrorKind::Unauthenticated, "session fermée"))
             }
@@ -232,7 +236,11 @@ async fn invite_a_revenir_si_les_droits_ne_sont_pas_verifiables() {
         let is_reachable = state.load(Ordering::SeqCst);
         async move {
             let roles = vec![token];
-            let identity = is_reachable.then_some(Identity { id: 7, roles });
+            let identity = is_reachable.then_some(Identity {
+                id: 7,
+                roles,
+                permissions: Vec::new(),
+            });
             identity.ok_or_else(|| Error::new(ErrorKind::Unavailable, "arrêté"))
         }
     });
