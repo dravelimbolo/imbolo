@@ -104,6 +104,11 @@ impl Resource {
         if self.fields.is_empty() {
             return refuse("indiquer au moins un champ, par exemple nom:text".to_owned());
         }
+        if self.fields.iter().all(Field::is_many) {
+            return refuse(
+                "une liste de liens accompagne un autre champ, par exemple nom:text".to_owned(),
+            );
+        }
         for (index, field) in self.fields.iter().enumerate() {
             if self.fields[..index]
                 .iter()
@@ -121,7 +126,19 @@ impl Resource {
                 ));
             }
         }
+        for field in self.fields.iter().filter(|field| field.is_many()) {
+            self.validate_table(&links::join_table(self, field))?;
+        }
         self.validate_files()
+    }
+
+    fn validate_table(&self, table: &str) -> Result<(), ScaffoldError> {
+        if table.len() <= files::MAXIMUM_TABLE_NAME {
+            return Ok(());
+        }
+        Err(ScaffoldError::InvalidResource(format!(
+            "le nom de table « {table} » est trop long : raccourcir le champ ou la ressource"
+        )))
     }
 
     fn validate_files(&self) -> Result<(), ScaffoldError> {
@@ -136,12 +153,7 @@ impl Resource {
             if RESERVED_FILE_NAMES.contains(&name.as_str()) {
                 return refuse(format!("nom de fichier « {name} » réservé"));
             }
-            let table = files::table(self, file);
-            if table.len() > files::MAXIMUM_TABLE_NAME {
-                return refuse(format!(
-                    "le nom de table « {table} » est trop long : raccourcir le champ ou la ressource"
-                ));
-            }
+            self.validate_table(&files::table(self, file))?;
         }
         Ok(())
     }

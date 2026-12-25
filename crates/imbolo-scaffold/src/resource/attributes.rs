@@ -1,6 +1,6 @@
 //! Lecture et contrôle des attributs d'un champ, comme `unique` ou `max=80`.
 
-use super::{Field, FieldType, TextFormat};
+use super::{Details, Field, FieldType, TextFormat};
 
 impl Field {
     /// Applique un attribut, comme `unique` ou `max=80`.
@@ -19,7 +19,7 @@ impl Field {
             ("default", Some(value)) => details.default.replace(value.to_owned()).is_some(),
             _ => {
                 return Err(format!(
-                    "attribut « {attribute} » du champ « {} » inconnu : unique, index, min=1, max=80, scale=3 ou default=valeur",
+                    "attribut « {attribute} » du champ « {} » inconnu : unique, index, min=1, max=80, scale=3 ou default=valeur, et many juste après le nom d'une ressource",
                     self.name
                 ));
             }
@@ -38,6 +38,9 @@ impl Field {
     pub(super) fn validate(&self) -> Result<(), String> {
         let refuse = |reason: &str| Err(self.refusal(reason));
         let details = &self.details;
+        if self.is_many() && *details != Details::default() {
+            return refuse("une liste de liens n'a pas d'autre attribut que many");
+        }
         let (is_text, format) = (self.kind == FieldType::Text, details.format);
         let is_limited = details.minimum.is_some() || details.maximum.is_some();
         let is_number = matches!(self.kind, FieldType::Integer | FieldType::Decimal);
@@ -75,7 +78,8 @@ impl Field {
             | FieldType::Boolean
             | FieldType::Date
             | FieldType::Time
-            | FieldType::Instant => false,
+            | FieldType::Instant
+            | FieldType::Links => false,
         };
         if details.is_unique && !can_be_unique {
             return refuse("unique concerne les textes courts, les nombres et les liens");
@@ -118,7 +122,7 @@ impl Field {
                     && (minimum..=self.details.length()).contains(&length)
                     && value.chars().all(is_plain)
             }
-            FieldType::Date | FieldType::Instant | FieldType::Link => {
+            FieldType::Date | FieldType::Instant | FieldType::Link | FieldType::Links => {
                 return refuse("ce type n'a pas de valeur default");
             }
         };
@@ -232,6 +236,10 @@ mod tests {
             "statut:choice=a/b,default=c",
             "auteur:Auteur,index",
             "auteur:Auteur,default=1",
+            "auteurs:Auteur?,many",
+            "auteurs:Auteur,many,unique",
+            "auteurs:Auteur,unique,many",
+            "nom:text,many",
         ] {
             assert!(text.parse::<Field>().is_err(), "{text}");
         }

@@ -158,6 +158,10 @@ fn access(resource: &Resource) -> [(&'static str, String); 4] {
 /// Une ligne par champ, selon l'endroit du modèle.
 fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| fields.iter().map(line).collect::<String>();
+    let columns = |line: &dyn Fn(&Field) -> String| {
+        let fields = fields.iter().filter(|field| !field.is_many());
+        fields.map(line).collect::<String>()
+    };
     let copy = |from: &str| each(&|f| format!("{0}: {from}.{0},\n", f.name));
     vec![
         ("{{validation}}", rules::validation(fields)),
@@ -170,7 +174,12 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
             "{{private_fields}}",
             each(&|f| {
                 let link = f.target.as_ref();
-                let link = link.map(|target| format!("/// {}{}.\n", existing::LINK, target.name));
+                let start = if f.is_many() {
+                    existing::LINKS
+                } else {
+                    existing::LINK
+                };
+                let link = link.map(|target| format!("/// {start}{}.\n", target.name));
                 let (link, schema) = (link.unwrap_or_default(), f.schema());
                 let texts = labels::field_comment(f.label.as_ref(), f.details.hint.as_ref());
                 format!("{link}{schema}{texts}{}: {},\n", f.name, f.rust_type())
@@ -178,19 +187,27 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
         ),
         (
             "{{row_fields}}",
-            each(&|f| format!("pub {}: {},\n", f.name, f.row_type())),
+            columns(&|f| format!("pub {}: {},\n", f.name, f.row_type())),
         ),
         (
             "{{from_row}}",
-            each(&|f| format!("{0}: row.{0}{1},\n", f.name, f.conversion())),
+            each(&|f| {
+                if f.is_many() {
+                    return format!("{}: Vec::new(),\n", f.name);
+                }
+                format!("{0}: row.{0}{1},\n", f.name, f.conversion())
+            }),
         ),
         ("{{from_content}}", copy("content")),
         ("{{from_request}}", copy("request")),
         (
             "{{to_row}}",
-            each(&|f| format!("{0}: Set(content.{0}{1}),\n", f.name, f.conversion())),
+            columns(&|f| format!("{0}: Set(content.{0}{1}),\n", f.name, f.conversion())),
         ),
-        ("{{columns}}", each(&|f| format!(".col({})\n", f.column()))),
+        (
+            "{{columns}}",
+            columns(&|f| format!(".col({})\n", f.column())),
+        ),
         (
             "{{sample}}",
             each(&|f| format!("{}: {},\n", f.name, f.rust_sample())),

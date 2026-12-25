@@ -89,7 +89,9 @@ fn filter_form(resource: &Resource) -> String {
     let filters = search::filters(resource).map(|field| {
         let (name, label) = (&field.name, field.label());
         let (component, choices) = match field.kind {
-            FieldType::Link => ("Choix", format!(" :choix=\"choices.{name}\" facultatif")),
+            FieldType::Link | FieldType::Links => {
+                ("Choix", format!(" :choix=\"choices.{name}\" facultatif"))
+            }
             FieldType::Text => {
                 let choices = rules::list(&field.details.choices, '\'');
                 (
@@ -119,6 +121,7 @@ fn input(field: &Field) -> String {
     let (component, suffix) = match (field.kind, field.optional) {
         (FieldType::Boolean, false) => ("Case", String::new()),
         (FieldType::Boolean, true) => ("OuiNon", String::new()),
+        (FieldType::Links, _) => ("Cases", format!(" :choix=\"choices.{name}\"")),
         (FieldType::Link, _) => ("Choix", format!(" :choix=\"choices.{name}\"{suffix}")),
         _ => {
             let kind = field.input_type();

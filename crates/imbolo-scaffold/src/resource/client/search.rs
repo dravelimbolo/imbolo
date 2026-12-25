@@ -106,7 +106,7 @@ fn each(resource: &Resource, line: impl Fn(&Field) -> String) -> String {
 }
 
 fn is_link(field: &Field) -> bool {
-    field.kind == FieldType::Link
+    field.target.is_some()
 }
 
 /// Composants du formulaire de recherche, dans l'ordre alphabétique.
@@ -115,7 +115,7 @@ fn components(resource: &Resource) -> Vec<&'static str> {
     let found = [
         (has_form(resource), "Bouton"),
         (has_text(resource), "Champ"),
-        (has(FieldType::Link), "Choix"),
+        (filters(resource).any(is_link), "Choix"),
         (has(FieldType::Text), "ListeDeroulante"),
         (has(FieldType::Boolean), "OuiNon"),
     ];

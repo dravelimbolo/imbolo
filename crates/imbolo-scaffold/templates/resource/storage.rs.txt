@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 {{files_import}}{{target_import}}use imbolo_data::migration::{Migrations, prelude::*, schema};
-use imbolo_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QuerySelect, {{query_trait}} entity::prelude::*};
+use imbolo_data::sea_orm::{self, ActiveValue::Set, DatabaseConnection, PaginatorTrait, QuerySelect, {{query_trait}}{{transaction_trait}} entity::prelude::*};
 
 {{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content{{links_import}}, {{Name}}Search, {{Name}}Sort};
 
@@ -78,8 +78,8 @@ impl {{Name}}Repository for Database{{Name}}Repository {
     async fn update(&self, id: i64, content: {{Name}}Content) -> imbolo_runtime::Result<Option<{{Name}}>> {
 {{links_before}}        let mut row = row(content);
         row.id = Set(id);
-        match row.update(&self.database).await {
-            Ok(saved) => Ok(Some({{stored_update}})),
+        match row.update(&{{writer}}).await {
+            Ok(saved) => {{stored_update}},
             Err(DbErr::RecordNotUpdated | DbErr::RecordNotFound(_)) => Ok(None),
             Err(error) => Err({{refused}}(&error)),
         }
@@ -116,7 +116,7 @@ impl MigrationTrait for CreateTable {
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-{{files_down}}        let mut table = Table::drop();
+{{files_down}}{{joins_down}}        let mut table = Table::drop();
         manager.drop_table(table.table(Alias::new(TABLE)).to_owned()).await
     }
 }

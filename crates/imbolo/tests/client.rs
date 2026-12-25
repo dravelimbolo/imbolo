@@ -41,14 +41,15 @@ const RESOURCE: [&str; 26] = [
     "photo=Aperçu",
 ];
 
-/// Deux liens vers la même ressource, dont le premier champ.
-const LINKED_RESOURCE: [&str; 8] = [
+/// Des liens vers la même ressource, dont le premier champ.
+const LINKED_RESOURCE: [&str; 9] = [
     "generate",
     "resource",
     "Article",
     "produit:Produit",
     "titre:text",
     "remplace:Produit?",
+    "complements:Produit,many",
     "--module",
     "catalogue",
 ];

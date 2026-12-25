@@ -5,6 +5,9 @@ use std::str::FromStr;
 use super::details::Details;
 use super::{Target, is_identifier};
 
+/// Attribut qui suit le nom d'une ressource pour lier plusieurs éléments.
+const MANY: &str = "many";
+
 /// Type d'un champ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldType {
@@ -24,6 +27,8 @@ pub enum FieldType {
     Instant,
     /// Lien vers un élément d'une autre ressource du module.
     Link,
+    /// Liens vers plusieurs éléments d'une autre ressource du module.
+    Links,
 }
 
 impl FieldType {
@@ -63,14 +68,23 @@ impl FromStr for Field {
         if !is_identifier(name) || name == "id" {
             return Err(format!("nom de champ « {name} » invalide ou réservé"));
         }
-        let mut parts = kind.split(',');
+        let mut parts = kind.split(',').peekable();
         let kind = parts.next().unwrap_or_default();
         let (kind, optional) = match kind.strip_suffix('?') {
             Some(kind) => (kind, true),
             None => (kind, false),
         };
         let mut field = if kind.starts_with(|first: char| first.is_ascii_uppercase()) {
-            Self::link(name, kind, optional)?
+            if parts.next_if_eq(&MANY).is_some() {
+                if optional {
+                    return Err(format!(
+                        "champ « {name} » : une liste de liens peut déjà être vide, retirer ?"
+                    ));
+                }
+                Self::links(name, kind)?
+            } else {
+                Self::link(name, kind, optional)?
+            }
         } else {
             Self::simple(name, kind, optional)?
         };
@@ -112,14 +126,28 @@ impl Field {
 
     /// Lien nommé `categorie`, enregistré dans `categorie_id`.
     pub(super) fn link(name: &str, target: &str, optional: bool) -> Result<Self, String> {
-        let column = format!("{name}_id");
+        Self::linked(name, target, FieldType::Link, optional)
+    }
+
+    /// Liens nommés `etiquettes`, donnés par `etiquettes_ids`.
+    pub(super) fn links(name: &str, target: &str) -> Result<Self, String> {
+        Self::linked(name, target, FieldType::Links, false)
+    }
+
+    fn linked(name: &str, target: &str, kind: FieldType, optional: bool) -> Result<Self, String> {
+        let suffix = if kind == FieldType::Links {
+            "_ids"
+        } else {
+            "_id"
+        };
+        let column = format!("{name}{suffix}");
         let is_name = target.chars().all(|c| c.is_ascii_alphanumeric());
         if !is_identifier(&column) || !is_name {
             return Err(format!("lien « {name}:{target} » invalide ou trop long"));
         }
         Ok(Self {
             name: column,
-            kind: FieldType::Link,
+            kind,
             optional,
             target: Some(Target::named(target)),
             label: None,
@@ -127,10 +155,16 @@ impl Field {
         })
     }
 
+    /// Vrai pour plusieurs liens, gardés dans leur propre table et non dans une colonne.
+    pub(super) fn is_many(&self) -> bool {
+        self.kind == FieldType::Links
+    }
+
     /// Nom sans le suffixe d'un lien : `categorie` pour `categorie_id`.
     pub(super) fn base(&self) -> &str {
         let link = self.target.as_ref();
-        link.and_then(|_| self.name.strip_suffix("_id"))
+        let suffix = if self.is_many() { "_ids" } else { "_id" };
+        link.and_then(|_| self.name.strip_suffix(suffix))
             .unwrap_or(&self.name)
     }
 
@@ -148,6 +182,7 @@ impl Field {
             }
             FieldType::Text => "String",
             FieldType::Integer | FieldType::Link => "i64",
+            FieldType::Links => "Vec<i64>",
             FieldType::Boolean => "bool",
             FieldType::Date => "imbolo_runtime::time::Date",
             FieldType::Time => "imbolo_runtime::time::Time",
@@ -191,7 +226,8 @@ impl Field {
     pub(super) fn column(&self) -> String {
         let (function, length) = match self.kind {
             FieldType::Text => self.details.column(),
-            FieldType::Integer | FieldType::Decimal | FieldType::Link => {
+            // Plusieurs liens n'ont pas de colonne : cette valeur n'est jamais écrite.
+            FieldType::Integer | FieldType::Decimal | FieldType::Link | FieldType::Links => {
                 ("big_integer", String::new())
             }
             FieldType::Boolean => ("boolean", String::new()),

@@ -55,6 +55,12 @@ fn input(field: &Field) -> String {
             "    <Choix {common} :texte=\"item?.{base}\" :choix=\"{choices}\" :erreur=\"errors.{name} ?? {error}?.message\"{optional} />\n"
         );
     }
+    if component == "Cases" {
+        let (base, choices, error) = (field.base(), variable(field), load_error(field));
+        return format!(
+            "    <Cases nom=\"{name}\" :libelle=\"t('{label}')\" :valeurs=\"item?.{name}\" :textes=\"item?.{base}\" :choix=\"{choices}\" :erreur=\"errors.{name} ?? {error}?.message\" />\n"
+        );
+    }
     if !["Champ", "ListeDeroulante", "Zone"].contains(&component) {
         return format!("    <{component} {common} />\n");
     }

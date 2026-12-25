@@ -108,7 +108,7 @@ impl Field {
             FieldType::Time => Some("time"),
             FieldType::Date => Some("date"),
             FieldType::Instant => Some("datetime-local"),
-            FieldType::Boolean | FieldType::Link => None,
+            FieldType::Boolean | FieldType::Link | FieldType::Links => None,
             FieldType::Text => match self.details.format {
                 TextFormat::Email => Some("email"),
                 TextFormat::Url => Some("url"),

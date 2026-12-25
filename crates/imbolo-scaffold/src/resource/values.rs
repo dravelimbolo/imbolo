@@ -65,6 +65,7 @@ impl Field {
         let value = match self.kind {
             FieldType::Text => format!("\"{}\".to_owned()", self.text_sample()),
             FieldType::Integer | FieldType::Link => self.number_sample().to_string(),
+            FieldType::Links => format!("vec![{}]", self.number_sample()),
             FieldType::Decimal => format!("\"{}\".parse().unwrap()", self.decimal_sample()),
             FieldType::Time => "\"09:30\".parse().unwrap()".to_owned(),
             FieldType::Boolean => "true".to_owned(),
@@ -83,6 +84,7 @@ impl Field {
         match self.kind {
             FieldType::Text => format!("\"{}\"", self.text_sample()),
             FieldType::Integer | FieldType::Link => self.number_sample().to_string(),
+            FieldType::Links => format!("[{}]", self.number_sample()),
             FieldType::Decimal => format!("\"{}\"", self.decimal_sample()),
             FieldType::Time => "\"09:30\"".to_owned(),
             FieldType::Boolean => "true".to_owned(),
@@ -95,7 +97,9 @@ impl Field {
     pub(super) fn form_sample(&self) -> String {
         match (self.kind, self.optional) {
             (FieldType::Text, _) => self.text_sample(),
-            (FieldType::Integer | FieldType::Link, _) => self.number_sample().to_string(),
+            (FieldType::Integer | FieldType::Link | FieldType::Links, _) => {
+                self.number_sample().to_string()
+            }
             (FieldType::Decimal, _) => self.decimal_sample(),
             (FieldType::Time, _) => "09:30".to_owned(),
             (FieldType::Boolean, false) => "on".to_owned(),
