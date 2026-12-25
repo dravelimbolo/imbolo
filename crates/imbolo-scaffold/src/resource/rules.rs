@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use super::{Field, FieldType, TextFormat};
 
 /// Début du commentaire qui garde le type et les attributs. Un client ajouté plus tard le relit.
-pub(super) const FIELD: &str = "Champ : ";
+pub(super) use imbolo_codegen::description::FIELD;
 
 /// Contrôles de tous les champs, réunis dans une seule liste d'erreurs.
 pub(super) fn validation(fields: &[Field]) -> String {

@@ -9,11 +9,16 @@ use syn::{Expr, Item, Lit};
 use crate::module::layer_file;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
-use crate::{CodegenError, contract, permissions};
+use crate::{CodegenError, administration, contract, permissions};
 
 pub(crate) const PATH: &str = "interface/templates/generated/navigation.html";
 const ADMINISTRATION: &str = r#"{% if frame.has_role("admin") %}
   <a href="/auth/pages/comptes"{% if frame.is_current("/auth/pages/comptes") || frame.is_current("/auth/pages/groupes") %} aria-current="page"{% endif %}>{{ frame.t("Administration") }}</a>
+{% endif %}
+"#;
+/// Lien vers l'espace ajouté par `fw add admin`, qui mène aussi aux comptes.
+const SPACE: &str = r#"{% if frame.can("administration.ouvrir") %}
+  <a href="/administration"{% if frame.is_current("/administration") %} aria-current="page"{% endif %}>{{ frame.t("Administration") }}</a>
 {% endif %}
 "#;
 const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
@@ -144,14 +149,14 @@ pub(crate) fn screen(
     }))
 }
 
-fn expression<'a>(syntax: &'a syn::File, name: &str) -> Option<&'a Expr> {
+pub(crate) fn expression<'a>(syntax: &'a syn::File, name: &str) -> Option<&'a Expr> {
     syntax.items.iter().find_map(|item| match item {
         Item::Const(constant) if constant.ident == name => Some(&*constant.expr),
         _ => None,
     })
 }
 
-fn constant(syntax: &syn::File, name: &str) -> Option<String> {
+pub(crate) fn constant(syntax: &syn::File, name: &str) -> Option<String> {
     match expression(syntax, name)? {
         Expr::Lit(literal) => match &literal.lit {
             Lit::Str(text) => Some(text.value()),
@@ -191,7 +196,9 @@ pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, Codegen
     for (module, screen) in screens(root, manifest)? {
         links += &link(module, &screen);
     }
-    if root.join(ADMINISTRATION_PAGES).is_file() {
+    if administration::is_installed(root) {
+        links += SPACE;
+    } else if root.join(ADMINISTRATION_PAGES).is_file() {
         links += ADMINISTRATION;
     }
     let accounts = if has_accounts(root) { ACCOUNTS } else { "" };

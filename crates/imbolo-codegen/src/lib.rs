@@ -3,11 +3,13 @@
 //! Un registre retient l'empreinte de chaque fichier écrit par l'outil. Un
 //! fichier absent du registre appartient au développeur et n'est jamais écrit.
 
+pub mod administration;
 mod certificates;
 mod changes;
 mod client;
 mod contract;
 mod deployment;
+pub mod description;
 mod events;
 mod imports;
 mod ledger;
