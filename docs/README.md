@@ -8,6 +8,7 @@
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
 | [API](api.md) | Documentation OpenAPI, formulaires et erreurs par champ |
 | [Interface](interface.md) | Écrans, composants et apparence |
+| [Administration](administration.md) | Gérer toutes les ressources sur `/administration` avec `fw add admin` |
 | [Client séparé](clients.md) | React, Vue ou Angular, relié à l'API par des types |
 | [Thèmes](themes.md) | Apparence, et comment en changer |
 | [Partager un module](modules-partages.md) | Reprendre un module d'un autre projet |

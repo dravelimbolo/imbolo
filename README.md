@@ -38,6 +38,7 @@ flowchart LR
 | `fw add auth` | Ajouter comptes, sessions, groupes et droits |
 | `fw add mail` | Envoyer des messages, confirmer les adresses, remplacer un mot de passe oublié |
 | `fw add websocket` | Prévenir les personnes connectées sans qu'elles rechargent la page |
+| `fw add admin` | Ajouter l'espace d'administration, sur `/administration` |
 | `fw add dashboard` | Ajouter la page qui réunit les ressources |
 | `fw add react`, `vue` ou `angular` | Ajouter un client séparé, relié à l'API |
 | `fw add module <source>` | Reprendre un module d'un autre projet, montré avant d'être installé |
