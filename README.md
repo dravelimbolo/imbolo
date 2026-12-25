@@ -78,7 +78,7 @@ Le projet créé utilise les crates `imbolo-…` publiées sur crates.io, dans l
 
 ## Documentation
 
-Le point d'entrée est [docs/README.md](https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md). Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](https://github.com/dravelimbolo/imbolo/blob/main/CONTRIBUTING.md).
+Le [site de documentation](https://dravelimbolo.github.io/imbolo-docs/) apprend Imbolo pas à pas, avec des schémas et des exercices. La [référence du dépôt](https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md) décrit chaque commande. Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](https://github.com/dravelimbolo/imbolo/blob/main/CONTRIBUTING.md).
 
 ## Licence
 
