@@ -256,7 +256,7 @@ impl FilePage {
             title: format!("{} : {}", frame.t("{{label}}"), frame.t(label)),
             is_image: file.as_ref().is_some_and(imbolo_runtime::file::FileInfo::is_image),
             name: file.map(|file| file.name).unwrap_or_default(),
-            content: format!("/{{module}}/{{plural}}/{id}/fichiers/{field}"),
+            content: format!("/api/v1/{{module}}/{{plural}}/{id}/fichiers/{field}"),
             action: format!("{LIST}/{id}/{field}"),
             can_write: frame.allows(WRITE),
             frame,

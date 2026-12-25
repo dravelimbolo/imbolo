@@ -5,7 +5,7 @@ export type Reply = [
   body?: unknown,
   headers?: Record<string, string>,
 ];
-/** Réponses classées par méthode et chemin, comme « GET /auth/moi ». */
+/** Réponses classées par méthode et chemin sans `/api/v1`, comme « GET /auth/moi ». */
 export type Replies = Record<string, Reply>;
 
 /** Requête reçue par la fausse API. */
@@ -24,7 +24,10 @@ export function fakeApi(replies: Replies): Sent[] {
     const isText = typeof input === "string";
     const url = new URL(isText ? input : input.url, window.location.origin);
     const request = new Request(isText ? url : input, init);
-    const route = `${request.method} ${url.pathname}`;
+    // Sans la version de l'API, l'adresse reste entière et ne trouve aucune réponse.
+    const path = url.pathname.replace(/^\/api\/v1\//, "/");
+    const isVersioned = path !== url.pathname;
+    const route = `${request.method} ${isVersioned ? path : `hors API ${path}`}`;
     const text = await request.text();
     const type = request.headers.get("content-type");
     const isFile = type === "application/octet-stream";

@@ -54,8 +54,12 @@ fn routes(hub: &Hub<Notification>) -> Routes {
         StatusCode::ACCEPTED
     };
     Routes::new()
+        .about("Messages envoyés aux navigateurs sans qu'ils les demandent")
         .post("/", Access::Role("admin"), send)
+        .summary("Prévenir une personne, ou toutes")
+        .description("Une personne absente ne reçoit rien.")
         .accepts::<NotificationRequest>()
+        .answers(StatusCode::ACCEPTED)
         .socket("/flux", Access::Authenticated, follow){{asset}}
 }
 

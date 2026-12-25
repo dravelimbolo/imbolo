@@ -90,10 +90,10 @@ async fn une_commande_sort_du_stock_une_seule_fois() {
     let app = App::start();
     let reference = format!("r-{}", std::process::id());
     let order = json!({ "reference": reference, "quantite": 3 });
-    assert_eq!(app.post("/commandes/commandes", order).await.0, 201);
+    assert_eq!(app.post("/api/v1/commandes/commandes", order).await.0, 201);
     let mut found: Vec<Value> = Vec::new();
     for _ in 0..100 {
-        let (_, page) = app.get("/stock/mouvements?size=100").await;
+        let (_, page) = app.get("/api/v1/stock/mouvements?size=100").await;
         let page = page.as_array().unwrap().iter();
         found = page.filter(|m| m["reference"] == reference.as_str()).cloned().collect();
         if !found.is_empty() {
@@ -272,15 +272,18 @@ impl Project {
         running.stop("stock").unwrap();
         let order = r#"{"reference":"panne","quantite":3}"#;
         assert_eq!(
-            post(&format!("{}/commandes/commandes", running.base_url), order),
+            post(
+                &format!("{}/api/v1/commandes/commandes", running.base_url),
+                order
+            ),
             201
         );
         // Rien n'a pu être livré : l'application ne joint plus l'abonné.
-        assert!(running.get("/stock/mouvements").is_err());
+        assert!(running.get("/api/v1/stock/mouvements").is_err());
         drop(running);
         let running = self.launch();
         let count = || {
-            let page = running.get("/stock/mouvements?size=100").unwrap();
+            let page = running.get("/api/v1/stock/mouvements?size=100").unwrap();
             page.matches("\"panne\"").count()
         };
         // Le premier essai manqué repousse la livraison de quelques secondes.

@@ -84,7 +84,7 @@ fi
 echo "réussi : système de fichiers en lecture seule"
 
 json=(--header 'content-type: application/json')
-product=("${json[@]}" --data '{"nom":"Chaise","sortie":"2026-07-14T07:30:00Z"}' "$site/catalogue/produits")
+product=("${json[@]}" --data '{"nom":"Chaise","sortie":"2026-07-14T07:30:00Z"}' "$site/api/v1/catalogue/produits")
 account="{\"email\":\"admin@example.invalid\",\"password\":\"$password\"}"
 expect 200 "contrôle de santé par HTTPS" "$site/sante"
 expect 401 "création refusée sans session" "${product[@]}"
@@ -92,19 +92,19 @@ expect 200 "client à une adresse profonde" "$site/app/catalogue/produits"
 grep --quiet 'id="application"' "$work/reponse"
 script=$(grep --only-matching '/app/assets/[^"]*\.js' "$work/reponse" | head -1)
 expect 200 "code du client" "$site$script"
-expect 200 "connexion de l'administrateur" "${json[@]}" --data "$account" "$site/auth/connexion"
+expect 200 "connexion de l'administrateur" "${json[@]}" --data "$account" "$site/api/v1/auth/connexion"
 expect 403 "création refusée depuis un autre site" --header 'origin: https://autre.example' "${product[@]}"
 expect 201 "création avec session" "${product[@]}"
 
 check_kept() {
-  expect 200 "$1 : données conservées" "$site/catalogue/produits"
+  expect 200 "$1 : données conservées" "$site/api/v1/catalogue/produits"
   grep --quiet Chaise "$work/reponse"
   expect 200 "$1 : page affichée" "$site/catalogue/pages/produits"
   grep --quiet Chaise "$work/reponse"
   grep --quiet '14/07/2026 09:30' "$work/reponse"
   echo "réussi : $1 : heure du fuseau choisi"
-  expect 200 "$1 : session toujours ouverte" "$site/auth/moi"
-  expect 422 "$1 : erreur dans la langue demandée" --header 'accept-language: en' "${json[@]}" --data '{}' "$site/catalogue/produits"
+  expect 200 "$1 : session toujours ouverte" "$site/api/v1/auth/moi"
+  expect 422 "$1 : erreur dans la langue demandée" --header 'accept-language: en' "${json[@]}" --data '{}' "$site/api/v1/catalogue/produits"
   grep --quiet '"nom":"please fill in"' "$work/reponse"
   expect 200 "$1 : page dans la langue demandée" --header 'accept-language: en' "$site/catalogue/pages/produits"
   grep --quiet '<html lang="en">' "$work/reponse"

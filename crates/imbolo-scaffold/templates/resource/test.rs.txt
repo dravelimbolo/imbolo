@@ -5,7 +5,7 @@ mod support;
 use serde_json::{Value, json};
 use support::App;
 
-const PATH: &str = "/{{module}}/{{plural}}";
+const PATH: &str = "/api/v1/{{module}}/{{plural}}";
 
 {{body}}#[tokio::test]
 async fn cree_lit_modifie_et_supprime() {

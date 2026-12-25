@@ -392,9 +392,10 @@ fn http(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
             "{{choice_routes}}",
             each(links, |link| {
                 format!(
-                    "        .get(\"/choix/{}\", READ, {}_choices)\n        .parameters::<Current>()\n        .returns_list::<Choice>(StatusCode::OK)\n",
+                    "        .get(\"/choix/{}\", READ, {}_choices)\n        .summary(\"Éléments à proposer pour `{}`\")\n        .parameters::<Current>()\n        .returns_list::<Choice>(StatusCode::OK)\n",
                     link.field.name,
-                    link.name()
+                    link.name(),
+                    link.field.name
                 )
             }),
         ),

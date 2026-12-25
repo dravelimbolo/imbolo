@@ -111,14 +111,15 @@ impl App {
     /// Crée un compte. Si l'application envoie des messages, suit le lien reçu.
     pub async fn register(&self, email: &str, password: &str) {
         let account = serde_json::json!({ "email": email, "password": password });
-        if self.post("/auth/inscription", account).await.0 == 201 {
+        if self.post("/api/v1/auth/inscription", account).await.0 == 201 {
             return;
         }
         let address = serde_json::json!({ "email": email });
-        assert_eq!(self.post("/auth/inscription", address).await.0, 202);
+        assert_eq!(self.post("/api/v1/auth/inscription", address).await.0, 202);
         let token = self.token(email).await;
         let choice = serde_json::json!({ "token": token, "password": password });
-        assert_eq!(self.post("/auth/mot-de-passe/choix", choice).await.0, 204);
+        let path = "/api/v1/auth/mot-de-passe/choix";
+        assert_eq!(self.post(path, choice).await.0, 204);
     }
 
     /// Attend un message adressé à `to`, le retire et rend le jeton de son lien.
@@ -143,8 +144,8 @@ impl App {
     /// Ouvre une session, conservée pour les requêtes suivantes. Rend le code de la réponse.
     pub async fn login(&mut self, email: &str, password: &str) -> u16 {
         let body = serde_json::json!({ "email": email, "password": password });
-        let request = self.request(Method::POST, "/auth/connexion").json(&body);
-        let response = request.send().await.unwrap();
+        let request = self.request(Method::POST, "/api/v1/auth/connexion");
+        let response = request.json(&body).send().await.unwrap();
         if let Some(cookie) = cookie(&response) {
             self.cookie = Some(cookie);
         }

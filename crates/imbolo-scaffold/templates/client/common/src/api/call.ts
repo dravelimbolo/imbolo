@@ -1,8 +1,10 @@
 import { client } from "./generated/client.gen";
 import { t } from "./language";
 
-// L'application sert le client et l'API : la même origine suffit.
-client.setConfig({ baseUrl: window.location.origin });
+/** Adresse de l'API. L'application sert le client et l'API : la même origine suffit. */
+export const API = `${window.location.origin}/api/v1`;
+
+client.setConfig({ baseUrl: API });
 
 /** Refus ou panne, avec le message à montrer. */
 export class ApiError extends Error {

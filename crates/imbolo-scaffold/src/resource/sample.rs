@@ -95,7 +95,7 @@ fn sample(resource: &Resource, prefix: &str, statements: &mut String) -> Vec<Str
         let values = sample(target, &prefix, statements).join(", ");
         let _ = writeln!(
             statements,
-            "    let {variable} = created(app, \"/{}/{}\", json!({{ {values} }})).await;",
+            "    let {variable} = created(app, \"/api/v1/{}/{}\", json!({{ {values} }})).await;",
             target.module, target.plural
         );
         format!("\"{name}\": {variable}")
@@ -106,7 +106,7 @@ fn sample(resource: &Resource, prefix: &str, statements: &mut String) -> Vec<Str
 /// Un lien inconnu est refusé, et un élément employé ne se supprime pas.
 fn link_test(link: &Link<'_>) -> String {
     let (field, target) = (&link.field.name, link.resource());
-    let path = format!("/{}/{}", target.module, target.plural);
+    let path = format!("/api/v1/{}/{}", target.module, target.plural);
     format!(
         r#"
 #[tokio::test]

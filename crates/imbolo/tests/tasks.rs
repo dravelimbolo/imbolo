@@ -99,9 +99,9 @@ use support::App;
 #[tokio::test]
 async fn un_produit_cree_est_verifie_ensuite() {
     let app = App::start();
-    let (status, created) = app.post("/catalogue/produits", json!({ "nom": "Lampe" })).await;
+    let (status, created) = app.post("/api/v1/catalogue/produits", json!({ "nom": "Lampe" })).await;
     assert_eq!((status, &created["nom"]), (201, &json!("Lampe")));
-    let path = format!("/catalogue/produits/{}", created["id"]);
+    let path = format!("/api/v1/catalogue/produits/{}", created["id"]);
     let mut name = json!(null);
     for _ in 0..100 {
         name = app.get(&path).await.1["nom"].clone();

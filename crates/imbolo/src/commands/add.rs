@@ -29,14 +29,14 @@ pub enum Addition {
     Module(super::module::Arguments),
 }
 
-const AUTH: &str = "Comptes disponibles sur /auth/inscription et /auth/connexion\n\
+const AUTH: &str = "Comptes disponibles sur /api/v1/auth/inscription et /api/v1/auth/connexion\n\
     Préparer la base : fw migrate\n\
     Premier administrateur : définir FW_ADMIN_EMAIL et FW_ADMIN_PASSWORD, puis se connecter";
 const MAIL: &str = "En développement, les messages sont écrits dans le dossier messages\n\
     En production : définir FW_MAIL_URL, FW_MAIL_FROM et FW_PUBLIC_URL\n\
     Un module envoie un message en ajoutant `mailer: imbolo_mail::Mailer` à sa fonction build";
 const WEBSOCKET: &str = "Flux disponible sur /notifications/flux, pour les personnes connectées\n\
-    Essayer : POST /notifications avec le rôle admin\n\
+    Essayer : POST /api/v1/notifications avec le rôle admin\n\
     Un module prévient une personne en ajoutant `depend_de = [\"notifications\"]` dans fw.toml\n\
     et `notifications: Arc<dyn Notifications>` à sa fonction build";
 const DASHBOARD: &str = "Tableau de bord disponible sur /tableau-de-bord\n\
