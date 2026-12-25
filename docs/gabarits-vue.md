@@ -54,6 +54,7 @@ struct ListPage {
 | `Alerte` | `genre` | Texte |
 | `Champ` | `nom`, `libelle`, `type`, `aide`, `step`, `facultatif`, `autocomplete` | Aucun |
 | `Case` | `nom`, `libelle` | Aucun |
+| `Cases` | `nom`, `libelle`, `choix` | Aucun |
 | `Zone` | `nom`, `libelle`, `aide`, `facultatif` | Aucun |
 | `ListeDeroulante` | `nom`, `libelle`, `valeurs`, `aide`, `facultatif`, `filtre` | Aucun |
 | `OuiNon` | `nom`, `libelle`, `filtre` | Aucun |

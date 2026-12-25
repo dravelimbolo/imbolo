@@ -12,6 +12,7 @@ cargo test --workspace
 | Types | `text`, `longtext`, `email`, `url`, `phone`, `color`, `slug`, `choice`, `int`, `decimal`, `bool`, `date`, `time`, `datetime`, voir [les types](#types-de-champs) |
 | Attributs | `unique`, `index`, `min`, `max`, `scale`, `default`, voir [les attributs](#attributs-de-champs) |
 | Lien | `categorie:Categorie`, vers une ressource du même module |
+| Plusieurs liens | `etiquettes:Etiquette,many`, voir [plusieurs à plusieurs](#plusieurs-à-plusieurs) |
 | Fichier | `photo:file?`, toujours facultatif |
 | Champ facultatif | Ajouter `?` au type |
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
@@ -181,6 +182,14 @@ La limite est de 5 Mio, réglée par `FW_FILE_LIMIT`. Une règle du projet, comm
 
 ## Relier deux ressources
 
+| Relation | Exemple de la vie courante | Écriture | Dans la base |
+|---|---|---|---|
+| Plusieurs à un | Plusieurs articles dans une catégorie | `categorie:Categorie` | Colonne `categorie_id` |
+| Un à un | Une carte par membre | `membre:Membre,unique` | La même colonne, avec un index unique |
+| Plusieurs à plusieurs | Des étiquettes posées sur des articles | `etiquettes:Etiquette,many` | Table de liaison |
+
+### Plusieurs à un
+
 ```bash
 fw generate resource Categorie nom:text --module catalogue
 fw generate resource Article titre:text categorie:Categorie --module catalogue
@@ -200,6 +209,48 @@ Le nom affiché est le premier texte obligatoire de la ressource visée, sinon s
 Les choix suivent la règle `READ` de la ressource, car ils servent aussi à filtrer sa liste. Si la ressource visée est réservée à moins de personnes, changer la règle de cette route.
 
 Pour un lien vers un autre module, enregistrer l'identifiant dans un champ `int` et lire l'élément par le [contrat](regles-architecture.md) de ce module : chacun peut ainsi devenir un service. Voir la [décision](adr/023-relations.md).
+
+### Plusieurs à plusieurs
+
+```bash
+fw generate resource Etiquette nom:text,unique couleur:color --module blog
+fw generate resource Article titre:text etiquettes:Etiquette,many --module blog
+```
+
+```mermaid
+erDiagram
+    blog_articles ||--o{ blog_articles_etiquettes : "item_id"
+    blog_etiquettes ||--o{ blog_articles_etiquettes : "linked_id"
+    blog_articles {
+        bigint id
+        varchar titre
+    }
+    blog_articles_etiquettes {
+        bigint item_id
+        bigint linked_id
+    }
+    blog_etiquettes {
+        bigint id
+        varchar nom
+    }
+```
+
+L'API reçoit la liste complète des identifiants. Elle remplace l'ancienne, dans la même transaction que l'article : tout est enregistré, ou rien.
+
+```json
+{ "titre": "Bien débuter", "etiquettes_ids": [1, 4] }
+```
+
+| Requête | Réponse |
+|---|---|
+| `GET /api/v1/blog/articles/1` | `etiquettes_ids`, et `etiquettes` : les noms dans le même ordre, en lecture seule |
+| `POST` ou `PUT` avec un identifiant inconnu | 422, avec l'erreur dans `fields.etiquettes_ids` |
+| `PUT` avec `"etiquettes_ids": []` | Retire toutes les étiquettes |
+| `DELETE` d'une étiquette encore posée | 409 |
+| `DELETE` d'un article | Retire aussi ses liens, jamais les étiquettes |
+| `GET /api/v1/blog/articles?etiquettes_ids=4` | Articles qui portent l'étiquette 4 |
+
+Un formulaire montre une case par étiquette, 500 au plus. Une liste de liens peut être vide et n'accepte pas d'autre attribut. Pour garder une information sur le lien lui-même, comme une quantité ou une date, créer une ressource intermédiaire avec deux liens simples. Voir la [décision](adr/032-plusieurs-a-plusieurs.md).
 
 ## Nombres à virgule
 
@@ -285,7 +336,7 @@ Si une étape échoue, le projet retrouve son état initial.
 
 1. Une ressource ne peut pas être ajoutée à un module écrit entièrement à la main.
 2. Les pages du serveur des ressources créées avant elles restent à écrire.
-3. Un lien va vers un seul élément. Un élément lié à plusieurs autres demande une ressource intermédiaire, et une ressource ne peut pas se viser elle-même.
+3. Une ressource ne peut pas se viser elle-même. Une liste de liens se montre du côté qui la déclare : la page d'une étiquette ne liste pas ses articles, mais la liste des articles se filtre par étiquette.
 4. Une liste ne se trie pas par le nom d'un élément lié. Un filtre ne garde pas les éléments sans valeur.
 5. Un `bool` ou un `choice` nommé `page`, `size`, `search`, `sort` ou `avis` n'a pas de filtre : la liste emploie déjà ces noms.
 6. Avec SQLite, la recherche distingue `É` de `é`. La place des accents dans l'ordre dépend de la base.
