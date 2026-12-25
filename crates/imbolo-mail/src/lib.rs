@@ -23,7 +23,9 @@ pub use transport::DIRECTORY;
 const RETRIES: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(15)];
 
 /// Message en texte simple, lisible partout.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Il peut contenir un lien secret : ce type n'est pas affichable.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Message {
     /// Adresse du destinataire.
     pub to: String,

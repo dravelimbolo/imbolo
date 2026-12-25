@@ -124,6 +124,7 @@ async fn scenario(kind: Kind, url: &str) {
     app.client = 4;
     changes_password(&mut app).await;
     confirms_addresses(&database).await;
+    distinguishes_similar_addresses(&database).await;
     migrator.revert(&database, 5).await.unwrap();
 }
 
@@ -248,7 +249,7 @@ fn login_with(code: &str) -> Value {
 }
 
 async fn protects_with_a_code(app: &mut App) {
-    let (secret, recovery) = enrol(app).await;
+    let (secret, recovery) = enrol_and_close_others(app).await;
     // Oublier le code n'est pas un essai raté : aucune limite n'est atteinte.
     let without_code = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
     for _ in 0..6 {
@@ -274,6 +275,19 @@ async fn protects_with_a_code(app: &mut App) {
     let path = format!("{SECOND_FACTOR}/retrait");
     assert_eq!(app.call("POST", &path, removal).await.0, 204);
     assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+}
+
+/// Une session ouverte ailleurs avant la protection est fermée, pas celle qui l'active.
+async fn enrol_and_close_others(app: &mut App) -> (String, String) {
+    let current = std::mem::take(&mut app.cookie);
+    assert_eq!(app.login("ada@exemple.fr", PASSWORD).await, 200);
+    let elsewhere = std::mem::replace(&mut app.cookie, current);
+    let enrolled = enrol(app).await;
+    let current = std::mem::replace(&mut app.cookie, elsewhere);
+    assert_eq!(app.call("GET", "/moi", Value::Null).await.0, 401);
+    app.cookie = current;
+    assert_eq!(app.call("GET", "/moi", Value::Null).await.0, 200);
+    enrolled
 }
 
 /// Active la protection. Rend le secret et un code de secours.
@@ -410,6 +424,27 @@ async fn replaces_a_forgotten_password(app: &mut App, mailbox: &Mailbox) {
     assert_eq!(app.login("eve@exemple.fr", new).await, 200);
 }
 
+/// MySQL juge égales deux adresses qui ne diffèrent que par « ß » ou un accent. Le lien de l'une
+/// ne doit pas changer le mot de passe de l'autre.
+async fn distinguishes_similar_addresses(database: &DatabaseConnection) {
+    let (victim, similar) = ("zoe@strasse.exemple.fr", "zoé@straße.exemple.fr");
+    let mut app = App::new(database.clone(), Settings::default());
+    let account = json!({ "email": victim, "password": PASSWORD });
+    assert_eq!(app.call("POST", "/inscription", account).await.0, 201);
+
+    let (mut app, mailbox) = Mailbox::open(database, Settings::default());
+    let address = json!({ "email": similar });
+    let asked = app.call("POST", "/mot-de-passe/oubli", address.clone());
+    assert_eq!(asked.await.0, 202);
+    app.call("POST", "/inscription", address).await;
+    let token = mailbox.token(similar).await;
+    // Seule l'inscription a envoyé un message : l'adresse n'a pas de compte.
+    assert_eq!(mailbox.files(), Vec::<PathBuf>::new());
+    choose(&mut app, &token, "une phrase de voleur").await;
+    assert_eq!(app.login(victim, "une phrase de voleur").await, 401);
+    assert_eq!(app.login(victim, PASSWORD).await, 200);
+}
+
 async fn memory() -> DatabaseConnection {
     let mut options = imbolo_data::sea_orm::ConnectOptions::new("sqlite::memory:");
     options.max_connections(1);
@@ -479,7 +514,14 @@ async fn expire_et_ferme_les_inscriptions() {
     };
     let database = memory().await;
     let mut app = App::new(database.clone(), settings);
-    for (email, password) in [("ada", PASSWORD), ("ada@x", PASSWORD), ("a@x.fr", "court")] {
+    for (email, password) in [
+        ("ada", PASSWORD),
+        ("ada@x", PASSWORD),
+        ("a@x.fr", "court"),
+        // Un message partirait vers l'adresse entre chevrons.
+        ("x<ada@exemple.fr>", PASSWORD),
+        ("bob@x.fr,ada@exemple.fr", PASSWORD),
+    ] {
         let body = json!({ "email": email, "password": password });
         assert_eq!(
             app.call("POST", "/inscription", body).await.0,
@@ -590,4 +632,44 @@ async fn limite_les_messages_et_oublie_les_liens_apres_un_changement() {
     assert_eq!(app.call("POST", path, address).await.0, 202);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(mailbox.files().len() <= 2);
+}
+
+/// Le mot de passe est connu d'un tiers : ses codes faux sont comptés, d'où qu'ils viennent.
+#[tokio::test]
+async fn freine_les_codes_faux_de_toutes_les_adresses() {
+    let mut app = App::new(memory().await, Settings::default());
+    let account = json!({ "email": "ada@exemple.fr", "password": PASSWORD });
+    app.call("POST", "/inscription", account).await;
+    app.login("ada@exemple.fr", PASSWORD).await;
+    let (secret, recovery) = enrol(&mut app).await;
+    let mut answers = Vec::new();
+    for client in 10..31 {
+        app.client = client;
+        let (status, _) = app.call("POST", "/connexion", login_with("000000")).await;
+        answers.push(status);
+    }
+    assert_eq!(answers[..20], [401; 20]);
+    assert_eq!(answers[20], 429);
+    app.client = 40;
+    let right = login_with(&code(&secret, 0));
+    assert_eq!(app.call("POST", "/connexion", right).await.0, 429);
+    // La personne garde un accès : ses codes de secours ne se devinent pas.
+    let rescue = login_with(&recovery);
+    assert_eq!(app.call("POST", "/connexion", rescue).await.0, 200);
+}
+
+#[tokio::test]
+async fn limite_les_inscriptions_d_une_adresse() {
+    let mut app = App::new(memory().await, Settings::default());
+    let account = json!({ "email": "ada@exemple.fr", "password": "court" });
+    for _ in 0..20 {
+        let refused = app.call("POST", "/inscription", account.clone()).await;
+        assert_eq!(refused.0, 422);
+    }
+    assert_eq!(
+        app.call("POST", "/inscription", account.clone()).await.0,
+        429
+    );
+    app.client = 2;
+    assert_eq!(app.call("POST", "/inscription", account).await.0, 422);
 }

@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 pub use addresses::routes;
 
-use crate::browser::{self, Browser, Cookies, PasswordChange};
+use crate::browser::{self, Browser, Cookies, PasswordChange, Proof};
 use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
 
 const MAXIMUM_PAGE_SIZE: u64 = 100;
@@ -82,6 +82,21 @@ struct Code {
 struct PasswordAndCode {
     password: String,
     code: String,
+}
+
+/// Preuve demandée avant une action sensible.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Confirmation {
+    password: String,
+    /// Obligatoire si la double authentification est active.
+    code: Option<String>,
+}
+
+impl From<Confirmation> for Proof {
+    fn from(Confirmation { password, code }: Confirmation) -> Self {
+        Self { password, code }
+    }
 }
 
 /// Langue et fuseau d'une personne. Une valeur absente retire le choix.
@@ -174,9 +189,10 @@ async fn choose(
 
 async fn register(
     State(accounts): Service,
+    browser: Browser,
     Input(Credentials { email, password }): Input<Credentials>,
 ) -> Result<(StatusCode, Json<Identity>)> {
-    let identity = accounts.register(&email, password).await?;
+    let identity = accounts.register(&browser, &email, password).await?;
     Ok((StatusCode::CREATED, Json(identity)))
 }
 
@@ -245,8 +261,9 @@ async fn providers(State(accounts): Service) -> Result<Json<Vec<String>>> {
 async fn depart(
     State(accounts): Service,
     Path(provider): Path<String>,
+    browser: Browser,
 ) -> Result<(Cookies, Redirect)> {
-    let (cookies, url) = accounts.leave(&provider, None).await?;
+    let (cookies, url) = accounts.leave(&browser, &provider).await?;
     Ok((cookies, Redirect::to(&url)))
 }
 
@@ -254,10 +271,29 @@ async fn depart(
 async fn link(
     State(accounts): Service,
     Path(provider): Path<String>,
+    browser: Browser,
     identity: Identity,
+    Input(proof): Input<Confirmation>,
 ) -> Result<(Cookies, Json<LinkResponse>)> {
-    let (cookies, url) = accounts.leave(&provider, Some(identity.id)).await?;
+    let linked = accounts.link(&browser, identity.id, &provider, proof.into());
+    let (cookies, url) = linked.await?;
     Ok((cookies, Json(LinkResponse { url })))
+}
+
+async fn linked(State(accounts): Service, identity: Identity) -> Result<Json<Vec<String>>> {
+    accounts.linked_providers(identity.id).await.map(Json)
+}
+
+async fn unlink(
+    State(accounts): Service,
+    Path(provider): Path<String>,
+    browser: Browser,
+    identity: Identity,
+    Input(proof): Input<Confirmation>,
+) -> Result<StatusCode> {
+    let unlinked = accounts.unlink(&browser, identity.id, &provider, proof.into());
+    unlinked.await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn arrive(

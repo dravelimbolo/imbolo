@@ -273,7 +273,7 @@ async fn refuse_un_jeton_incorrect() {
 async fn ne_relie_un_compte_existant_que_s_il_est_ouvert() {
     let scene = Scene::new(Settings::default()).await;
     let password = "une phrase assez longue".to_owned();
-    let owner = scene.accounts.register("ada@exemple.fr", password).await;
+    let owner = scene.accounts.create("ada@exemple.fr", password, &[]).await;
     let owner = owner.unwrap();
     scene.change(json!({ "email_verified": false }));
     assert_eq!(scene.refusal().await, ErrorKind::Forbidden);
@@ -328,6 +328,10 @@ impl Browser {
     }
 
     async fn call(&mut self, method: &str, path: &str) -> Reply {
+        self.send(method, path, Value::Null).await
+    }
+
+    async fn send(&mut self, method: &str, path: &str, body: Value) -> Reply {
         let cookies: Vec<_> = self
             .cookies
             .iter()
@@ -335,7 +339,8 @@ impl Browser {
             .collect();
         let request = Request::builder().method(method).uri(path);
         let request = request.header(header::COOKIE, cookies.join("; "));
-        let request = request.body(Body::empty()).unwrap();
+        let request = request.header(header::CONTENT_TYPE, "application/json");
+        let request = request.body(Body::from(body.to_string())).unwrap();
         let response = self.router.clone().oneshot(request).await.unwrap();
         for cookie in response.headers().get_all(header::SET_COOKIE) {
             let pair = cookie.to_str().unwrap().split(';').next().unwrap();
@@ -415,17 +420,62 @@ async fn un_simple_lien_ne_relie_pas_le_compte_ouvert() {
     assert_ne!(opened["id"], json!(victim.identity.id));
 }
 
+/// Une session volée ne suffit pas à créer un accès durable, et le propriétaire peut le retirer.
 #[tokio::test]
-async fn relie_le_compte_sur_demande_explicite() {
+async fn relie_et_retire_un_fournisseur_avec_le_mot_de_passe() {
     let scene = Scene::new(Settings::default()).await;
-    let owner = scene.sign_in("github", None).await.ok().unwrap();
+    let password = "une phrase assez longue";
+    let owner = scene
+        .accounts
+        .create("eve@exemple.fr", password.to_owned(), &[]);
+    let owner = owner.await.unwrap().id;
+    let session = scene.accounts.open_session(owner, None).await.ok().unwrap();
     let mut browser = Browser::new(scene.accounts);
-    let path = "/api/v1/externe/entreprise/liaison";
-    assert_eq!(browser.call("POST", path).await.status, 401);
-    browser.cookies.insert(SESSION.to_owned(), owner.token);
-    let departure = browser.call("POST", path).await;
+    let (link, unlink) = (
+        "/api/v1/externe/entreprise/liaison",
+        "/api/v1/externe/entreprise/retrait",
+    );
+    let proof = |password: &str| json!({ "password": password });
+    let list = "/api/v1/externe/liaisons";
+    assert_eq!(
+        browser.send("POST", link, proof(password)).await.status,
+        401
+    );
+    browser.cookies.insert(SESSION.to_owned(), session.token);
+    assert_eq!(browser.send("POST", link, json!({})).await.status, 422);
+    assert_eq!(browser.send("POST", link, proof("faux")).await.status, 401);
+    assert_eq!(browser.call("GET", list).await.body, json!([]));
+
+    let departure = browser.send("POST", link, proof(password)).await;
     let url = departure.body["url"].as_str().unwrap().to_owned();
     assert_eq!(browser.come_back(&scene.fake, &url).await.status, 303);
     let opened = browser.call("GET", "/api/v1/moi").await.body;
-    assert_eq!(opened["id"], json!(owner.identity.id));
+    assert_eq!(opened["id"], json!(owner));
+    assert_eq!(browser.call("GET", list).await.body, json!(["entreprise"]));
+
+    assert_eq!(
+        browser.send("POST", unlink, proof("faux")).await.status,
+        401
+    );
+    for expected in [204, 404] {
+        let removed = browser.send("POST", unlink, proof(password)).await;
+        assert_eq!(removed.status, expected);
+    }
+    assert_eq!(browser.call("GET", list).await.body, json!([]));
+}
+
+/// Une liaison commencée avant le changement de mot de passe ne lui survit pas.
+#[tokio::test]
+async fn un_nouveau_mot_de_passe_annule_les_liaisons_commencees() {
+    let scene = Scene::new(Settings::default()).await;
+    let password = "une phrase assez longue".to_owned();
+    let owner = scene.accounts.create("eve@exemple.fr", password, &[]);
+    let owner = owner.await.unwrap().id;
+    let state = scene.depart("entreprise", Some(owner)).await;
+    let store = &scene.accounts.store;
+    let changed = store.replace_password(owner, "autre".to_owned(), None);
+    assert!(changed.await.unwrap());
+    let cookie = Some(state.clone());
+    let refused = scene.accounts.arrive("entreprise", "bon", &state, cookie);
+    assert_eq!(refused.await.err().unwrap().kind, ErrorKind::Forbidden);
 }

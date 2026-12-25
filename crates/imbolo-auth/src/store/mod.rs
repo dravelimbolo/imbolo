@@ -9,9 +9,10 @@ mod second_factor;
 mod session;
 
 use imbolo_data::sea_orm::ActiveValue::Set;
+use imbolo_data::sea_orm::sea_query::Expr;
 use imbolo_data::sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
-    QuerySelect, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait,
+    QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
 };
 use imbolo_runtime::Result;
 
@@ -55,7 +56,9 @@ impl Store {
 
     pub(crate) async fn find_by_email(&self, email: &str) -> Result<Option<Account>> {
         let query = account::Entity::find().filter(account::Column::Email.eq(email));
-        query.one(&self.0).await.map_err(failed)
+        let found = query.one(&self.0).await.map_err(failed)?;
+        // MySQL confond « ß » et « ss », ou « é » et « e » : ce sont deux adresses différentes.
+        Ok(found.filter(|account| account.email == email))
     }
 
     pub(crate) async fn find(&self, id: i64) -> Result<Option<Account>> {
@@ -67,7 +70,9 @@ impl Store {
 
     pub(crate) async fn list(&self, page: u64, size: u64) -> Result<Vec<Account>> {
         let query = account::Entity::find().order_by_asc(account::Column::Id);
-        let query = query.offset(page.saturating_mul(size)).limit(size);
+        // La base refuse un décalage plus grand que son plus grand entier.
+        let offset = page.saturating_mul(size).min(i64::MAX.unsigned_abs());
+        let query = query.offset(offset).limit(size);
         query.all(&self.0).await.map_err(failed)
     }
 
@@ -105,32 +110,52 @@ impl Store {
         account.update(&self.0).await.map(|_| ()).map_err(failed)
     }
 
-    /// Change le mot de passe et ferme toutes les sessions ensemble.
-    pub(crate) async fn replace_password(&self, id: i64, password_hash: String) -> Result<()> {
+    /// Change le mot de passe, ferme toutes les sessions et annule les liaisons commencées.
+    ///
+    /// `verified` est l'ancienne empreinte, si elle vient d'être vérifiée. Rend `false` si une
+    /// autre demande l'a remplacée entre-temps.
+    pub(crate) async fn replace_password(
+        &self,
+        id: i64,
+        password_hash: String,
+        verified: Option<&str>,
+    ) -> Result<bool> {
         let transaction = self.0.begin().await.map_err(failed)?;
-        let account = account::ActiveModel {
-            id: Set(id),
-            password_hash: Set(password_hash),
-            ..Default::default()
-        };
-        account.update(&transaction).await.map_err(failed)?;
+        if !set_password(&transaction, id, &password_hash, verified).await? {
+            return Ok(false);
+        }
+        external::forget_flows(&transaction, id).await?;
         let sessions = session::Entity::delete_many().filter(session::Column::AccountId.eq(id));
         sessions.exec(&transaction).await.map_err(failed)?;
-        transaction.commit().await.map_err(failed)
+        transaction.commit().await.map_err(failed)?;
+        Ok(true)
     }
 
+    /// Ouvre une session. Rend `false` si `verified` n'est plus l'empreinte du compte.
+    ///
+    /// Le compte reste verrouillé jusqu'à la fin : un changement de mot de passe simultané passe
+    /// avant et refuse la session, ou après et la ferme.
     pub(crate) async fn open_session(
         &self,
         digest: String,
         account_id: i64,
         expires_at: i64,
-    ) -> Result<()> {
+        verified: Option<&str>,
+    ) -> Result<bool> {
+        let transaction = self.0.begin().await.map_err(failed)?;
+        if let Some(hash) = verified
+            && !set_password(&transaction, account_id, hash, verified).await?
+        {
+            return Ok(false);
+        }
         let session = session::ActiveModel {
             digest: Set(digest),
             account_id: Set(account_id),
             expires_at: Set(expires_at),
         };
-        session.insert(&self.0).await.map(|_| ()).map_err(failed)
+        session.insert(&transaction).await.map_err(failed)?;
+        transaction.commit().await.map_err(failed)?;
+        Ok(true)
     }
 
     pub(crate) async fn session_account(&self, digest: &str, now: i64) -> Result<Option<i64>> {
@@ -148,6 +173,23 @@ impl Store {
         let expired = session::Entity::delete_many().filter(session::Column::ExpiresAt.lte(now));
         expired.exec(&self.0).await.map(|_| ()).map_err(failed)
     }
+}
+
+/// Écrit l'empreinte, seulement si `expected` est encore la bonne.
+async fn set_password(
+    transaction: &DatabaseTransaction,
+    id: i64,
+    hash: &str,
+    expected: Option<&str>,
+) -> Result<bool> {
+    let mut update = account::Entity::update_many()
+        .col_expr(account::Column::PasswordHash, Expr::value(hash))
+        .filter(account::Column::Id.eq(id));
+    if let Some(expected) = expected {
+        update = update.filter(account::Column::PasswordHash.eq(expected));
+    }
+    let updated = update.exec(transaction).await.map_err(failed)?;
+    Ok(updated.rows_affected == 1)
 }
 
 fn role_row(account_id: i64, name: &str) -> role::ActiveModel {

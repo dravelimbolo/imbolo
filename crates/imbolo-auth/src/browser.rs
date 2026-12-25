@@ -40,6 +40,14 @@ pub struct PasswordChange {
     pub code: Option<String>,
 }
 
+/// Preuve demandée avant une action sensible. Ce type n'est pas affichable.
+pub struct Proof {
+    /// Mot de passe actuel.
+    pub password: String,
+    /// Code du téléphone ou de secours, si la double authentification est active.
+    pub code: Option<String>,
+}
+
 /// Compte vu par son propriétaire.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Profile {
@@ -201,7 +209,8 @@ impl Accounts {
         self.enrol(id, password, browser.client).await
     }
 
-    /// Active la double authentification et rend les codes de secours, une seule fois.
+    /// Active la double authentification et rend les codes de secours, une seule fois. Les
+    /// autres sessions du compte sont fermées.
     ///
     /// # Errors
     ///
@@ -212,7 +221,8 @@ impl Accounts {
         id: i64,
         code: &str,
     ) -> Result<Vec<String>> {
-        self.activate(id, code, browser.client).await
+        let session = browser.session.as_deref().unwrap_or_default();
+        self.activate(id, code, browser.client, session).await
     }
 
     /// Retire la double authentification.
@@ -232,13 +242,73 @@ impl Accounts {
 
     /// Commence une connexion externe et rend la page du fournisseur.
     ///
-    /// `account` désigne le compte à relier. Ne le donner qu'après une demande explicite
-    /// de son propriétaire, jamais à l'ouverture d'un lien.
-    ///
     /// # Errors
     ///
     /// Renvoie [`ErrorKind::NotFound`] si le fournisseur est inconnu.
-    pub async fn leave(&self, provider: &str, account: Option<i64>) -> Result<(Cookies, String)> {
+    pub async fn leave(&self, browser: &Browser, provider: &str) -> Result<(Cookies, String)> {
+        self.limit("départ", browser.client)?;
+        self.departure(provider, None).await
+    }
+
+    /// Commence la liaison d'un fournisseur au compte `id` et rend la page à ouvrir.
+    ///
+    /// Une liaison ouvre ensuite le compte sans mot de passe : une session volée ne doit pas
+    /// suffire à la créer.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le mot de passe ou le code est faux, ou si le fournisseur est inconnu.
+    pub async fn link(
+        &self,
+        browser: &Browser,
+        id: i64,
+        provider: &str,
+        proof: Proof,
+    ) -> Result<(Cookies, String)> {
+        self.confirm(browser, id, proof).await?;
+        self.departure(provider, Some(id)).await
+    }
+
+    /// Retire un fournisseur relié au compte `id`.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si le mot de passe ou le code est faux, ou si rien n'est relié.
+    pub async fn unlink(
+        &self,
+        browser: &Browser,
+        id: i64,
+        provider: &str,
+        proof: Proof,
+    ) -> Result<()> {
+        // Le mot de passe demandé garantit que la personne pourra encore se connecter.
+        self.confirm(browser, id, proof).await?;
+        if self.store.unlink(provider, id).await? {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorKind::NotFound,
+            "ce fournisseur n'est pas relié",
+        ))
+    }
+
+    /// Fournisseurs reliés au compte `id`.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si la base est injoignable.
+    pub async fn linked_providers(&self, id: i64) -> Result<Vec<String>> {
+        self.store.linked_providers(id).await
+    }
+
+    async fn confirm(&self, browser: &Browser, id: i64, proof: Proof) -> Result<()> {
+        let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
+        let Proof { password, code } = proof;
+        let verified = self.verify(&account.email, password, code, browser.client);
+        verified.await.map(|_| ())
+    }
+
+    async fn departure(&self, provider: &str, account: Option<i64>) -> Result<(Cookies, String)> {
         let Departure { url, state } = self.depart(provider, account).await?;
         let cookies = Cookies::new([cookie::SIGN_IN.open(&state, FLOW_SECONDS)])?;
         Ok((cookies, url))

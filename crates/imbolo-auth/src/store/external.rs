@@ -2,7 +2,8 @@
 
 use imbolo_data::sea_orm::ActiveValue::Set;
 use imbolo_data::sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, DatabaseTransaction, EntityTrait, QueryFilter, QueryOrder,
+    TransactionTrait,
 };
 use imbolo_runtime::Result;
 
@@ -62,6 +63,12 @@ fn row(provider: &str, subject: &str, account_id: i64) -> identity::ActiveModel 
     }
 }
 
+/// Annule les liaisons commencées par un compte et pas encore terminées.
+pub(super) async fn forget_flows(transaction: &DatabaseTransaction, account_id: i64) -> Result<()> {
+    let flows = flow::Entity::delete_many().filter(flow::Column::AccountId.eq(account_id));
+    flows.exec(transaction).await.map(|_| ()).map_err(failed)
+}
+
 impl Store {
     pub(crate) async fn begin_flow(&self, flow: flow::Model, now: i64) -> Result<()> {
         let expired = flow::Entity::delete_many().filter(flow::Column::ExpiresAt.lte(now));
@@ -99,6 +106,28 @@ impl Store {
     pub(crate) async fn link(&self, provider: &str, subject: &str, account_id: i64) -> Result<()> {
         let identity = row(provider, subject, account_id);
         identity.insert(&self.0).await.map(|_| ()).map_err(failed)
+    }
+
+    pub(crate) async fn linked_providers(&self, account_id: i64) -> Result<Vec<String>> {
+        let query = identity::Entity::find()
+            .filter(identity::Column::AccountId.eq(account_id))
+            .order_by_asc(identity::Column::Provider);
+        let rows = query.all(&self.0).await.map_err(failed)?;
+        let mut names: Vec<_> = rows.into_iter().map(|row| row.provider).collect();
+        names.dedup();
+        Ok(names)
+    }
+
+    /// Retire un fournisseur et les liaisons commencées. Rend `false` si rien n'était relié.
+    pub(crate) async fn unlink(&self, provider: &str, account_id: i64) -> Result<bool> {
+        let transaction = self.0.begin().await.map_err(failed)?;
+        forget_flows(&transaction, account_id).await?;
+        let links = identity::Entity::delete_many()
+            .filter(identity::Column::AccountId.eq(account_id))
+            .filter(identity::Column::Provider.eq(provider));
+        let removed = links.exec(&transaction).await.map_err(failed)?;
+        transaction.commit().await.map_err(failed)?;
+        Ok(removed.rows_affected > 0)
     }
 
     /// Crée un compte et son lien ensemble.

@@ -15,7 +15,7 @@ mod throttle;
 mod token;
 
 pub use accounts::{Accounts, Settings};
-pub use browser::{Browser, Cookies, Credentials, PasswordChange, Profile};
+pub use browser::{Browser, Cookies, Credentials, PasswordChange, Profile, Proof};
 pub use http::routes;
 pub use invitation::Reason;
 pub use preferences::Preferences;
