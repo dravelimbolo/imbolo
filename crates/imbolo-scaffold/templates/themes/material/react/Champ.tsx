@@ -5,6 +5,7 @@ import TextField from "@mui/material/TextField";
 import { type ComponentProps, useState } from "react";
 
 import { type Choice, withCurrent } from "../api/choices";
+import { shownChoice } from "../api/display";
 import { t } from "../api/language";
 
 interface Props extends Omit<
@@ -25,6 +26,19 @@ interface Props extends Omit<
 const fullLabel = (libelle: string, facultatif: boolean) =>
   facultatif ? `${libelle} ${t("(facultatif)")}` : libelle;
 
+/** Aide, puis message de l'API. */
+const helper = (aide?: string, erreur?: string) =>
+  (aide ?? erreur) && (
+    <>
+      {aide}
+      {erreur && (
+        <Box component="span" className="message" sx={{ display: "block" }}>
+          {erreur}
+        </Box>
+      )}
+    </>
+  );
+
 export function Champ({
   nom,
   libelle,
@@ -35,11 +49,6 @@ export function Champ({
   filtre = false,
   ...others
 }: Props) {
-  const message = erreur && (
-    <Box component="span" className="message" sx={{ display: "block" }}>
-      {erreur}
-    </Box>
-  );
   return (
     <TextField
       id={nom}
@@ -48,14 +57,7 @@ export function Champ({
       defaultValue={valeur ?? undefined}
       required={!facultatif && !filtre}
       error={Boolean(erreur)}
-      helperText={
-        (aide ?? erreur) && (
-          <>
-            {aide}
-            {message}
-          </>
-        )
-      }
+      helperText={helper(aide, erreur)}
       fullWidth
       slotProps={{
         // Seuls les champs facultatifs sont signalés.
@@ -164,6 +166,88 @@ export function Choix({
       {withCurrent(choix, valeur, texte).map(({ id, label }) => (
         <option key={id} value={id}>
           {label}
+        </option>
+      ))}
+    </TextField>
+  );
+}
+
+interface ZoneProps {
+  nom: string;
+  libelle: string;
+  valeur?: string | null;
+  aide?: string;
+  /** Message de l'API pour ce champ. */
+  erreur?: string;
+  facultatif?: boolean;
+}
+
+/** Texte de plusieurs lignes. */
+export function Zone({
+  nom,
+  libelle,
+  valeur,
+  aide,
+  erreur,
+  facultatif = false,
+}: ZoneProps) {
+  return (
+    <TextField
+      id={nom}
+      name={nom}
+      label={fullLabel(libelle, facultatif)}
+      defaultValue={valeur ?? ""}
+      required={!facultatif}
+      error={Boolean(erreur)}
+      helperText={helper(aide, erreur)}
+      fullWidth
+      multiline
+      minRows={6}
+      slotProps={{ inputLabel: { shrink: true, required: false } }}
+    />
+  );
+}
+
+interface ListeDeroulanteProps extends ZoneProps {
+  /** Valeurs fixes : `en_attente` s'affiche « En attente ». */
+  valeurs: readonly string[];
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
+}
+
+/** Une valeur parmi des valeurs fixes. */
+export function ListeDeroulante({
+  nom,
+  libelle,
+  valeurs,
+  valeur,
+  aide,
+  erreur,
+  facultatif = false,
+  filtre = false,
+}: ListeDeroulanteProps) {
+  return (
+    <TextField
+      id={nom}
+      name={nom}
+      label={fullLabel(libelle, facultatif && !filtre)}
+      defaultValue={valeur ?? ""}
+      required={!facultatif && !filtre}
+      error={Boolean(erreur)}
+      helperText={helper(aide, erreur)}
+      fullWidth
+      select
+      slotProps={{
+        inputLabel: { shrink: true, required: false },
+        select: { native: true },
+      }}
+    >
+      <option value="">
+        {filtre ? t("Tous") : facultatif ? t("Non renseigné") : t("Choisir")}
+      </option>
+      {valeurs.map((element) => (
+        <option key={element} value={element}>
+          {shownChoice(element)}
         </option>
       ))}
     </TextField>

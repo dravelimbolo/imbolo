@@ -8,7 +8,7 @@ import { App } from "../app/app";
 import { appConfig } from "../app/app.config";
 import { fakeApi, type Replies } from "./api";
 
-export { screen, waitFor } from "@testing-library/dom";
+export { fireEvent, screen, waitFor } from "@testing-library/dom";
 
 /** Ouvre un écran devant une fausse API. Changer `replies` change la réponse suivante. */
 export function open(path: string, replies: Replies) {

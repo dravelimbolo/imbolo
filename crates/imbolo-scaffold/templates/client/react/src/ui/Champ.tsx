@@ -1,6 +1,7 @@
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { type Choice, withCurrent } from "../api/choices";
+import { shownChoice } from "../api/display";
 import { t } from "../api/language";
 import { classes } from "./classes";
 
@@ -29,18 +30,14 @@ export function Champ({
   filtre = false,
   ...others
 }: Props) {
-  const descriptions = [
-    aide && `${nom}-aide`,
-    erreur && `${nom}-erreur`,
-  ].filter(Boolean);
   return (
-    <div className={classes.champ}>
-      <Libelle nom={nom} libelle={libelle} facultatif={facultatif && !filtre} />
-      {aide && (
-        <p className={classes.aide} id={`${nom}-aide`}>
-          {aide}
-        </p>
-      )}
+    <Cadre
+      nom={nom}
+      libelle={libelle}
+      aide={aide}
+      erreur={erreur}
+      facultatif={facultatif && !filtre}
+    >
       <input
         className={classes.saisie}
         id={nom}
@@ -49,9 +46,46 @@ export function Champ({
         autoComplete="off"
         required={!facultatif && !filtre}
         aria-invalid={erreur ? true : undefined}
-        aria-describedby={descriptions.join(" ") || undefined}
+        aria-describedby={described(nom, aide, erreur)}
         {...others}
       />
+    </Cadre>
+  );
+}
+
+/** Textes lus avec la saisie par un lecteur d'écran. */
+function described(nom: string, aide?: string, erreur?: string) {
+  const names = [aide && `${nom}-aide`, erreur && `${nom}-erreur`];
+  return names.filter(Boolean).join(" ") || undefined;
+}
+
+interface CadreProps {
+  nom: string;
+  libelle: string;
+  aide?: string;
+  erreur?: string;
+  facultatif: boolean;
+  children: ReactNode;
+}
+
+/** Libellé, aide et erreur autour d'une saisie. */
+function Cadre({
+  nom,
+  libelle,
+  aide,
+  erreur,
+  facultatif,
+  children,
+}: CadreProps) {
+  return (
+    <div className={classes.champ}>
+      <Libelle nom={nom} libelle={libelle} facultatif={facultatif} />
+      {aide && (
+        <p className={classes.aide} id={`${nom}-aide`}>
+          {aide}
+        </p>
+      )}
+      {children}
       {erreur && (
         <p className={classes.erreur} id={`${nom}-erreur`}>
           {erreur}
@@ -179,5 +213,94 @@ export function Choix({
         </p>
       )}
     </div>
+  );
+}
+
+interface ZoneProps {
+  nom: string;
+  libelle: string;
+  valeur?: string | null;
+  aide?: string;
+  /** Message de l'API pour ce champ. */
+  erreur?: string;
+  facultatif?: boolean;
+}
+
+/** Texte de plusieurs lignes. */
+export function Zone({
+  nom,
+  libelle,
+  valeur,
+  aide,
+  erreur,
+  facultatif = false,
+}: ZoneProps) {
+  return (
+    <Cadre
+      nom={nom}
+      libelle={libelle}
+      aide={aide}
+      erreur={erreur}
+      facultatif={facultatif}
+    >
+      <textarea
+        className={classes.saisie}
+        id={nom}
+        name={nom}
+        rows={6}
+        defaultValue={valeur ?? undefined}
+        required={!facultatif}
+        aria-invalid={erreur ? true : undefined}
+        aria-describedby={described(nom, aide, erreur)}
+      />
+    </Cadre>
+  );
+}
+
+interface ListeDeroulanteProps extends ZoneProps {
+  /** Valeurs fixes : `en_attente` s'affiche « En attente ». */
+  valeurs: readonly string[];
+  /** Saisie d'une recherche : jamais obligatoire. */
+  filtre?: boolean;
+}
+
+/** Une valeur parmi des valeurs fixes. */
+export function ListeDeroulante({
+  nom,
+  libelle,
+  valeurs,
+  valeur,
+  aide,
+  erreur,
+  facultatif = false,
+  filtre = false,
+}: ListeDeroulanteProps) {
+  return (
+    <Cadre
+      nom={nom}
+      libelle={libelle}
+      aide={aide}
+      erreur={erreur}
+      facultatif={facultatif && !filtre}
+    >
+      <select
+        className={classes.choix}
+        id={nom}
+        name={nom}
+        defaultValue={valeur ?? ""}
+        required={!facultatif && !filtre}
+        aria-invalid={erreur ? true : undefined}
+        aria-describedby={described(nom, aide, erreur)}
+      >
+        <option value="">
+          {filtre ? t("Tous") : facultatif ? t("Non renseigné") : t("Choisir")}
+        </option>
+        {valeurs.map((element) => (
+          <option key={element} value={element}>
+            {shownChoice(element)}
+          </option>
+        ))}
+      </select>
+    </Cadre>
   );
 }

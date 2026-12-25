@@ -114,6 +114,7 @@
 }
 
 .champ input:not([type="checkbox"]),
+.champ textarea,
 .champ select {
   width: 100%;
   min-height: var(--cible);
@@ -125,7 +126,18 @@
   font: inherit;
 }
 
-.champ input[aria-invalid="true"] {
+.champ textarea {
+  resize: vertical;
+}
+
+.champ input[type="color"] {
+  max-width: 8rem;
+  padding: var(--espace-1);
+}
+
+.champ input[aria-invalid="true"],
+.champ select[aria-invalid="true"],
+.champ textarea[aria-invalid="true"] {
   border: 2px solid var(--couleur-erreur);
 }
 

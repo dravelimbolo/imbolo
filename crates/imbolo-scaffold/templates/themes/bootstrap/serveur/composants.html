@@ -11,12 +11,13 @@
 {% endmacro %}
 
 {# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe ou un code n'est jamais réaffiché. #}
-{% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off") %}
+{% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off", pas="") %}
 <div>
   <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
   {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
   <input class="form-control" id="{{ nom }}" name="{{ nom }}" type="{{ genre }}" autocomplete="{{ remplissage }}"
     {%- if genre != "password" && remplissage != "one-time-code" %} value="{{ form.value(nom) }}"{% endif %}
+    {%- if !pas.is_empty() %} step="{{ pas }}"{% endif %}
     {%- if requis %} required{% endif %}
     {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
     {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
@@ -57,6 +58,38 @@
     <option value="">{% if filtre %}{{ frame.t("Tous") }}{% else if requis %}{{ frame.t("Choisir") }}{% else %}{{ frame.t("Non renseigné") }}{% endif %}</option>
     {% for element in choix %}
     <option value="{{ element.id }}"{% if form.value(nom) == element.id.to_string() %} selected{% endif %}>{{ element.label }}</option>
+    {% endfor %}
+  </select>
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Texte de plusieurs lignes. #}
+{% macro zone(form, nom, libelle, aide="", requis=true) %}
+<div>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
+  {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  <textarea class="form-control" id="{{ nom }}" name="{{ nom }}" rows="6"
+    {%- if requis %} required{% endif %}
+    {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
+    {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+{{ form.value(nom) }}</textarea>
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Une valeur parmi des valeurs fixes, écrites en_attente et affichées « En attente ». filtre : choix d'une recherche. #}
+{% macro liste_deroulante(form, nom, libelle, valeurs, aide="", requis=true, filtre=false) %}
+<div>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis && !filtre %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
+  {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  <select class="form-select" id="{{ nom }}" name="{{ nom }}"
+    {%- if requis %} required{% endif %}
+    {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
+    {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+    <option value="">{% if filtre %}{{ frame.t("Tous") }}{% else if requis %}{{ frame.t("Choisir") }}{% else %}{{ frame.t("Non renseigné") }}{% endif %}</option>
+    {% for valeur in valeurs %}
+    <option value="{{ valeur }}"{% if form.is_chosen(nom, valeur) %} selected{% endif %}>{{ frame.choice(valeur) }}</option>
     {% endfor %}
   </select>
   {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
