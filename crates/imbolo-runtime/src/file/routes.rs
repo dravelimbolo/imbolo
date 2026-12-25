@@ -28,6 +28,7 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
                 file.ok_or_else(missing)
             },
         )
+        .summary("Lire le fichier")
         .returns_file()
         .put(
             path,
@@ -42,6 +43,8 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
                 Ok::<_, Error>(Json(info))
             },
         )
+        .summary("Envoyer le fichier")
+        .description("Le corps de la demande est le contenu, sans formulaire. Il remplace le fichier précédent.")
         .parameters::<FileName>()
         .accepts_file()
         .returns::<FileInfo>(StatusCode::OK)
@@ -53,6 +56,7 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
                 Ok::<_, Error>(StatusCode::NO_CONTENT)
             },
         )
+        .summary("Retirer le fichier")
         .answers(StatusCode::NO_CONTENT)
     }
 

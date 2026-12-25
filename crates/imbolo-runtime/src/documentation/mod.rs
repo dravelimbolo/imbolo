@@ -4,6 +4,7 @@ mod document;
 mod pages;
 mod schemas;
 
+pub(crate) use document::HEALTH_PATH;
 pub use document::{Document, Operation};
 pub use pages::Documentation;
 

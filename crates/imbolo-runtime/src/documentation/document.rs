@@ -1,14 +1,29 @@
 //! Description des URL, indépendante de leur répartition entre processus.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use axum::http::{Method, StatusCode};
 use serde_json::{Map, Value, json};
 use utoipa::openapi::path::ParameterIn;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::access::Access;
+use crate::access::{API_PREFIX, Access};
 use crate::page::Total;
 
 use super::schemas::{self, Schemas, reference};
+
+/// Adresse de la sonde.
+pub(crate) const HEALTH_PATH: &str = "/health";
+const HEALTH_TAG: &str = "surveillance";
+
+const INTRODUCTION: &str = "\
+Se connecter avec `POST /auth/connexion` ouvre une session. Chaque URL indique qui peut l'appeler.
+
+Une erreur a toujours la même forme : `kind`, `message`, et `fields` si des champs sont refusés.
+
+Une liste est rendue page par page. L'en-tête `x-total-count` donne le nombre total d'éléments.
+
+Dans la version 1, un champ peut s'ajouter à une réponse. Un changement qui casserait un client demande une nouvelle version.";
 
 const BINARY: &str = "application/octet-stream";
 const FORM: &str = "application/x-www-form-urlencoded";
@@ -27,6 +42,8 @@ pub struct Operation {
     pub path: String,
     /// Règle appliquée.
     pub access: Access,
+    summary: Option<String>,
+    description: Option<String>,
     parameters: Vec<Value>,
     request: Option<Value>,
     response: Option<(StatusCode, Option<Value>)>,
@@ -39,6 +56,8 @@ impl Operation {
             method,
             path: path.to_owned(),
             access,
+            summary: None,
+            description: None,
             parameters: Vec::new(),
             request: None,
             response: None,
@@ -64,6 +83,12 @@ impl Operation {
             .chain(words)
             .collect::<Vec<_>>()
             .join("_")
+    }
+
+    /// Groupe affiché : le module.
+    fn tag(&self) -> &str {
+        let mut parts = self.path.split('/');
+        parts.find(|part| !part.is_empty()).unwrap_or("application")
     }
 
     fn describe(&self) -> Value {
@@ -103,14 +128,21 @@ impl Operation {
             refuse("403", "Droit insuffisant");
         }
         refuse("default", "Autre erreur");
-        let tag = self.path.split('/').find(|part| !part.is_empty());
+        let access = access(self.access);
+        let description = match &self.description {
+            Some(text) => format!("{text}\n\n{access}"),
+            None => access,
+        };
         let mut operation = json!({
             "operationId": self.name(),
-            "tags": [tag.unwrap_or("application")],
-            "description": access(self.access),
+            "tags": [self.tag()],
+            "description": description,
             "parameters": path_parameters.iter().chain(&self.parameters).collect::<Vec<_>>(),
             "responses": responses,
         });
+        if let Some(summary) = &self.summary {
+            operation["summary"] = json!(summary);
+        }
         if self.access != Access::Public {
             operation["security"] = json!([{ "session": [] }]);
         }
@@ -158,10 +190,25 @@ fn path_parameters(path: &str) -> Vec<Value> {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Document {
     pub(crate) operations: Vec<Operation>,
+    /// Présentation de ces routes, attribuée au module quand elles reçoivent son préfixe.
+    pub(crate) about: Option<String>,
+    tags: BTreeMap<String, String>,
     schemas: Schemas,
 }
 
 impl Document {
+    pub(crate) fn summary(&mut self, text: &str) {
+        if let Some(operation) = self.operations.last_mut() {
+            operation.summary = Some(text.to_owned());
+        }
+    }
+
+    pub(crate) fn description(&mut self, text: &str) {
+        if let Some(operation) = self.operations.last_mut() {
+            operation.description = Some(text.to_owned());
+        }
+    }
+
     pub(crate) fn parameters<T: IntoParams>(&mut self) {
         if let Some(operation) = self.operations.last_mut() {
             let parameters = T::into_params(|| Some(ParameterIn::Query)).into_iter();
@@ -227,6 +274,14 @@ impl Document {
     /// Ajoute d'autres routes, sous un préfixe éventuel.
     pub(crate) fn extend(&mut self, prefix: &str, other: Self) {
         let renames = schemas::placed_under(prefix, &self.schemas, &other.schemas);
+        self.tags.extend(other.tags);
+        if let Some(about) = other.about {
+            if prefix.is_empty() {
+                self.about.get_or_insert(about);
+            } else {
+                self.tags.insert(prefix.trim_matches('/').to_owned(), about);
+            }
+        }
         for mut operation in other.operations {
             // Axum sert la racine d'un préfixe sans barre finale.
             if !prefix.is_empty() {
@@ -248,7 +303,7 @@ impl Document {
     #[must_use]
     pub fn to_openapi(&self) -> Value {
         let mut document = self.to_qualified();
-        schemas::simplify(&mut document);
+        finish(&mut document);
         document
     }
 
@@ -263,28 +318,57 @@ impl Document {
         }
         let mut schemas = self.schemas.clone();
         schemas.insert("Erreur".to_owned(), error_schema());
+        let used: BTreeSet<_> = self.operations.iter().map(Operation::tag).collect();
+        let tags = used.into_iter().map(|name| match self.tags.get(name) {
+            Some(about) => json!({ "name": name, "description": about }),
+            None => json!({ "name": name }),
+        });
         json!({
             "openapi": "3.1.0",
-            "info": { "title": "API", "version": "1" },
+            "info": { "title": "API", "version": "1.0.0", "description": INTRODUCTION },
+            "servers": [{ "url": API_PREFIX, "description": "Version 1" }],
+            "tags": tags.collect::<Vec<_>>(),
             "paths": paths,
             "components": {
                 "schemas": schemas,
                 "securitySchemes": {
-                    "session": { "type": "apiKey", "in": "cookie", "name": crate::access::cookie::SESSION.name() },
+                    "session": { "type": "apiKey", "in": "cookie", "name": crate::access::cookie::SESSION.name(), "description": "Cookie posé par la connexion. Le navigateur le renvoie tout seul." },
                 },
             },
         })
     }
 }
 
+/// Termine un document réuni : noms publiés des types, sonde et ordre des groupes.
+pub(super) fn finish(document: &mut Value) {
+    schemas::simplify(document);
+    if let Some(tags) = document["tags"].as_array_mut() {
+        tags.sort_by_cached_key(|tag| tag["name"].as_str().unwrap_or_default().to_owned());
+        tags.push(json!({ "name": HEALTH_TAG, "description": "Surveillance de l'application" }));
+    }
+    let answer = json!({ "text/plain": { "schema": { "type": "string" }, "example": "ok" } });
+    document["paths"][HEALTH_PATH] = json!({
+        // La sonde ne dépend pas de la version de l'API.
+        "servers": [{ "url": "/", "description": "Hors version" }],
+        "get": {
+            "operationId": "get_health",
+            "tags": [HEALTH_TAG],
+            "summary": "Vérifier que l'application répond",
+            "description": "Pour un outil de surveillance. La base de données n'est pas interrogée.\n\nAccès : ouvert à tous",
+            "responses": { "200": { "description": "L'application répond", "content": answer } },
+        },
+    });
+}
+
 fn error_schema() -> Value {
     json!({
         "type": "object",
+        "description": "Refus ou panne. Le message peut être montré à la personne.",
         "required": ["kind", "message"],
         "properties": {
-            "kind": { "type": "string" },
-            "message": { "type": "string" },
-            "fields": { "type": "object", "additionalProperties": { "type": "string" } },
+            "kind": { "type": "string", "description": "Famille de l'erreur, stable, à tester dans un programme.", "examples": ["invalid"] },
+            "message": { "type": "string", "description": "Phrase à montrer.", "examples": ["certains champs sont incorrects"] },
+            "fields": { "type": "object", "description": "Message de chaque champ refusé.", "additionalProperties": { "type": "string" } },
         },
     })
 }

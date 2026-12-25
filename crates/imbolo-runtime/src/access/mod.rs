@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 pub use guard::Guard;
 pub(crate) use guard::admit;
-pub use routes::Routes;
+pub use routes::{API_PREFIX, Routes};
 
 /// Règle d'accès d'une URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

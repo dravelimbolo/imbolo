@@ -57,6 +57,7 @@ async fn applique_la_regle_de_chaque_methode() {
     let calls = Calls::default();
     let router = routes(&calls).into_router(guard());
     let expect = async |method: Method, path: &str, token: &str, expected: u16, executed: usize| {
+        let path = &format!("{API_PREFIX}{path}");
         calls.store(0, Ordering::SeqCst);
         let context = format!("{method} {path} {token}");
         assert_eq!(
@@ -85,15 +86,18 @@ async fn sans_verificateur_seul_le_public_repond() {
     let calls = Calls::default();
     let closed = routes(&calls).into_router(Guard::closed());
     // Assemblage qui oublierait le vérificateur.
-    let forgotten = routes(&calls).router;
+    let forgotten = axum::Router::new().nest(API_PREFIX, routes(&calls).api);
     for router in [closed, forgotten] {
-        assert_eq!(status(&router, Method::GET, "/articles", "").await, 200);
         assert_eq!(
-            status(&router, Method::POST, "/articles", "redacteur").await,
+            status(&router, Method::GET, "/api/v1/articles", "").await,
+            200
+        );
+        assert_eq!(
+            status(&router, Method::POST, "/api/v1/articles", "redacteur").await,
             401
         );
         assert_eq!(
-            status(&router, Method::DELETE, "/articles/1", "lecteur").await,
+            status(&router, Method::DELETE, "/api/v1/articles/1", "lecteur").await,
             401
         );
     }
@@ -106,4 +110,26 @@ fn decrit_les_url_completes() {
     let expected = (&Method::POST, "/articles", Access::Role("redacteur"));
     assert_eq!((&found.method, found.path.as_str(), found.access), expected);
     assert_eq!(routes.operations()[2].path, "/articles/{id}");
+}
+
+/// Une page n'est pas un contrat : seule l'API porte une version.
+#[tokio::test]
+async fn versionne_l_api_et_pas_les_pages() {
+    let routes = Routes::<()>::new()
+        .get("/", Access::Public, async || "api")
+        .page("/pages", Access::Public, async || "page");
+    let router = Routes::<()>::new().nest("/articles", routes);
+    let router = router.into_router(Guard::closed());
+    for (path, expected) in [
+        ("/api/v1/articles", 200),
+        ("/articles", 404),
+        ("/articles/pages", 200),
+        ("/api/v1/articles/pages", 404),
+    ] {
+        assert_eq!(
+            status(&router, Method::GET, path, "").await,
+            expected,
+            "{path}"
+        );
+    }
 }

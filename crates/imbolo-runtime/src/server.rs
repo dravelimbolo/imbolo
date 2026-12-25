@@ -103,7 +103,9 @@ pub async fn serve(app: App) -> io::Result<()> {
         servers.spawn(run(listener, metrics.router()));
     }
     // La sonde reste disponible quand un client atteint sa limite.
-    let health = Router::new().route("/sante", get(|| async { "ok" }));
+    let health = Router::new()
+        .route("/sante", get(|| async { "ok" }))
+        .route(documentation::HEALTH_PATH, get(|| async { "ok" }));
     let public = health.clone().fallback_service(public);
     if let Some(relay) = app.relay {
         let probe = bind(HEALTH_ADDRESS_VARIABLE, "127.0.0.1:3001").await?;

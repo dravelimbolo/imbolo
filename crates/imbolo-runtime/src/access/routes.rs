@@ -13,7 +13,13 @@ use super::Access;
 use super::guard::{Guard, enforce};
 use crate::documentation::{Document, Operation};
 
+/// Adresse de l'API. Une version suivante aura la sienne, à côté de celle-ci.
+pub const API_PREFIX: &str = "/api/v1";
+
 /// Routes d'un module.
+///
+/// L'API est servie sous [`API_PREFIX`]. Les pages, les fichiers publics et les connexions
+/// WebSocket gardent l'adresse écrite : ce ne sont pas des contrats à versionner.
 ///
 /// Aucune route ne peut être ajoutée sans règle, et seul le câblage obtient un
 /// [`Router`] : un oubli est une erreur de compilation.
@@ -34,7 +40,8 @@ use crate::documentation::{Document, Operation};
 /// ```
 #[must_use]
 pub struct Routes<S = ()> {
-    pub(super) router: Router<S>,
+    pub(super) api: Router<S>,
+    pages: Router<S>,
     document: Document,
 }
 
@@ -48,7 +55,8 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
     /// Commence une liste vide.
     pub fn new() -> Self {
         Self {
-            router: Router::new(),
+            api: Router::new(),
+            pages: Router::new(),
             document: Document::default(),
         }
     }
@@ -143,16 +151,33 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
     }
 
     fn attach(mut self, path: &str, access: Access, route: MethodRouter<S>) -> Self {
-        let route = route.route_layer(middleware::from_fn_with_state(access, enforce));
-        self.router = self.router.route(path, route);
+        self.pages = self.pages.route(path, guarded(access, route));
         self
     }
 
     fn add(mut self, method: Method, path: &str, access: Access, route: MethodRouter<S>) -> Self {
-        self = self.attach(path, access, route);
+        self.api = self.api.route(path, guarded(access, route));
         self.document
             .operations
             .push(Operation::new(method, path, access));
+        self
+    }
+
+    /// Présente l'ensemble de ces routes en une phrase, dans la documentation.
+    pub fn about(mut self, text: &str) -> Self {
+        self.document.about = Some(text.to_owned());
+        self
+    }
+
+    /// Donne un titre court à la dernière route ajoutée.
+    pub fn summary(mut self, text: &str) -> Self {
+        self.document.summary(text);
+        self
+    }
+
+    /// Explique la dernière route ajoutée. Le texte accepte le Markdown.
+    pub fn description(mut self, text: &str) -> Self {
+        self.document.description(text);
         self
     }
 
@@ -204,14 +229,16 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
 
     /// Place des routes sous un préfixe.
     pub fn nest(mut self, prefix: &str, routes: Self) -> Self {
-        self.router = self.router.nest(prefix, routes.router);
+        self.api = self.api.nest(prefix, routes.api);
+        self.pages = self.pages.nest(prefix, routes.pages);
         self.document.extend(prefix, routes.document);
         self
     }
 
     /// Réunit deux listes.
     pub fn merge(mut self, routes: Self) -> Self {
-        self.router = self.router.merge(routes.router);
+        self.api = self.api.merge(routes.api);
+        self.pages = self.pages.merge(routes.pages);
         self.document.extend("", routes.document);
         self
     }
@@ -219,7 +246,8 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
     /// Fournit l'état attendu par les fonctions HTTP.
     pub fn with_state<S2>(self, state: S) -> Routes<S2> {
         Routes {
-            router: self.router.with_state(state),
+            api: self.api.with_state(state.clone()),
+            pages: self.pages.with_state(state),
             document: self.document,
         }
     }
@@ -230,7 +258,7 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
         self.document.clone()
     }
 
-    /// URL déclarées, dans l'ordre d'ajout.
+    /// URL déclarées, dans l'ordre d'ajout, sans [`API_PREFIX`].
     #[must_use]
     pub fn operations(&self) -> &[Operation] {
         &self.document.operations
@@ -240,8 +268,16 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
 impl Routes {
     /// Assemble les routes. Appelé par le câblage généré.
     pub fn into_router(self, guard: Guard) -> Router {
-        self.router.layer(Extension(guard))
+        let router = Router::new().nest(API_PREFIX, self.api);
+        router.merge(self.pages).layer(Extension(guard))
     }
+}
+
+fn guarded<S: Clone + Send + Sync + 'static>(
+    access: Access,
+    route: MethodRouter<S>,
+) -> MethodRouter<S> {
+    route.route_layer(middleware::from_fn_with_state(access, enforce))
 }
 
 fn asset<S: Clone + Send + Sync + 'static>(
