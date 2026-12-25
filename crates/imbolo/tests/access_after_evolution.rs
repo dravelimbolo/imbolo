@@ -33,6 +33,17 @@ async fn register(client: &Client, url: &str, admin: &str, email: &str) -> Strin
     login(client, url, email, PASSWORD).await
 }
 
+/// Une personne nouvelle n'a aucun droit : l'administrateur lui en donne un.
+async fn allow_reading(client: &Client, url: &str, admin: &str, reader: &str) {
+    let identity = client.get(format!("{url}/api/v1/auth/moi"));
+    let identity = identity.header(header::COOKIE, reader).send().await;
+    let identity: serde_json::Value = identity.unwrap().json().await.unwrap();
+    let rights = format!("{url}/api/v1/auth/comptes/{}/droits", identity["id"]);
+    let request = client.put(rights).header(header::COOKIE, admin);
+    let request = request.json(&json!({ "permissions": ["catalogue.produits.voir"] }));
+    assert_eq!(request.send().await.unwrap().status(), StatusCode::OK);
+}
+
 async fn login_as_administrator(client: &Client, running: &Running) -> String {
     let administrator = running.administrator.as_ref().unwrap();
     let (email, password) = (&administrator.email, &administrator.password);
@@ -157,6 +168,7 @@ async fn dashboard_survives_a_stopped_service(client: &Client, mut running: Runn
     let application = running.base_url.clone();
     let admin = login_as_administrator(client, &running).await;
     let reader = register(client, &application, &admin, "eve@exemple.fr").await;
+    allow_reading(client, &application, &admin, &reader).await;
     running.stop("catalogue").unwrap();
     let page = dashboard(client, &application, &reader).await;
     assert!(page.contains("<h2>Produits</h2>"), "{page}");
@@ -197,6 +209,10 @@ async fn chaque_processus_verifie_les_droits() {
             .header("sec-fetch-site", site);
         request.send().await.unwrap().status().as_u16()
     };
+    for url in [&application, &service] {
+        assert_eq!(read(url, &reader).await, 403, "{url}");
+    }
+    allow_reading(&client, &application, &admin, &reader).await;
     for url in [&application, &service] {
         assert_eq!(read(url, "").await, 401, "{url}");
         assert_eq!(read(url, "session=faux").await, 401, "{url}");
