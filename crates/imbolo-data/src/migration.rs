@@ -20,6 +20,16 @@ pub type Migrations = Vec<Box<dyn MigrationTrait>>;
 /// Résultat de l'ajout des exemples : `false` si le module contient déjà des données.
 pub type Demo = Pin<Box<dyn Future<Output = imbolo_runtime::Result<bool>> + Send>>;
 
+/// Résultat d'une commande d'un module : la phrase à afficher.
+pub type Answer = Pin<Box<dyn Future<Output = imbolo_runtime::Result<String>> + Send>>;
+
+/// Commande d'un module : son nom et la fonction qui reçoit la base et les arguments.
+#[derive(Debug, Clone, Copy)]
+struct Command {
+    name: &'static str,
+    run: fn(DatabaseConnection, Vec<String>) -> Answer,
+}
+
 /// État d'une migration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
@@ -40,6 +50,7 @@ pub struct Migrator {
     has_events: bool,
     has_tasks: bool,
     demo: Option<fn(DatabaseConnection) -> Demo>,
+    command: Option<Command>,
 }
 
 impl Migrator {
@@ -53,6 +64,7 @@ impl Migrator {
             has_events: false,
             has_tasks: false,
             demo: None,
+            command: None,
         }
     }
 
@@ -74,6 +86,17 @@ impl Migrator {
     #[must_use]
     pub fn with_demo(mut self, demo: fn(DatabaseConnection) -> Demo) -> Self {
         self.demo = Some(demo);
+        self
+    }
+
+    /// Donne une commande du module, comme `fw superuser` pour les comptes.
+    #[must_use]
+    pub fn with_command(
+        mut self,
+        name: &'static str,
+        run: fn(DatabaseConnection, Vec<String>) -> Answer,
+    ) -> Self {
+        self.command = Some(Command { name, run });
         self
     }
 

@@ -114,6 +114,19 @@ pub(crate) fn has_tasks(root: &Path, module: &str) -> Result<bool, CodegenError>
     }))
 }
 
+/// Indique si le `Cargo.toml` d'un module demande cette crate.
+pub(crate) fn depends_on(root: &Path, module: &str, name: &str) -> Result<bool, CodegenError> {
+    let path = PathBuf::from(format!("modules/{module}/Cargo.toml"));
+    // Un module écrit à la main peut ranger ses dépendances ailleurs : il n'a pas cette commande.
+    let content = crate::ledger::read(root, &path)?.unwrap_or_default();
+    let text = String::from_utf8_lossy(&content);
+    let mut lines = text.lines().map(str::trim_start);
+    Ok(lines.any(|line| {
+        let rest = line.strip_prefix(name);
+        rest.is_some_and(|rest| rest.starts_with(['.', ' ', '=']))
+    }))
+}
+
 /// Lit les paramètres de la fonction `create` dans `modules/<module>/src/demo.rs`.
 ///
 /// Rend `None` si le module n'a pas d'exemples.

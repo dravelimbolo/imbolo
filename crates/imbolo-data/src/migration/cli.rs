@@ -24,6 +24,8 @@ enum Failure {
         module: String,
         source: imbolo_runtime::Error,
     },
+    #[error("{0}")]
+    Command(imbolo_runtime::Error),
     #[error(transparent)]
     Connection(#[from] DataError),
     #[error("{module} : {source}")]
@@ -55,7 +57,8 @@ async fn execute(migrators: &[Migrator], arguments: &[String]) -> Result<(), Fai
             let steps = steps.parse().map_err(|_| Failure::Usage)?;
             for_each(migrators, Some(module), Action::Down(steps)).await
         }
-        _ => Err(Failure::Usage),
+        [name, arguments @ ..] => command(migrators, name, arguments).await,
+        [] => Err(Failure::Usage),
     }
 }
 
@@ -119,14 +122,7 @@ async fn demo(migrators: &[Migrator], module: Option<&str>) -> Result<(), Failur
         };
         let module = &migrator.module;
         let database = connect(module, migrator.kind).await?;
-        let status = migrator.status(&database).await;
-        let status = status.map_err(|source| Failure::Migration {
-            module: module.clone(),
-            source,
-        })?;
-        if status.iter().any(|migration| !migration.applied) {
-            return Err(Failure::Pending(module.clone()));
-        }
+        ensure_ready(migrator, &database).await?;
         let created = create(database).await.map_err(|source| Failure::Demo {
             module: module.clone(),
             source: explained(source),
@@ -137,6 +133,41 @@ async fn demo(migrators: &[Migrator], module: Option<&str>) -> Result<(), Failur
             println!("{module} : contient déjà des données, rien n'a été ajouté");
         }
     }
+    Ok(())
+}
+
+/// Refuse une écriture dans une base dont les tables ne sont pas à jour.
+async fn ensure_ready(
+    migrator: &Migrator,
+    database: &sea_orm::DatabaseConnection,
+) -> Result<(), Failure> {
+    let module = &migrator.module;
+    let status = migrator.status(database).await;
+    let status = status.map_err(|source| Failure::Migration {
+        module: module.clone(),
+        source,
+    })?;
+    if status.iter().any(|migration| !migration.applied) {
+        return Err(Failure::Pending(module.clone()));
+    }
+    Ok(())
+}
+
+/// Lance la commande d'un module, comme `superuser`.
+async fn command(migrators: &[Migrator], name: &str, arguments: &[&str]) -> Result<(), Failure> {
+    let mut commands = migrators
+        .iter()
+        .filter_map(|migrator| migrator.command.map(|command| (migrator, command)));
+    let found = commands.find(|(_, command)| command.name == name);
+    let (migrator, command) = found.ok_or(Failure::Usage)?;
+    let database = connect(&migrator.module, migrator.kind).await?;
+    ensure_ready(migrator, &database).await?;
+    let arguments = arguments.iter().map(|text| (*text).to_owned()).collect();
+    let answer = (command.run)(database, arguments).await;
+    println!(
+        "{}",
+        answer.map_err(|error| Failure::Command(explained(error)))?
+    );
     Ok(())
 }
 
