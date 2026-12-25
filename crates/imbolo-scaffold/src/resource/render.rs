@@ -165,14 +165,12 @@ fn field_lines(fields: &[Field]) -> Vec<(&'static str, String)> {
         (
             "{{private_fields}}",
             each(&|f| {
-                // Écrit sur place dans la documentation, comme un texte.
-                let inline = match &f.target {
+                let description = match &f.target {
                     Some(target) => format!("/// {}{}.\n", existing::LINK, target.name),
-                    None if f.kind.is_time() => "#[schema(inline)]\n".to_owned(),
-                    None => String::new(),
+                    None => f.schema(),
                 };
                 let label = labels::field_comment(f.label.as_ref());
-                format!("{inline}{label}{}: {},\n", f.name, f.rust_type())
+                format!("{description}{label}{}: {},\n", f.name, f.rust_type())
             }),
         ),
         (
