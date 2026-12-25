@@ -1,0 +1,150 @@
+# Administration
+
+L'espace d'administration réunit toutes les ressources du projet : une liste, un formulaire et une suppression pour chacune. Il se trouve sur `/administration` et demande un projet créé avec `--interface serveur`.
+
+## Activer l'espace
+
+```bash
+fw add auth
+fw add admin
+fw superuser
+cargo run
+```
+
+| Commande | Effet |
+|---|---|
+| `fw add auth` | Ajoute les comptes et les droits, à lancer une seule fois |
+| `fw add admin` | Ajoute l'espace et ses réglages |
+| `fw superuser` | Crée le premier administrateur |
+
+Ouvrir `/administration` : l'espace a sa propre page de connexion, avec la double authentification et les comptes extérieurs du projet. Une ressource créée ensuite avec `fw generate resource` y apparaît sans autre geste.
+
+## Fonctionnement
+
+```mermaid
+flowchart LR
+    A["Code de<br>la ressource"] --> B["fw décrit<br>les champs"]
+    B --> C["Écran de<br>l'administration"]
+    C --> D["API du projet"]
+    D --> E["Droits et règles"]
+    E --> F["Base de données"]
+```
+
+Les écrans appellent l'API avec la session de la personne. Une règle écrite dans le métier vaut donc aussi dans l'administration, y compris quand le module est devenu un service.
+
+| Dans le code | Dans l'écran |
+|---|---|
+| Champs de la demande de l'API | Saisies du formulaire, dans le même ordre |
+| Choix, date, couleur, lien, fichier | Saisie adaptée |
+| Critères et tris de la liste | Filtres et entêtes de colonnes |
+| Règles `READ`, `CREATE`, `UPDATE`, `DELETE` | Boutons montrés ou absents |
+
+`fw generate wiring` relit le code après une modification à la main. Un champ dont `fw` ne connaît pas le type laisse la ressource en lecture seule, avec une explication.
+
+## Droits
+
+`administration.ouvrir` ouvre l'espace et rien d'autre. Chaque ressource garde ses propres droits.
+
+| Droits de la personne | Ce qu'elle voit |
+|---|---|
+| Aucun | Refus |
+| `administration.ouvrir` | L'accueil, sans ressource |
+| Et `catalogue.produits.voir` | La liste et les fiches des produits, sans bouton |
+| Et `catalogue.produits.modifier` | Le formulaire des produits |
+| Rôle `admin` | Tout, avec les comptes et les groupes |
+
+Ils se donnent à une personne ou à un groupe, voir [Comptes](comptes.md).
+
+## Présenter une ressource
+
+`interface/src/administration.rs` appartient au projet.
+
+```rust
+use imbolo_admin::{Icon, Settings};
+
+pub fn settings() -> Settings {
+    Settings::new()
+        .title("Ma boutique")
+        .resource("catalogue.produits", |produits| {
+            produits
+                .icon(Icon::Package)
+                .columns(&["nom", "categorie_id", "prix", "stock", "etat"])
+                .choice("etat", &[("epuise", "Épuisé"), ("retire", "Retiré")])
+                .section("Prix et stock", &["prix", "stock", "etat"])
+        })
+}
+```
+
+| Réglage | Rôle | Sans lui |
+|---|---|---|
+| `title` | Nom en haut de l'espace | Nom du projet |
+| `icon` | Icône du menu | Une liste |
+| `columns` | Colonnes, la première ouvre l'élément | Les six premiers champs |
+| `choice` | Mots affichés pour les valeurs d'un choix | La valeur, avec une majuscule |
+| `section` | Titre au-dessus d'un groupe de champs | Un seul groupe |
+
+Un nom qui ne désigne rien est signalé au démarrage. Les icônes viennent de Lucide, sous licence ISC, et sont servies par l'application.
+
+## Icônes
+
+`fw add admin` écrit une ligne par ressource existante, avec `Icon::List`. Remplacer ce nom par un de ceux du tableau.
+
+| Icône | Sujet |
+|---|---|
+| `List` | Liste, employée sans réglage |
+| `Package` | Colis ou produit |
+| `Tags` | Étiquettes ou catégories |
+| `Bookmark` | Marque-page |
+| `ShoppingBag` | Commande |
+| `ShoppingCart` | Panier |
+| `Rows` | Lignes |
+| `Truck` | Livraison |
+| `Users` | Plusieurs personnes |
+| `User` | Une personne |
+| `Group` | Groupe |
+| `MapPin` | Lieu |
+| `Book` | Livre |
+| `Calendar` | Date ou rendez-vous |
+| `Clock` | Horaire |
+| `File` | Document |
+| `Folder` | Dossier |
+| `Image` | Image |
+| `Mail` | Message envoyé |
+| `Message` | Conversation ou commentaire |
+| `Phone` | Téléphone |
+| `CreditCard` | Paiement |
+| `Receipt` | Facture |
+| `Wallet` | Compte ou budget |
+| `Building` | Entreprise |
+| `Briefcase` | Métier ou dossier client |
+| `Store` | Magasin |
+| `House` | Logement |
+| `Star` | Note ou favori |
+| `Heart` | Préférence |
+| `Flag` | Étape ou signalement |
+| `Ticket` | Billet ou demande |
+| `Wrench` | Réparation |
+| `Settings` | Réglage |
+| `Graduation` | Formation |
+| `Utensils` | Repas |
+| `Car` | Véhicule |
+| `Globe` | Pays ou site |
+| `Music` | Musique |
+| `News` | Article |
+| `Lock` | Accès |
+
+## Apparence
+
+L'espace est sombre au départ. Le bouton de la barre passe au thème clair, et ce choix est gardé dans un cookie.
+
+## Deux personnes sur le même élément
+
+Le formulaire porte une empreinte de ce qu'il montrait. Si l'élément a changé entre-temps, rien n'est écrasé : la page montre chaque valeur enregistrée à côté de la saisie, et un second envoi confirme.
+
+## Limites
+
+1. Entre la vérification de l'empreinte et l'écriture, une autre modification reste possible pendant un très court instant.
+2. Un élément lié se crée dans sa propre page, pas dans le formulaire qui l'utilise.
+3. Les comptes, les groupes et « Mon compte » s'ouvrent dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages.
+4. Il n'y a pas encore d'action sur plusieurs lignes ni d'historique des modifications.
+5. Une API écrite autrement que par `fw generate resource` n'apparaît pas.
