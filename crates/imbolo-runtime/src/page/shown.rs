@@ -46,13 +46,9 @@ impl Shown for Time {
     }
 }
 
-/// La traduction de cet exemple donne le signe décimal de la langue.
-const DECIMAL: &str = "1,5";
-
 impl<const SCALE: u32> Shown for Decimal<SCALE> {
     fn shown(&self, frame: &Frame) -> String {
-        let mark = frame.t(DECIMAL).chars().nth(1).unwrap_or(',');
-        self.to_string().replace('.', &mark.to_string())
+        self.to_string().replace('.', &frame.decimal_mark())
     }
 }
 
