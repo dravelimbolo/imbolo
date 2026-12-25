@@ -19,7 +19,7 @@ fw new ma-boutique --interface serveur
 | `styles/tokens.css` | Couleurs, espaces, textes et formes : le seul fichier à changer pour une autre apparence |
 | `styles/theme.css` | Styles de la bibliothèque du [thème](themes.md), vide si le thème n'en a pas |
 | `styles/base.css`, `styles/composants.css` | Mise en page et composants |
-| `styles/icone.svg` | Icône de l'onglet, à remplacer par la vôtre. Un client Angular en a une copie, `client/src/icone.svg` |
+| `styles/icone.svg`, `styles/icone-nuit.svg` | Icônes des onglets clairs et sombres, à remplacer par les vôtres. Firefox affiche toujours la première. Un client Angular en a une copie dans `client/src` |
 | `styles/bienvenue`, `scripts/copier.js`, `src/bienvenue.rs` | Page de bienvenue, à retirer avec elle |
 | `src/project.rs` | Choix du projet, tenus à jour par `fw`, à ne pas modifier |
 | `templates/composants.html` | Composants |
