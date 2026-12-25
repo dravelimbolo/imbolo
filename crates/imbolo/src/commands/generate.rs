@@ -135,7 +135,7 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         println!("{}", file.display());
     }
     println!(
-        "\nRessource disponible sur /{}/{}",
+        "\nRessource disponible sur /api/v1/{}/{}",
         resource.module, resource.plural
     );
     if resource.is_public {
