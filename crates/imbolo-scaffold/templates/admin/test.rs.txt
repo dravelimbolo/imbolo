@@ -12,7 +12,7 @@ async fn s_ouvre_a_l_administrateur() {
     app.login_as_administrator().await;
     let page = app.page(SPACE).await;
     assert_eq!(page.status, 200);
-    assert!(page.body.contains("<h1>Administration</h1>"));
+    assert!(page.body.contains("action=\"/administration/deconnexion\""));
     let style = app.page("/administration/fichiers/administration.css").await;
     assert_eq!(style.status, 200);
 }
