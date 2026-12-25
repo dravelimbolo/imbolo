@@ -111,6 +111,17 @@ impl Frame {
         value.shown(self)
     }
 
+    /// Valeur d'un choix, telle qu'une personne la lit : `en_attente` devient « En attente ».
+    ///
+    /// Le résultat se traduit comme une phrase du projet.
+    #[must_use]
+    pub fn choice(&self, value: impl Shown) -> String {
+        let text = value.shown(self).replace('_', " ");
+        let mut letters = text.chars();
+        let first = letters.next().into_iter().flat_map(char::to_uppercase);
+        self.t(first.chain(letters).collect::<String>())
+    }
+
     /// Nom d'un fichier joint, ou son absence.
     #[must_use]
     pub fn file(&self, file: &Option<FileInfo>) -> String {

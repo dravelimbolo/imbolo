@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::invalid;
+use crate::decimal;
 use crate::time::{self, Zone};
 use crate::{Error, Result};
 
@@ -85,12 +86,19 @@ pub(super) fn read<T: DeserializeOwned>(
             json!({}),
             json!("2000-01-01"),
             json!("2000-01-01T00:00:00Z"),
+            json!("00:00"),
+            json!("0"),
         ];
         if !replace::<T>(&mut object, &name, &placeholders) {
             break;
         }
     }
     Err(Error::invalid_fields(errors))
+}
+
+/// Reconnaît, parmi les erreurs de lecture, celles qu'une personne peut comprendre.
+fn explanation(error: &str) -> Option<&'static str> {
+    time::explanation(error).or_else(|| decimal::explanation(error))
 }
 
 fn is_blank(object: &Map<String, Value>, name: &str) -> bool {
@@ -178,6 +186,6 @@ fn convert<T: DeserializeOwned>(
         let name = path.split(['.', '[']).next().unwrap_or_default();
         object
             .contains_key(name)
-            .then(|| Problem::WrongType(name.to_owned(), time::explanation(&message)))
+            .then(|| Problem::WrongType(name.to_owned(), explanation(&message)))
     })
 }

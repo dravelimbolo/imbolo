@@ -71,8 +71,27 @@
 "écrire une date comme 2026-07-14" = "write a date such as 2026-07-14"
 "écrire une heure avec son fuseau, comme 2026-07-14T09:30:00+02:00" = "write a time with its zone, such as 2026-07-14T09:30:00+02:00"
 
+# Règles des champs.
+"1,5" = "1.5"
+"écrire un nombre comme 12.50" = "write a number such as 12.50"
+"trop de chiffres après la virgule" = "too many digits after the decimal point"
+"écrire une heure comme 09:30" = "write a time such as 09:30"
+"Nombre à virgule" = "Decimal number"
+"Nombre à virgule, de {minimum} à {maximum}" = "Decimal number, from {minimum} to {maximum}"
+"Nombre à virgule, {minimum} au minimum" = "Decimal number, {minimum} at least"
+"Nombre à virgule, {maximum} au maximum" = "Decimal number, {maximum} at most"
+"{minimum} caractères au minimum" = "{minimum} characters at least"
+"{maximum} caractères au maximum" = "{maximum} characters at most"
+"{minimum} au minimum" = "{minimum} at least"
+"{maximum} au maximum" = "{maximum} at most"
+"écrire une adresse comme nom@example.org" = "write an address such as nom@example.org"
+"écrire une adresse comme https://example.org" = "write an address such as https://example.org"
+"écrire un numéro comme +33 1 23 45 67 89" = "write a number such as +33 1 23 45 67 89"
+"écrire une couleur comme #0f5c4a" = "write a color such as #0f5c4a"
+"écrire des minuscules, des chiffres et des tirets, comme mon-article" = "write lowercase letters, digits and hyphens, such as mon-article"
+"choisir une valeur proposée" = "choose one of the values"
+
 # Messages des ressources créées par fw generate resource.
-"{MAXIMUM_TEXT_LENGTH} caractères au maximum" = "{MAXIMUM_TEXT_LENGTH} characters at most"
 "{nom} {id} introuvable" = "{nom} {id} not found"
 
 # Textes des pages du serveur. Les deux derniers, aussi lus par les clients, donnent l'ordre du jour et du mois.
@@ -183,6 +202,12 @@
 "Se déconnecter" = "Sign out"
 "Menu principal" = "Main menu"
 "Nombre entier" = "Whole number"
+"Nombre entier, de {minimum} à {maximum}" = "Whole number, from {minimum} to {maximum}"
+"Nombre entier, {minimum} au minimum" = "Whole number, {minimum} at least"
+"Nombre entier, {maximum} au maximum" = "Whole number, {maximum} at most"
+"Une couleur comme #0f5c4a" = "A color such as #0f5c4a"
+"Minuscules, chiffres et tirets" = "Lowercase letters, digits and hyphens"
+"Une adresse qui commence par https://" = "An address that starts with https://"
 "Fuseau : {nom}" = "Time zone: {nom}"
 "%d/%m/%Y" = "%Y-%m-%d"
 "%d/%m/%Y %H:%M" = "%Y-%m-%d %H:%M"
