@@ -33,7 +33,8 @@ Routes::new()
 |---|---|---|
 | `Access::Public` | Tout le monde | |
 | `Access::Authenticated` | Les personnes connectées | 401 |
-| `Access::Role("nom")` | Les personnes ayant ce rôle | 401 ou 403 |
+| `Access::Permission("catalogue.produits.voir")` | Les personnes ayant ce [droit](comptes.md#groupes-et-droits), et le rôle `admin` | 401 ou 403 |
+| `Access::Role("nom")` | Les personnes ayant exactement ce rôle, sans exception pour `admin` | 401 ou 403 |
 
 La règle est vérifiée avant l'exécution de la fonction. Sans module d'[identité](comptes.md), seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
 
@@ -41,7 +42,7 @@ La règle est vérifiée avant l'exécution de la fonction. Sans module d'[ident
 
 | Besoin | Solution |
 |---|---|
-| Seule l'équipe lit | `Access::Role("nom")` sur la lecture |
+| Seules certaines personnes lisent | `Access::Permission("….voir")` sur la lecture, comme les ressources créées par `fw` |
 | Seules des personnes choisies ont un compte | Garder `open_registration: false` dans `modules/auth/src/lib.rs` |
 | Chacun lit ses propres éléments | Garder l'identifiant du compte avec l'élément, et le comparer à `Identity` dans le service |
 

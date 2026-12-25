@@ -139,7 +139,14 @@ flowchart LR
 | `PUT /api/v1/catalogue/produits/{id}` | Remplacer | 200 |
 | `DELETE /api/v1/catalogue/produits/{id}` | Supprimer | 204 |
 
-La lecture demande une session et l'écriture le rôle `admin`. Ces deux règles, `READ` et `WRITE`, se changent en tête du fichier `adapters/http`.
+Chaque action demande un [droit](comptes.md#groupes-et-droits), que le rôle `admin` possède déjà. Les quatre règles se changent en tête du fichier `adapters/http`.
+
+| Règle | Droit demandé |
+|---|---|
+| `READ` | `catalogue.produits.voir` |
+| `CREATE` | `catalogue.produits.ajouter` |
+| `UPDATE` | `catalogue.produits.modifier` |
+| `DELETE` | `catalogue.produits.supprimer` |
 
 L'en-tête `x-total-count` de la liste donne le nombre d'éléments qui répondent aux critères.
 
@@ -173,8 +180,8 @@ curl -X PUT -H "Content-Type: application/octet-stream" --data-binary @lampe.png
 |---|---|---|
 | `GET /api/v1/catalogue/produits/1` | `photo` : nom, type et taille, ou `null` | `READ` |
 | `GET /api/v1/catalogue/produits/1/fichiers/photo` | Contenu du fichier | `READ` |
-| `PUT` à la même adresse | Ajouter ou remplacer | `WRITE` |
-| `DELETE` à la même adresse | Retirer | `WRITE` |
+| `PUT` à la même adresse | Ajouter ou remplacer | `UPDATE` |
+| `DELETE` à la même adresse | Retirer | `UPDATE` |
 
 Le fichier s'ajoute après la création de l'élément. Modifier l'élément le garde, supprimer l'élément le supprime. Dans les pages du serveur et les écrans des clients, la colonne du fichier ouvre une page pour le voir, le remplacer ou le retirer.
 
@@ -317,10 +324,10 @@ Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi le
 | Page | Contenu | Accès |
 |---|---|---|
 | `/catalogue/pages/produits` | Liste, 20 éléments par page | Règle `READ` de l'API |
-| `/catalogue/pages/produits/ajout` | Formulaire vide | Règle `WRITE` de l'API |
-| `/catalogue/pages/produits/{id}` | Formulaire rempli | Règle `WRITE` de l'API |
-| `/catalogue/pages/produits/{id}/suppression` | Confirmation | Règle `WRITE` de l'API |
-| `/catalogue/pages/produits/{id}/photo` | Le fichier joint, son envoi et son retrait | `READ`, puis `WRITE` pour envoyer |
+| `/catalogue/pages/produits/ajout` | Formulaire vide | Règle `CREATE` de l'API |
+| `/catalogue/pages/produits/{id}` | Formulaire rempli | Règle `UPDATE` de l'API |
+| `/catalogue/pages/produits/{id}/suppression` | Confirmation | Règle `DELETE` de l'API |
+| `/catalogue/pages/produits/{id}/photo` | Le fichier joint, son envoi et son retrait | `READ`, puis `UPDATE` pour envoyer |
 
 Avec un [client séparé](clients.md), elle crée les mêmes écrans dans `client/src/pages`.
 
