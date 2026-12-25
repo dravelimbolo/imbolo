@@ -154,8 +154,11 @@ impl InterfaceKind {
 /// Apparence des écrans.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub enum Theme {
-    /// Gris et formes simples, à personnaliser.
+    /// Charte d'Imbolo, sombre.
     #[default]
+    #[serde(rename = "riviere")]
+    River,
+    /// Gris et formes simples, à personnaliser.
     #[serde(rename = "neutre")]
     Neutral,
     /// Grands textes, angles discrets et bandeau foncé.
@@ -177,7 +180,8 @@ pub enum Theme {
 
 impl Theme {
     /// Tous les thèmes.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
+        Self::River,
         Self::Neutral,
         Self::Register,
         Self::Pebble,
@@ -190,6 +194,7 @@ impl Theme {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::River => "riviere",
             Self::Neutral => "neutre",
             Self::Register => "registre",
             Self::Pebble => "galet",

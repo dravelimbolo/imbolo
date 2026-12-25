@@ -1,4 +1,4 @@
-//! Contrastes des tokens, au niveau AA de WCAG 2.1, en clair et en sombre.
+//! Contrastes des tokens, au niveau AA de WCAG 2.1, dans chaque mode.
 
 use std::collections::BTreeMap;
 
@@ -57,10 +57,9 @@ fn contrast(first: &str, second: &str) -> f64 {
     (first.max(second) + 0.05) / (first.min(second) + 0.05)
 }
 
-/// Vérifie chaque couple, en clair puis en sombre.
+/// Vérifie chaque couple. Le second mode est celui de `@media`, si le thème en a un.
 pub fn check(css: &str) {
-    let (light, dark) = css.split_once("@media").unwrap();
-    for (mode, css) in [("clair", light), ("sombre", dark)] {
+    for (mode, css) in ["principal", "secondaire"].iter().zip(css.split("@media")) {
         let colors = colors(css);
         for (front, back, minimum) in PAIRS {
             let found = contrast(colors[front], colors[back]);

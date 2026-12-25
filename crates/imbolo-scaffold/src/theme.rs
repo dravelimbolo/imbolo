@@ -116,8 +116,51 @@ const MATERIAL_ANGULAR: Files = files![
     "client/src/ui/styles.css" from "styles.css",
 ];
 
+const RIVER: Files = files![
+    "riviere":
+    "interface/styles/theme.css" from "styles/theme.css",
+    "interface/styles/tokens.css" from "tokens.css",
+    "interface/styles/riviere/paysage.svg" from "styles/riviere/paysage.svg",
+    "interface/styles/riviere/symbole.svg" from "styles/riviere/symbole.svg",
+];
+
+fn tailwind() -> Overrides {
+    Overrides {
+        styles: files!["tailwind": "interface/styles/tokens.css" from "tokens.css"],
+        client: files![
+            "tailwind/client":
+            "client/src/ui/classes.ts" from "classes.ts",
+            "client/src/ui/styles.css" from "styles.css",
+        ],
+        react: files![
+            "tailwind/react":
+            "client/package.json" from "package.json",
+            "client/package-lock.json" from "package-lock.json",
+            "client/vite.config.ts" from "vite.config.ts",
+        ],
+        vue: files![
+            "tailwind/vue":
+            "client/package.json" from "package.json",
+            "client/package-lock.json" from "package-lock.json",
+            "client/vite.config.ts" from "vite.config.ts",
+        ],
+        angular: files![
+            "tailwind/angular":
+            "client/package.json" from "package.json",
+            "client/package-lock.json" from "package-lock.json",
+            "client/.postcssrc.json" from "postcssrc.json",
+        ],
+        ..Overrides::default()
+    }
+}
+
 fn overrides(theme: Theme) -> Overrides {
     match theme {
+        Theme::River => Overrides {
+            styles: RIVER,
+            server: files!["riviere": "interface/src/theme.rs" from "serveur/theme.rs.txt"],
+            ..Overrides::default()
+        },
         Theme::Neutral => Overrides::default(),
         Theme::Register => Overrides {
             styles: files!["registre": "interface/styles/tokens.css" from "tokens.css"],
@@ -137,33 +180,7 @@ fn overrides(theme: Theme) -> Overrides {
             client: files!["bootstrap": "client/src/ui/classes.ts" from "client/classes.ts"],
             ..Overrides::default()
         },
-        Theme::Tailwind => Overrides {
-            styles: files!["tailwind": "interface/styles/tokens.css" from "tokens.css"],
-            client: files![
-                "tailwind/client":
-                "client/src/ui/classes.ts" from "classes.ts",
-                "client/src/ui/styles.css" from "styles.css",
-            ],
-            react: files![
-                "tailwind/react":
-                "client/package.json" from "package.json",
-                "client/package-lock.json" from "package-lock.json",
-                "client/vite.config.ts" from "vite.config.ts",
-            ],
-            vue: files![
-                "tailwind/vue":
-                "client/package.json" from "package.json",
-                "client/package-lock.json" from "package-lock.json",
-                "client/vite.config.ts" from "vite.config.ts",
-            ],
-            angular: files![
-                "tailwind/angular":
-                "client/package.json" from "package.json",
-                "client/package-lock.json" from "package-lock.json",
-                "client/.postcssrc.json" from "postcssrc.json",
-            ],
-            ..Overrides::default()
-        },
+        Theme::Tailwind => tailwind(),
         Theme::Material => Overrides {
             styles: files![
                 "material":
@@ -285,11 +302,15 @@ mod contrast;
 mod tests {
     use super::*;
 
-    /// Noms des variables, dans l'ordre du fichier.
+    /// Noms des variables.
     fn names(css: &str) -> Vec<&str> {
         let lines = css.lines().filter_map(|line| line.trim().split_once(':'));
         let names = lines.map(|(name, _)| name);
-        names.filter(|name| name.starts_with("--")).collect()
+        let mut names: Vec<_> = names.filter(|name| name.starts_with("--")).collect();
+        // Le mode sombre reprend les mêmes noms. Un thème peut n'avoir qu'un mode.
+        names.sort_unstable();
+        names.dedup();
+        names
     }
 
     #[test]
