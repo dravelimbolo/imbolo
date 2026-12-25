@@ -61,6 +61,11 @@ Les pages créées par `fw` sont déjà prêtes. Dans les vôtres, `frame` donne
 | `{{ frame.t("Modifier l'élément " ~ item.id) }}` | Traduit avec la clé `Modifier l'élément {id}` |
 | `{{ frame.count(total, "élément", "éléments") }}` | Nom accordé, puis traduit |
 | `{{ frame.shown(item.content.sortie) }}` | Date, oui ou non, ou valeur absente |
+| `{{ frame.long_date(item.content.sortie) }}` | « 4 juillet 2026 » |
+| `{{ frame.ago(item.content.envoi) }}` | « il y a 3 jours », « dans 2 heures » |
+| `{{ frame.money(item.content.prix, "€") }}` | « 1 250,00 € », et « €1,250.00 » en anglais |
+| `{{ frame.number(total) }}` | « 1 234 567 » |
+| `{{ frame.excerpt(item.content.resume, 80) }}` | Début du texte, coupé entre deux mots |
 
 La syntaxe de Vue s'écrit de la même façon : `:titre="frame.t('Accueil')"`. Avant un `~`, entourer l'appel de parenthèses : `(frame.t(TITLE)) ~ " : "`. Ne jamais traduire une donnée enregistrée : afficher `{{ item.content.nom }}`.
 

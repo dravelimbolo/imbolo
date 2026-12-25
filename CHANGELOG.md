@@ -16,6 +16,7 @@ Ce projet suit le versionnement sémantique.
 8. Relations un à un, avec un lien `unique`, et plusieurs à plusieurs, avec un lien `many`.
 9. Règles de champs réutilisables dans `imbolo_runtime::rule`, et nombres exacts dans `imbolo_runtime::decimal`.
 10. Composants `Zone`, `ListeDeroulante` et `Cases`, dans les pages du serveur et les trois clients.
+11. Présentations d'une valeur dans une page : `money`, `number`, `long_date`, `ago` et `excerpt`, selon la langue.
 
 ### Modifié
 
