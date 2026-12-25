@@ -24,11 +24,19 @@ async fn login(client: &Client, url: &str, email: &str, password: &str) -> Strin
     cookie.split(';').next().unwrap().to_owned()
 }
 
-async fn register(client: &Client, url: &str, email: &str) -> String {
-    let request = client.post(format!("{url}/api/v1/auth/inscription"));
+/// L'inscription est fermée : l'administrateur crée le compte.
+async fn register(client: &Client, url: &str, admin: &str, email: &str) -> String {
+    let request = client.post(format!("{url}/api/v1/auth/comptes"));
+    let request = request.header(header::COOKIE, admin);
     let request = request.json(&json!({ "email": email, "password": PASSWORD }));
     assert_eq!(request.send().await.unwrap().status(), StatusCode::CREATED);
     login(client, url, email, PASSWORD).await
+}
+
+async fn login_as_administrator(client: &Client, running: &Running) -> String {
+    let administrator = running.administrator.as_ref().unwrap();
+    let (email, password) = (&administrator.email, &administrator.password);
+    login(client, &running.base_url, email, password).await
 }
 
 /// `fw evolve` relance tous les tests du projet, pages comprises, avant et après.
@@ -147,7 +155,8 @@ async fn counts_what_each_person_can_read(client: &Client, application: &str, re
 
 async fn dashboard_survives_a_stopped_service(client: &Client, mut running: Running) {
     let application = running.base_url.clone();
-    let reader = register(client, &application, "ada@exemple.fr").await;
+    let admin = login_as_administrator(client, &running).await;
+    let reader = register(client, &application, &admin, "eve@exemple.fr").await;
     running.stop("catalogue").unwrap();
     let page = dashboard(client, &application, &reader).await;
     assert!(page.contains("<h2>Produits</h2>"), "{page}");
@@ -161,7 +170,6 @@ async fn chaque_processus_verifie_les_droits() {
 
     imbolo_evolve::build(&root, &target()).unwrap();
     let mut running = start(&root);
-    let administrator = running.administrator.clone().unwrap();
     let application = running.base_url.clone();
     let service = running.service_url("catalogue").unwrap();
     assert_ne!(application, service);
@@ -169,14 +177,8 @@ async fn chaque_processus_verifie_les_droits() {
     let client = Client::new();
     let direct = client_as_application(&running);
     refuses_strangers(&client, &service).await;
-    let reader = register(&client, &application, "ada@exemple.fr").await;
-    let admin = login(
-        &client,
-        &application,
-        &administrator.email,
-        &administrator.password,
-    )
-    .await;
+    let admin = login_as_administrator(&client, &running).await;
+    let reader = register(&client, &application, &admin, "ada@exemple.fr").await;
 
     let read = async |url: &str, cookie: &str| {
         let client = if url == service { &direct } else { &client };
