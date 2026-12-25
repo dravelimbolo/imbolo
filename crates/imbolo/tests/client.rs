@@ -12,7 +12,7 @@ use std::sync::{Mutex, PoisonError};
 
 use common::{command, fw, snapshot, succeeds};
 
-const RESOURCE: [&str; 24] = [
+const RESOURCE: [&str; 26] = [
     "generate",
     "resource",
     "Produit",
@@ -33,6 +33,8 @@ const RESOURCE: [&str; 24] = [
     "produits=Pièces détachées",
     "--label",
     "nom=Désignation",
+    "--label",
+    "sortie=Date de sortie",
     "--label",
     "promotion=Fin de l'offre",
     "--label",

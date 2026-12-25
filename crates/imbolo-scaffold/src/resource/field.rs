@@ -123,6 +123,19 @@ impl Field {
         self.wrapped(name)
     }
 
+    /// Décrit une date comme un texte dans la documentation de l'API.
+    ///
+    /// Avec `inline`, un commentaire sur le champ en ferait aussi un objet.
+    pub(super) fn schema(&self) -> String {
+        let (format, example) = match self.kind {
+            FieldType::Date => ("Date", "2026-07-14"),
+            FieldType::Instant => ("DateTime", "2026-07-14T07:30:00Z"),
+            _ => return String::new(),
+        };
+        let name = self.wrapped("String");
+        format!("#[schema(value_type = {name}, format = {format}, examples(\"{example}\"))]\n")
+    }
+
     /// Type de la colonne, dans le stockage.
     pub(super) fn row_type(&self) -> String {
         match self.kind {
