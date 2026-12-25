@@ -5,6 +5,7 @@ mod connection;
 pub mod decimal;
 pub mod events;
 pub mod files;
+pub mod join;
 pub mod links;
 pub mod migration;
 mod retry;
