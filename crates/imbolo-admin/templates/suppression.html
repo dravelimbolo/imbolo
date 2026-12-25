@@ -9,7 +9,7 @@
     {% for (champ, cellule) in lines %}<div><dt>{{ shell.frame.t(champ.label) }}</dt><dd>{% call ui::valeur(cellule, false) %}{% endcall %}</dd></div>
     {% endfor %}
   </dl>
-  <p>{{ shell.frame.t("Cette action est définitive.") }}</p>
+  <p>{{ shell.frame.t(warning) }}</p>
   <form class="actions" method="post" action="{{ item }}/supprimer">
     <button class="bouton destructif" type="submit">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</button>
     <a class="bouton" href="{{ item }}">{{ shell.frame.t("Annuler") }}</a>

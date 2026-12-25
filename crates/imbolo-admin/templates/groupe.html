@@ -1,0 +1,28 @@
+{% extends "cadre.html" %}
+{% import "droits.html" as droits %}
+{% block titre %}{% if name.is_empty() %}{{ shell.frame.t("Créer un groupe") }}{% else %}{{ name }}{% endif %}{% endblock %}
+{% block retour %}{% include "chemin.html" %}{% endblock %}
+{% block contenu %}
+<div class="titre">
+  <h1>{% if name.is_empty() %}{{ shell.frame.t("Créer un groupe") }}{% else %}{{ name }}{% endif %}</h1>
+  {% if !name.is_empty() %}<a class="bouton ecart" href="{{ resource.page }}/{{ name }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
+</div>
+{% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
+<form method="post" action="{{ resource.page }}/{% if name.is_empty() %}ajouter{% else %}{{ name }}{% endif %}">
+  {% if name.is_empty() %}
+  <div class="partie champ">
+    <label for="name">{{ shell.frame.t("Nom du groupe") }}</label>
+    <input id="name" name="name" value="{{ form.value("name") }}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" required{% call droits::liens(form, "name") %}{% endcall %}>
+    {% call droits::dessous(form, "name", shell.frame.t("En minuscules, sans espace ni accent, par exemple vendeurs. Les comptes qui portent déjà ce rôle en deviennent membres.")) %}{% endcall %}
+  </div>
+  {% endif %}
+  <div class="partie">
+    <h2>{{ shell.frame.t("Droits") }}</h2>
+    {% call droits::grille(grid) %}{% endcall %}
+  </div>
+  <div class="actions">
+    <button class="bouton principal" type="submit">{% call ui::icone("check") %}{% endcall %}{{ shell.frame.t("Enregistrer") }}</button>
+    <a class="bouton" href="{{ resource.page }}">{{ shell.frame.t("Annuler") }}</a>
+  </div>
+</form>
+{% endblock %}

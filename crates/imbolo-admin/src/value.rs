@@ -112,6 +112,11 @@ pub(crate) fn file(field: &Field, item: &Value) -> Option<FileInfo> {
     serde_json::from_value(item[field.name].clone()).ok()
 }
 
+/// Fin de l'adresse de l'élément. Un groupe n'a pas de numéro : son nom le désigne.
+pub(crate) fn key(item: &Value) -> String {
+    plain(item.get("id").unwrap_or(&item["name"]))
+}
+
 /// Nom de l'élément : son premier texte obligatoire, sinon son numéro.
 pub(crate) fn title(resource: &Resource, item: &Value) -> String {
     let field = resource.fields.iter().find(|field| field.is_name());

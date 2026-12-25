@@ -6,12 +6,11 @@ use std::fmt::Display;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
-use imbolo_runtime::access::ADMINISTRATOR;
 use imbolo_runtime::access::cookie::read_preference;
 use imbolo_runtime::page::Frame;
 
 use crate::resource::Resource;
-use crate::{Admin, Icon, PATH};
+use crate::{Admin, PATH, accounts};
 
 /// Préférence d'affichage. Sans elle, l'espace est sombre.
 pub(crate) const THEME: &str = "theme_administration";
@@ -41,10 +40,9 @@ pub(crate) struct Group {
 pub(crate) struct Item {
     pub(crate) title: &'static str,
     pub(crate) page: &'static str,
-    pub(crate) api: Option<&'static str>,
+    pub(crate) api: &'static str,
     pub(crate) icon: &'static str,
-    /// Adresse de la page d'ajout, si la personne peut ajouter.
-    pub(crate) add: Option<&'static str>,
+    /// Vrai si la personne peut ajouter.
     pub(crate) can_add: bool,
 }
 
@@ -57,7 +55,7 @@ impl Shell {
 
 fn menu(admin: &Admin, frame: &Frame) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
-    let readable = admin.0.resources.iter();
+    let readable = admin.0.resources.iter().chain(accounts::RESOURCES);
     for resource in readable.filter(|resource| frame.allows(resource.access.read)) {
         let item = item(admin, frame, resource);
         match groups
@@ -72,9 +70,6 @@ fn menu(admin: &Admin, frame: &Frame) -> Vec<Group> {
             }),
         }
     }
-    if frame.has_role(ADMINISTRATOR) {
-        groups.push(accounts());
-    }
     let is_open = |group: &Group| group.items.iter().any(|item| frame.is_current(item.page));
     let open = groups.iter().position(is_open).unwrap_or(0);
     if let Some(group) = groups.get_mut(open) {
@@ -87,47 +82,15 @@ fn item(admin: &Admin, frame: &Frame, resource: &Resource) -> Item {
     Item {
         title: resource.title,
         page: resource.page,
-        api: Some(resource.api),
+        api: resource.api,
         icon: admin.0.settings.icon(resource).id(),
-        add: None,
         can_add: frame.allows(resource.access.create) && resource.unknown().is_none(),
-    }
-}
-
-/// Écrans du module `auth`.
-fn accounts() -> Group {
-    let item = |title, page, icon: Icon, add| Item {
-        title,
-        page,
-        api: None,
-        icon: icon.id(),
-        add: Some(add),
-        can_add: true,
-    };
-    Group {
-        is_open: false,
-        title: "Comptes et droits",
-        items: vec![
-            item(
-                "Comptes",
-                "/auth/pages/comptes",
-                Icon::User,
-                "/auth/pages/comptes/nouveau",
-            ),
-            item(
-                "Groupes",
-                "/auth/pages/groupes",
-                Icon::Group,
-                "/auth/pages/groupes/nouveau",
-            ),
-        ],
     }
 }
 
 impl Item {
     pub(crate) fn add_page(&self) -> String {
-        self.add
-            .map_or_else(|| format!("{}/ajouter", self.page), ToOwned::to_owned)
+        format!("{}/ajouter", self.page)
     }
 }
 

@@ -1,0 +1,26 @@
+{% extends "cadre.html" %}
+{% import "droits.html" as droits %}
+{% block titre %}{{ account.email }}{% endblock %}
+{% block retour %}{% include "chemin.html" %}{% endblock %}
+{% block contenu %}
+<div class="titre"><h1>{{ account.email }}</h1></div>
+{% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
+<form method="post" action="{{ resource.page }}/{{ account.id }}">
+  <fieldset class="partie">
+    <legend><h2>{{ shell.frame.t("Groupes") }}</h2></legend>
+    <div class="cases">
+      {% for (field, role) in roles %}<label><input type="checkbox" name="{{ field }}"{% if form.is_checked(field) %} checked{% endif %}>{% if role == ADMINISTRATOR %}{{ shell.frame.t("Administrateur : tous les droits") }}{% else %}{{ role }}{% endif %}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="partie">
+    <h2>{{ shell.frame.t("Droits propres à ce compte") }}</h2>
+    <p class="aide">{{ shell.frame.t("Ils s'ajoutent à ceux de ses groupes.") }}</p>
+    {% call droits::grille(grid) %}{% endcall %}
+  </div>
+  <div class="actions">
+    <button class="bouton principal" type="submit">{% call ui::icone("check") %}{% endcall %}{{ shell.frame.t("Enregistrer") }}</button>
+    <a class="bouton" href="{{ resource.page }}">{{ shell.frame.t("Annuler") }}</a>
+  </div>
+</form>
+{% endblock %}

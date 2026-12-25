@@ -62,6 +62,7 @@ impl Visit {
         let (kind, content) = match body {
             Sent::Nothing => return Ok(request),
             Sent::Form(text) => ("application/x-www-form-urlencoded", Bytes::from(text)),
+            Sent::Json(content) => ("application/json", Bytes::from(content.to_string())),
             Sent::File(content) => ("application/octet-stream", Bytes::from(content)),
         };
         let headers = request.headers_mut();
@@ -89,6 +90,8 @@ pub enum Sent {
     Nothing,
     /// Champs d'un formulaire, tels que le navigateur les écrit.
     Form(String),
+    /// Valeur, pour une demande qui contient une liste.
+    Json(Value),
     /// Contenu d'un fichier.
     File(Vec<u8>),
 }

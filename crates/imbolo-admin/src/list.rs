@@ -194,7 +194,7 @@ fn row(resource: &Resource, columns: &[&'static Field], item: &Value, reader: &R
     let image = files.find(|file| file.info.as_ref().is_some_and(FileInfo::is_image));
     Row {
         image: image.map_or_else(String::new, |file| file.content),
-        page: format!("{}/{}", resource.page, item["id"]),
+        page: format!("{}/{}", resource.page, value::key(item)),
         title: value::title(resource, item),
         cells: columns
             .iter()
