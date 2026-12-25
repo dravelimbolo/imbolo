@@ -95,8 +95,9 @@ Sans cette variable, rien n'est mesuré. Plusieurs processus sur une même machi
 1. Les processus n'ont ni droits administrateur ni privilèges, et leur système de fichiers est en lecture seule.
 2. Seul le serveur frontal est accessible de l'extérieur.
 3. Les bases sont sur un réseau sans accès à Internet.
-4. Le démarrage est refusé si un secret ou un certificat manque.
-5. Les processus échangent en TLS mutuel, et chacun n'admet que les appelants prévus dans `fw.toml`.
+4. Les secrets de `.env.application` ne sont pas donnés aux migrations ni à la création des certificats.
+5. Le démarrage est refusé si un secret ou un certificat manque.
+6. Les processus échangent en TLS mutuel, et chacun n'admet que les appelants prévus dans `fw.toml`.
 
 ## Limites
 

@@ -46,6 +46,8 @@ Ce projet suit le versionnement sémantique.
 11. `fw add module` refuse les tables inconnues de `Cargo.toml` et signale les adresses ouvertes à tous.
 12. `fw` n'écrit plus à travers un lien symbolique du projet.
 13. Un caractère nul est refusé dans toutes les saisies.
+14. Les réponses de l'API ne sont gardées par aucun cache.
+15. Les migrations et la création des certificats ne reçoivent plus les secrets de l'application.
 3. `fw check` échouait avec un tableau de bord et aucune ressource.
 4. `fw check` refusait une ressource de plus de onze champs : une correspondance simple compte maintenant une fois.
 5. `fw check` refusait un module de plus de cinq ressources avec pages : chacune a maintenant sa fonction dans `resources.rs`.
