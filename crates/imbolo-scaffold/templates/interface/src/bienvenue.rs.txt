@@ -13,17 +13,14 @@ macro_rules! images {
 
 const STYLES: &str = include_str!("../styles/bienvenue/bienvenue.css");
 const SCRIPT: &str = include_str!("../scripts/copier.js");
-const IMAGES: [(&str, &str); 11] = images![
+const IMAGES: [(&str, &str); 8] = images![
     "book-open",
     "circle-check",
     "code-xml",
     "copy",
     "file-code",
-    "logo",
     "logo-nuit",
-    "paysage",
     "paysage-nuit",
-    "symbole",
     "symbole-nuit",
 ];
 
