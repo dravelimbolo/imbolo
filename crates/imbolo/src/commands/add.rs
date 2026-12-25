@@ -29,9 +29,10 @@ pub enum Addition {
     Module(super::module::Arguments),
 }
 
-const AUTH: &str = "Comptes disponibles sur /api/v1/auth/inscription et /api/v1/auth/connexion\n\
+const AUTH: &str = "Connexion disponible sur /api/v1/auth/connexion\n\
     Préparer la base : fw migrate\n\
-    Premier administrateur : définir FW_ADMIN_EMAIL et FW_ADMIN_PASSWORD, puis se connecter";
+    Créer le premier administrateur : fw superuser\n\
+    L'inscription est fermée : l'ouvrir avec open_registration dans modules/auth/src/lib.rs";
 const MAIL: &str = "En développement, les messages sont écrits dans le dossier messages\n\
     En production : définir FW_MAIL_URL, FW_MAIL_FROM et FW_PUBLIC_URL\n\
     Un module envoie un message en ajoutant `mailer: imbolo_mail::Mailer` à sa fonction build";

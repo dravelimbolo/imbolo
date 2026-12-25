@@ -147,7 +147,11 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
         let _ = writeln!(cargo, "{name}.workspace = true");
         let migrator = migrator(root, manifest, name)?;
         let demo = demo(root, manifest, name)?;
-        let _ = writeln!(list, "{migrator}{demo},");
+        let command = superuser(root, name)?;
+        if !command.is_empty() {
+            cargo += "imbolo-auth.workspace = true\n";
+        }
+        let _ = writeln!(list, "{migrator}{demo}{command},");
     }
     cargo += "imbolo-data.workspace = true\ntokio.workspace = true\n\n[lints]\nworkspace = true\n";
     let main = format!(
@@ -171,6 +175,16 @@ fn demo(root: &Path, manifest: &Manifest, module: &str) -> Result<String, Codege
     Ok(format!(
         ".with_demo(|database| Box::pin({module}::demo::create({arguments})))"
     ))
+}
+
+/// Appel qui crée un administrateur, vide si les comptes ne viennent pas de `imbolo-auth`.
+fn superuser(root: &Path, module: &str) -> Result<&'static str, CodegenError> {
+    if module != IDENTITY_MODULE || !module::depends_on(root, module, "imbolo-auth")? {
+        return Ok("");
+    }
+    Ok(
+        ".with_command(\"superuser\", |database, arguments| Box::pin(imbolo_auth::superuser::run(database, arguments)))",
+    )
 }
 
 /// Expression qui décrit la base et les migrations d'un module.
