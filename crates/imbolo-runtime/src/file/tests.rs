@@ -71,7 +71,7 @@ fn text(response: &Response, name: header::HeaderName) -> &str {
 #[tokio::test]
 async fn envoie_lit_et_retire_un_fichier() {
     let router = routes().into_router(Guard::default());
-    let path = "/produits/1/fichiers/photo";
+    let path = "/api/v1/produits/1/fichiers/photo";
     assert_eq!(call(&router, "GET", path, "", "").await.status(), 404);
     let send = format!("{path}?name=C%3A%5Cphotos%5C%C3%A9t%C3%A9.png");
     let sent = call(&router, "PUT", &send, UNKNOWN, PNG).await;
@@ -86,7 +86,7 @@ async fn envoie_lit_et_retire_un_fichier() {
     let content = axum::body::to_bytes(read.into_body(), 100).await.unwrap();
     assert_eq!(content, PNG);
 
-    let absent = "/produits/2/fichiers/photo";
+    let absent = "/api/v1/produits/2/fichiers/photo";
     assert_eq!(
         call(&router, "PUT", absent, UNKNOWN, PNG).await.status(),
         404
@@ -117,7 +117,7 @@ async fn recoit_le_formulaire_d_une_page() {
         "/pages/produits/1/photo?avis=modifie"
     );
     // Annoncé comme une image, ce fichier est seulement téléchargé.
-    let read = call(&router, "GET", "/produits/1/fichiers/photo", "", "").await;
+    let read = call(&router, "GET", "/api/v1/produits/1/fichiers/photo", "", "").await;
     assert_eq!(text(&read, header::CONTENT_TYPE), UNKNOWN);
     assert!(text(&read, header::CONTENT_DISPOSITION).starts_with("attachment;"));
 

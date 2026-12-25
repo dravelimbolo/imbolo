@@ -83,6 +83,12 @@ pub(super) fn unite(document: &mut Value, mut service: Value) {
     if let Some(Value::Object(known)) = document.pointer_mut("/components/schemas") {
         known.extend(added);
     }
+    if let (Some(known), Some(added)) = (
+        document["tags"].as_array_mut(),
+        service["tags"].as_array_mut(),
+    ) {
+        known.append(added);
+    }
     for (path, methods) in take(&mut service, "/paths") {
         document["paths"][path] = methods;
     }

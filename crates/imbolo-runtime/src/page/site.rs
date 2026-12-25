@@ -12,6 +12,7 @@ use axum::http::{StatusCode, header};
 use tower::ServiceExt;
 
 use super::Total;
+use crate::access::API_PREFIX;
 use crate::protection::Client;
 
 /// Temps laissé à une ressource avant de la dire indisponible.
@@ -24,7 +25,7 @@ pub struct Entry {
     pub title: &'static str,
     /// Adresse de la liste.
     pub page: &'static str,
-    /// Adresse de l'API.
+    /// Adresse de l'API, sans sa version.
     pub api: &'static str,
 }
 
@@ -95,7 +96,7 @@ impl FromRequestParts<Site> for Overview {
 /// Seule la session est transmise.
 fn request(entry: &Entry, visit: &Parts) -> Request {
     let mut request = Request::new(Body::empty());
-    if let Ok(uri) = format!("{}?size=1", entry.api).parse() {
+    if let Ok(uri) = format!("{API_PREFIX}{}?size=1", entry.api).parse() {
         *request.uri_mut() = uri;
     }
     for cookie in visit.headers.get_all(header::COOKIE) {

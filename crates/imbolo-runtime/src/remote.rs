@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
+use crate::access::API_PREFIX;
 use crate::event::{Envelope, Receipt, Subscriber};
 use crate::protection::{CLIENT_HEADER, Client, Connections, Permit, RELAY_HEADER, is_socket};
 use crate::tls::Identity;
@@ -216,18 +217,21 @@ struct Target {
     token: Token,
 }
 
-/// Relaie toutes les requêtes vers un service, chemin public compris.
+/// Relaie vers un service l'API et les pages de `module`, chemin public compris.
 ///
 /// # Errors
 ///
 /// Renvoie une erreur si l'adresse ou le jeton manque.
-pub fn proxy(variable: &str) -> io::Result<Router> {
+pub fn proxy(module: &str, variable: &str) -> io::Result<Router> {
     let target = Target {
         http: http_client(Identity::from_env()?)?,
         url: service_url(variable)?,
         token: Token::from_env()?,
     };
-    Ok(Router::new().fallback(forward).with_state(target))
+    let service = Router::new().fallback(forward).with_state(target);
+    Ok(Router::new()
+        .nest(&format!("{API_PREFIX}/{module}"), service.clone())
+        .nest(&format!("/{module}"), service))
 }
 
 async fn forward(

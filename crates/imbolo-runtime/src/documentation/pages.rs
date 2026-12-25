@@ -10,7 +10,10 @@ use axum::{Json, Router};
 use serde_json::Value;
 use utoipa_swagger_ui::Config;
 
-use super::{Document, schemas};
+use super::Document;
+use super::document::finish;
+#[cfg(feature = "remote")]
+use super::schemas;
 use crate::Result;
 #[cfg(feature = "remote")]
 use crate::remote::DocumentSource;
@@ -27,6 +30,7 @@ const PAGE_POLICY: &str = "default-src 'self'; img-src 'self' data:; style-src '
 #[derive(Clone, Default)]
 pub struct Documentation {
     document: Document,
+    title: Option<(&'static str, &'static str)>,
     #[cfg(feature = "remote")]
     services: Vec<DocumentSource>,
 }
@@ -37,9 +41,17 @@ impl Documentation {
     pub fn new(document: Document) -> Self {
         Self {
             document,
+            title: None,
             #[cfg(feature = "remote")]
             services: Vec::new(),
         }
+    }
+
+    /// Donne le nom et la version de l'application décrite.
+    #[must_use]
+    pub fn titled(mut self, name: &'static str, version: &'static str) -> Self {
+        self.title = Some((name, version));
+        self
     }
 
     /// Ajoute les URL d'un service, dont l'adresse est dans `variable`.
@@ -61,8 +73,12 @@ impl Documentation {
         for service in &self.services {
             schemas::unite(&mut document, service.fetch(QUALIFIED_PATH).await?);
         }
+        if let Some((name, version)) = self.title {
+            document["info"]["title"] = name.into();
+            document["info"]["version"] = version.into();
+        }
         if !is_qualified {
-            schemas::simplify(&mut document);
+            finish(&mut document);
         }
         Ok(document)
     }
@@ -72,6 +88,10 @@ impl Documentation {
             .route(DOCUMENT_PATH, get(document))
             .route(
                 "/documentation",
+                get(|| async { Redirect::permanent("/documentation/") }),
+            )
+            .route(
+                "/docs",
                 get(|| async { Redirect::permanent("/documentation/") }),
             )
             .route("/documentation/", get(|| async { page("") }))

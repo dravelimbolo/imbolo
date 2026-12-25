@@ -2,8 +2,8 @@ use axum::http::StatusCode;
 use serde_json::json;
 use utoipa::{IntoParams, ToSchema};
 
-use super::document::Document;
-use super::schemas::{simplify, unite};
+use super::document::{Document, finish};
+use super::schemas::unite;
 use crate::access::{Access, Routes};
 
 mod first {
@@ -112,7 +112,7 @@ fn une_extraction_ne_change_pas_la_description() {
     ] {
         let mut document = application.to_qualified();
         unite(&mut document, service.to_qualified());
-        simplify(&mut document);
+        finish(&mut document);
         assert_eq!(document, expected);
     }
 }
@@ -136,4 +136,27 @@ fn partage_un_type_identique_et_ecrit_les_types_simples_sur_place() {
     let response = &document["paths"]["/c/z"]["get"]["responses"]["200"];
     let schema = &response["content"]["application/json"]["schema"];
     assert_eq!(schema, &json!({ "type": "string" }));
+}
+
+/// Ce qu'une personne lit dans Swagger avant d'essayer une URL.
+#[test]
+fn presente_la_version_les_groupes_et_les_titres() {
+    let routes = Routes::<()>::new()
+        .get("/", Access::Role("admin"), async || {})
+        .summary("Articles : lister")
+        .description("Du plus récent au plus ancien.")
+        .about("Articles en vente");
+    let document = Routes::<()>::new().nest("/articles", routes).document();
+    let document = document.to_openapi();
+    assert_eq!(document["servers"][0]["url"], "/api/v1");
+    let tags = &document["tags"];
+    let expected = json!({ "name": "articles", "description": "Articles en vente" });
+    assert_eq!(tags[0], expected);
+    assert_eq!(tags[1]["name"], "surveillance");
+    let list = &document["paths"]["/articles"]["get"];
+    assert_eq!(list["summary"], "Articles : lister");
+    let expected = "Du plus récent au plus ancien.\n\nAccès : rôle admin";
+    assert_eq!(list["description"], expected);
+    // La sonde garde son adresse quelle que soit la version.
+    assert_eq!(document["paths"]["/health"]["servers"][0]["url"], "/");
 }
