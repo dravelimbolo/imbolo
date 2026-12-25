@@ -21,6 +21,7 @@ Ce projet suit le versionnement sémantique.
 13. Un administrateur crée les comptes, par l'API ou par une page.
 14. Groupes et droits : `Access::Permission`, quatre droits par ressource, droits propres à un compte.
 15. Écrans d'administration des comptes, des groupes et des droits, dans les pages du serveur.
+16. En-têtes CORS pour les sites de `FW_TRUSTED_ORIGINS`, qui peuvent maintenant lire les réponses.
 
 ### Modifié
 
@@ -60,7 +61,9 @@ Pour proposer les droits dans un projet existant, ajouter `mod permissions;` et 
 13. Un caractère nul est refusé dans toutes les saisies.
 14. Les réponses de l'API ne sont gardées par aucun cache.
 15. Les migrations et la création des certificats ne reçoivent plus les secrets de l'application.
-16. L'inscription est fermée dans les nouveaux projets. Les écrans ne la proposent plus quand elle l'est.
+16. Les demandes en cours sont bornées, au total et par client, et les connexions par adresse.
+17. Une connexion qui n'envoie pas ses en-têtes est fermée après 75 secondes.
+18. L'inscription est fermée dans les nouveaux projets. Les écrans ne la proposent plus quand elle l'est.
 
 ## 0.1.0, à dater le jour de la publication
 
