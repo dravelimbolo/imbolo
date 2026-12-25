@@ -16,6 +16,7 @@ Ce projet suit le versionnement sémantique.
 
 1. L'API est servie sous `/api/v1`. Les pages gardent leur adresse.
 2. Six noms de module sont réservés, dont `api`, `docs` et `health`.
+3. `fw generate resource` affiche l'adresse complète de l'API.
 
 ### Corrigé
 
