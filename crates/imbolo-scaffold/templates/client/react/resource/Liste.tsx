@@ -15,29 +15,29 @@ export function Liste() {
   const criteria = new Criteria((name) => address.get(name), FILTERS);
   const { page } = criteria;
   const { data, error } = useQuery(pageOf(criteria.at(page)));
-{{can_write}}  const items = data?.items ?? [];
+{{rights}}  const items = data?.items ?? [];
   const pages = Math.ceil((data?.total ?? 0) / PAGE_SIZE);
   return (
     <>
       <title>{`${t("{{title}}")} | {{project}}`}</title>
       <div className="entete">
         <h1>{t("{{title}}")}</h1>
-        {canWrite && items.length > 0 && <Ajout />}
+        {rights.add && items.length > 0 && <Ajout />}
       </div>
 {{react_form}}      {error && <Alerte genre="erreur">{error.message}</Alerte>}
       {!data && !error && <p role="status">{t("Chargement…")}</p>}
-      {data && items.length === 0 && <Vide criteria={criteria} pages={pages} canWrite={canWrite} />}
+      {data && items.length === 0 && <Vide criteria={criteria} pages={pages} canAdd={rights.add} />}
       {items.length > 0 && (
         <Tableau legende={`${t("{{title}}")}, ${t("page {page} sur {pages}", { page: page + 1, pages })}`}>
           <thead>
             <tr>
               <Entetes{{react_headers_attribute}} />
-              {canWrite && <th scope="col">{t("Actions")}</th>}
+              {(rights.change || rights.remove) && <th scope="col">{t("Actions")}</th>}
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <Ligne key={item.id} item={item} canWrite={canWrite} />
+              <Ligne key={item.id} item={item} rights={rights} />
             ))}
           </tbody>
         </Tableau>
@@ -55,10 +55,10 @@ function Ajout() {
 interface VideProps {
   criteria: Criteria;
   pages: number;
-  canWrite: boolean;
+  canAdd: boolean;
 }
 
-function Vide({ criteria, pages, canWrite }: VideProps) {
+function Vide({ criteria, pages, canAdd }: VideProps) {
   if (pages === 0 && criteria.isFiltered) {
     return (
       <EtatVide
@@ -81,7 +81,7 @@ function Vide({ criteria, pages, canWrite }: VideProps) {
           {t("Revenir au début de la liste")}
         </LienBouton>
       ) : (
-        canWrite && <Ajout />
+        canAdd && <Ajout />
       )}
     </EtatVide>
   );
@@ -89,28 +89,32 @@ function Vide({ criteria, pages, canWrite }: VideProps) {
 
 interface LigneProps {
   item: Item;
-  canWrite: boolean;
+  rights: { change: boolean; remove: boolean };
 }
 
-function Ligne({ item, canWrite }: LigneProps) {
+function Ligne({ item, rights }: LigneProps) {
   return (
     <tr>
       <Cellules item={item} />
-      {canWrite && (
+      {(rights.change || rights.remove) && (
         <td>
           <div className="actions">
-            <Link
-              to={`${PATH}/${item.id}`}
-              aria-label={t("Modifier l'élément {id}", { id: item.id })}
-            >
-              {t("Modifier")}
-            </Link>
-            <Link
-              to={`${PATH}/${item.id}/suppression`}
-              aria-label={t("Supprimer l'élément {id}", { id: item.id })}
-            >
-              {t("Supprimer")}
-            </Link>
+            {rights.change && (
+              <Link
+                to={`${PATH}/${item.id}`}
+                aria-label={t("Modifier l'élément {id}", { id: item.id })}
+              >
+                {t("Modifier")}
+              </Link>
+            )}
+            {rights.remove && (
+              <Link
+                to={`${PATH}/${item.id}/suppression`}
+                aria-label={t("Supprimer l'élément {id}", { id: item.id })}
+              >
+                {t("Supprimer")}
+              </Link>
+            )}
           </div>
         </td>
       )}

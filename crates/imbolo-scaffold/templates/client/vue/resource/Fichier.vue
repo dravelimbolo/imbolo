@@ -15,7 +15,7 @@ const queries = useQueryClient();
 const { data: item, error: loadError, dataUpdatedAt } = useQuery(itemOf(id));
 const file = computed(() => item.value?.[champ]);
 const address = computed(() => addressOf(id, champ, dataUpdatedAt.value));
-{{vue_can_write}}const { mutate, error, isPending, isSuccess } = useMutation({
+{{vue_rights}}const { mutate, error, isPending, isSuccess } = useMutation({
   mutationFn: (file: File | null) => change(id, champ, file),
   onSuccess: () => queries.invalidateQueries({ queryKey: KEY }),
 });
@@ -44,7 +44,7 @@ function send(event: Event) {
       <a :href="address">{{ file.name }}</a>
     </p>
   </template>
-  <template v-if="item && canWrite">
+  <template v-if="item && rights.change">
     <form class="formulaire" @submit="send">
       <Fichier nom="fichier" :libelle="t('Choisir un fichier')" />
       <div class="actions">

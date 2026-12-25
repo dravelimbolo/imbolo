@@ -11,7 +11,7 @@
 {% if is_image %}{% call ui::apercu(content, name) %}{% endcall %}{% endif %}
 <p><a href="{{ content }}">{{ name }}</a></p>
 {% endif %}
-{% if can_write %}
+{% if can_update %}
 <form class="formulaire" method="post" action="{{ action }}" enctype="multipart/form-data">
   {% call ui::fichier("fichier", frame.t("Choisir un fichier")) %}{% endcall %}
   <div class="actions">

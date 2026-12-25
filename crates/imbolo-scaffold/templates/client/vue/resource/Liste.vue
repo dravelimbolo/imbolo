@@ -20,14 +20,14 @@ const page = computed(() => criteria.value.page);
 const { data, error } = useQuery(
   computed(() => pageOf(criteria.value.at(page.value))),
 );
-{{vue_search}}{{vue_can_write}}const items = computed(() => data.value?.items ?? []);
+{{vue_search}}{{vue_rights}}const items = computed(() => data.value?.items ?? []);
 const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
 </script>
 
 <template>
   <div class="entete">
     <h1>{{ t("{{title}}") }}</h1>
-    <LienBouton v-if="canWrite && items.length > 0" :to="`${PATH}/ajout`">
+    <LienBouton v-if="rights.add && items.length > 0" :to="`${PATH}/ajout`">
       {{ t("Ajouter un élément") }}
     </LienBouton>
   </div>
@@ -50,7 +50,7 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
     <LienBouton v-if="page > 0" :to="{ path: PATH, query: criteria.at(0) }" genre="secondaire">
       {{ t("Revenir au début de la liste") }}
     </LienBouton>
-    <LienBouton v-else-if="canWrite" :to="`${PATH}/ajout`">
+    <LienBouton v-else-if="rights.add" :to="`${PATH}/ajout`">
       {{ t("Ajouter un élément") }}
     </LienBouton>
   </EtatVide>
@@ -60,20 +60,22 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
   >
     <thead>
       <tr>
-{{vue_headers}}{{vue_file_headers}}        <th v-if="canWrite" scope="col">{{ t("Actions") }}</th>
+{{vue_headers}}{{vue_file_headers}}        <th v-if="rights.change || rights.remove" scope="col">{{ t("Actions") }}</th>
       </tr>
     </thead>
     <tbody>
       <tr v-for="item in items" :key="item.id">
-{{vue_cells}}{{vue_file_cells}}        <td v-if="canWrite">
+{{vue_cells}}{{vue_file_cells}}        <td v-if="rights.change || rights.remove">
           <div class="actions">
             <RouterLink
+              v-if="rights.change"
               :to="`${PATH}/${item.id}`"
               :aria-label="t('Modifier l\'élément {id}', { id: item.id })"
             >
               {{ t("Modifier") }}
             </RouterLink>
             <RouterLink
+              v-if="rights.remove"
               :to="`${PATH}/${item.id}/suppression`"
               :aria-label="t('Supprimer l\'élément {id}', { id: item.id })"
             >

@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import { t } from "../api/language";
+import { canOpen } from "../api/session";
 import { accounts, screens } from "../generated/screens";
 import Deconnexion from "./Deconnexion.vue";
 import { useSession } from "./session";
@@ -12,7 +13,7 @@ const route = useRoute();
 /** Une section reste marquée sur ses formulaires. */
 const isCurrent = (path: string) => `${route.path}/`.startsWith(`/${path}/`);
 const links = computed(() =>
-  screens.filter((screen) => screen.isPublic || session.value),
+  screens.filter((screen) => canOpen(session.value, screen)),
 );
 </script>
 

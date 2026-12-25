@@ -9,7 +9,7 @@ use imbolo_runtime::access::Routes;
 use imbolo_runtime::input::{ {{choice_import}}Criteria, Form, FormState, Path};
 use imbolo_runtime::page::{Frame, List, Page, again, done};
 
-use super::{{name}}::{{{Name}}Query, {{Name}}Request, READ, WRITE};
+use super::{{name}}::{{{Name}}Query, {{Name}}Request, CREATE, DELETE, READ, UPDATE};
 use {{service}}::{{name}}::{{Name}}Service;
 use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 
@@ -32,7 +32,9 @@ struct ListPage {
 {{list_members}}    items: Vec<{{Name}}>,
     page: u64,
     pages: u64,
-    can_write: bool,
+    can_create: bool,
+    can_update: bool,
+    can_delete: bool,
 }
 
 /// Sert à la création, sans identifiant, et à la modification.
@@ -57,12 +59,12 @@ struct DeletePage {
 pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
     Routes::new()
         .page("/", READ, list)
-        .action("/", WRITE, create)
-        .page("/ajout", WRITE, create_page)
-        .page("/{id}", WRITE, update_page)
-        .action("/{id}", WRITE, update)
-        .page("/{id}/suppression", WRITE, delete_page)
-        .action("/{id}/suppression", WRITE, delete)
+        .action("/", CREATE, create)
+        .page("/ajout", CREATE, create_page)
+        .page("/{id}", UPDATE, update_page)
+        .action("/{id}", UPDATE, update)
+        .page("/{id}/suppression", DELETE, delete_page)
+        .action("/{id}/suppression", DELETE, delete)
 {{file_page_routes}}        .with_state(service)
 }
 
@@ -76,14 +78,18 @@ async fn list(
     let search = query.criteria()?;
     let items = service.list(&search, page, PAGE_SIZE).await?;
     let pages = service.count(&search).await?.div_ceil(PAGE_SIZE);
-    let can_write = frame.allows(WRITE);
+    let can_create = frame.allows(CREATE);
+    let can_update = frame.allows(UPDATE);
+    let can_delete = frame.allows(DELETE);
 {{list_choices}}    Ok(Page(ListPage {
         list: List::new(LIST, FILTERS, {{list_form}}),
         frame,
         {{list_values}}        items,
         page,
         pages,
-        can_write,
+        can_create,
+        can_update,
+        can_delete,
     }))
 }
 

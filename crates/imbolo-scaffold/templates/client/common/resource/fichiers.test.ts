@@ -6,7 +6,7 @@ import { open, screen, waitFor } from "../../../test/app";
 
 const PATH = "/{{module}}/{{plural}}";
 const CONTENT = `${PATH}/3/fichiers/{{file_name}}`;
-const ADMIN = { id: 1, roles: ["admin"] };
+const ADMIN = { id: 1, roles: ["admin"], permissions: [] };
 const LABEL = "Choisir un fichier";
 const SEND = { name: "Envoyer le fichier" };
 

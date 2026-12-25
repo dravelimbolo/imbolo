@@ -14,6 +14,7 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, Method, RequestBuilder, Response};
 use serde_json::Value;
 use tempfile::TempDir;
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
 pub struct App {
@@ -111,13 +112,28 @@ impl App {
     /// Fait créer un compte par l'administrateur, que l'inscription soit ouverte ou non.
     pub async fn register(&self, email: &str, password: &str) {
         let (address, secret) = &self.administrator;
-        let body = serde_json::json!({ "email": address, "password": secret });
         let url = format!("{}/api/v1/auth", self.url);
-        let request = self.client.post(format!("{url}/connexion")).json(&body);
-        let administrator = cookie(&request.send().await.unwrap()).unwrap();
+        let request = self.client.post(format!("{url}/connexion"));
+        let opened = sign_in(request, address, secret).await;
+        let Some(administrator) = cookie(&opened) else {
+            panic!("connexion refusée : {}", opened.text().await.unwrap());
+        };
         let account = serde_json::json!({ "email": email, "password": password });
         let request = self.client.post(format!("{url}/comptes")).json(&account);
         assert_eq!(send(request.header("cookie", administrator)).await.0, 201);
+    }
+
+    /// Connecte une nouvelle personne qui n'a que ces droits, comme `catalogue.produits.voir`.
+    pub async fn login_as_member(&mut self, permissions: &[&str]) {
+        let (email, password) = (Self::unique_email(), "une phrase assez longue");
+        self.register(&email, password).await;
+        assert_eq!(self.login(&email, password).await, 200);
+        let me = self.get("/api/v1/auth/moi").await.1;
+        self.login_as_administrator().await;
+        let url = format!("/api/v1/auth/comptes/{}/droits", me["id"]);
+        let body = serde_json::json!({ "permissions": permissions });
+        assert_eq!(self.put(&url, body).await.0, 200);
+        assert_eq!(self.login(&email, password).await, 200);
     }
 
     /// Attend un message adressé à `to`, le retire et rend le jeton de son lien.
@@ -141,9 +157,8 @@ impl App {
 
     /// Ouvre une session, conservée pour les requêtes suivantes. Rend le code de la réponse.
     pub async fn login(&mut self, email: &str, password: &str) -> u16 {
-        let body = serde_json::json!({ "email": email, "password": password });
         let request = self.request(Method::POST, "/api/v1/auth/connexion");
-        let response = request.json(&body).send().await.unwrap();
+        let response = sign_in(request, email, password).await;
         if let Some(cookie) = cookie(&response) {
             self.cookie = Some(cookie);
         }
@@ -211,6 +226,17 @@ impl App {
             None => request,
         }
     }
+}
+
+/// Une seule connexion à la fois.
+///
+/// Un essai en cours compte comme un échec, et les tests partagent parfois la même application :
+/// ensemble, ils atteindraient la limite du compte administrateur.
+async fn sign_in(request: RequestBuilder, email: &str, password: &str) -> Response {
+    static TURN: Mutex<()> = Mutex::const_new(());
+    let _turn = TURN.lock().await;
+    let body = serde_json::json!({ "email": email, "password": password });
+    request.json(&body).send().await.unwrap()
 }
 
 /// Rend le code et le corps, sous forme de texte s'il n'est pas en JSON.

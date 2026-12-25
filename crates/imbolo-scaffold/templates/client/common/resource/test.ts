@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 const PATH = "/{{module}}/{{plural}}";
 const ITEM = { id: 3, {{json_sample}}{{item_links}} };
-const ADMIN = { id: 1, roles: ["admin"] };
+const ADMIN = { id: 1, roles: ["admin"], permissions: [] };
 
 test("liste les éléments et leurs actions", async () => {
   open(PATH, {

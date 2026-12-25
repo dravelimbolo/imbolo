@@ -2,6 +2,7 @@ import { Component, computed } from "@angular/core";
 import { RouterLink, RouterLinkActive } from "@angular/router";
 
 import { t } from "../api/language";
+import { canOpen } from "../api/session";
 import { accounts, screens } from "../generated/screens";
 import { Deconnexion } from "./deconnexion";
 import { injectSession } from "./session";
@@ -18,6 +19,6 @@ export class Menu {
   protected readonly session = injectSession();
   protected readonly hasAccounts = accounts.length > 0;
   protected readonly links = computed(() =>
-    screens.filter((screen) => screen.isPublic || this.session.data()),
+    screens.filter((screen) => canOpen(this.session.data(), screen)),
   );
 }

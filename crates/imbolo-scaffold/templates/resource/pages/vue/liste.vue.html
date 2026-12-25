@@ -2,27 +2,27 @@
   <Page :titre="frame.t(TITLE)">
     <div class="entete">
       <h1>{{ frame.t(TITLE) }}</h1>
-      <LienBouton v-if="can_write && !items.is_empty()" to="/{{module}}/pages/{{plural}}/ajout">{{ frame.t("Ajouter un élément") }}</LienBouton>
+      <LienBouton v-if="can_create && !items.is_empty()" to="/{{module}}/pages/{{plural}}/ajout">{{ frame.t("Ajouter un élément") }}</LienBouton>
     </div>
 {{filter_form}}    <EtatVide v-if="pages == 0 && list.is_filtered()" :titre="frame.t('Aucun résultat')" :message="frame.t('Aucun élément ne correspond à cette recherche.')">
       <LienBouton to="/{{module}}/pages/{{plural}}" genre="secondaire">{{ frame.t("Effacer la recherche") }}</LienBouton>
     </EtatVide>
     <EtatVide v-else-if="items.is_empty()" :titre="frame.t('Aucun élément')" :message="frame.t('Les éléments ajoutés apparaîtront ici.')">
       <LienBouton v-if="page > 0" :to="list.at(0)" genre="secondaire">{{ frame.t("Revenir au début de la liste") }}</LienBouton>
-      <LienBouton v-else-if="can_write" to="/{{module}}/pages/{{plural}}/ajout">{{ frame.t("Ajouter un élément") }}</LienBouton>
+      <LienBouton v-else-if="can_create" to="/{{module}}/pages/{{plural}}/ajout">{{ frame.t("Ajouter un élément") }}</LienBouton>
     </EtatVide>
     <Tableau v-else :legende="(frame.t(TITLE)) ~ ', ' ~ frame.t('page ' ~ (page + 1) ~ ' sur ' ~ pages)">
       <thead>
         <tr>
-{{headers}}{{file_headers}}          <th v-if="can_write" scope="col">{{ frame.t("Actions") }}</th>
+{{headers}}{{file_headers}}          <th v-if="can_update || can_delete" scope="col">{{ frame.t("Actions") }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="item in items" :key="item.id">
-{{cells}}{{file_cells}}          <td v-if="can_write">
+{{cells}}{{file_cells}}          <td v-if="can_update || can_delete">
             <div class="actions">
-              <a :href="'/{{module}}/pages/{{plural}}/' ~ item.id" :aria-label="frame.t('Modifier l\'élément ' ~ item.id)">{{ frame.t("Modifier") }}</a>
-              <a :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/suppression'" :aria-label="frame.t('Supprimer l\'élément ' ~ item.id)">{{ frame.t("Supprimer") }}</a>
+              <a v-if="can_update" :href="'/{{module}}/pages/{{plural}}/' ~ item.id" :aria-label="frame.t('Modifier l\'élément ' ~ item.id)">{{ frame.t("Modifier") }}</a>
+              <a v-if="can_delete" :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/suppression'" :aria-label="frame.t('Supprimer l\'élément ' ~ item.id)">{{ frame.t("Supprimer") }}</a>
             </div>
           </td>
         </tr>

@@ -116,16 +116,23 @@ async fn protege_les_donnees() {
     assert_eq!(app.get(PATH).await.0, 401);
     assert_eq!(app.post(PATH, json!({})).await.0, 401);
 
-    let (email, password) = (App::unique_email(), "une phrase assez longue");
-    app.register(&email, password).await;
-    assert_eq!(app.login(&email, password).await, 200);
+    app.login_as_member(&[]).await;
+    assert_eq!(app.get(PATH).await.0, 403);
+    app.login_as_member(&["{{module}}.{{plural}}.voir"]).await;
     assert_eq!(app.get(PATH).await.0, 200);
-{{choices_access}}    assert_eq!(app.post(PATH, json!({})).await.0, 403);
+{{choices_access}}    let url = format!("{PATH}/{}", i64::MAX);
+    assert_eq!(app.post(PATH, json!({})).await.0, 403);
+    assert_eq!(app.put(&url, json!({})).await.0, 403);
+    assert_eq!(app.delete(&url).await.0, 403);
+    // Chaque droit s'accorde séparément.
+    app.login_as_member(&["{{module}}.{{plural}}.supprimer"]).await;
+    assert_eq!(app.delete(&url).await.0, 404);
+    assert_eq!(app.put(&url, json!({})).await.0, 403);
 }
 "#;
 
 /// Règles d'accès et tests correspondants.
-fn access(resource: &Resource) -> [(&'static str, String); 4] {
+fn access(resource: &Resource) -> [(&'static str, String); 6] {
     let link = resource.fields.iter().find(|field| field.target.is_some());
     let choices = link.map(|field| {
         format!(
@@ -134,19 +141,22 @@ fn access(resource: &Resource) -> [(&'static str, String); 4] {
         )
     });
     let choices = choices.unwrap_or_default();
-    let [read, write, start, test] = if resource.is_public {
-        ["Access::Public", "Access::Public", PUBLIC_START, ""]
+    let (start, test) = if resource.is_public {
+        (PUBLIC_START, "")
     } else {
-        [
-            "Access::Authenticated",
-            "Access::Role(\"admin\")",
-            PROTECTED_START,
-            ACCESS_TEST,
-        ]
+        (PROTECTED_START, ACCESS_TEST)
+    };
+    let rule = |action: &str| {
+        if resource.is_public {
+            return "Access::Public".to_owned();
+        }
+        format!("Access::Permission(\"{}.{action}\")", resource.scope())
     };
     [
-        ("{{read}}", read.to_owned()),
-        ("{{write}}", write.to_owned()),
+        ("{{read}}", rule("voir")),
+        ("{{create}}", rule("ajouter")),
+        ("{{update}}", rule("modifier")),
+        ("{{delete}}", rule("supprimer")),
         ("{{start}}", start.to_owned()),
         (
             "{{access_test}}",

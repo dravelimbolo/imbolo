@@ -6,7 +6,7 @@ use super::{pascal, when};
 const READER_TEST: &str = r#"
 test("montre le fichier sans pouvoir le changer", async () => {
   open(`${PATH}/3/{{file_name}}`, {
-    "GET /auth/moi": [200, { id: 2, roles: [] }],
+    "GET /auth/moi": [200, { id: 2, roles: [], permissions: ["{{module}}.{{plural}}.voir"] }],
     [`GET ${PATH}/3`]: [200, item("avant.png")],
   });
   await screen.findByRole("img", { name: "avant.png" });

@@ -7,7 +7,7 @@ const screen: Screen = {
   title: t("{{title}}"),
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
-  routes: [
+{{screen_permission}}  routes: [
     {
       path: "",
       component: () => import("./Liste.vue"),

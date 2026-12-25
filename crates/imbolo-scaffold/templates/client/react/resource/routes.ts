@@ -9,7 +9,7 @@ const screen: Screen = {
   title: t("{{title}}"),
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
-  routes: [
+{{screen_permission}}  routes: [
     {
       index: true,
       lazy: async () => ({ Component: (await import("./Liste")).Liste }),
