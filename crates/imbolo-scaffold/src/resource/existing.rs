@@ -3,17 +3,15 @@
 use std::fs;
 use std::path::Path;
 
+use imbolo_codegen::description::comments;
 use imbolo_manifest::{Database, Manifest};
 use quote::ToTokens;
-use syn::{Attribute, Expr, ExprLit, Item, ItemStruct, Lit};
+use syn::{Expr, Item, ItemStruct, Lit};
 
 use super::{Attachment, Details, Field, FieldType, Resource, TextFormat, labels, rules};
 use crate::ScaffoldError;
 
-/// Début de la description d'un lien dans la requête de l'API.
-pub(super) const LINK: &str = "Identifiant de ";
-/// Comme [`LINK`], pour plusieurs éléments.
-pub(super) const LINKS: &str = "Identifiants de ";
+pub(super) use imbolo_codegen::description::{LINK, LINKS};
 
 impl Resource {
     /// Retrouve les champs dans la requête de l'API, et les fichiers dans sa réponse.
@@ -76,21 +74,6 @@ fn request(syntax: &syn::File) -> Option<&ItemStruct> {
         Item::Struct(item) if item.ident.to_string().ends_with("Request") => Some(item),
         _ => None,
     })
-}
-
-/// Lignes de la description, sans espaces autour.
-fn comments(attributes: &[Attribute]) -> Vec<String> {
-    let line = |attribute: &Attribute| {
-        let value = &attribute.meta.require_name_value().ok()?.value;
-        match value {
-            Expr::Lit(ExprLit {
-                lit: Lit::Str(text),
-                ..
-            }) => Some(text.value().trim().to_owned()),
-            _ => None,
-        }
-    };
-    attributes.iter().filter_map(line).collect()
 }
 
 fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {

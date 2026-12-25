@@ -10,10 +10,10 @@ use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, Item, Lit};
 
 use crate::module::layer_file;
-use crate::navigation;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::{Files, HEADER};
 use crate::{CodegenError, contract};
+use crate::{administration, navigation};
 
 const PATH: &str = "modules/auth/src/permissions.rs";
 /// La base garde un droit dans une colonne de cette longueur.
@@ -58,6 +58,13 @@ fn is_declared(root: &Path, manifest: &Manifest) -> Result<bool, CodegenError> {
 /// Droits de chaque élément, dans l'ordre où le code les cite.
 fn used(root: &Path, manifest: &Manifest) -> Result<BTreeMap<String, Vec<String>>, CodegenError> {
     let mut scopes = BTreeMap::<String, Vec<String>>::new();
+    if administration::is_installed(root) {
+        let permission = administration::PERMISSION.to_owned();
+        scopes.extend(
+            scope(administration::PERMISSION)
+                .map(|scope| (scope.to_owned(), vec![permission.clone()])),
+        );
+    }
     for module in manifest.modules().keys() {
         let mut paths = Vec::new();
         sources(

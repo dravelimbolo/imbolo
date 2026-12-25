@@ -18,7 +18,8 @@ use crate::topology::{
     APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
 use crate::{
-    CodegenError, certificates, client, deployment, events, navigation, permissions,
+    CodegenError, administration, certificates, client, deployment, events, navigation,
+    permissions,
     project::{self, Project},
 };
 
@@ -268,6 +269,10 @@ impl Generator<'_> {
         };
         let modules = self.modules()?;
         files.insert(source.join(main), self.application(&modules)?);
+        if self.has_administration() {
+            let text = administration::render(self.root, self.manifest)?;
+            files.insert(source.join("administration.rs"), text);
+        }
         let cargo = self.cargo(&package, &modules);
         files.insert(directory.join("Cargo.toml"), cargo);
         Ok(())
@@ -316,6 +321,9 @@ impl Generator<'_> {
         if self.has_pages() {
             dependencies.insert("interface".to_owned());
         }
+        if self.has_administration() {
+            dependencies.insert("imbolo-admin".to_owned());
+        }
         // Un service échange toujours avec l'application, qui relaie ses URL.
         let runtime = if processes(self.manifest).len() > 1 {
             "imbolo-runtime = { workspace = true, features = [\"remote\"] }\n"
@@ -359,6 +367,9 @@ impl Generator<'_> {
         body += &self.routers(&exposed)?;
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
+        if self.has_administration() {
+            text += "mod administration;\n";
+        }
         for name in &remote {
             let _ = writeln!(text, "mod {name}_client;");
         }
@@ -498,7 +509,40 @@ impl Generator<'_> {
         }
         let entries = navigation::entries(self.root, self.manifest)?;
         Ok(Some(format!(
-            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router(guard));\n"
+            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router({{guard}}));\n"
+        )))
+    }
+
+    /// Pages qui réunissent les modules. Le dernier espace reçoit le garde, sans copie inutile.
+    fn spaces(&self) -> Result<String, CodegenError> {
+        let spaces = [self.dashboard()?, self.administration()?];
+        let spaces: Vec<_> = spaces.into_iter().flatten().collect();
+        let last = spaces.len().saturating_sub(1);
+        let filled = spaces.iter().enumerate().map(|(rank, space)| {
+            let guard = if rank < last {
+                "guard.clone()"
+            } else {
+                "guard"
+            };
+            space.replace("{guard}", guard)
+        });
+        Ok(filled.collect())
+    }
+
+    fn has_administration(&self) -> bool {
+        self.process.service.is_none()
+            && self.has_pages()
+            && administration::is_installed(self.root)
+    }
+
+    /// L'espace d'administration appelle les mêmes routes, services relayés compris.
+    fn administration(&self) -> Result<Option<String>, CodegenError> {
+        if !self.has_administration() {
+            return Ok(None);
+        }
+        let name = application_name(self.root)?;
+        Ok(Some(format!(
+            "let space = imbolo_admin::router(Site::new(public.clone(), &[]), {name:?}, administration::RESOURCES, interface::administration::settings(), {{guard}});\nlet public = public.merge(space);\n"
         )))
     }
 
@@ -553,11 +597,11 @@ impl Generator<'_> {
             let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
         text += &self.documentation()?;
-        let dashboard = self.dashboard()?;
-        let guard = if dashboard.is_some() {
-            "guard.clone()"
-        } else {
+        let spaces = self.spaces()?;
+        let guard = if spaces.is_empty() {
             "guard"
+        } else {
+            "guard.clone()"
         };
         let _ = write!(text, ";\nlet public = routes.into_router({guard})");
         for name in self.relayed() {
@@ -565,7 +609,7 @@ impl Generator<'_> {
             let _ = write!(text, ".merge(remote::proxy({name:?}, \"{variable}\")?)");
         }
         text += ";\n";
-        text += &dashboard.unwrap_or_default();
+        text += &spaces;
         if self.process.service.is_none() && self.manifest.client().is_some() {
             // Les pages du serveur gardent l'adresse `/`.
             let is_home = !self.has_pages();

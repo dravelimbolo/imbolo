@@ -2,6 +2,8 @@
 
 use std::str::FromStr;
 
+use imbolo_codegen::description::{HINT, LABEL as FIELD, RESOURCE};
+
 use super::{Resource, pages};
 use crate::ScaffoldError;
 
@@ -118,10 +120,6 @@ impl Resource {
         places
     }
 }
-
-const FIELD: &str = "Libellé : ";
-const HINT: &str = "Aide : ";
-const RESOURCE: &str = "Libellés : ";
 
 /// Commentaire qui garde le libellé d'un champ. Un client ajouté plus tard le relit.
 pub(super) fn field_comment(label: Option<&String>, hint: Option<&String>) -> String {
