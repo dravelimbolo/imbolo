@@ -20,7 +20,7 @@ Ce projet suit le versionnement sémantique.
 12. `fw superuser` crée un administrateur, ou rend administrateur un compte existant.
 13. Un administrateur crée les comptes, par l'API ou par une page.
 14. Groupes et droits : `Access::Permission`, quatre droits par ressource, droits propres à un compte.
-15. Écrans d'administration des comptes, des groupes et des droits, dans les pages du serveur.
+15. Comptes, groupes et droits dans l'espace d'administration, avec recherche et pages. L'API de ces deux listes accepte `page`, `size` et `search`, et annonce son total.
 16. En-têtes CORS pour les sites de `FW_TRUSTED_ORIGINS`, qui peuvent maintenant lire les réponses.
 17. Thème `riviere`, sombre, appliqué par défaut aux pages et aux clients d'un projet neuf. `neutre` reste disponible.
 18. Espace d'administration sur `/administration`, avec `fw add admin` : listes, recherche, filtres, pagination, formulaires, fichiers et sa propre page de connexion.

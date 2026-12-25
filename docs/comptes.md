@@ -35,6 +35,12 @@ fw superuser
 | `PUT /api/v1/auth/groupes/{nom}/droits` | Remplacer les droits d'un groupe | Rôle `admin` |
 | `DELETE /api/v1/auth/groupes/{nom}` | Supprimer un groupe | Rôle `admin` |
 
+Les listes des comptes et des groupes acceptent `page`, `size` et `search`, et annoncent leur total dans l'en-tête `x-total-count` :
+
+```http
+GET /api/v1/auth/comptes?search=exemple.fr&page=0&size=20
+```
+
 Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
 
 | Requête | Effet | Accès |
@@ -50,15 +56,14 @@ Si le projet a l'[interface](interface.md) `serveur`, `fw add auth` ajoute aussi
 |---|---|
 | `/auth/pages/connexion` | Connexion, puis retour à la page demandée |
 | `/auth/pages/inscription` | Création de son compte, si l'inscription est ouverte |
-| `/auth/pages/comptes` et `/nouveau` | Liste des comptes et création, avec le rôle `admin` |
-| `/auth/pages/comptes/droits/{id}` | Groupes et droits d'un compte, avec le rôle `admin` |
-| `/auth/pages/groupes`, `/nouveau`, `/modifier/{nom}` et `/supprimer/{nom}` | Groupes et grille de leurs droits, avec le rôle `admin` |
 | `/auth/pages/compte` | Compte, sécurité et fournisseurs externes |
 | `/auth/pages/liaison/{fournisseur}` et `/retrait` | Relier ou retirer un fournisseur, après confirmation du mot de passe |
 | `/auth/pages/preferences` | Langue et fuseau |
 | `/auth/pages/mot-de-passe` | Changement de mot de passe |
 | `/auth/pages/mot-de-passe/oubli` et `/choix` | Mot de passe oublié, avec l'envoi de messages |
 | `/auth/pages/double-authentification` | Activation avec un code QR, puis codes de secours |
+
+Les comptes des autres personnes, les groupes et leurs droits se gèrent dans l'[administration](administration.md), ajoutée par `fw add admin`.
 
 Les gabarits sont dans `modules/auth/templates`. Un mot de passe refusé n'est jamais réaffiché.
 

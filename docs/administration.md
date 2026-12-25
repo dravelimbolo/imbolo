@@ -55,6 +55,19 @@ Les écrans appellent l'API avec la session de la personne. Une règle écrite d
 
 Ils se donnent à une personne ou à un groupe, voir [Comptes](comptes.md).
 
+## Comptes et groupes
+
+Le rôle `admin` ouvre deux rubriques de plus, `/administration/auth/comptes` et `/administration/auth/groupes`.
+
+| Page | Contenu |
+|---|---|
+| Comptes | Liste avec recherche et pages, création d'un compte |
+| Un compte | Ses groupes, puis ses droits propres. « par un groupe » signale un droit déjà reçu |
+| Groupes | Liste avec le nombre de membres, création d'un groupe |
+| Un groupe | Ses droits, une ligne par élément et une colonne par action |
+
+Une personne nouvelle reçoit d'abord un groupe, par exemple `vendeurs`. Un droit propre sert seulement à une exception.
+
 ## Présenter une ressource
 
 `interface/src/administration.rs` appartient au projet.
@@ -169,6 +182,6 @@ Le formulaire porte une empreinte de ce qu'il montrait. Si l'élément a changé
 
 1. Entre la vérification de l'empreinte et l'écriture, une autre modification reste possible pendant un très court instant.
 2. Un élément lié se crée dans sa propre page, pas dans le formulaire qui l'utilise.
-3. Les comptes, les groupes et « Mon compte » s'ouvrent dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages.
+3. « Mon compte » s'ouvre dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages. Un compte ne se supprime pas encore.
 4. Il n'y a pas encore d'action sur plusieurs lignes ni d'historique des modifications.
 5. Une API écrite autrement que par `fw generate resource` n'apparaît pas.

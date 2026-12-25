@@ -100,7 +100,7 @@ Les nombres viennent des listes de l'API, avec la session de la personne : les d
 
 Le module `auth` vérifie les sessions. S'il est lui-même un service arrêté, personne n'est reconnu et seules les ressources publiques s'affichent.
 
-La page se modifie dans `interface/templates/tableau_de_bord.html`. Un administrateur y trouve aussi les liens vers les [comptes et les groupes](comptes.md#groupes-et-droits).
+La page se modifie dans `interface/templates/tableau_de_bord.html`.
 
 ## Limite
 
