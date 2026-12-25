@@ -9,9 +9,13 @@ use syn::{Expr, Item, Lit};
 use crate::module::layer_file;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
-use crate::{CodegenError, contract};
+use crate::{CodegenError, contract, permissions};
 
 pub(crate) const PATH: &str = "interface/templates/generated/navigation.html";
+const ADMINISTRATION: &str = r#"{% if frame.has_role("admin") %}
+  <a href="/auth/pages/comptes"{% if frame.is_current("/auth/pages/comptes") || frame.is_current("/auth/pages/groupes") %} aria-current="page"{% endif %}>{{ frame.t("Administration") }}</a>
+{% endif %}
+"#;
 const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
   <a class="compte" href="/auth/pages/compte"{% if frame.is_current("/auth/pages/compte") %} aria-current="page"{% endif %}>{{ frame.t("Mon compte") }}</a>
   <form method="post" action="/auth/pages/deconnexion"><button class="bouton bouton-discret" type="submit">{{ frame.t("Se déconnecter") }}</button></form>
@@ -20,15 +24,24 @@ const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
 {% endif %}
 "#;
 
+const ADMINISTRATION_PAGES: &str = "modules/auth/src/pages/groups.rs";
+
 /// Écran d'une ressource.
 pub(crate) struct Screen {
     /// Chemin des pages dans le module.
     path: String,
     /// Chemin de l'API dans le module.
     api: String,
-    title: String,
-    /// Vrai si la lecture ne demande pas de connexion.
-    is_public: bool,
+    pub(crate) title: String,
+    reader: Reader,
+}
+
+/// Personnes qui peuvent lire une ressource, donc voir son lien.
+enum Reader {
+    Everyone,
+    Member,
+    Role(String),
+    Permission(String),
 }
 
 /// Indique si le projet a des pages de connexion.
@@ -127,7 +140,7 @@ pub(crate) fn screen(
             message: "la constante PATH doit être un texte".to_owned(),
         })?,
         title: text("TITLE")?,
-        is_public: is_public(&api),
+        reader: reader(&api),
     }))
 }
 
@@ -148,9 +161,26 @@ fn constant(syntax: &syn::File, name: &str) -> Option<String> {
     }
 }
 
-fn is_public(api: &syn::File) -> bool {
-    matches!(expression(api, "READ"), Some(Expr::Path(rule))
-        if rule.path.segments.last().is_some_and(|last| last.ident == "Public"))
+/// Une règle inconnue montre le lien aux personnes connectées : l'API garde le dernier mot.
+fn reader(api: &syn::File) -> Reader {
+    match expression(api, "READ") {
+        Some(Expr::Path(rule)) => match rule.path.segments.last() {
+            Some(last) if last.ident == "Public" => Reader::Everyone,
+            _ => Reader::Member,
+        },
+        Some(Expr::Call(rule)) => match permissions::rule(rule) {
+            Some((name, text)) if name == "Permission" && permissions::scope(&text).is_some() => {
+                Reader::Permission(text)
+            }
+            Some((name, text)) if name == "Role" && text.chars().all(is_role) => Reader::Role(text),
+            _ => Reader::Member,
+        },
+        _ => Reader::Member,
+    }
+}
+
+fn is_role(letter: char) -> bool {
+    letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '_'
 }
 
 pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, CodegenError> {
@@ -160,6 +190,9 @@ pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, Codegen
     }
     for (module, screen) in screens(root, manifest)? {
         links += &link(module, &screen);
+    }
+    if root.join(ADMINISTRATION_PAGES).is_file() {
+        links += ADMINISTRATION;
     }
     let accounts = if has_accounts(root) { ACCOUNTS } else { "" };
     if links.is_empty() && accounts.is_empty() {
@@ -177,13 +210,16 @@ fn anchor(path: &str, title: &str) -> String {
     )
 }
 
-/// Un écran réservé n'apparaît qu'aux personnes connectées.
+/// Un écran réservé n'apparaît qu'aux personnes qui peuvent le lire.
 fn link(module: &str, screen: &Screen) -> String {
     let link = anchor(&format!("/{module}{}", screen.path), &screen.title);
-    if screen.is_public {
-        return link;
-    }
-    format!("  {{% if frame.is_signed_in() %}}\n{link}  {{% endif %}}\n")
+    let condition = match &screen.reader {
+        Reader::Everyone => return link,
+        Reader::Member => "is_signed_in()".to_owned(),
+        Reader::Role(role) => format!("has_role({role:?})"),
+        Reader::Permission(permission) => format!("can({permission:?})"),
+    };
+    format!("  {{% if frame.{condition} %}}\n{link}  {{% endif %}}\n")
 }
 
 /// Le chemin est écrit par le développeur : il ne doit former ni balise ni instruction.
