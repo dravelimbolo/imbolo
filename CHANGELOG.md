@@ -21,6 +21,7 @@ Ce projet suit le versionnement sémantique.
 
 1. La documentation de `POST /notifications` annonçait 200 au lieu de 202.
 2. Un client refusait une date obligatoire avec un libellé.
+3. `fw check` échouait avec un tableau de bord et aucune ressource.
 
 ## 0.1.0, à dater le jour de la publication
 
