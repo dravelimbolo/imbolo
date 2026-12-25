@@ -19,8 +19,9 @@ use crate::protection::Door;
 
 /// Sert chaque connexion jusqu'à la fin de `stop`, puis termine les réponses commencées.
 ///
-/// `patience` borne l'attente des en-têtes et celle de la demande suivante. Sans elle, un client
-/// muet garderait sa connexion sans fin.
+/// `patience` borne l'attente des en-têtes et celle de la demande suivante : un client muet ne
+/// garde pas sa connexion. Elle ne vise que les clients comptés par `door`. Un serveur frontal
+/// connu et l'application réutilisent leurs connexions : les fermer ferait échouer la suivante.
 pub(super) async fn run(
     mut listener: impl Listener<Addr = SocketAddr>,
     router: Router,
@@ -29,8 +30,9 @@ pub(super) async fn run(
     stop: impl Future<Output = ()>,
 ) -> io::Result<()> {
     let mut stop = pin!(stop);
-    let mut builder = http1::Builder::new();
-    builder
+    let patient = http1::Builder::new();
+    let mut hurried = http1::Builder::new();
+    hurried
         .timer(TokioTimer::new())
         .header_read_timeout(patience);
     // Un receveur par connexion ouverte : leur disparition marque la fin.
@@ -45,6 +47,8 @@ pub(super) async fn run(
         let Ok(place) = entered.transpose() else {
             continue;
         };
+        let place = place.flatten();
+        let builder = if place.is_some() { &hurried } else { &patient };
         let service = Extension(ConnectInfo(address)).layer(router.clone());
         let service = TowerToHyperService::new(service);
         let connection = builder.serve_connection(TokioIo::new(stream), service);
@@ -87,21 +91,28 @@ mod tests {
 
     /// Sert deux connexions au plus. La réponse prend 300 millisecondes.
     async fn start() -> (SocketAddr, oneshot::Sender<()>, tokio::task::JoinHandle<()>) {
+        start_behind("").await
+    }
+
+    async fn start_behind(
+        proxies: &str,
+    ) -> (SocketAddr, oneshot::Sender<()>, tokio::task::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let slow = get(|| async {
             tokio::time::sleep(Duration::from_millis(300)).await;
             "ok"
         });
-        let door = Door::from_env(&Limits {
+        let limits = Limits {
             connections_per_client: 2,
             ..Limits::default()
-        });
+        };
+        let door = Door::behind(proxies, &limits).unwrap();
         let (stop, stopped) = oneshot::channel();
         let server = tokio::spawn(async move {
             let stopped = async { drop(stopped.await) };
             let router = Router::new().route("/", slow);
-            run(listener, router, door.ok(), PATIENCE, stopped)
+            run(listener, router, Some(door), PATIENCE, stopped)
                 .await
                 .unwrap();
         });
@@ -131,6 +142,27 @@ mod tests {
         let mut honest = TcpStream::connect(address).await.unwrap();
         honest.write_all(REQUEST).await.unwrap();
         assert!(read(&mut honest).await.ends_with("ok"));
+    }
+
+    #[tokio::test]
+    async fn garde_la_connexion_d_un_serveur_frontal() {
+        let (address, _stop, _) = start_behind("127.0.0.1").await;
+        // Plus que la limite d'une adresse, et inactives plus longtemps que le délai.
+        let mut streams = Vec::new();
+        for _ in 0..4 {
+            streams.push(TcpStream::connect(address).await.unwrap());
+        }
+        for _ in 0..2 {
+            tokio::time::sleep(PATIENCE * 2).await;
+            for stream in &mut streams {
+                stream.write_all(REQUEST).await.unwrap();
+                let mut answer = vec![0; 512];
+                let size = timeout(LONG, stream.read(&mut answer)).await;
+                let size = size.unwrap().unwrap();
+                let answer = String::from_utf8_lossy(&answer[..size]);
+                assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+            }
+        }
     }
 
     #[tokio::test]

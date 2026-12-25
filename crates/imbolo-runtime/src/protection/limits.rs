@@ -37,7 +37,8 @@ pub struct Limits {
     pub requests_per_client: u32,
     /// Connexions ouvertes ensemble par une adresse.
     pub connections_per_client: u32,
-    /// Attente maximale des en-têtes, et de la demande suivante sur une connexion.
+    /// Attente maximale des en-têtes, et de la demande suivante sur une connexion. Un serveur
+    /// frontal déclaré n'y est pas soumis.
     pub patience: Duration,
     /// Connexions WebSocket ouvertes ensemble.
     pub sockets: u32,
@@ -57,7 +58,6 @@ impl Default for Limits {
             requests: 1000,
             requests_per_client: 100,
             connections_per_client: 500,
-            // Plus long que l'attente des serveurs frontaux courants : eux ferment les premiers.
             patience: Duration::from_secs(75),
             sockets: 1000,
             sockets_per_client: 20,

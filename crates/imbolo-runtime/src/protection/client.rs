@@ -100,6 +100,12 @@ impl Door {
         Ok(Self::new(Origins::from_env()?, limits))
     }
 
+    /// Porte derrière ces serveurs frontaux.
+    #[cfg(test)]
+    pub(crate) fn behind(proxies: &str, limits: &Limits) -> io::Result<Self> {
+        Ok(Self::new(Origins::new(proxies, None)?, limits))
+    }
+
     fn new(origins: Origins, limits: &Limits) -> Self {
         Self {
             proxies: origins.proxies,
