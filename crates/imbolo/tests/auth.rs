@@ -5,17 +5,67 @@
 mod common;
 
 use std::fs;
+use std::io::Write;
+use std::path::Path;
+use std::process::Stdio;
 
-use common::{fw, snapshot, succeeds};
+use common::{command, fw, snapshot, succeeds};
 
 #[test]
 fn ajoute_des_comptes_prets_a_l_emploi() {
-    adds_accounts("aucun", &["mail", "auth"]);
+    adds_accounts("aucun", &["mail", "auth"], false);
 }
 
 #[test]
 fn ajoute_des_comptes_et_leurs_pages() {
-    adds_accounts("serveur", &["auth", "mail"]);
+    adds_accounts("serveur", &["auth", "mail"], true);
+}
+
+#[test]
+fn cree_un_super_utilisateur() {
+    let parent = tempfile::tempdir().unwrap();
+    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    let root = parent.path().join("essai");
+    let refused = superuser(&root, &["--email", "ada@exemple.fr"], "");
+    assert!(refused.1.contains("fw add auth"), "{refused:?}");
+    succeeds(&fw(&root, &["add", "auth"]));
+
+    let ada = ["--email", "ada@exemple.fr"];
+    let password = "une phrase assez longue\n";
+    let pending = superuser(&root, &ada, password);
+    assert!(
+        pending.1.contains("lancer d'abord fw migrate"),
+        "{pending:?}"
+    );
+    succeeds(&fw(&root, &["migrate"]));
+    let short = superuser(&root, &ada, "court\n");
+    assert!(!short.0 && short.1.contains("12 caractères"), "{short:?}");
+    let created = superuser(&root, &ada, password);
+    assert!(created.0, "{created:?}");
+    // Le relancer ne change ni le rôle ni le mot de passe.
+    let again = superuser(&root, &ada, "une tout autre phrase\n");
+    assert!(
+        again.0 && again.1.contains("déjà administrateur"),
+        "{again:?}"
+    );
+}
+
+/// Rend le succès et tout ce qui est affiché. Le mot de passe arrive par l'entrée.
+fn superuser(root: &Path, arguments: &[&str], input: &str) -> (bool, String) {
+    let arguments = [&["superuser"], arguments].concat();
+    let mut process = command(env!("CARGO_BIN_EXE_fw"), root, &arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Un refus peut arriver avant la lecture de l'entrée.
+    let _ = process.stdin.take().unwrap().write_all(input.as_bytes());
+    let output = process.wait_with_output().unwrap();
+    let text = [output.stdout, output.stderr].concat();
+    let text = String::from_utf8(text).unwrap();
+    assert!(input.is_empty() || !text.contains(input.trim()), "{text}");
+    (output.status.success(), text)
 }
 
 #[test]
@@ -32,7 +82,7 @@ fn refuse_un_tableau_de_bord_sans_pages() {
 }
 
 /// Les messages s'ajoutent avant ou après les comptes, avec le même résultat.
-fn adds_accounts(interface: &str, additions: &[&str]) {
+fn adds_accounts(interface: &str, additions: &[&str], opens: bool) {
     let parent = tempfile::tempdir().unwrap();
     let create = ["new", "essai", "--no-git", "--interface", interface];
     succeeds(&fw(parent.path(), &create));
@@ -55,8 +105,14 @@ fn adds_accounts(interface: &str, additions: &[&str]) {
     let text = text.replacen("schema = 1", "schema = 1\nlangues = [\"fr\", \"en\"]", 1);
     fs::write(&manifest, text).unwrap();
     succeeds(&fw(&root, &["generate", "wiring"]));
-    let module = fs::read_to_string(root.join("modules/auth/src/lib.rs")).unwrap();
+    let path = root.join("modules/auth/src/lib.rs");
+    let module = fs::read_to_string(&path).unwrap();
     assert!(module.contains("with_mailer(mailer)"), "{module}");
+    let closed = "open_registration: false";
+    assert!(module.contains(closed), "{module}");
+    if opens {
+        fs::write(&path, module.replace(closed, "open_registration: true")).unwrap();
+    }
     succeeds(&fw(&root, &["check", "--skip", "audit"]));
     let before = snapshot(&root);
     assert_eq!(fw(&root, &["add", "auth"]).status.code(), Some(2));
