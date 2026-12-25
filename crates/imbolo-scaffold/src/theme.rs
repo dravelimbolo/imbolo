@@ -121,6 +121,8 @@ const RIVER: Files = files![
     "interface/styles/theme.css" from "styles/theme.css",
     "interface/styles/tokens.css" from "tokens.css",
     "interface/styles/riviere/paysage.svg" from "styles/riviere/paysage.svg",
+    "interface/styles/riviere/boite.svg" from "styles/riviere/boite.svg",
+    "interface/styles/riviere/rive.svg" from "styles/riviere/rive.svg",
     "interface/styles/riviere/symbole.svg" from "styles/riviere/symbole.svg",
 ];
 

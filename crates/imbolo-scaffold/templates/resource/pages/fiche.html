@@ -1,0 +1,21 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{item_title}}{% endblock %}
+
+{% block contenu %}
+<p class="retour"><a href="/{{module}}/pages/{{plural}}">{% call ui::icone("retour") %}{% endcall %}{{ frame.t(TITLE) }}</a></p>
+<article class="fiche{{sheet_class}}">
+{{sheet_picture}}  <div class="fiche-texte">
+    <h1>{{item_title}}</h1>
+{{sheet_facts}}{{sheet_texts}}    <dl class="valeurs">
+{{sheet_details}}    </dl>
+    {% if can_update || can_delete %}
+    <div class="actions">
+      {% if can_update %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/" ~ item.id, frame.t("Modifier"), icone="modifier") %}{% endcall %}{% endif %}
+      {% if can_delete %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/" ~ item.id ~ "/suppression", frame.t("Supprimer"), "secondaire", icone="supprimer") %}{% endcall %}{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

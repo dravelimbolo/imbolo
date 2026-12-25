@@ -1,5 +1,6 @@
 //! Pages d'une ressource, ajoutées si le projet a des écrans rendus par le serveur.
 
+mod layout;
 mod vue;
 
 use std::path::Path;
@@ -19,7 +20,10 @@ macro_rules! template {
 
 const CONTROLLER: &str = template!("pages.rs.txt");
 const TEST: &str = template!("test.rs.txt");
-const SCREENS: [(&str, &str); 3] = [
+const TABLE: &str = template!("tableau.html");
+const GRID: &str = template!("grille.html");
+const SCREENS: &[(&str, &str)] = &[
+    ("fiche", template!("fiche.html")),
     ("liste", template!("liste.html")),
     ("formulaire", template!("formulaire.html")),
     ("suppression", template!("suppression.html")),
@@ -29,7 +33,7 @@ const SCREENS: [(&str, &str); 3] = [
 const FILE_SCREEN: (&str, &str) = ("fichier", template!("fichier.html"));
 const VUE_FILE_SCREEN: (&str, &str) = ("fichier", template!("vue/fichier.vue.html"));
 
-const VUE_SCREENS: [(&str, &str); 3] = [
+const VUE_SCREENS: &[(&str, &str)] = &[
     ("liste", template!("vue/liste.vue.html")),
     ("formulaire", template!("vue/formulaire.vue.html")),
     ("suppression", template!("vue/suppression.vue.html")),
@@ -133,7 +137,7 @@ pub(super) fn write(
     let file = directory.join(format!("{controller}.rs"));
     workspace.create(&file, &fill(CONTROLLER))?;
     workspace.declare(&directory.join("mod.rs"), &controller, "URL publiques.")?;
-    for (screen, template) in screens.into_iter().chain(own_file) {
+    for (screen, template) in screens.iter().copied().chain(own_file) {
         let path = module.join(format!("templates/{name}/{screen}.{extension}"));
         workspace.create(&path, &fill(template))?;
     }
@@ -147,12 +151,22 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let template =
         |name| format!("#[derive(Template)]\n#[template(path = \"{{{{name}}}}/{name}.html\")]");
     let listed = |line: &dyn Fn(&Field) -> String| {
-        let fields = resource.fields.iter().filter(|field| field.is_listed());
-        fields.map(line).collect()
+        let columns = layout::columns(resource).into_iter();
+        columns.map(line).collect()
     };
     vec![
         ("{{use_template}}", "use askama::Template;\n".to_owned()),
+        (
+            "{{items}}",
+            if resource.files.is_empty() {
+                TABLE
+            } else {
+                GRID
+            }
+            .to_owned(),
+        ),
         ("{{template:liste}}", template("liste")),
+        ("{{template:fiche}}", template("fiche")),
         ("{{template:formulaire}}", template("formulaire")),
         ("{{template:suppression}}", template("suppression")),
         ("{{form_fields}}", "    id: Option<i64>,\n".to_owned()),
@@ -173,10 +187,11 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
                 }
             }),
         ),
-        (
-            "{{cells}}",
-            listed(&|f| format!("      <td>{}</td>\n", displayed(f))),
-        ),
+        ("{{cells}}", cells(resource)),
+        ("{{picture}}", picture(resource)),
+        ("{{sheet_picture}}", sheet_picture(resource)),
+        ("{{sheet_texts}}", sheet_texts(resource)),
+        ("{{sheet_details}}", sheet_details(resource)),
         (
             "{{details}}",
             each(&|f| {
@@ -187,18 +202,71 @@ fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{inputs}}", each(&input)),
         ("{{filter_form}}", filter_form(resource)),
         files::page(resource, &template("fichier")),
-        (
-            "{{file_headers}}",
-            files_line(resource, "      <th scope=\"col\">{label}</th>\n"),
-        ),
-        (
-            "{{file_cells}}",
-            files_line(
-                resource,
-                "      <td><a href=\"/{{module}}/pages/{{plural}}/{{ item.id }}/{name}\">{{ frame.file(item.{name}) }}</a></td>\n",
-            ),
-        ),
     ]
+}
+
+/// La première colonne nomme l'élément et ouvre sa fiche.
+fn cells(resource: &Resource) -> String {
+    let columns = layout::columns(resource).into_iter().enumerate();
+    let cells = columns.map(|(index, field)| {
+        let value = displayed(field);
+        if index == 0 {
+            format!("      <th scope=\"row\"><a href=\"/{{{{module}}}}/pages/{{{{plural}}}}/{{{{ item.id }}}}/fiche\">{value}</a></th>\n")
+        } else {
+            format!("      <td>{value}</td>\n")
+        }
+    });
+    cells.collect()
+}
+
+/// Fichier montré comme image d'un élément, avec son adresse.
+fn picture(resource: &Resource) -> String {
+    let file = resource.files.first();
+    let line = |name: &str| {
+        format!(
+            "frame.image(item.{name}, \"/api/v1/{{{{module}}}}/{{{{plural}}}}/\" ~ item.id ~ \"/fichiers/{name}\")"
+        )
+    };
+    file.map(|file| line(&file.name)).unwrap_or_default()
+}
+
+fn sheet_picture(resource: &Resource) -> String {
+    if resource.files.is_empty() {
+        return String::new();
+    }
+    format!(
+        "  {{% call ui::image({}) %}}{{% endcall %}}\n",
+        picture(resource)
+    )
+}
+
+fn sheet_texts(resource: &Resource) -> String {
+    let texts = layout::long_texts(resource);
+    let texts = texts.map(|field| {
+        let name = &field.name;
+        let is_known = if field.optional {
+            format!("item.content.{name}.is_some()")
+        } else {
+            format!("!item.content.{name}.is_empty()")
+        };
+        format!(
+            "    {{% if {is_known} %}}<p class=\"fiche-recit\">{}</p>{{% endif %}}\n",
+            displayed(field)
+        )
+    });
+    texts.collect()
+}
+
+fn sheet_details(resource: &Resource) -> String {
+    let line = |label: String, value: String| {
+        format!("      <div><dt>{label}</dt><dd>{value}</dd></div>\n")
+    };
+    let fields = layout::details(resource).map(|field| line(text(field), displayed(field)));
+    let files = files_line(
+        resource,
+        "      <div><dt>{label}</dt><dd><a href=\"/{{module}}/pages/{{plural}}/{{ item.id }}/{name}\">{{ frame.file(item.{name}) }}</a></dd></div>\n",
+    );
+    fields.chain([files]).collect()
 }
 
 /// Une ligne par fichier joint. `{name}` et `{label}` sont remplis.
@@ -223,7 +291,41 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         ["", ""]
     };
+    // Une grille d'images mène à la fiche, qui porte les actions.
+    let has_row_actions = resource.files.is_empty();
+    let row = |line: &str| if has_row_actions { line } else { "" }.to_owned();
+    let sheet_class = if has_row_actions {
+        ""
+    } else {
+        " fiche-illustree"
+    };
+    let sheet_facts = if has_row_actions {
+        String::new()
+    } else {
+        format!(
+            "    <div class=\"fiche-tarif\">\n{}    </div>\n",
+            layout::summary(resource, "      ")
+        )
+    };
     vec![
+        ("{{item_title}}", layout::title(resource)),
+        ("{{card_facts}}", layout::summary(resource, "      ")),
+        ("{{sheet_class}}", sheet_class.to_owned()),
+        ("{{sheet_facts}}", sheet_facts),
+        (
+            "{{row_members}}",
+            row("    can_update: bool,\n    can_delete: bool,\n"),
+        ),
+        (
+            "{{row_rights}}",
+            row(
+                "    let can_update = frame.allows(UPDATE);\n    let can_delete = frame.allows(DELETE);\n",
+            ),
+        ),
+        (
+            "{{row_values}}",
+            row("        can_update,\n        can_delete,\n"),
+        ),
         ("{{zone_argument}}", argument.to_owned()),
         ("{{zone_parameter}}", parameter.to_owned()),
         ("{{title}}", resource.title()),
@@ -325,11 +427,17 @@ fn filter_form(resource: &Resource) -> String {
         format!("  {{% call ui::{call} %}}{{% endcall %}}\n")
     });
     let filters: String = filters.collect();
+    let filters = if filters.is_empty() {
+        filters
+    } else {
+        format!(
+            "  <details class=\"volet\"{{% if list.is_narrowed() %}} open{{% endif %}}>\n    <summary>{{{{ frame.t(\"Filtres\") }}}}</summary>\n    <div class=\"volet-champs\">\n{filters}{{% call ui::bouton(frame.t(\"Appliquer\"), \"secondaire\") %}}{{% endcall %}}\n    </div>\n  </details>\n"
+        )
+    };
     format!(
         r#"{{% if !items.is_empty() || list.is_filtered() %}}
 <form class="filtres" method="get" action="/{{{{module}}}}/pages/{{{{plural}}}}" role="search">
 {text}{filters}  {{% if !form.value("sort").is_empty() %}}<input type="hidden" name="sort" value="{{{{ form.value("sort") }}}}">{{% endif %}}
-  {{% call ui::bouton(frame.t("Rechercher"), "secondaire") %}}{{% endcall %}}
 </form>
 {{% endif %}}
 "#

@@ -4,8 +4,9 @@
 {% block titre %}{{ frame.t("{{label}}") }} : {% if id.is_some() %}{{ frame.t("modification") }}{% else %}{{ frame.t("ajout") }}{% endif %}{% endblock %}
 
 {% block contenu %}
+<p class="retour"><a href="/{{module}}/pages/{{plural}}">{% call ui::icone("retour") %}{% endcall %}{{ frame.t(TITLE) }}</a></p>
 <h1>{{ frame.t("{{label}}") }} : {% if id.is_some() %}{{ frame.t("modification") }}{% else %}{{ frame.t("ajout") }}{% endif %}</h1>
-<form class="formulaire" method="post" action="/{{module}}/pages/{{plural}}{% if let Some(id) = id %}/{{ id }}{% endif %}">
+<form class="formulaire formulaire-large" method="post" action="/{{module}}/pages/{{plural}}{% if let Some(id) = id %}/{{ id }}{% endif %}">
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
 {{inputs}}  <div class="actions">
     {% call ui::bouton(frame.t("Enregistrer l'élément")) %}{% endcall %}

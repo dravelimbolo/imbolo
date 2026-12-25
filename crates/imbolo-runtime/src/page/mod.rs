@@ -15,6 +15,7 @@ mod list;
 mod presentation;
 mod shown;
 mod site;
+mod span;
 mod total;
 mod visit;
 
@@ -37,6 +38,7 @@ pub use errors::{ErrorView, Pages};
 pub use list::List;
 pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
+pub use span::{Span, Step};
 pub use total::Total;
 pub use visit::{Answer, Sent, Visit};
 
@@ -130,6 +132,13 @@ impl Frame {
     pub fn file(&self, file: &Option<FileInfo>) -> String {
         let file = file.as_ref();
         file.map_or_else(|| self.t("Aucun fichier"), |file| file.name.clone())
+    }
+
+    /// Adresse d'une image jointe, ou un texte vide si le fichier manque ou n'est pas une image.
+    #[must_use]
+    pub fn image(&self, file: &Option<FileInfo>, address: impl Display) -> String {
+        let image = file.as_ref().filter(|file| file.is_image());
+        image.map_or_else(String::new, |_| address.to_string())
     }
 
     /// Indique si la personne est connectée.
