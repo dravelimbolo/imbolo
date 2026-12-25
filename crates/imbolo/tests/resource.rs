@@ -308,13 +308,13 @@ fn works_with(database: &str, variable: &str) {
     }
 }
 
+/// Projet réduit à son API.
+const BARE: [&str; 5] = ["new", "essai", "--no-git", "--interface", "aucun"];
+
 #[test]
 fn un_refus_ne_laisse_aucune_trace() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(
-        parent.path(),
-        &["new", "essai", "--no-git", "--interface", "aucun"],
-    ));
+    succeeds(&fw(parent.path(), &BARE));
     let root = parent.path().join("essai");
     let refused = |arguments: &[&str]| {
         let before = snapshot(&root);
