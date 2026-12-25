@@ -4,6 +4,8 @@
 //! titres dans un formulaire :
 //!
 //! ```text
+//! use imbolo_admin::{Icon, Settings};
+//!
 //! Settings::new().resource("catalogue.produits", |produits| {
 //!     produits
 //!         .icon(Icon::Package)
