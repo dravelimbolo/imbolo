@@ -183,6 +183,10 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         FULL,
         // Une seule carte par fiche, et des valeurs uniques courtes.
         "Carte fiche:Fiche,unique code:text,max=4,unique rang:int?,unique",
+        "Etiquette nom:text",
+        // Deux listes vers la même ressource, à côté d'un lien simple.
+        "Guide titre:text etiquettes:Etiquette,many produit:Produit relues:Etiquette,many --label etiquettes=Étiquettes",
+        "Dossier nom:text guides:Guide,many",
         // Rien que des liens.
         "Classement article:Article produit:Produit?",
     ] {
@@ -307,6 +311,7 @@ fn un_refus_ne_laisse_aucune_trace() {
         &["Produit", "a:Inconnu"],
         &["Produit", "a:Produit"],
         &["Produit", "a:Categorie_x"],
+        &["Produit", "nom:text", "a:Inconnu,many"],
     ] {
         refused(arguments);
     }

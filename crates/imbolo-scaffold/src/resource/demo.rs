@@ -248,9 +248,10 @@ fn number(field: &Field) -> String {
 /// Valeur qui change à chaque exemple, pour que les tris et la recherche se voient.
 fn value(field: &Field, title: &str) -> String {
     let value = match (&field.target, field.kind) {
+        (Some(target), FieldType::Links) => format!("vec![{}_id]", target.snake_name()),
         (Some(target), _) => format!("{}_id", target.snake_name()),
         (None, FieldType::Text) => text(field, title),
-        (None, FieldType::Integer | FieldType::Link) => number(field),
+        (None, FieldType::Integer | FieldType::Link | FieldType::Links) => number(field),
         (None, FieldType::Decimal) => {
             let scale = field.details.scale();
             let one = 10_i64.pow(scale);

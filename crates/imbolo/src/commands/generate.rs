@@ -35,7 +35,7 @@ pub struct Arguments {
     ///
     /// Types : text, longtext, email, url, phone, color, slug, choice=a/b, int, bool, date, datetime, file? pour un fichier joint, ou une ressource du module, comme categorie:Categorie.
     ///
-    /// Ajouter ? après le type si la valeur est facultative, puis les attributs, séparés par des virgules : unique, index, min=1, max=80, default=valeur.
+    /// Ajouter ? après le type si la valeur est facultative, puis les attributs, séparés par des virgules : unique, index, min=1, max=80, default=valeur. Après une ressource : unique pour un à un, many pour plusieurs à plusieurs.
     #[arg(required = true, value_name = "CHAMP")]
     fields: Vec<Part>,
     /// Module qui reçoit la ressource, créé au besoin [défaut : nom au pluriel]

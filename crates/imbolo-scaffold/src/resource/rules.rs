@@ -18,6 +18,9 @@ pub(super) fn validation(fields: &[Field]) -> String {
 
 fn check(field: &Field) -> Option<String> {
     let (name, details) = (&field.name, &field.details);
+    if field.is_many() {
+        return Some(format!("check.links(\"{name}\", &self.{name});\n"));
+    }
     let mut rules = String::new();
     match field.kind {
         FieldType::Text => {
@@ -161,6 +164,9 @@ impl Field {
             if details.format != TextFormat::Choice {
                 parts.push(format!("max_length = {}", grouped(details.length())));
             }
+        }
+        if self.is_many() {
+            parts.push("max_items = 500".to_owned());
         }
         if self.kind == FieldType::Integer {
             parts.extend(details.minimum.map(|n| format!("minimum = {}", grouped(n))));

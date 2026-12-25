@@ -104,6 +104,13 @@ impl Resource {
         if !shows_error(first) {
             return String::new();
         }
+        if first.is_many() {
+            return format!(
+                "  const field = screen.getByRole(\"group\", {{ name: \"{}\" }});\n  expect(field.getAttribute(\"aria-describedby\")).toBe(\"{}-erreur\");\n",
+                full_label(first),
+                first.name
+            );
+        }
         format!(
             "  const field = screen.getByLabelText(\"{}\");\n  expect(field.getAttribute(\"aria-invalid\")).toBe(\"true\");\n",
             full_label(first)
@@ -154,6 +161,7 @@ fn reader(field: &Field) -> &'static str {
         }
         (FieldType::Integer | FieldType::Link, false) => "integer",
         (FieldType::Integer | FieldType::Link, true) => "optionalInteger",
+        (FieldType::Links, _) => "integers",
         (FieldType::Boolean, false) => "flag",
         (FieldType::Boolean, true) => "optionalFlag",
         (FieldType::Instant, false) => "instant",
@@ -165,6 +173,7 @@ fn reader(field: &Field) -> &'static str {
 fn display(field: &Field) -> &'static str {
     match field.kind {
         FieldType::Decimal => "shownDecimal",
+        FieldType::Links => "shownList",
         FieldType::Date => "shownDate",
         FieldType::Instant => "shownInstant",
         _ if field.is_format(TextFormat::Choice) => "shownChoice",
@@ -205,7 +214,7 @@ fn start(field: &Field, path: &str, quote: char) -> String {
 }
 
 fn shows_error(field: &Field) -> bool {
-    ["Champ", "Choix", "ListeDeroulante", "Zone"].contains(&component(field))
+    ["Cases", "Champ", "Choix", "ListeDeroulante", "Zone"].contains(&component(field))
 }
 
 fn component(field: &Field) -> &'static str {
@@ -213,6 +222,7 @@ fn component(field: &Field) -> &'static str {
         (FieldType::Boolean, false) => "Case",
         (FieldType::Boolean, true) => "OuiNon",
         (FieldType::Link, _) => "Choix",
+        (FieldType::Links, _) => "Cases",
         _ => match field.details.format {
             TextFormat::Long => "Zone",
             TextFormat::Choice => "ListeDeroulante",
@@ -245,6 +255,10 @@ fn fill(field: &Field) -> String {
             "  await screen.findByRole(\"option\", {{ name: \"Choix {}\" }});\n  await user.selectOptions({target}, \"42\");\n",
             field.base()
         ),
+        (FieldType::Links, _) => format!(
+            "  await user.click(\n    await screen.findByRole(\"checkbox\", {{ name: \"Choix {}\" }}),\n  );\n",
+            field.base()
+        ),
         (FieldType::Date, _) => format!("  await user.type({target}, \"2026-07-14\");\n"),
         (FieldType::Instant, _) => {
             format!(
@@ -269,6 +283,11 @@ fn fill(field: &Field) -> String {
 
 /// Libellé affiché, exact : « Nom » ne doit pas désigner aussi « Nom complet ».
 fn full_label(field: &Field) -> String {
-    let suffix = if field.optional { " (facultatif)" } else { "" };
+    // Une liste de cases peut rester vide : elle est signalée comme facultative.
+    let suffix = if field.optional || field.is_many() {
+        " (facultatif)"
+    } else {
+        ""
+    };
     field.label() + suffix
 }

@@ -66,6 +66,12 @@ fn input(field: &Field) -> String {
             "      <Choix nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{item.{name}}} texte={{item.{base}}} choix={{{choices}.data}} erreur={{errors.{name} ?? {choices}.error?.message}}{optional} />\n"
         );
     }
+    if component == "Cases" {
+        let (base, choices) = (field.base(), variable(field));
+        return format!(
+            "      <Cases nom=\"{name}\" libelle={{t(\"{label}\")}} valeurs={{item.{name}}} textes={{item.{base}}} choix={{{choices}.data}} erreur={{errors.{name} ?? {choices}.error?.message}} />\n"
+        );
+    }
     if !["Champ", "ListeDeroulante", "Zone"].contains(&component) {
         return format!(
             "      <{component} nom=\"{name}\" libelle={{t(\"{label}\")}} valeur={{{}}} />\n",

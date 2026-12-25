@@ -12,6 +12,8 @@ use crate::ScaffoldError;
 
 /// Début de la description d'un lien dans la requête de l'API.
 pub(super) const LINK: &str = "Identifiant de ";
+/// Comme [`LINK`], pour plusieurs éléments.
+pub(super) const LINKS: &str = "Identifiants de ";
 
 impl Resource {
     /// Retrouve les champs dans la requête de l'API, et les fichiers dans sa réponse.
@@ -129,7 +131,15 @@ fn field(field: &syn::Field) -> Option<Field> {
     let label = labels::read_field(&comments);
     let mut details = specified(&comments, inner.is_some());
     details.hint = labels::read_hint(&comments);
-    if let Some((name, target)) = link(field) {
+    if let Some((name, target)) = link(field, "_ids", LINKS).filter(|_| text == "Vec<i64>") {
+        let links = Field::links(&name, &target).ok()?;
+        return Some(Field {
+            label,
+            details,
+            ..links
+        });
+    }
+    if let Some((name, target)) = link(field, "_id", LINK) {
         let link = Field::link(&name, &target, inner.is_some()).ok()?;
         return Some(Field {
             label,
@@ -187,10 +197,10 @@ fn specified(comments: &[String], is_optional: bool) -> Details {
 }
 
 /// Un lien se reconnaît à sa description, publiée aussi dans la documentation de l'API.
-fn link(field: &syn::Field) -> Option<(String, String)> {
+fn link(field: &syn::Field, suffix: &str, start: &str) -> Option<(String, String)> {
     let name = field.ident.as_ref()?.to_string();
-    let name = name.strip_suffix("_id")?;
+    let name = name.strip_suffix(suffix)?;
     let comments = comments(&field.attrs);
-    let target = comments.iter().find_map(|text| text.strip_prefix(LINK))?;
+    let target = comments.iter().find_map(|text| text.strip_prefix(start))?;
     Some((name.to_owned(), target.trim_end_matches('.').to_owned()))
 }

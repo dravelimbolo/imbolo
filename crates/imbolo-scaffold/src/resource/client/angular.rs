@@ -69,6 +69,12 @@ fn input(field: &Field) -> String {
     let element = match component(field) {
         "Case" => "app-case",
         "OuiNon" => "app-oui-non",
+        "Cases" => {
+            let (base, choices) = (field.base(), variable(field));
+            return format!(
+                "    <app-cases nom=\"{name}\" [libelle]=\"t('{label}')\" [valeurs]=\"item?.{name}\" [textes]=\"item?.{base}\" [choix]=\"{choices}.data()\" [erreur]=\"errors().{name} ?? {choices}.error()?.message\" />\n"
+            );
+        }
         "Choix" => {
             let (base, choices) = (field.base(), variable(field));
             let optional = if field.optional { " facultatif" } else { "" };

@@ -264,6 +264,11 @@ fn form_value(field: &Field) -> String {
         (FieldType::Instant, true) => {
             format!("content.{name}.map(|value| zone.input(value)).unwrap_or_default()")
         }
+        (FieldType::Links, _) => {
+            format!(
+                "content.{name}.iter().map(ToString::to_string).collect::<Vec<_>>().join(\",\")"
+            )
+        }
         (_, false) => format!("content.{name}.to_string()"),
         (_, true) => {
             format!("content.{name}.map(|value| value.to_string()).unwrap_or_default()")
@@ -310,7 +315,7 @@ fn filter_form(resource: &Resource) -> String {
     let filters = search::filters(resource).map(|field| {
         let (name, label) = (&field.name, field.label());
         let call = match field.kind {
-            FieldType::Link => format!("choix(form, \"{name}\", frame.t(\"{label}\"), choices.{name}, requis=false, filtre=true)"),
+            FieldType::Link | FieldType::Links => format!("choix(form, \"{name}\", frame.t(\"{label}\"), choices.{name}, requis=false, filtre=true)"),
             FieldType::Text => format!("liste_deroulante(form, \"{name}\", frame.t(\"{label}\"), {}, requis=false, filtre=true)", rules::list(&field.details.choices, '"')),
             _ => format!("oui_non(form, \"{name}\", frame.t(\"{label}\"), filtre=true)"),
         };
@@ -335,6 +340,7 @@ fn input(field: &Field) -> String {
     let call = match (field.kind, field.optional) {
         (FieldType::Boolean, false) => format!("case(form, \"{name}\", {label})"),
         (FieldType::Boolean, true) => format!("oui_non(form, \"{name}\", {label})"),
+        (FieldType::Links, _) => format!("cases(form, \"{name}\", {label}, choices.{name})"),
         (FieldType::Link, _) => {
             format!("choix(form, \"{name}\", {label}, choices.{name}{suffix})")
         }
@@ -365,7 +371,8 @@ fn input(field: &Field) -> String {
 
 /// Une saisie refusée revient avec l'erreur du champ. Sans champ obligatoire, rien à refuser.
 fn invalid_page(fields: &[Field]) -> String {
-    let is_checked = |field: &&Field| !field.optional && field.kind != FieldType::Boolean;
+    let is_checked =
+        |field: &&Field| !field.optional && field.kind != FieldType::Boolean && !field.is_many();
     let Some(field) = fields.iter().find(is_checked) else {
         return String::new();
     };

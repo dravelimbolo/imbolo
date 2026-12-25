@@ -1,9 +1,9 @@
 //! Lignes ajoutées aux modèles pour chaque lien vers une autre ressource.
 
-use std::collections::BTreeMap;
+mod storage;
 
 use super::target::Target;
-use super::{Field, Resource, files, sample};
+use super::{Field, Resource, sample};
 
 /// Un champ et la ressource qu'il vise.
 pub(super) struct Link<'a> {
@@ -32,6 +32,29 @@ impl Link<'_> {
         format!("{}_LINK", self.target.snake_name().to_ascii_uppercase())
     }
 
+    /// Vrai pour plusieurs éléments.
+    pub(super) fn is_many(&self) -> bool {
+        self.field.is_many()
+    }
+
+    /// Type du nom affiché, dans le métier et dans la réponse.
+    fn shown_type(&self) -> &'static str {
+        if self.is_many() {
+            "Vec<String>"
+        } else {
+            "Option<String>"
+        }
+    }
+
+    /// Type des éléments déjà choisis, à toujours proposer.
+    fn current_type(&self) -> &'static str {
+        if self.is_many() {
+            "Vec<i64>"
+        } else {
+            "Option<i64>"
+        }
+    }
+
     /// Identifiant enregistré, sous la forme d'une option.
     fn wanted(&self, content: &str) -> String {
         let path = format!("{content}.{}", self.field.name);
@@ -56,7 +79,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let mut values = domain(&links);
     values.extend(service(&links));
     values.push(mock(&links));
-    values.extend(storage(resource, &links));
+    values.extend(storage::values(resource, &links));
     values.extend(http(&links));
     values.extend(pages(&links));
     values.extend(sample::values(resource, &links));
@@ -74,7 +97,7 @@ fn when(links: &[Link<'_>], text: &str) -> String {
 
 fn domain(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     let members = each(links, |link| {
-        format!("pub {}: Option<String>,\n", link.name())
+        format!("pub {}: {},\n", link.name(), link.shown_type())
     });
     vec![
         (
@@ -89,7 +112,7 @@ fn domain(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
             when(
                 links,
                 &format!(
-                    "\n/// Noms des éléments liés. `None` si aucun élément n'est lié.\n#[derive(Debug, Clone, Default, PartialEq, Eq)]\npub struct {{{{Name}}}}Links {{\n{members}}}\n"
+                    "\n/// Noms des éléments liés. Rien si aucun élément n'est lié.\n#[derive(Debug, Clone, Default, PartialEq, Eq)]\npub struct {{{{Name}}}}Links {{\n{members}}}\n"
                 ),
             ),
         ),
@@ -108,14 +131,20 @@ fn domain(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
 fn service(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     let port = each(links, |link| {
         format!(
-            "    /// Éléments à proposer pour `{0}`, avec l'élément `current`.\n    async fn {1}_choices(&self, current: Option<i64>) -> imbolo_runtime::Result<Vec<imbolo_runtime::input::Choice>>;\n",
+            "    /// Éléments à proposer pour `{0}`, avec l'élément `current`.\n    async fn {1}_choices(&self, current: {2}) -> imbolo_runtime::Result<Vec<imbolo_runtime::input::Choice>>;\n",
             link.field.name,
-            link.name()
+            link.name(),
+            link.current_type()
         )
     });
     let checks = each(links, |link| {
         let (name, field) = (link.name(), &link.field.name);
-        let is_absent = if link.field.optional {
+        let is_absent = if link.is_many() {
+            // Un identifiant répété compte une fois.
+            format!(
+                "links.{name}.len() < content.{field}.iter().collect::<std::collections::BTreeSet<_>>().len()"
+            )
+        } else if link.field.optional {
             format!("content.{field}.is_some() && links.{name}.is_none()")
         } else {
             format!("links.{name}.is_none()")
@@ -126,9 +155,10 @@ fn service(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     });
     let methods = each(links, |link| {
         format!(
-            "\n    /// Éléments à proposer pour `{0}`, avec l'élément `current`.\n    pub async fn {1}_choices(&self, current: Option<i64>) -> Result<Vec<imbolo_runtime::input::Choice>> {{\n        self.repository.{1}_choices(current).await\n    }}\n",
+            "\n    /// Éléments à proposer pour `{0}`, avec l'élément `current`.\n    pub async fn {1}_choices(&self, current: {2}) -> Result<Vec<imbolo_runtime::input::Choice>> {{\n        self.repository.{1}_choices(current).await\n    }}\n",
             link.field.name,
-            link.name()
+            link.name(),
+            link.current_type()
         )
     });
     vec![
@@ -165,11 +195,19 @@ fn service(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
 fn mock(links: &[Link<'_>]) -> (&'static str, String) {
     let mock = each(links, |link| {
         format!(
-            "\nasync fn {}_choices(&self, _current: Option<i64>) -> Result<Vec<imbolo_runtime::input::Choice>> {{ Ok(Vec::new()) }}\n",
-            link.name()
+            "\nasync fn {}_choices(&self, _current: {}) -> Result<Vec<imbolo_runtime::input::Choice>> {{ Ok(Vec::new()) }}\n",
+            link.name(),
+            link.current_type()
         )
     });
     let mock_links = each(links, |link| {
+        if link.is_many() {
+            return format!(
+                "{}: content.{}.iter().filter(|id| **id > 0).map(ToString::to_string).collect(),\n",
+                link.name(),
+                link.field.name
+            );
+        }
         format!(
             "{}: {}.filter(|id| *id > 0).map(|id| id.to_string()),\n",
             link.name(),
@@ -189,7 +227,9 @@ fn mock(links: &[Link<'_>]) -> (&'static str, String) {
 
 fn refused_link(link: &Link<'_>) -> String {
     let field = &link.field.name;
-    let value = if link.field.optional {
+    let value = if link.is_many() {
+        "vec![-1]"
+    } else if link.field.optional {
         "Some(-1)"
     } else {
         "-1"
@@ -199,159 +239,14 @@ fn refused_link(link: &Link<'_>) -> String {
     )
 }
 
-fn storage(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
-    let mut values = stored(resource, links);
-    // Deux champs peuvent viser la même ressource.
-    let targets: BTreeMap<_, _> = links.iter().map(|link| (link.constant(), link)).collect();
-    let names = targets.into_iter().map(|(constant, link)| {
-        let table = link.table();
-        let (order, shown) = link.target.shown().map_or_else(
-            || ("Id".to_owned(), "row.id.to_string()".to_owned()),
-            |field| (pascal(&field.name), format!("row.{}", field.name)),
-        );
-        format!(
-            "/// Lien vers {}, avec le nom affiché pour chaque élément.\nconst {constant}: Target<{table}::Entity> = Target {{\n    id: {table}::Column::Id,\n    order: {table}::Column::{order},\n    name: |row| (row.id, {shown}),\n}};\n\n",
-            link.target.name
-        )
-    });
-    let names = names.collect();
-    let keys = each(links, |link| {
-        let target = link.resource();
-        format!(
-            "\n.foreign_key(&mut links::key(TABLE, \"{}\", \"{}_{}\"))",
-            link.field.name, target.module, target.plural
-        )
-    });
-    let indexes = each(links, |link| {
-        format!(
-            "?;\n        links::create_index(manager, TABLE, \"{}\").await",
-            link.field.name
-        )
-    });
-    values.extend([
-        ("{{links_names}}", names),
-        (
-            "{{target_import}}",
-            when(links, "use imbolo_data::links::{self, Target};\n"),
-        ),
-        ("{{keys}}", keys),
-        ("{{indexes}}", indexes),
-    ]);
-    values
+/// Constante qui désigne la table de liaison d'un champ, dans le stockage.
+pub(super) fn join_constant(field: &Field) -> String {
+    format!("{}_JOIN", field.base().to_ascii_uppercase())
 }
 
-/// Lecture des noms d'une page, une fois par lien et non par ligne.
-fn completed(resource: &Resource, links: &[Link<'_>]) -> (&'static str, String) {
-    let read = each(links, |link| {
-        let field = &link.field.name;
-        let ids = if link.field.optional {
-            format!("filter_map(|row| row.{field})")
-        } else {
-            format!("map(|row| row.{field})")
-        };
-        format!(
-            "let {}_names = {}.names(&self.database, rows.iter().{ids}).await?;\n",
-            link.name(),
-            link.constant()
-        )
-    });
-    let placed = each(links, |link| {
-        let (name, field) = (link.name(), &link.field.name);
-        if link.field.optional {
-            format!("{name}: row.{field}.and_then(|id| {name}_names.get(&id).cloned()),\n")
-        } else {
-            format!("{name}: {name}_names.get(&row.{field}).cloned(),\n")
-        }
-    });
-    let (link_names, member) = if links.is_empty() {
-        (String::new(), "")
-    } else {
-        let names =
-            format!("            let links = {{{{Name}}}}Links {{\n{placed}            }};\n");
-        (names, "links, ")
-    };
-    let read = read + &files::described(resource);
-    let placed = link_names + &files::placed(resource);
-    let members = format!("{member}{}", files::completed(resource));
-    let text = format!(
-        "\nimpl Database{{{{Name}}}}Repository {{\n    /// Ajoute ce qui est lu dans d'autres tables, en une requête par champ.\n    async fn complete(&self, rows: Vec<Model>) -> imbolo_runtime::Result<Vec<{{{{Name}}}}>> {{\n{read}        Ok(rows.into_iter().map(|row| {{\n{placed}            {{{{Name}}}} {{ {members}..row.into() }}\n        }}).collect())\n    }}\n}}\n"
-    );
-    let is_simple = links.is_empty() && resource.files.is_empty();
-    (
-        "{{links_complete}}",
-        if is_simple { String::new() } else { text },
-    )
-}
-
-/// Lecture des noms d'un élément et des choix proposés.
-fn reading(links: &[Link<'_>]) -> (&'static str, String) {
-    let one = each(links, |link| {
-        format!(
-            "{}: {}.name(&self.database, {}).await?,\n",
-            link.name(),
-            link.constant(),
-            link.wanted("content")
-        )
-    });
-    let choices = each(links, |link| {
-        format!(
-            "\n    async fn {}_choices(&self, current: Option<i64>) -> imbolo_runtime::Result<Vec<imbolo_runtime::input::Choice>> {{\n        {}.choices(&self.database, current).await\n    }}\n",
-            link.name(),
-            link.constant()
-        )
-    });
-    (
-        "{{links_storage}}",
-        when(
-            links,
-            &format!(
-                "\n    async fn links(&self, content: &{{{{Name}}}}Content) -> imbolo_runtime::Result<{{{{Name}}}}Links> {{\n        Ok({{{{Name}}}}Links {{\n{one}        }})\n    }}\n{choices}"
-            ),
-        ),
-    )
-}
-
-/// Lignes différentes quand il faut joindre les noms.
-fn stored(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
-    let pick =
-        |simple: &str, linked: &str| if links.is_empty() { simple } else { linked }.to_owned();
-    let is_simple = links.is_empty() && resource.files.is_empty();
-    let read = |simple: &str, complete: &str| if is_simple { simple } else { complete }.to_owned();
-    let member = if links.is_empty() { "" } else { "links, " };
-    let updated = format!(
-        "{{{{Name}}}} {{ {member}{}..saved.into() }}",
-        files::kept(resource)
-    );
-    vec![
-        completed(resource, links),
-        reading(links),
-        (
-            "{{stored_list}}",
-            read(
-                "        Ok(rows.into_iter().map(Into::into).collect())\n",
-                "        self.complete(rows).await\n",
-            ),
-        ),
-        (
-            "{{stored_found}}",
-            read(
-                "        Ok(found.map_err(|e| imbolo_data::error(&e))?.map(Into::into))\n",
-                "        let found = found.map_err(|e| imbolo_data::error(&e))?;\n        Ok(self.complete(found.into_iter().collect()).await?.pop())\n",
-            ),
-        ),
-        (
-            "{{stored_insert}}",
-            pick(
-                "        let saved = row(content).insert(&self.database).await;\n        saved.map(Into::into).map_err(|e| {{refused}}(&e))\n",
-                "        let links = self.links(&content).await?;\n        let saved = row(content).insert(&self.database).await;\n        let saved = saved.map_err(|e| {{refused}}(&e))?;\n        Ok({{Name}} { links, ..saved.into() })\n",
-            ),
-        ),
-        (
-            "{{links_before}}",
-            when(links, "        let links = self.links(&content).await?;\n"),
-        ),
-        ("{{stored_update}}", read("saved.into()", &updated)),
-    ]
+/// Table de liaison d'un champ.
+pub(super) fn join_table(resource: &Resource, field: &Field) -> String {
+    format!("{}_{}_{}", resource.module, resource.plural, field.base())
 }
 
 /// `code_postal` devient `CodePostal`, comme les colonnes de SeaORM.
@@ -369,9 +264,15 @@ fn http(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
         (
             "{{links_response}}",
             each(links, |link| {
+                let comment = if link.is_many() {
+                    "Noms des éléments liés, dans l'ordre des identifiants"
+                } else {
+                    "Nom de l'élément lié"
+                };
                 format!(
-                    "/// Nom de l'élément lié, en lecture seule.\n{}: Option<String>,\n",
-                    link.name()
+                    "/// {comment}, en lecture seule.\n{}: {},\n",
+                    link.name(),
+                    link.shown_type()
                 )
             }),
         ),
@@ -402,8 +303,13 @@ fn http(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
         (
             "{{choice_handlers}}",
             each(links, |link| {
+                let current = if link.is_many() {
+                    "current.into_iter().collect()"
+                } else {
+                    "current"
+                };
                 format!(
-                    "\nasync fn {0}_choices(\n    State(service): Service,\n    Query(Current {{ current }}): Query<Current>,\n) -> Result<Json<Vec<Choice>>> {{\n    Ok(Json(service.{0}_choices(current).await?))\n}}\n",
+                    "\nasync fn {0}_choices(\n    State(service): Service,\n    Query(Current {{ current }}): Query<Current>,\n) -> Result<Json<Vec<Choice>>> {{\n    Ok(Json(service.{0}_choices({current}).await?))\n}}\n",
                     link.name()
                 )
             }),
@@ -417,8 +323,13 @@ const CREATE_PAGE_WITH_CHOICES: &str = "async fn create_page(State(service): Ser
 fn pages(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
     let members = each(links, |link| format!("{}: Vec<Choice>,\n", link.field.name));
     let read = each(links, |link| {
+        let first = if link.is_many() {
+            ""
+        } else {
+            ".into_iter().next()"
+        };
         format!(
-            "{0}: service.{1}_choices(current(\"{0}\")).await?,\n",
+            "{0}: service.{1}_choices(form.ids(\"{0}\"){first}).await?,\n",
             link.field.name,
             link.name()
         )
@@ -435,7 +346,7 @@ fn pages(links: &[Link<'_>]) -> Vec<(&'static str, String)> {
             when(
                 links,
                 &format!(
-                    "\n/// Éléments proposés pour chaque lien.\nstruct Choices {{\n{members}}}\n\nimpl Choices {{\n    /// L'élément déjà choisi est toujours proposé : enregistrer ne change pas un lien sans le dire.\n    async fn read(service: &{{{{Name}}}}Service, form: &FormState) -> Result<Self> {{\n        let current = |name: &str| form.value(name).parse().ok();\n        Ok(Self {{\n{read}        }})\n    }}\n}}\n"
+                    "\n/// Éléments proposés pour chaque lien.\nstruct Choices {{\n{members}}}\n\nimpl Choices {{\n    /// L'élément déjà choisi est toujours proposé : enregistrer ne change pas un lien sans le dire.\n    async fn read(service: &{{{{Name}}}}Service, form: &FormState) -> Result<Self> {{\n        Ok(Self {{\n{read}        }})\n    }}\n}}\n"
                 ),
             ),
         ),

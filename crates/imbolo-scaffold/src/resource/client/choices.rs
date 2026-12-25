@@ -1,6 +1,6 @@
 //! Lecture des éléments proposés pour chaque lien, dans les trois clients.
 
-use super::super::{Field, Resource};
+use super::super::{Field, FieldType, Resource};
 use super::{pascal, when};
 
 const QUERY: &str = "
@@ -11,6 +11,12 @@ export const choicesOf = (name: keyof typeof choices, current?: number | null) =
   });
 ";
 const REACT: &str = "  const {variable} = useQuery(choicesOf(\"{name}\", item.{name}));\n";
+/// Plusieurs éléments : ceux déjà liés arrivent avec leur nom dans l'élément lui-même.
+const REACT_MANY: &str = "  const {variable} = useQuery(choicesOf(\"{name}\"));\n";
+const VUE_MANY: &str =
+    "const { data: {variable}, error: {error} } = useQuery(choicesOf(\"{name}\"));\n";
+const ANGULAR_MANY: &str =
+    "  protected readonly {variable} = injectQuery(() => choicesOf(\"{name}\"));\n";
 const VUE: &str = "const { data: {variable}, error: {error} } = useQuery(
   computed(() => choicesOf(\"{name}\", item.value?.{name})),
 );
@@ -49,6 +55,50 @@ const TEST: &str = r#"test.each([
 });
 
 "#;
+
+/// Les liens déjà enregistrés restent cochés, même si la liste de choix manque.
+const TEST_MANY: &str = r#"test.each([
+  { choices: [] },
+  {
+    choices: [
+      { id: 7, label: "Autre choix" },
+      { id: 42, label: "Choix {base}" },
+    ],
+  },
+])("garde les liens que la personne n'a pas changés", async (given) => {
+  const isMissing = given.choices.length === 0;
+  const { sent, user } = open(`${PATH}/3`, {
+    "GET /auth/moi": [200, ADMIN],
+    [`GET ${PATH}/3`]: [200, ITEM],
+    [`GET ${PATH}/choix/{name}`]: [isMissing ? 404 : 200, given.choices],
+    [`PUT ${PATH}/3`]: [200, ITEM],
+    [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "1" }],
+  });
+  if (!isMissing)
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Autre choix" }),
+    );
+  const box = { name: "Choix {base}" };
+  const linked = await screen.findByRole<HTMLInputElement>("checkbox", box);
+  expect(linked.checked).toBe(true);
+  await user.click(
+    screen.getByRole("button", { name: "Enregistrer l'élément" }),
+  );
+  await screen.findByText("Les modifications sont enregistrées.");
+  const change = sent.find(({ route }) => route === `PUT ${PATH}/3`);
+  const expected = isMissing ? [42] : [7, 42];
+  expect(change?.body).toMatchObject({ {name}: expected });
+});
+
+"#;
+
+const fn of(field: &Field, one: &'static str, many: &'static str) -> &'static str {
+    if matches!(field.kind, FieldType::Links) {
+        many
+    } else {
+        one
+    }
+}
 
 /// `code_postal` devient `codePostal`.
 fn camel(name: &str) -> String {
@@ -89,6 +139,19 @@ fn query(template: &str, field: &Field) -> String {
         .replace("{base}", field.base())
 }
 
+/// Un test pour le premier lien de chaque sorte.
+fn tests(resource: &Resource) -> String {
+    let test = |is_many: bool, test: &str| {
+        let mut links = resource
+            .fields
+            .iter()
+            .filter(|field| field.target.is_some());
+        let field = links.find(|field| field.is_many() == is_many);
+        field.map(|field| query(test, field)).unwrap_or_default()
+    };
+    test(false, TEST) + &test(true, TEST_MANY)
+}
+
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let links = || {
         let fields = resource.fields.iter();
@@ -118,23 +181,32 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{choices_query}}", when(has_links, QUERY)),
         (
             "{{item_links}}",
-            each(&|field| format!(", {0}: \"Choix {0}\"", field.base())),
+            each(&|field| {
+                let name = field.base();
+                if field.is_many() {
+                    return format!(", {name}: [\"Choix {name}\"]");
+                }
+                format!(", {name}: \"Choix {name}\"")
+            }),
         ),
         ("{{choices_replies}}", each(&reply)),
-        (
-            "{{links_test}}",
-            links()
-                .next()
-                .map(|field| query(TEST, field))
-                .unwrap_or_default(),
-        ),
+        ("{{links_test}}", tests(resource)),
         ("{{react_query_import}}", when(has_links, react)),
         (
             "{{react_choices_import}}",
             when(has_links, "import { choicesOf } from \"./queries\";\n"),
         ),
-        ("{{react_choices}}", each(&|field| query(REACT, field))),
-        ("{{vue_choices}}", each(&|field| query(VUE, field))),
-        ("{{angular_choices}}", each(&|field| query(ANGULAR, field))),
+        (
+            "{{react_choices}}",
+            each(&|field| query(of(field, REACT, REACT_MANY), field)),
+        ),
+        (
+            "{{vue_choices}}",
+            each(&|field| query(of(field, VUE, VUE_MANY), field)),
+        ),
+        (
+            "{{angular_choices}}",
+            each(&|field| query(of(field, ANGULAR, ANGULAR_MANY), field)),
+        ),
     ]
 }

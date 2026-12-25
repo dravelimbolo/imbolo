@@ -186,7 +186,7 @@ impl Field {
                 .iter()
                 .find(format)
                 .map_or("text", |kind| kind.0),
-            FieldType::Integer | FieldType::Link => "int",
+            FieldType::Integer | FieldType::Link | FieldType::Links => "int",
             FieldType::Decimal => "decimal",
             FieldType::Boolean => "bool",
             FieldType::Date => "date",
