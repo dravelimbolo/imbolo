@@ -9,6 +9,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+imbolo-icons.workspace = true
 imbolo-manifest.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true

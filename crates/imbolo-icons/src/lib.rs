@@ -1,13 +1,16 @@
 //! Dessins des pages, et choix d'un dessin d'après un nom.
 
 /// Planche de dessins de Lucide. Chacun a son nom pour identifiant, comme `package`.
-pub const ICONS: &str = include_str!("../../styles/icones.svg");
+pub const ICONS: &str = include_str!("../dessins/icones.svg");
+
+/// Licence de la planche, à garder avec elle.
+pub const LICENCE: &str = include_str!("../dessins/LICENCE-LUCIDE.txt");
 
 /// Dessin d'une ressource dont le nom ne dit rien.
-const DEFAULT: &str = "layers";
+pub const DEFAULT: &str = "layers";
 
 /// Mots sans accent, au singulier, et leur dessin. Une expression passe avant ses mots.
-const KNOWN: &[(&str, &[&str])] = &[
+pub const KNOWN: &[(&str, &[&str])] = &[
     (
         "hand",
         &[
@@ -329,7 +332,7 @@ const KNOWN: &[(&str, &[&str])] = &[
 /// Dessin qui convient à un nom, en français ou en anglais. `None` si aucun mot n'est connu.
 ///
 /// ```
-/// use imbolo_runtime::page::icon;
+/// use imbolo_icons::icon;
 ///
 /// assert_eq!(icon("Catégories"), Some("shapes"));
 /// assert_eq!(icon("Fait main"), Some("hand"));
@@ -343,7 +346,9 @@ pub fn icon(name: &str) -> Option<&'static str> {
     find(is_named).or_else(|| words.iter().find_map(|word| find(|known| known == word)))
 }
 
-pub(super) fn icon_or_default(name: &str) -> &'static str {
+/// Dessin qui convient à un nom, sinon [`DEFAULT`].
+#[must_use]
+pub fn icon_or_default(name: &str) -> &'static str {
     icon(name).unwrap_or(DEFAULT)
 }
 

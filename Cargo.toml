@@ -24,6 +24,7 @@ imbolo-certificates = { path = "crates/imbolo-certificates", version = "0.1.0" }
 imbolo-codegen = { path = "crates/imbolo-codegen", version = "0.1.0" }
 imbolo-data = { path = "crates/imbolo-data", version = "0.1.0" }
 imbolo-evolve = { path = "crates/imbolo-evolve", version = "0.1.0" }
+imbolo-icons = { path = "crates/imbolo-icons", version = "0.1.0" }
 imbolo-manifest = { path = "crates/imbolo-manifest", version = "0.1.0" }
 imbolo-mail = { path = "crates/imbolo-mail", version = "0.1.0" }
 imbolo-runtime = { path = "crates/imbolo-runtime", version = "0.1.0" }

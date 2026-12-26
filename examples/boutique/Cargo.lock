@@ -743,6 +743,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "imbolo-icons"
+version = "0.1.0"
+
+[[package]]
 name = "imbolo-runtime"
 version = "0.1.0"
 dependencies = [
@@ -752,6 +756,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "imbolo-icons",
  "jiff",
  "serde",
  "serde_json",

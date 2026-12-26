@@ -1944,6 +1944,7 @@ dependencies = [
 name = "imbolo-codegen"
 version = "0.1.0"
 dependencies = [
+ "imbolo-icons",
  "imbolo-manifest",
  "proc-macro2",
  "quote",
@@ -1991,6 +1992,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "imbolo-icons"
+version = "0.1.0"
+
+[[package]]
 name = "imbolo-mail"
 version = "0.1.0"
 dependencies = [
@@ -2024,6 +2029,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "imbolo-certificates",
+ "imbolo-icons",
  "jiff",
  "moka",
  "reqwest",
@@ -2052,6 +2058,7 @@ name = "imbolo-scaffold"
 version = "0.1.0"
 dependencies = [
  "imbolo-codegen",
+ "imbolo-icons",
  "imbolo-manifest",
  "quote",
  "syn 2.0.119",
