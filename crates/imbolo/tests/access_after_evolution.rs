@@ -184,6 +184,24 @@ async fn administers_a_service(client: &Client, application: &str, admin: &str) 
     assert!(page.contains("Lampe du service"), "{page}");
 }
 
+/// L'application et le service écrivent dans le même journal, une seule fois par action.
+async fn notes_each_action_once(client: &Client, running: &Running, admin: &str) {
+    let journal = "/api/v1/auth/journal?resource=catalogue.produits";
+    let request = client.get(format!("{}{journal}", running.base_url));
+    let response = request.header(header::COOKIE, admin).send().await.unwrap();
+    let entries: serde_json::Value = response.json().await.unwrap();
+    let email = &running.administrator.as_ref().unwrap().email;
+    let entries: Vec<_> = entries.as_array().unwrap().iter().collect();
+    for entry in &entries {
+        assert_eq!(
+            (&entry["action"], &entry["email"]),
+            (&json!("ajout"), &json!(email))
+        );
+    }
+    let titles: Vec<_> = entries.iter().map(|entry| &entry["title"]).collect();
+    assert_eq!(titles, ["Lampe du service", "x", "x"]);
+}
+
 async fn dashboard_survives_a_stopped_service(client: &Client, mut running: Running) {
     let application = running.base_url.clone();
     let admin = login_as_administrator(client, &running).await;
@@ -249,6 +267,7 @@ async fn chaque_processus_verifie_les_droits() {
     describes_every_process(&running);
     counts_what_each_person_can_read(&client, &application, &reader).await;
     administers_a_service(&client, &application, &admin).await;
+    notes_each_action_once(&client, &running, &admin).await;
 
     // Une déconnexion vaut aussitôt partout.
     let request = client.post(format!("{application}/api/v1/auth/deconnexion"));
