@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, {{react_navigate}}useSearchParams } from "react-router";
+import { {{react_navigate}}useSearchParams } from "react-router";
 
 import { Criteria, withParameters } from "../../../api/criteria";
 import { t } from "../../../api/language";
-{{role_import}}import { Alerte, {{react_button}}EtatVide, LienBouton, Tableau } from "../../../ui";
-import { Cellules, Entetes{{react_fields}} } from "./Champs";
-import { FILTERS, type Item, PAGE_SIZE } from "./data";
+{{role_import}}import { Alerte, {{react_button}}EtatVide, Icone, LienBouton, Pagination{{react_search_component}} } from "../../../ui";
+{{react_filters_import}}import { FILTERS, PAGE_SIZE } from "./data";
+import { Elements } from "./Elements";
 import { pageOf } from "./queries";
+import screen from "./routes";
 
 const PATH = "/{{module}}/{{plural}}";
 
@@ -15,50 +16,56 @@ export function Liste() {
   const criteria = new Criteria((name) => address.get(name), FILTERS);
   const { page } = criteria;
   const { data, error } = useQuery(pageOf(criteria.at(page)));
-{{can_write}}  const items = data?.items ?? [];
-  const pages = Math.ceil((data?.total ?? 0) / PAGE_SIZE);
+{{rights}}  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const pages = Math.ceil(total / PAGE_SIZE);
   return (
     <>
       <title>{`${t("{{title}}")} | {{project}}`}</title>
       <div className="entete">
-        <h1>{t("{{title}}")}</h1>
-        {canWrite && items.length > 0 && <Ajout />}
+        <div className="entete-titre">
+          <span className="dessin">
+            <Icone nom={screen.icon} />
+          </span>
+          <h1>{t("{{title}}")}</h1>
+        </div>
+        {rights.add && items.length > 0 && <Ajout />}
       </div>
 {{react_form}}      {error && <Alerte genre="erreur">{error.message}</Alerte>}
       {!data && !error && <p role="status">{t("Chargement…")}</p>}
-      {data && items.length === 0 && <Vide criteria={criteria} pages={pages} canWrite={canWrite} />}
+      {data && items.length === 0 && <Vide criteria={criteria} pages={pages} canAdd={rights.add} />}
       {items.length > 0 && (
-        <Tableau legende={`${t("{{title}}")}, ${t("page {page} sur {pages}", { page: page + 1, pages })}`}>
-          <thead>
-            <tr>
-              <Entetes{{react_headers_attribute}} />
-              {canWrite && <th scope="col">{t("Actions")}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <Ligne key={item.id} item={item} canWrite={canWrite} />
-            ))}
-          </tbody>
-        </Tableau>
+        <>
+          <Elements {{react_elements}} />
+          <Pagination
+            chemin={PATH}
+            criteres={criteria}
+            total={total}
+            taille={PAGE_SIZE}
+          />
+        </>
       )}
-      <Pagination criteria={criteria} pages={pages} />
     </>
   );
 }
 
 {{react_search}}
 function Ajout() {
-  return <LienBouton to={`${PATH}/ajout`}>{t("Ajouter un élément")}</LienBouton>;
+  return (
+    <LienBouton to={`${PATH}/ajout`}>
+      <Icone nom="plus" />
+      {t("Ajouter un élément")}
+    </LienBouton>
+  );
 }
 
 interface VideProps {
   criteria: Criteria;
   pages: number;
-  canWrite: boolean;
+  canAdd: boolean;
 }
 
-function Vide({ criteria, pages, canWrite }: VideProps) {
+function Vide({ criteria, pages, canAdd }: VideProps) {
   if (pages === 0 && criteria.isFiltered) {
     return (
       <EtatVide
@@ -81,63 +88,8 @@ function Vide({ criteria, pages, canWrite }: VideProps) {
           {t("Revenir au début de la liste")}
         </LienBouton>
       ) : (
-        canWrite && <Ajout />
+        canAdd && <Ajout />
       )}
     </EtatVide>
-  );
-}
-
-interface LigneProps {
-  item: Item;
-  canWrite: boolean;
-}
-
-function Ligne({ item, canWrite }: LigneProps) {
-  return (
-    <tr>
-      <Cellules item={item} />
-      {canWrite && (
-        <td>
-          <div className="actions">
-            <Link
-              to={`${PATH}/${item.id}`}
-              aria-label={t("Modifier l'élément {id}", { id: item.id })}
-            >
-              {t("Modifier")}
-            </Link>
-            <Link
-              to={`${PATH}/${item.id}/suppression`}
-              aria-label={t("Supprimer l'élément {id}", { id: item.id })}
-            >
-              {t("Supprimer")}
-            </Link>
-          </div>
-        </td>
-      )}
-    </tr>
-  );
-}
-
-interface PaginationProps {
-  criteria: Criteria;
-  pages: number;
-}
-
-function Pagination({ criteria, pages }: PaginationProps) {
-  const { page } = criteria;
-  if (pages < 2 || page >= pages) return null;
-  return (
-    <nav className="actions" aria-label={t("Pages de la liste")}>
-      {page > 0 && (
-        <LienBouton to={withParameters(PATH, criteria.at(page - 1))} genre="secondaire">
-          {t("Page précédente")}
-        </LienBouton>
-      )}
-      {page + 1 < pages && (
-        <LienBouton to={withParameters(PATH, criteria.at(page + 1))} genre="secondaire">
-          {t("Page suivante")}
-        </LienBouton>
-      )}
-    </nav>
   );
 }

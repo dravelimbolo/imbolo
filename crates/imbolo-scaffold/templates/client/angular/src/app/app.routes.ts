@@ -11,7 +11,7 @@ export const routes: Routes = [
     path: "",
     pathMatch: "full",
     component: Accueil,
-    title: `${t("Accueil")} | {{name}}`,
+    title: `${t("Bienvenue dans Imbolo")} | {{name}}`,
   },
   { path: "auth", children: accounts },
   ...screens.map(({ path, isPublic, routes }) => ({

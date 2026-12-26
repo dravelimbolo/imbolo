@@ -1,0 +1,40 @@
+<app-tableau
+  [legende]="t('{{title}}') + ', ' + t('page {page} sur {pages}', { page: criteria().page + 1, pages: pages() })"
+>
+  <thead>
+    <tr>
+{{angular_headers}}      @if (rights().change || rights().remove) {
+        <th class="gestes" scope="col">{{ t("Actions") }}</th>
+      }
+    </tr>
+  </thead>
+  <tbody>
+    @for (item of items(); track item.id) {
+      <tr>
+{{angular_cells}}        @if (rights().change || rights().remove) {
+          <td class="gestes">
+            <div class="actions">
+              @if (rights().change) {
+                <a
+                  class="geste"
+                  [routerLink]="[path, item.id]"
+                  [attr.aria-label]="t('Modifier l\'élément {id}', { id: item.id })"
+                  ><svg appIcone nom="pencil"></svg>{{ t("Modifier") }}</a
+                >
+              }
+              @if (rights().remove) {
+                <a
+                  class="geste geste-danger"
+                  [routerLink]="[path, item.id, 'suppression']"
+                  [attr.aria-label]="t('Supprimer l\'élément {id}', { id: item.id })"
+                  [title]="t('Supprimer')"
+                  ><svg appIcone nom="trash-2"></svg
+                ></a>
+              }
+            </div>
+          </td>
+        }
+      </tr>
+    }
+  </tbody>
+</app-tableau>

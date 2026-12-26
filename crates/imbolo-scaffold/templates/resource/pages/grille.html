@@ -1,0 +1,10 @@
+<ul class="grille" role="list">
+  {% for item in items %}
+  <li>
+    <a class="objet" href="/{{module}}/pages/{{plural}}/{{ item.id }}/fiche">
+      {% call ui::image({{picture}}) %}{% endcall %}
+      <span class="objet-nom">{{item_title}}</span>
+{{card_facts}}    </a>
+  </li>
+  {% endfor %}
+</ul>

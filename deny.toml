@@ -6,7 +6,9 @@ allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib"]
 exceptions = [
     { allow = ["CC0-1.0"], crate = "notify" },
     { allow = ["0BSD"], crate = "quoted_printable" },
+    { allow = ["CC0-1.0"], crate = "tiny-keccak" },
     { allow = ["CDLA-Permissive-2.0"], crate = "webpki-root-certs" },
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
 ]
 private = { ignore = true }
 

@@ -14,6 +14,8 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+pub use received::Sent;
+
 use crate::{Error, ErrorKind, Result};
 
 /// Type d'un fichier non reconnu.

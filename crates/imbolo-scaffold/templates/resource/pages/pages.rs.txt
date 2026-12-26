@@ -7,9 +7,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use imbolo_runtime::Result;
 use imbolo_runtime::access::Routes;
 use imbolo_runtime::input::{ {{choice_import}}Criteria, Form, FormState, Path};
-use imbolo_runtime::page::{Frame, List, Page, again, done};
+use imbolo_runtime::page::{Frame, List, Page, Span, again, done};
 
-use super::{{name}}::{{{Name}}Query, {{Name}}Request, READ, WRITE};
+use super::{{name}}::{{{Name}}Query, {{Name}}Request, CREATE, DELETE, READ, UPDATE};
 use {{service}}::{{name}}::{{Name}}Service;
 use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 
@@ -17,6 +17,8 @@ use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 pub const PATH: &str = "/pages/{{plural}}";
 /// Titre de la liste. Le menu le reprend après `fw generate wiring`.
 pub const TITLE: &str = "{{title}}";
+/// Dessin de la rubrique : un nom de la planche, ou rien pour le choisir d'après le titre.
+pub const ICON: &str = "";
 
 const LIST: &str = "/{{module}}/pages/{{plural}}";
 const PAGE_SIZE: u64 = 20;
@@ -32,7 +34,17 @@ struct ListPage {
 {{list_members}}    items: Vec<{{Name}}>,
     page: u64,
     pages: u64,
-    can_write: bool,
+    span: Span,
+    can_create: bool,
+{{row_members}}}
+
+/// Un élément, avec tous ses champs.
+{{template:fiche}}
+struct SheetPage {
+    frame: Frame,
+    item: {{Name}},
+    can_update: bool,
+    can_delete: bool,
 }
 
 /// Sert à la création, sans identifiant, et à la modification.
@@ -57,12 +69,13 @@ struct DeletePage {
 pub fn routes(service: Arc<{{Name}}Service>) -> Routes {
     Routes::new()
         .page("/", READ, list)
-        .action("/", WRITE, create)
-        .page("/ajout", WRITE, create_page)
-        .page("/{id}", WRITE, update_page)
-        .action("/{id}", WRITE, update)
-        .page("/{id}/suppression", WRITE, delete_page)
-        .action("/{id}/suppression", WRITE, delete)
+        .action("/", CREATE, create)
+        .page("/ajout", CREATE, create_page)
+        .page("/{id}", UPDATE, update_page)
+        .action("/{id}", UPDATE, update)
+        .page("/{id}/fiche", READ, sheet)
+        .page("/{id}/suppression", DELETE, delete_page)
+        .action("/{id}/suppression", DELETE, delete)
 {{file_page_routes}}        .with_state(service)
 }
 
@@ -75,15 +88,33 @@ async fn list(
     let page = query.page;
     let search = query.criteria()?;
     let items = service.list(&search, page, PAGE_SIZE).await?;
-    let pages = service.count(&search).await?.div_ceil(PAGE_SIZE);
-    let can_write = frame.allows(WRITE);
-{{list_choices}}    Ok(Page(ListPage {
-        list: List::new(LIST, FILTERS, {{list_form}}),
+    let total = service.count(&search).await?;
+    let pages = total.div_ceil(PAGE_SIZE);
+    let can_create = frame.allows(CREATE);
+{{row_rights}}{{list_choices}}    let list = List::new(LIST, FILTERS, {{list_form}});
+    let span = Span::new(&list, page, PAGE_SIZE, items.len() as u64, Some(total));
+    Ok(Page(ListPage {
+        list,
         frame,
         {{list_values}}        items,
         page,
         pages,
-        can_write,
+        span,
+        can_create,
+{{row_values}}    }))
+}
+
+async fn sheet(
+    State(service): Service,
+    frame: Frame,
+    Path(id): Path<i64>,
+) -> Result<Page<SheetPage>> {
+    let item = service.find(id).await?;
+    Ok(Page(SheetPage {
+        can_update: frame.allows(UPDATE),
+        can_delete: frame.allows(DELETE),
+        frame,
+        item,
     }))
 }
 

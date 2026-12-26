@@ -16,7 +16,7 @@ const { mutate, error, isPending, isSuccess } = useMutation({
 
 <template>
   <MessageEnvoye v-if="isSuccess" />
-  <template v-else>
+  <div v-else class="porte">
     <h1>{{ t("Mot de passe oublié") }}</h1>
     <form class="formulaire" @submit="mutate(sent($event))">
       <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
@@ -35,5 +35,5 @@ const { mutate, error, isPending, isSuccess } = useMutation({
         t("Revenir à la connexion")
       }}</RouterLink>
     </p>
-  </template>
+  </div>
 </template>

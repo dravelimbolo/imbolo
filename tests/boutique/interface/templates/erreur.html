@@ -1,0 +1,16 @@
+{% extends "gabarits/page.html" %}
+
+{% block titre %}Erreur {{ error.status }}{% endblock %}
+
+{% block contenu %}
+<main class="limite etats" id="contenu" tabindex="-1">
+  <section class="cas">
+    <div class="dessin brume"><img src="/images/erreur.svg" alt="Deux morceaux d'un vase à motifs triangulaires"></div>
+    <div>
+      <h1>{% match error.status %}{% when 404 %}Page introuvable{% when 429 %}Trop de demandes{% when _ %}La page n'a pas pu être affichée{% endmatch %}</h1>
+      <p class="message">{{ error.message }}</p>
+      <a href="/catalogue/pages/produits">Revoir le catalogue<span class="icone icone-suite"></span></a>
+    </div>
+  </section>
+</main>
+{% endblock %}

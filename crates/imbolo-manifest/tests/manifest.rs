@@ -160,12 +160,41 @@ fn encadre_les_abonnements() {
     for (deployment, base, emitter, expected) in [
         ("monolithe-modulaire", database, "a", "fw evolve"),
         ("evenementiel", "", "a", "base"),
+        ("evenementiel", "database = \"mongodb\"", "a", "base SQL"),
         ("evenementiel", database, "b", "lui-même"),
         ("evenementiel", database, "z", "n'existe pas"),
     ] {
         let error = parse(deployment, base, emitter).unwrap_err().to_string();
         assert!(error.contains(expected), "{error}");
     }
+}
+
+#[test]
+fn reserve_mongodb_aux_modules_qui_n_ont_pas_besoin_de_sql() {
+    let module = |name: &str| with_modules(&format!("[modules.{name}]\ndatabase = \"mongodb\"\n"));
+    let manifest = Manifest::parse(&module("annuaire")).unwrap();
+    assert_eq!(
+        manifest.modules()["annuaire"].database,
+        Some(Database::Mongodb)
+    );
+    for name in ["auth", "notifications"] {
+        assert!(matches!(
+            error(&module(name)),
+            ManifestError::DocumentsRefused(refused) if refused == name
+        ));
+    }
+    let default = with_modules("[defaults]\ndatabase = \"mongodb\"\n");
+    assert!(matches!(error(&default), ManifestError::DocumentsByDefault));
+
+    // Un module repris d'un autre projet garde MongoDB, même si ce projet propose SQLite.
+    let mut target = Manifest::parse(&with_modules("[defaults]\ndatabase = \"sqlite\"\n")).unwrap();
+    target
+        .import_module("annuaire", &manifest.modules()["annuaire"])
+        .unwrap();
+    assert_eq!(
+        target.modules()["annuaire"].database,
+        Some(Database::Mongodb)
+    );
 }
 
 #[test]
@@ -279,6 +308,17 @@ fn verifie_les_langues() {
         assert!(
             matches!(refused, Err(ManifestError::InvalidLanguage(_))),
             "{list}"
+        );
+    }
+}
+
+#[test]
+fn refuse_un_module_qui_cacherait_une_adresse_de_l_application() {
+    for name in ["api", "docs", "health"] {
+        let text = with_modules(&format!("[modules.{name}]\n"));
+        assert!(
+            matches!(error(&text), ManifestError::ReservedAddress(_)),
+            "{name}"
         );
     }
 }

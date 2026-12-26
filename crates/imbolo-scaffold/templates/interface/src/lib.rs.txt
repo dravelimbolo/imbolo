@@ -1,10 +1,14 @@
 //! Pages communes : gabarit, composants, styles, accueil et erreurs.
 
+mod bienvenue;
+pub mod project;
 mod theme;
 
 use askama::Template;
 use imbolo_runtime::access::{Access, Routes};
-use imbolo_runtime::page::{ErrorView, Frame, Page};
+use imbolo_runtime::page::{ErrorView, Frame, ICONS, Page};
+
+use project::{PROJECT, Project};
 
 /// Un seul fichier à charger. L'ordre compte : le projet passe après la bibliothèque du thème.
 const STYLES: &str = concat!(
@@ -15,11 +19,17 @@ const STYLES: &str = concat!(
 );
 
 const ICON: &str = include_str!("../styles/icone.svg");
+/// Mot de passe visible à la demande et code à 6 chiffres.
+const INPUT_SCRIPT: &str = include_str!("../scripts/saisie.js");
+const NIGHT_ICON: &str = include_str!("../styles/icone-nuit.svg");
 
 #[derive(Template)]
 #[template(path = "accueil.html")]
 struct Home {
     frame: Frame,
+    // Votre propre accueil peut s'en passer.
+    #[allow(dead_code)]
+    project: Project,
 }
 
 #[derive(Template)]
@@ -34,7 +44,11 @@ pub fn routes() -> Routes {
     let routes = Routes::new()
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
-        .asset("/icone.svg", "image/svg+xml", ICON);
+        .asset("/saisie.js", "text/javascript; charset=utf-8", INPUT_SCRIPT)
+        .asset("/icones.svg", "image/svg+xml", ICONS)
+        .asset("/icone.svg", "image/svg+xml", ICON)
+        .asset("/icone-nuit.svg", "image/svg+xml", NIGHT_ICON);
+    let routes = bienvenue::attach(routes);
     let images = theme::IMAGES.iter();
     images.fold(routes, |routes, (path, image)| {
         routes.asset(path, "image/svg+xml", image)
@@ -42,7 +56,10 @@ pub fn routes() -> Routes {
 }
 
 async fn home(frame: Frame) -> Page<Home> {
-    Page(Home { frame })
+    Page(Home {
+        frame,
+        project: PROJECT,
+    })
 }
 
 /// Page affichée à la place d'une erreur.

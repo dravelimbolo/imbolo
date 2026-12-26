@@ -1,24 +1,55 @@
+<ng-template #sections let-screens>
+  @for (link of screens; track link.path) {
+    <a
+      [routerLink]="'/' + link.path"
+      routerLinkActive
+      ariaCurrentWhenActive="page"
+      ><svg appIcone [nom]="link.icon"></svg>{{ link.title }}</a
+    >
+  }
+</ng-template>
 @if (links().length > 0 || hasAccounts) {
   <nav class="navigation" [attr.aria-label]="t('Menu principal')">
-    @for (link of links(); track link.path) {
-      <a
-        [routerLink]="'/' + link.path"
-        routerLinkActive
-        ariaCurrentWhenActive="page"
-        >{{ link.title }}</a
-      >
-    }
-    @if (hasAccounts && session.data() === null) {
-      <a
-        class="compte"
-        routerLink="/auth/connexion"
-        routerLinkActive
-        ariaCurrentWhenActive="page"
-        >{{ t("Se connecter") }}</a
-      >
-    }
-    @if (session.data()) {
-      <app-deconnexion class="compte" />
-    }
+    <div class="rubriques">
+      <ng-container
+        [ngTemplateOutlet]="sections"
+        [ngTemplateOutletContext]="{ $implicit: menu().shown }"
+      />
+      @if (menu().hidden.length > 0) {
+        <!-- Une nouvelle page referme la liste. -->
+        @for (page of [address()]; track page) {
+          <details class="plus">
+            <summary>
+              {{ t("Plus") }}<svg appIcone nom="chevron-down"></svg>
+            </summary>
+            <div>
+              <ng-container
+                [ngTemplateOutlet]="sections"
+                [ngTemplateOutletContext]="{ $implicit: menu().hidden }"
+              />
+            </div>
+          </details>
+        }
+      }
+    </div>
+    <div class="outils">
+      @if (canAdminister()) {
+        <a class="outil" href="/administration" [title]="t('Administration')"
+          ><svg appIcone nom="settings"></svg
+          ><span class="lu">{{ t("Administration") }}</span></a
+        >
+      }
+      @if (hasAccounts && session.data() === null) {
+        <a
+          routerLink="/auth/connexion"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          ><svg appIcone nom="user-round"></svg>{{ t("Se connecter") }}</a
+        >
+      }
+      @if (session.data()) {
+        <app-deconnexion />
+      }
+    </div>
   </nav>
 }

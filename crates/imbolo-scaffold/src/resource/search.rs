@@ -1,33 +1,36 @@
 //! Recherche, ordre et filtres d'une liste, selon les champs de la ressource.
 
-use super::links::pascal;
-use super::{Field, FieldType, Resource};
+use super::links::{self, pascal};
+use super::{Field, FieldType, Resource, TextFormat};
 
 /// Paramètres déjà pris par la liste et par le message d'une action terminée.
 const RESERVED: [&str; 5] = ["page", "size", "search", "sort", "avis"];
 
-fn texts(resource: &Resource) -> Vec<&Field> {
-    let fields = resource.fields.iter();
-    fields
-        .filter(|field| field.kind == FieldType::Text)
-        .collect()
+/// Textes où chercher. Une couleur ou un choix ne se cherche pas mot à mot.
+pub(super) fn texts(resource: &Resource) -> Vec<&Field> {
+    let is_searched = |field: &&Field| {
+        let format = field.details.format;
+        field.kind == FieldType::Text && !matches!(format, TextFormat::Color | TextFormat::Choice)
+    };
+    resource.fields.iter().filter(is_searched).collect()
 }
 
 /// Colonnes proposées à la liste, en plus de l'identifiant. L'ordre d'un lien n'a pas de sens :
 /// la base ne connaît que son identifiant.
-fn sorts(resource: &Resource) -> Vec<&Field> {
+pub(super) fn sorts(resource: &Resource) -> Vec<&Field> {
     let fields = resource.fields.iter();
     fields.filter(|field| is_sortable(field)).collect()
 }
 
 pub(super) fn is_sortable(field: &Field) -> bool {
-    field.kind != FieldType::Link
+    field.target.is_none() && field.is_listed()
 }
 
 /// Champs qui n'ont que quelques valeurs. Un nom réservé reste un champ sans filtre.
 pub(super) fn filters(resource: &Resource) -> impl Iterator<Item = &Field> {
     resource.fields.iter().filter(|field| {
-        matches!(field.kind, FieldType::Boolean | FieldType::Link)
+        let is_choice = field.is_format(TextFormat::Choice);
+        (is_choice || field.kind == FieldType::Boolean || field.target.is_some())
             && !RESERVED.contains(&field.name.as_str())
     })
 }
@@ -42,7 +45,7 @@ pub(super) fn has_form(resource: &Resource) -> bool {
 }
 
 fn has_linked_filter(resource: &Resource) -> bool {
-    filters(resource).any(|field| field.kind == FieldType::Link)
+    filters(resource).any(|field| field.target.is_some())
 }
 
 fn each(resource: &Resource, line: impl Fn(&Field) -> String) -> String {
@@ -116,6 +119,7 @@ impl {{{{Name}}}}Sort {{
 
 const fn value_type(field: &Field) -> &'static str {
     match field.kind {
+        FieldType::Text => "String",
         FieldType::Boolean => "bool",
         _ => "i64",
     }
@@ -133,9 +137,21 @@ fn storage(resource: &Resource) -> Vec<(&'static str, String)> {
         format!("imbolo_data::search::containing(Entity::find(), &search.search, [{columns}])")
     };
     let filters = each(resource, |field| {
+        if field.is_many() {
+            return format!(
+                "\n.apply_if(search.{}, |query, value| query.filter(Column::Id.in_subquery({}.items(value))))",
+                field.name,
+                links::join_constant(field)
+            );
+        }
         format!(
-            "\n.apply_if(search.{}, |query, value| query.filter(Column::{}.eq(value)))",
+            "\n.apply_if(search.{}{}, |query, value| query.filter(Column::{}.eq(value)))",
             field.name,
+            if field.kind == FieldType::Text {
+                ".as_deref()"
+            } else {
+                ""
+            },
             pascal(&field.name)
         )
     });
@@ -242,23 +258,72 @@ fn pages(resource: &Resource) -> Vec<(&'static str, String)> {
 
 /// Paramètres auxquels répond la valeur d'exemple.
 fn matching_query(resource: &Resource) -> String {
-    let search = when(has_text(resource), "&search=eXEMPLE");
+    let search = match searched(resource) {
+        Some(field) if is_known(field) => format!("&search={}", swapped(&field.json_sample())),
+        Some(_) => "&search={search}".to_owned(),
+        None => String::new(),
+    };
     let filters = each(resource, |field| match field.kind {
         FieldType::Boolean => format!("&{}=true", field.name),
+        FieldType::Text => format!("&{}={}", field.name, field.form_sample()),
         _ => format!("&{0}={{{0}}}", field.name),
     });
     format!("{search}{filters}")
 }
 
+/// Texte dont la valeur d'exemple sert à chercher : un texte simple si possible.
+fn searched(resource: &Resource) -> Option<&Field> {
+    let texts = texts(resource);
+    let known = texts.iter().copied().find(|field| is_known(field));
+    known.or_else(|| texts.first().copied())
+}
+
+/// Vrai si la valeur d'exemple est fixe et se place telle quelle dans une adresse.
+fn is_known(field: &Field) -> bool {
+    matches!(
+        field.details.format,
+        TextFormat::Plain | TextFormat::Long | TextFormat::Slug
+    ) && !field.details.is_unique
+}
+
+/// `"Exemple"` devient `eXEMPLE` : la recherche ignore les majuscules.
+fn swapped(sample: &str) -> String {
+    let letters = sample.trim_matches('"').chars();
+    let letters = letters.map(|letter| {
+        if letter.is_ascii_uppercase() {
+            letter.to_ascii_lowercase()
+        } else {
+            letter.to_ascii_uppercase()
+        }
+    });
+    letters.collect()
+}
+
+/// Lit le texte à chercher dans l'élément créé, si sa valeur change à chaque test.
+fn read_search(resource: &Resource) -> String {
+    let read = searched(resource).filter(|field| !is_known(field));
+    let read = read.map(|field| {
+        format!(
+            "    let search = body[\"{}\"].as_str().unwrap().trim_start_matches(['+', '#']);\n",
+            field.name
+        )
+    });
+    read.unwrap_or_default()
+}
+
 fn http_test(resource: &Resource) -> String {
     let matching = format!("\"size=100{}\"", matching_query(resource));
-    let matching = if has_linked_filter(resource) {
+    let read = read_search(resource);
+    let matching = if has_linked_filter(resource) || !read.is_empty() {
         format!("&format!({matching})")
     } else {
         matching
     };
-    let linked = filters(resource).filter(|field| field.kind == FieldType::Link);
-    let linked = linked.map(|field| format!("    let {0} = &body[\"{0}\"];\n", field.name));
+    let linked = filters(resource).filter(|field| field.target.is_some());
+    let linked = linked.map(|field| {
+        let first = if field.is_many() { "[0]" } else { "" };
+        format!("    let {0} = &body[\"{0}\"]{first};\n", field.name)
+    });
     let linked: String = linked.collect();
     let mut excluded = Vec::new();
     if has_text(resource) {
@@ -266,6 +331,7 @@ fn http_test(resource: &Resource) -> String {
     }
     excluded.extend(filters(resource).map(|field| match field.kind {
         FieldType::Boolean => format!("{}=false", field.name),
+        FieldType::Text => format!("{}=inconnu", field.name),
         _ => format!("{}=0", field.name),
     }));
     let blank: String = excluded
@@ -287,7 +353,7 @@ fn http_test(resource: &Resource) -> String {
 async fn cherche_trie_et_filtre() {{
 {{{{start}}}}    let body = {{{{call_body}}}};
     let (_, created) = app.post(PATH, body.clone()).await;
-{linked}    let found = async |criteria: &str| {{
+{read}{linked}    let found = async |criteria: &str| {{
         let (status, list) = app.get(&format!("{{PATH}}?sort=-id&{{criteria}}")).await;
         assert_eq!(status, 200, "{{list}}");
         let mut items = list.as_array().unwrap().iter();

@@ -6,9 +6,9 @@ use sea_orm::sea_query::{Alias, IntoIden};
 use sea_orm::{DatabaseConnection, DbErr, DynIden};
 use sea_orm_migration::{MigrationStatus, MigrationTrait, MigratorTraitSelf};
 
-use crate::Kind;
 use crate::events::EventMigrator;
 use crate::tasks::TaskMigrator;
+use crate::{DataError, Kind};
 
 pub use sea_orm_migration::{prelude, schema};
 
@@ -20,6 +20,16 @@ pub type Migrations = Vec<Box<dyn MigrationTrait>>;
 /// Résultat de l'ajout des exemples : `false` si le module contient déjà des données.
 pub type Demo = Pin<Box<dyn Future<Output = imbolo_runtime::Result<bool>> + Send>>;
 
+/// Résultat d'une commande d'un module : la phrase à afficher.
+pub type Answer = Pin<Box<dyn Future<Output = imbolo_runtime::Result<String>> + Send>>;
+
+/// Commande d'un module : son nom et la fonction qui reçoit la base et les arguments.
+#[derive(Debug, Clone, Copy)]
+struct Command {
+    name: &'static str,
+    run: fn(DatabaseConnection, Vec<String>) -> Answer,
+}
+
 /// État d'une migration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
@@ -29,30 +39,49 @@ pub struct Status {
     pub applied: bool,
 }
 
+/// Où un module garde ses données.
+#[derive(Debug, Clone, Copy)]
+enum Source {
+    Tables(Kind, fn() -> Migrations),
+    #[cfg(feature = "mongodb")]
+    Documents(fn() -> crate::mongo::Migrations),
+}
+
 /// Applique et annule les migrations d'un module.
 ///
 /// Deux modules peuvent partager une base : chacun garde sa table de suivi.
 #[derive(Debug, Clone)]
 pub struct Migrator {
     module: String,
-    kind: Kind,
-    migrations: fn() -> Migrations,
+    source: Source,
     has_events: bool,
     has_tasks: bool,
     demo: Option<fn(DatabaseConnection) -> Demo>,
+    command: Option<Command>,
 }
 
 impl Migrator {
     /// Prépare les migrations d'un module.
     #[must_use]
     pub fn new(module: &str, kind: Kind, migrations: fn() -> Migrations) -> Self {
+        Self::from_source(module, Source::Tables(kind, migrations))
+    }
+
+    /// Prépare les migrations d'un module dont les données sont dans MongoDB.
+    #[cfg(feature = "mongodb")]
+    #[must_use]
+    pub fn documents(module: &str, migrations: fn() -> crate::mongo::Migrations) -> Self {
+        Self::from_source(module, Source::Documents(migrations))
+    }
+
+    fn from_source(module: &str, source: Source) -> Self {
         Self {
             module: module.to_owned(),
-            kind,
-            migrations,
+            source,
             has_events: false,
             has_tasks: false,
             demo: None,
+            command: None,
         }
     }
 
@@ -77,12 +106,28 @@ impl Migrator {
         self
     }
 
+    /// Donne une commande du module, comme `fw superuser` pour les comptes.
+    #[must_use]
+    pub fn with_command(
+        mut self,
+        name: &'static str,
+        run: fn(DatabaseConnection, Vec<String>) -> Answer,
+    ) -> Self {
+        self.command = Some(Command { name, run });
+        self
+    }
+
     pub(crate) fn module(&self) -> &str {
         &self.module
     }
 
-    pub(crate) fn kind(&self) -> Kind {
-        self.kind
+    /// Base SQL du module.
+    pub(crate) fn kind(&self) -> Result<Kind, DataError> {
+        match self.source {
+            Source::Tables(kind, _) => Ok(kind),
+            #[cfg(feature = "mongodb")]
+            Source::Documents(_) => Err(DataError::WrongKind(crate::url_variable(&self.module))),
+        }
     }
 
     /// Applique toutes les migrations en attente et rend leur nombre.
@@ -155,7 +200,11 @@ async fn up(
 
 impl MigratorTraitSelf for Migrator {
     fn migrations(&self) -> Migrations {
-        (self.migrations)()
+        match self.source {
+            Source::Tables(_, migrations) => migrations(),
+            #[cfg(feature = "mongodb")]
+            Source::Documents(_) => Vec::new(),
+        }
     }
 
     fn migration_table_name(&self) -> DynIden {

@@ -43,10 +43,22 @@ services:
     depends_on:
       application: { condition: service_healthy }
 
+  migrations:
+    <<: *processus
+    env_file: []
+    command: ["migrate", "up"]
+    restart: "no"
+    healthcheck: { disable: true }
+    networks: [interne, donnees]
+    environment:
+      FW_DATA_DIR: /donnees
+
   application:
     <<: *processus
     command: ["boutique"]
     networks: [frontal, interne, donnees]
+    depends_on:
+      migrations: { condition: service_completed_successfully }
     environment:
       <<: *reglages
       FW_TRUSTED_PROXIES: ${FW_PROXY_ADDRESS:-172.30.250.6}

@@ -12,6 +12,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::runtime::Handle;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 use uuid::Uuid;
 
@@ -56,7 +57,7 @@ impl Transactions {
             name,
             id: Uuid::new_v4(),
             compensations: Vec::new(),
-            _guard: guard,
+            guard,
         }
     }
 }
@@ -67,7 +68,27 @@ pub struct SharedTransaction {
     name: &'static str,
     id: Uuid,
     compensations: Vec<Compensation>,
+    guard: Option<OwnedMutexGuard<()>>,
+}
+
+/// Annulations restantes. Le verrou est gardé jusqu'à la dernière.
+struct Undo {
+    label: String,
+    compensations: Vec<Compensation>,
     _guard: Option<OwnedMutexGuard<()>>,
+}
+
+impl Undo {
+    async fn run(self) {
+        for compensation in self.compensations.iter().rev() {
+            if let Err(error) = retry(compensation).await {
+                tracing::error!(
+                    "transaction {} : annulation incomplète : {error}",
+                    self.label
+                );
+            }
+        }
+    }
 }
 
 impl SharedTransaction {
@@ -91,22 +112,43 @@ impl SharedTransaction {
 
     /// Valide si le résultat est un succès, sinon annule dans l'ordre inverse.
     ///
+    /// Une transaction abandonnée avant cet appel est annulée aussi, par exemple si la personne
+    /// ferme sa page au milieu.
+    ///
     /// # Errors
     ///
     /// Renvoie l'erreur métier d'origine.
-    pub async fn finish<T>(self, outcome: Result<T>) -> Result<T> {
+    pub async fn finish<T>(mut self, outcome: Result<T>) -> Result<T> {
+        let undo = self.undo();
         if outcome.is_err() {
-            for compensation in self.compensations.iter().rev() {
-                if let Err(error) = retry(compensation).await {
-                    tracing::error!(
-                        "transaction {} {} : annulation incomplète : {error}",
-                        self.name,
-                        self.id
-                    );
-                }
-            }
+            // À part : le départ de la personne n'interrompt pas les annulations.
+            let _ = tokio::spawn(undo.run()).await;
         }
         outcome
+    }
+
+    fn undo(&mut self) -> Undo {
+        Undo {
+            label: format!("{} {}", self.name, self.id),
+            compensations: std::mem::take(&mut self.compensations),
+            _guard: self.guard.take(),
+        }
+    }
+}
+
+impl Drop for SharedTransaction {
+    fn drop(&mut self) {
+        let undo = self.undo();
+        if undo.compensations.is_empty() {
+            return;
+        }
+        match Handle::try_current() {
+            Ok(runtime) => {
+                tracing::warn!("transaction {} abandonnée : annulation", undo.label);
+                runtime.spawn(undo.run());
+            }
+            Err(_) => tracing::error!("transaction {} : annulation impossible", undo.label),
+        }
     }
 }
 
@@ -165,6 +207,34 @@ mod tests {
         });
         let _ = transaction.finish::<()>(Err(failure())).await;
         assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    /// Un client qui coupe la connexion fait abandonner le traitement de sa requête.
+    #[tokio::test]
+    async fn annule_une_transaction_abandonnee() {
+        let calls = Arc::new(AtomicU32::new(0));
+        let seen = Arc::clone(&calls);
+        let transactions = Transactions::local();
+        let request = async {
+            let mut transaction = transactions.begin_shared("essai", &[]).await;
+            transaction.on_rollback(move || {
+                let seen = Arc::clone(&seen);
+                async move {
+                    tokio::task::yield_now().await;
+                    seen.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                }
+            });
+            std::future::pending::<()>().await;
+            transaction.finish(Ok(())).await
+        };
+        let cut = tokio::time::timeout(Duration::from_millis(20), request).await;
+        assert!(cut.is_err());
+        // La suivante attend la fin de l'annulation.
+        let next = transactions.begin_shared("suivante", &[]).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        let _ = next.finish(Ok(())).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

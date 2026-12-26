@@ -1,0 +1,248 @@
+/* Rivière : le caïman dans la barre, la vallée en bas de page. Chargé avant les styles du projet. */
+.marque::before {
+  content: "";
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-end: 0.625rem;
+  background: url("riviere/symbole.svg") center / contain no-repeat;
+}
+
+.barre .navigation a {
+  color: var(--couleur-texte-discret);
+}
+
+.barre .navigation a:hover,
+.barre .navigation a[aria-current="page"] {
+  color: var(--couleur-texte);
+  text-decoration-color: var(--couleur-action);
+  text-underline-offset: 0.5em;
+}
+
+h1 {
+  letter-spacing: -0.02em;
+}
+
+main a:not(.bouton) {
+  color: #83dabd;
+}
+
+.tableau tbody tr:hover {
+  background: var(--couleur-secondaire);
+}
+
+body::after {
+  content: "";
+  flex: none;
+  height: clamp(6rem, 12vw, 11rem);
+  background: url("riviere/paysage.svg") bottom / 100% 100% no-repeat;
+}
+
+/* L'accueil et les pages à grand titre ont déjà leur vallée. */
+body:is(:has(.bienvenue), :has(.contenu .entete), :has(.porte))::after {
+  content: none;
+}
+
+/* Grand titre : la barre se prolonge jusqu'aux bords de l'écran, la rive ferme le bandeau. */
+.contenu .entete {
+  position: relative;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  min-height: clamp(9rem, 14vw, 12rem);
+  margin-block-start: calc(-1 * var(--espace-8));
+  padding-block: var(--espace-6);
+  border-image: conic-gradient(var(--couleur-barre) 0 0) fill 0 / 0 / 0 100vw;
+}
+
+.contenu .entete::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 47%;
+  clip-path: polygon(0 100%, 33% 0, 100% 0, 100% 100%);
+  background: url("riviere/rive.svg") right bottom / cover no-repeat;
+}
+
+.contenu .entete > * {
+  position: relative;
+  z-index: 1;
+  max-width: 53%;
+}
+
+.contenu .entete h1 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+/* Les images reposent sur trois teintes claires, comme dans une vitrine. */
+:is(.grille, .fiche) .objet-image {
+  background-color: #b0c7ae;
+}
+
+.grille li:nth-child(3n + 2) .objet-image {
+  background-color: #d7c6a7;
+}
+
+.grille li:nth-child(3n) .objet-image {
+  background-color: #a9c6be;
+}
+
+.objet-image.sans-image:is(span) {
+  background-image: url("riviere/boite.svg");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 62%;
+}
+
+.sans-image .icone {
+  visibility: hidden;
+}
+
+main :is(.objet, .tuile):not(.bouton) {
+  color: var(--couleur-texte);
+}
+
+.tuile:is(:hover, :focus-visible) .objet-nom,
+.objet:is(:hover, :focus-visible) .objet-nom {
+  color: var(--couleur-action);
+}
+
+.objet-nom {
+  letter-spacing: -0.03em;
+}
+
+.fiche h1 {
+  font-size: clamp(2.25rem, 4.5vw, 4rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+
+/* Les tableaux n'ont pas de cadre : le filet entre deux lignes suffit. */
+.contenu .tableau {
+  border: 0;
+  background: none;
+}
+
+.contenu .tableau caption {
+  clip-path: inset(50%);
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.contenu .tableau thead th {
+  border-top: 0;
+  font-size: var(--texte-petit);
+}
+
+.contenu .tableau tbody th a {
+  color: var(--couleur-texte);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.contenu .tableau tbody th a:hover {
+  color: var(--couleur-action);
+  text-decoration: underline;
+}
+
+.reglages .icone {
+  color: var(--couleur-action);
+}
+
+@media (max-width: 40rem) {
+  .contenu .entete {
+    padding-block-end: 7rem;
+  }
+
+  .contenu .entete > * {
+    max-width: 100%;
+  }
+
+  .contenu .entete::after {
+    inset: auto 0 0 auto;
+    width: 100%;
+    height: 6rem;
+    clip-path: polygon(0 100%, 40% 0, 100% 0, 100% 100%);
+  }
+}
+
+/* Connexion en deux parties : la vallée et le caïman d'un côté, le formulaire de l'autre. */
+.contenu:has(.porte) {
+  align-content: stretch;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 0;
+  max-width: none;
+  padding: 0;
+}
+
+.contenu:has(.porte)::before {
+  content: "";
+  background:
+    url("riviere/symbole.svg") center 34% / 9rem no-repeat,
+    url("riviere/paysage.svg") bottom / auto 17rem no-repeat,
+    var(--couleur-barre);
+}
+
+.contenu > .alerte:has(~ .porte) {
+  grid-column: 1 / -1;
+}
+
+.contenu .porte {
+  align-content: center;
+  justify-self: center;
+  width: min(100%, 30rem);
+  padding: var(--espace-8);
+}
+
+.porte .bouton {
+  width: 100%;
+}
+
+.autre {
+  color: var(--couleur-action);
+  font-weight: 600;
+}
+
+@media (max-width: 60rem) {
+  .contenu:has(.porte) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .contenu:has(.porte)::before {
+    height: 9rem;
+    background:
+      url("riviere/symbole.svg") center 1rem / 3.5rem no-repeat,
+      url("riviere/paysage.svg") bottom / 100% 5rem no-repeat,
+      var(--couleur-barre);
+  }
+
+  .contenu .porte {
+    padding: var(--espace-8) var(--espace-4);
+  }
+}
+
+/* Les dessins reprennent les trois teintes des images. */
+.contenu .dessin {
+  background: #b0c7ae;
+  color: #0f5c4a;
+}
+
+:is(li, tr):nth-child(3n + 2) > :is(a, th) .dessin {
+  background: #d7c6a7;
+  color: #6b4312;
+}
+
+:is(li, tr):nth-child(3n) > :is(a, th) .dessin {
+  background: #a9c6be;
+}
+
+.barre .rubriques .icone {
+  color: var(--couleur-action);
+}
+
+.barre-contenu {
+  min-height: 4.5rem;
+}

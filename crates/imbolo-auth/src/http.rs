@@ -1,26 +1,32 @@
 //! URL des comptes.
 
+mod addresses;
+mod groups;
+mod journal;
+mod listing;
+
 use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use imbolo_runtime::access::{Access, Identity, Routes};
+use imbolo_runtime::access::Identity;
 use imbolo_runtime::input::{Input, Path, Query};
-use imbolo_runtime::page::NO_STORE;
+use imbolo_runtime::page::{NO_STORE, Total};
 use imbolo_runtime::utoipa::{self, IntoParams, ToSchema};
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::browser::{self, Browser, Cookies, PasswordChange};
-use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
+pub use addresses::routes;
 
-const MAXIMUM_PAGE_SIZE: u64 = 100;
+use self::listing::Listing;
+use crate::browser::{self, Browser, Cookies, PasswordChange, Proof};
+use crate::{ADMINISTRATOR, Accounts, Enrolment, Preferences, Reason};
 
 type Service = State<Arc<Accounts>>;
 
-/// Une requête contient un mot de passe : ce type n'est pas affichable.
+// Une requête contient un mot de passe : ce type n'est pas affichable.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct Credentials {
@@ -34,7 +40,7 @@ struct Address {
     email: String,
 }
 
-/// Une requête contient un mot de passe : ce type n'est pas affichable.
+// Une requête contient un mot de passe : ce type n'est pas affichable.
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct Choice {
@@ -78,6 +84,38 @@ struct Code {
 struct PasswordAndCode {
     password: String,
     code: String,
+}
+
+/// Compte créé par un administrateur pour une autre personne.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct NewAccount {
+    email: String,
+    /// Absent, la personne reçoit un lien pour le choisir, si l'application envoie des messages.
+    password: Option<String>,
+}
+
+/// Dit si chacun peut créer son compte.
+#[derive(Serialize, ToSchema)]
+struct Registration {
+    open: bool,
+    /// Vrai si une personne choisit son mot de passe avec un lien reçu par message.
+    by_message: bool,
+}
+
+/// Preuve demandée avant une action sensible.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct Confirmation {
+    password: String,
+    /// Obligatoire si la double authentification est active.
+    code: Option<String>,
+}
+
+impl From<Confirmation> for Proof {
+    fn from(Confirmation { password, code }: Confirmation) -> Self {
+        Self { password, code }
+    }
 }
 
 /// Langue et fuseau d'une personne. Une valeur absente retire le choix.
@@ -129,91 +167,11 @@ struct Roles {
     roles: Vec<String>,
 }
 
-#[derive(Deserialize, IntoParams)]
-struct Page {
-    #[serde(default)]
-    page: u64,
-}
-
 #[derive(Serialize, ToSchema)]
 struct AccountResponse {
     email: String,
     #[serde(flatten)]
     identity: Identity,
-}
-
-/// URL d'inscription, de connexion et de gestion des comptes.
-pub fn routes(accounts: Arc<Accounts>) -> Routes {
-    let administrator = Access::Role(ADMINISTRATOR);
-    registration(accounts.sends_messages())
-        .post("/connexion", Access::Public, login)
-        .accepts::<Login>()
-        .returns::<Identity>(StatusCode::OK)
-        .post("/deconnexion", Access::Public, logout)
-        .answers(StatusCode::NO_CONTENT)
-        .get("/moi", Access::Authenticated, me)
-        .returns::<Identity>(StatusCode::OK)
-        .get("/preferences", Access::Authenticated, preferences)
-        .returns::<PreferencesBody>(StatusCode::OK)
-        .put("/preferences", Access::Authenticated, set_preferences)
-        .accepts::<PreferencesBody>()
-        .returns::<PreferencesBody>(StatusCode::OK)
-        .put("/mot-de-passe", Access::Authenticated, change_password)
-        .accepts::<NewPassword>()
-        .answers(StatusCode::NO_CONTENT)
-        .post("/double-authentification", Access::Authenticated, enrol)
-        .accepts::<Password>()
-        .returns::<EnrolmentResponse>(StatusCode::OK)
-        .post(
-            "/double-authentification/activation",
-            Access::Authenticated,
-            activate,
-        )
-        .accepts::<Code>()
-        .returns::<RecoveryCodes>(StatusCode::OK)
-        .post(
-            "/double-authentification/retrait",
-            Access::Authenticated,
-            deactivate,
-        )
-        .accepts::<PasswordAndCode>()
-        .answers(StatusCode::NO_CONTENT)
-        .get("/externe", Access::Public, providers)
-        .returns_list::<String>(StatusCode::OK)
-        .get("/externe/{provider}", Access::Public, depart)
-        .answers(StatusCode::SEE_OTHER)
-        .post("/externe/{provider}/liaison", Access::Authenticated, link)
-        .returns::<LinkResponse>(StatusCode::OK)
-        .get("/externe/{provider}/retour", Access::Public, arrive)
-        .parameters::<Return>()
-        .answers(StatusCode::SEE_OTHER)
-        .get("/comptes", administrator, list)
-        .parameters::<Page>()
-        .returns_list::<AccountResponse>(StatusCode::OK)
-        .put("/comptes/{id}/roles", administrator, set_roles)
-        .accepts::<Roles>()
-        .returns::<Identity>(StatusCode::OK)
-        .with_state(accounts)
-}
-
-/// Avec les messages, l'adresse est confirmée avant la création du compte.
-fn registration(sends_messages: bool) -> Routes<Arc<Accounts>> {
-    if !sends_messages {
-        return Routes::new()
-            .post("/inscription", Access::Public, register)
-            .accepts::<Credentials>()
-            .returns::<Identity>(StatusCode::CREATED);
-    }
-    Routes::new()
-        .post("/inscription", Access::Public, invite)
-        .accepts::<Address>()
-        .answers(StatusCode::ACCEPTED)
-        .post("/mot-de-passe/oubli", Access::Public, forget)
-        .accepts::<Address>()
-        .answers(StatusCode::ACCEPTED)
-        .post("/mot-de-passe/choix", Access::Public, choose)
-        .accepts::<Choice>()
-        .answers(StatusCode::NO_CONTENT)
 }
 
 async fn invite(
@@ -244,9 +202,26 @@ async fn choose(
 
 async fn register(
     State(accounts): Service,
+    browser: Browser,
     Input(Credentials { email, password }): Input<Credentials>,
 ) -> Result<(StatusCode, Json<Identity>)> {
-    let identity = accounts.register(&email, password).await?;
+    let identity = accounts.register(&browser, &email, password).await?;
+    Ok((StatusCode::CREATED, Json(identity)))
+}
+
+async fn registration_state(State(accounts): Service) -> Json<Registration> {
+    Json(Registration {
+        open: accounts.is_open(),
+        by_message: accounts.sends_messages(),
+    })
+}
+
+async fn add(
+    State(accounts): Service,
+    browser: Browser,
+    Input(NewAccount { email, password }): Input<NewAccount>,
+) -> Result<(StatusCode, Json<Identity>)> {
+    let identity = accounts.add(&browser, &email, password).await?;
     Ok((StatusCode::CREATED, Json(identity)))
 }
 
@@ -315,8 +290,9 @@ async fn providers(State(accounts): Service) -> Result<Json<Vec<String>>> {
 async fn depart(
     State(accounts): Service,
     Path(provider): Path<String>,
+    browser: Browser,
 ) -> Result<(Cookies, Redirect)> {
-    let (cookies, url) = accounts.leave(&provider, None).await?;
+    let (cookies, url) = accounts.leave(&browser, &provider).await?;
     Ok((cookies, Redirect::to(&url)))
 }
 
@@ -324,10 +300,29 @@ async fn depart(
 async fn link(
     State(accounts): Service,
     Path(provider): Path<String>,
+    browser: Browser,
     identity: Identity,
+    Input(proof): Input<Confirmation>,
 ) -> Result<(Cookies, Json<LinkResponse>)> {
-    let (cookies, url) = accounts.leave(&provider, Some(identity.id)).await?;
+    let linked = accounts.link(&browser, identity.id, &provider, proof.into());
+    let (cookies, url) = linked.await?;
     Ok((cookies, Json(LinkResponse { url })))
+}
+
+async fn linked(State(accounts): Service, identity: Identity) -> Result<Json<Vec<String>>> {
+    accounts.linked_providers(identity.id).await.map(Json)
+}
+
+async fn unlink(
+    State(accounts): Service,
+    Path(provider): Path<String>,
+    browser: Browser,
+    identity: Identity,
+    Input(proof): Input<Confirmation>,
+) -> Result<StatusCode> {
+    let unlinked = accounts.unlink(&browser, identity.id, &provider, proof.into());
+    unlinked.await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn arrive(
@@ -379,15 +374,12 @@ async fn deactivate(
 
 async fn list(
     State(accounts): Service,
-    Query(Page { page }): Query<Page>,
-) -> Result<Json<Vec<AccountResponse>>> {
-    let accounts = accounts.list(page, MAXIMUM_PAGE_SIZE).await?;
-    let accounts = accounts.into_iter();
-    Ok(Json(
-        accounts
-            .map(|(email, identity)| AccountResponse { email, identity })
-            .collect(),
-    ))
+    Query(Listing { page, size, search }): Query<Listing>,
+) -> Result<(Total, Json<Vec<AccountResponse>>)> {
+    let total = Total(accounts.count(&search).await?);
+    let accounts = accounts.list(&search, page, size).await?.into_iter();
+    let accounts = accounts.map(|(email, identity)| AccountResponse { email, identity });
+    Ok((total, Json(accounts.collect())))
 }
 
 async fn set_roles(
@@ -397,4 +389,13 @@ async fn set_roles(
     Input(Roles { roles }): Input<Roles>,
 ) -> Result<Json<Identity>> {
     accounts.set_roles(author.id, id, roles).await.map(Json)
+}
+
+async fn delete(
+    State(accounts): Service,
+    author: Identity,
+    Path(id): Path<i64>,
+) -> Result<StatusCode> {
+    accounts.delete(author.id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

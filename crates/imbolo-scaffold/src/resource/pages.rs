@@ -1,12 +1,15 @@
 //! Pages d'une ressource, ajoutées si le projet a des écrans rendus par le serveur.
 
+mod askama;
+mod summary;
 mod vue;
 
 use std::path::Path;
 
 use imbolo_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
 
-use super::{Field, FieldType, Resource, files, search};
+use super::layout::Shape;
+use super::{Field, FieldType, Resource, TextFormat, files, layout, rules, search};
 use crate::ScaffoldError;
 use crate::interface::TRANSLATOR;
 use crate::workspace::Workspace;
@@ -19,7 +22,14 @@ macro_rules! template {
 
 const CONTROLLER: &str = template!("pages.rs.txt");
 const TEST: &str = template!("test.rs.txt");
-const SCREENS: [(&str, &str); 3] = [
+const TABLE: &str = template!("tableau.html");
+const GRID: &str = template!("grille.html");
+const TILES: &str = template!("tuiles.html");
+const VUE_TILES: &str = template!("vue/tuiles.vue.html");
+const VUE_TABLE: &str = template!("vue/tableau.vue.html");
+const VUE_GRID: &str = template!("vue/grille.vue.html");
+const SCREENS: &[(&str, &str)] = &[
+    ("fiche", template!("fiche.html")),
     ("liste", template!("liste.html")),
     ("formulaire", template!("formulaire.html")),
     ("suppression", template!("suppression.html")),
@@ -29,7 +39,8 @@ const SCREENS: [(&str, &str); 3] = [
 const FILE_SCREEN: (&str, &str) = ("fichier", template!("fichier.html"));
 const VUE_FILE_SCREEN: (&str, &str) = ("fichier", template!("vue/fichier.vue.html"));
 
-const VUE_SCREENS: [(&str, &str); 3] = [
+const VUE_SCREENS: &[(&str, &str)] = &[
+    ("fiche", template!("vue/fiche.vue.html")),
     ("liste", template!("vue/liste.vue.html")),
     ("formulaire", template!("vue/formulaire.vue.html")),
     ("suppression", template!("vue/suppression.vue.html")),
@@ -44,12 +55,15 @@ async fn applique_les_droits_de_l_api() {
     assert_eq!(refused.status, 303);
     assert!(refused.location.starts_with("/auth/pages/connexion?suite="));
 
-    let email = App::unique_email();
-    let password = "une phrase assez longue";
-    app.register(&email, password).await;
-    assert_eq!(app.login(&email, password).await, 200);
+    let link = format!("href=\"{PAGES}\"");
+    app.login_as_member(&[]).await;
+    assert_eq!(app.page(PAGES).await.status, 403);
+    assert!(!app.page("/").await.body.contains(&link));
+
+    app.login_as_member(&["{{module}}.{{plural}}.voir"]).await;
     let list = app.page(PAGES).await;
     assert_eq!(list.status, 200);
+    assert!(list.body.contains(&link));
     assert!(!list.body.contains("Ajouter un élément"));
     assert_eq!(app.submit(PAGES, &[]).await.status, 403);
 }
@@ -110,7 +124,7 @@ pub(super) fn write(
     let own = if is_vue {
         vue::values(resource)
     } else {
-        values(resource)
+        askama::values(resource)
     };
     let fill = |template: &str| {
         let text = own.iter().fold(template.to_owned(), |text, (from, to)| {
@@ -130,7 +144,7 @@ pub(super) fn write(
     let file = directory.join(format!("{controller}.rs"));
     workspace.create(&file, &fill(CONTROLLER))?;
     workspace.declare(&directory.join("mod.rs"), &controller, "URL publiques.")?;
-    for (screen, template) in screens.into_iter().chain(own_file) {
+    for (screen, template) in screens.iter().copied().chain(own_file) {
         let path = module.join(format!("templates/{name}/{screen}.{extension}"));
         workspace.create(&path, &fill(template))?;
     }
@@ -138,60 +152,14 @@ pub(super) fn write(
     workspace.create(Path::new(&test), &fill(TEST))
 }
 
-/// Gabarit de chaque page et valeurs qu'il affiche, avec Askama.
-fn values(resource: &Resource) -> Vec<(&'static str, String)> {
-    let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
-    let template =
-        |name| format!("#[derive(Template)]\n#[template(path = \"{{{{name}}}}/{name}.html\")]");
-    vec![
-        ("{{use_template}}", "use askama::Template;\n".to_owned()),
-        ("{{template:liste}}", template("liste")),
-        ("{{template:formulaire}}", template("formulaire")),
-        ("{{template:suppression}}", template("suppression")),
-        ("{{form_fields}}", "    id: Option<i64>,\n".to_owned()),
-        (
-            "{{form_page}}",
-            "        Self { frame, form, {{choices_field}}id }\n".to_owned(),
-        ),
-        (
-            "{{headers}}",
-            each(&|f| {
-                let (name, label) = (&f.name, text(f));
-                if search::is_sortable(f) {
-                    format!(
-                        "      <th scope=\"col\" aria-sort=\"{{{{ list.direction(\"{name}\") }}}}\"><a href=\"{{{{ list.sorted(\"{name}\") }}}}\">{label}</a></th>\n"
-                    )
-                } else {
-                    format!("      <th scope=\"col\">{label}</th>\n")
-                }
-            }),
-        ),
-        (
-            "{{cells}}",
-            each(&|f| format!("      <td>{}</td>\n", displayed(f))),
-        ),
-        (
-            "{{details}}",
-            each(&|f| {
-                let (label, value) = (text(f), displayed(f));
-                format!("  <div>\n    <dt>{label}</dt>\n    <dd>{value}</dd>\n  </div>\n")
-            }),
-        ),
-        ("{{inputs}}", each(&input)),
-        ("{{filter_form}}", filter_form(resource)),
-        files::page(resource, &template("fichier")),
-        (
-            "{{file_headers}}",
-            files_line(resource, "      <th scope=\"col\">{label}</th>\n"),
-        ),
-        (
-            "{{file_cells}}",
-            files_line(
-                resource,
-                "      <td><a href=\"/{{module}}/pages/{{plural}}/{{ item.id }}/{name}\">{{ frame.file(item.{name}) }}</a></td>\n",
-            ),
-        ),
-    ]
+/// Condition vraie si le texte est rempli.
+fn is_known(field: &Field) -> String {
+    let name = &field.name;
+    if field.optional {
+        format!("item.content.{name}.is_some()")
+    } else {
+        format!("!item.content.{name}.is_empty()")
+    }
 }
 
 /// Une ligne par fichier joint. `{name}` et `{label}` sont remplis.
@@ -216,7 +184,44 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         ["", ""]
     };
+    // Une grille ou des tuiles mènent à la fiche, qui porte les actions.
+    let has_row_actions = layout::shape(resource) == Shape::Table;
+    let has_picture = !resource.files.is_empty();
+    let row = |line: &str| if has_row_actions { line } else { "" }.to_owned();
+    let sheet_class = if has_picture {
+        " fiche-illustree"
+    } else {
+        " fiche-dessinee"
+    };
+    let sheet_facts = if has_picture {
+        format!(
+            "    <div class=\"fiche-tarif\">\n{}    </div>\n",
+            summary::summary(resource, "      ")
+        )
+    } else {
+        String::new()
+    };
     vec![
+        ("{{item_title}}", summary::title(resource)),
+        ("{{item_icon}}", summary::item_icon(resource)),
+        ("{{tile_fact}}", summary::tile_fact(resource)),
+        ("{{card_facts}}", summary::summary(resource, "      ")),
+        ("{{sheet_class}}", sheet_class.to_owned()),
+        ("{{sheet_facts}}", sheet_facts),
+        (
+            "{{row_members}}",
+            row("    can_update: bool,\n    can_delete: bool,\n"),
+        ),
+        (
+            "{{row_rights}}",
+            row(
+                "    let can_update = frame.allows(UPDATE);\n    let can_delete = frame.allows(DELETE);\n",
+            ),
+        ),
+        (
+            "{{row_values}}",
+            row("        can_update,\n        can_delete,\n"),
+        ),
         ("{{zone_argument}}", argument.to_owned()),
         ("{{zone_parameter}}", parameter.to_owned()),
         ("{{title}}", resource.title()),
@@ -226,6 +231,21 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{access_page_test}}", access_test.to_owned()),
         ("{{sign_in}}", sign_in.to_owned()),
     ]
+}
+
+/// Formulaire d'un nouvel élément, avec les valeurs `default`.
+pub(super) fn start(resource: &Resource) -> (&'static str, String) {
+    let values = resource.fields.iter().filter_map(|field| {
+        let value = field.details.default.as_ref()?;
+        Some(format!("(\"{}\", \"{value}\")", field.name))
+    });
+    let values: Vec<_> = values.collect();
+    let form = if values.is_empty() {
+        "FormState::default()".to_owned()
+    } else {
+        format!("FormState::filled([{}])", values.join(", "))
+    };
+    ("{{form_start}}", form)
 }
 
 /// `ligne_tarif` devient `Ligne tarif`.
@@ -244,6 +264,11 @@ fn form_value(field: &Field) -> String {
         (FieldType::Instant, false) => format!("zone.input(content.{name})"),
         (FieldType::Instant, true) => {
             format!("content.{name}.map(|value| zone.input(value)).unwrap_or_default()")
+        }
+        (FieldType::Links, _) => {
+            format!(
+                "content.{name}.iter().map(ToString::to_string).collect::<Vec<_>>().join(\",\")"
+            )
         }
         (_, false) => format!("content.{name}.to_string()"),
         (_, true) => {
@@ -268,6 +293,9 @@ fn displayed(field: &Field) -> String {
         return format!("{{{{ frame.shown(item.links.{}) }}}}", field.base());
     }
     let path = format!("item.content.{}", field.name);
+    if field.is_format(TextFormat::Choice) {
+        return format!("{{{{ frame.choice({path}) }}}}");
+    }
     if matches!(field.kind, FieldType::Text | FieldType::Integer) && !field.optional {
         format!("{{{{ {path} }}}}")
     } else {
@@ -275,62 +303,10 @@ fn displayed(field: &Field) -> String {
     }
 }
 
-/// Formulaire de recherche, absent si la ressource n'a ni texte, ni choix.
-fn filter_form(resource: &Resource) -> String {
-    if !search::has_form(resource) {
-        return String::new();
-    }
-    let text = if search::has_text(resource) {
-        "  {% call ui::recherche(form, frame.t(\"Texte à chercher\")) %}{% endcall %}\n"
-    } else {
-        ""
-    };
-    let filters = search::filters(resource).map(|field| {
-        let (name, label) = (&field.name, field.label());
-        let call = match field.kind {
-            FieldType::Link => format!("choix(form, \"{name}\", frame.t(\"{label}\"), choices.{name}, requis=false, filtre=true)"),
-            _ => format!("oui_non(form, \"{name}\", frame.t(\"{label}\"), filtre=true)"),
-        };
-        format!("  {{% call ui::{call} %}}{{% endcall %}}\n")
-    });
-    let filters: String = filters.collect();
-    format!(
-        r#"{{% if !items.is_empty() || list.is_filtered() %}}
-<form class="filtres" method="get" action="/{{{{module}}}}/pages/{{{{plural}}}}" role="search">
-{text}{filters}  {{% if !form.value("sort").is_empty() %}}<input type="hidden" name="sort" value="{{{{ form.value("sort") }}}}">{{% endif %}}
-  {{% call ui::bouton(frame.t("Rechercher"), "secondaire") %}}{{% endcall %}}
-</form>
-{{% endif %}}
-"#
-    )
-}
-
-fn input(field: &Field) -> String {
-    let (name, label) = (&field.name, field.label());
-    let label = format!("frame.t(\"{label}\")");
-    let suffix = if field.optional { ", requis=false" } else { "" };
-    let call = match (field.kind, field.optional) {
-        (FieldType::Boolean, false) => format!("case(form, \"{name}\", {label})"),
-        (FieldType::Boolean, true) => format!("oui_non(form, \"{name}\", {label})"),
-        (FieldType::Link, _) => {
-            format!("choix(form, \"{name}\", {label}, choices.{name}{suffix})")
-        }
-        _ => {
-            let kind = match field.kind {
-                FieldType::Integer => ", \"number\", aide=frame.t(\"Nombre entier\")",
-                FieldType::Date => ", \"date\"",
-                FieldType::Instant => ", \"datetime-local\", aide=frame.t(frame.zone.help())",
-                FieldType::Text | FieldType::Boolean | FieldType::Link => "",
-            };
-            format!("champ(form, \"{name}\", {label}{kind}{suffix})")
-        }
-    };
-    format!("  {{% call ui::{call} %}}{{% endcall %}}\n")
-}
-
 /// Une saisie refusée revient avec l'erreur du champ. Sans champ obligatoire, rien à refuser.
 fn invalid_page(fields: &[Field]) -> String {
-    let is_checked = |field: &&Field| !field.optional && field.kind != FieldType::Boolean;
+    let is_checked =
+        |field: &&Field| !field.optional && field.kind != FieldType::Boolean && !field.is_many();
     let Some(field) = fields.iter().find(is_checked) else {
         return String::new();
     };

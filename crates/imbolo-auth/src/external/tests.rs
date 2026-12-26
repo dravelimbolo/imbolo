@@ -193,9 +193,17 @@ impl Scene {
     }
 }
 
+/// Réglages d'une application où chacun peut s'inscrire.
+fn open() -> Settings {
+    Settings {
+        open_registration: true,
+        ..Settings::default()
+    }
+}
+
 #[tokio::test]
 async fn retrouve_le_meme_compte_a_chaque_connexion() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let first = scene.sign_in("entreprise", None).await.ok().unwrap();
     assert_eq!(scene.email(first.identity.id).await, "ada@exemple.fr");
     let opened = scene.accounts.authenticate(&first.token).await.unwrap();
@@ -210,7 +218,7 @@ async fn retrouve_le_meme_compte_a_chaque_connexion() {
 
 #[tokio::test]
 async fn refuse_un_retour_etranger_ou_rejoue() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let arrive = async |provider: &str, code: &str, state: &str, cookie: Option<&str>| {
         let cookie = cookie.map(str::to_owned);
         let session = scene.accounts.arrive(provider, code, state, cookie).await;
@@ -245,7 +253,7 @@ async fn refuse_un_retour_etranger_ou_rejoue() {
 
 #[tokio::test]
 async fn refuse_un_jeton_incorrect() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     for changes in [
         json!({ "nonce": "autre" }),
         json!({ "nonce": null }),
@@ -271,9 +279,9 @@ async fn refuse_un_jeton_incorrect() {
 
 #[tokio::test]
 async fn ne_relie_un_compte_existant_que_s_il_est_ouvert() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let password = "une phrase assez longue".to_owned();
-    let owner = scene.accounts.register("ada@exemple.fr", password).await;
+    let owner = scene.accounts.create("ada@exemple.fr", password, &[]).await;
     let owner = owner.unwrap();
     scene.change(json!({ "email_verified": false }));
     assert_eq!(scene.refusal().await, ErrorKind::Forbidden);
@@ -293,11 +301,7 @@ async fn ne_relie_un_compte_existant_que_s_il_est_ouvert() {
 
 #[tokio::test]
 async fn respecte_la_fermeture_des_inscriptions() {
-    let settings = Settings {
-        open_registration: false,
-        ..Settings::default()
-    };
-    let scene = Scene::new(settings).await;
+    let scene = Scene::new(Settings::default()).await;
     assert_eq!(scene.refusal().await, ErrorKind::Forbidden);
 }
 
@@ -328,6 +332,10 @@ impl Browser {
     }
 
     async fn call(&mut self, method: &str, path: &str) -> Reply {
+        self.send(method, path, Value::Null).await
+    }
+
+    async fn send(&mut self, method: &str, path: &str, body: Value) -> Reply {
         let cookies: Vec<_> = self
             .cookies
             .iter()
@@ -335,7 +343,8 @@ impl Browser {
             .collect();
         let request = Request::builder().method(method).uri(path);
         let request = request.header(header::COOKIE, cookies.join("; "));
-        let request = request.body(Body::empty()).unwrap();
+        let request = request.header(header::CONTENT_TYPE, "application/json");
+        let request = request.body(Body::from(body.to_string())).unwrap();
         let response = self.router.clone().oneshot(request).await.unwrap();
         for cookie in response.headers().get_all(header::SET_COOKIE) {
             let pair = cookie.to_str().unwrap().split(';').next().unwrap();
@@ -382,7 +391,7 @@ const SIGN_IN: &str = "__Host-connexion";
 
 #[tokio::test]
 async fn ouvre_une_session_dans_le_navigateur() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let mut browser = Browser::new(scene.accounts);
     let departure = browser.call("GET", "/externe/entreprise").await;
     assert_eq!(departure.status, 303);
@@ -390,42 +399,87 @@ async fn ouvre_une_session_dans_le_navigateur() {
     let back = browser.come_back(&scene.fake, &departure.location).await;
     assert_eq!((back.status, back.location.as_str()), (303, "/"));
     assert!(!browser.cookies.contains_key(SIGN_IN));
-    assert_eq!(browser.call("GET", "/moi").await.status, 200);
+    assert_eq!(browser.call("GET", "/api/v1/moi").await.status, 200);
 
     // Une nouvelle connexion ferme la session précédente.
     let first = browser.cookies[SESSION].clone();
     let departure = browser.call("GET", "/externe/entreprise").await;
     browser.come_back(&scene.fake, &departure.location).await;
     let second = browser.cookies.insert(SESSION.to_owned(), first).unwrap();
-    assert_eq!(browser.call("GET", "/moi").await.status, 401);
+    assert_eq!(browser.call("GET", "/api/v1/moi").await.status, 401);
     browser.cookies.insert(SESSION.to_owned(), second);
-    assert_eq!(browser.call("GET", "/moi").await.status, 200);
+    assert_eq!(browser.call("GET", "/api/v1/moi").await.status, 200);
 }
 
 /// Un site hostile peut faire suivre un lien : cela ne doit rien relier.
 #[tokio::test]
 async fn un_simple_lien_ne_relie_pas_le_compte_ouvert() {
-    let scene = Scene::new(Settings::default()).await;
+    let scene = Scene::new(open()).await;
     let victim = scene.sign_in("github", None).await.ok().unwrap();
     let mut browser = Browser::new(scene.accounts);
     browser.cookies.insert(SESSION.to_owned(), victim.token);
     let departure = browser.call("GET", "/externe/entreprise").await;
     browser.come_back(&scene.fake, &departure.location).await;
-    let opened = browser.call("GET", "/moi").await.body;
+    let opened = browser.call("GET", "/api/v1/moi").await.body;
     assert_ne!(opened["id"], json!(victim.identity.id));
 }
 
+/// Une session volée ne suffit pas à créer un accès durable, et le propriétaire peut le retirer.
 #[tokio::test]
-async fn relie_le_compte_sur_demande_explicite() {
-    let scene = Scene::new(Settings::default()).await;
-    let owner = scene.sign_in("github", None).await.ok().unwrap();
+async fn relie_et_retire_un_fournisseur_avec_le_mot_de_passe() {
+    let scene = Scene::new(open()).await;
+    let password = "une phrase assez longue";
+    let owner = scene
+        .accounts
+        .create("eve@exemple.fr", password.to_owned(), &[]);
+    let owner = owner.await.unwrap().id;
+    let session = scene.accounts.open_session(owner, None).await.ok().unwrap();
     let mut browser = Browser::new(scene.accounts);
-    let path = "/externe/entreprise/liaison";
-    assert_eq!(browser.call("POST", path).await.status, 401);
-    browser.cookies.insert(SESSION.to_owned(), owner.token);
-    let departure = browser.call("POST", path).await;
+    let (link, unlink) = (
+        "/api/v1/externe/entreprise/liaison",
+        "/api/v1/externe/entreprise/retrait",
+    );
+    let proof = |password: &str| json!({ "password": password });
+    let list = "/api/v1/externe/liaisons";
+    assert_eq!(
+        browser.send("POST", link, proof(password)).await.status,
+        401
+    );
+    browser.cookies.insert(SESSION.to_owned(), session.token);
+    assert_eq!(browser.send("POST", link, json!({})).await.status, 422);
+    assert_eq!(browser.send("POST", link, proof("faux")).await.status, 401);
+    assert_eq!(browser.call("GET", list).await.body, json!([]));
+
+    let departure = browser.send("POST", link, proof(password)).await;
     let url = departure.body["url"].as_str().unwrap().to_owned();
     assert_eq!(browser.come_back(&scene.fake, &url).await.status, 303);
-    let opened = browser.call("GET", "/moi").await.body;
-    assert_eq!(opened["id"], json!(owner.identity.id));
+    let opened = browser.call("GET", "/api/v1/moi").await.body;
+    assert_eq!(opened["id"], json!(owner));
+    assert_eq!(browser.call("GET", list).await.body, json!(["entreprise"]));
+
+    assert_eq!(
+        browser.send("POST", unlink, proof("faux")).await.status,
+        401
+    );
+    for expected in [204, 404] {
+        let removed = browser.send("POST", unlink, proof(password)).await;
+        assert_eq!(removed.status, expected);
+    }
+    assert_eq!(browser.call("GET", list).await.body, json!([]));
+}
+
+/// Une liaison commencée avant le changement de mot de passe ne lui survit pas.
+#[tokio::test]
+async fn un_nouveau_mot_de_passe_annule_les_liaisons_commencees() {
+    let scene = Scene::new(open()).await;
+    let password = "une phrase assez longue".to_owned();
+    let owner = scene.accounts.create("eve@exemple.fr", password, &[]);
+    let owner = owner.await.unwrap().id;
+    let state = scene.depart("entreprise", Some(owner)).await;
+    let store = &scene.accounts.store;
+    let changed = store.replace_password(owner, "autre".to_owned(), None);
+    assert!(changed.await.unwrap());
+    let cookie = Some(state.clone());
+    let refused = scene.accounts.arrive("entreprise", "bon", &state, cookie);
+    assert_eq!(refused.await.err().unwrap().kind, ErrorKind::Forbidden);
 }

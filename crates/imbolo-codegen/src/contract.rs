@@ -31,6 +31,14 @@ pub struct Operation {
 }
 
 impl Contract {
+    /// Vrai si le module des comptes reçoit les actions du journal.
+    #[must_use]
+    pub fn has_journal(&self) -> bool {
+        self.operations
+            .iter()
+            .any(|operation| operation.name == "note")
+    }
+
     /// Lit `contracts/<module>/src/lib.rs`, ou le contrat gardé dans le module d'un monolithe.
     ///
     /// # Errors

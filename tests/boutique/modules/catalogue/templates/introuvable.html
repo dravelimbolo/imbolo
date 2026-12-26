@@ -1,0 +1,16 @@
+{% extends "gabarits/page.html" %}
+
+{% block titre %}Produit introuvable{% endblock %}
+
+{% block contenu %}
+<main class="limite etats" id="contenu" tabindex="-1">
+  <section class="cas">
+    <div class="dessin brume"><img src="/images/erreur.svg" alt="Deux morceaux d'un vase à motifs triangulaires"></div>
+    <div>
+      <h1>Produit introuvable</h1>
+      <p>Ce produit ne figure pas dans le catalogue.</p>
+      <a href="/catalogue/pages/produits">Voir les autres objets<span class="icone icone-suite"></span></a>
+    </div>
+  </section>
+</main>
+{% endblock %}

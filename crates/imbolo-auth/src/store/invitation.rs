@@ -67,7 +67,14 @@ impl Store {
     }
 
     pub(crate) async fn forget_invitations(&self, email: &str) -> imbolo_runtime::Result<()> {
-        let links = Entity::delete_many().filter(Column::Email.eq(email));
-        links.exec(&self.0).await.map(|_| ()).map_err(failed)
+        forget(&self.0, email).await
     }
+}
+
+pub(super) async fn forget(
+    database: &impl ConnectionTrait,
+    email: &str,
+) -> imbolo_runtime::Result<()> {
+    let links = Entity::delete_many().filter(Column::Email.eq(email));
+    links.exec(database).await.map(|_| ()).map_err(failed)
 }

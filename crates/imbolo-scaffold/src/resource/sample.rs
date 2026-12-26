@@ -4,12 +4,14 @@ use std::fmt::Write as _;
 
 use super::Resource;
 use super::links::Link;
+use super::{Field, unique};
 
 const CREATED: &str = "async fn created(app: &App, path: &str, body: Value) -> Value {\n    let (status, created) = app.post(path, body).await;\n    assert_eq!(status, 201, \"{created}\");\n    created[\"id\"].clone()\n}\n";
-const FIELDS_START: &str = "    let fields = fields(&app).await;\n    let fields: Vec<_> = fields.iter().map(|(name, value)| (*name, value.as_str())).collect();\n    let fields = fields.as_slice();\n";
+const FIELDS_START: &str = "    let fields = form(&app).await;\n    let fields: Vec<_> = fields.iter().map(|(name, value)| (*name, value.as_str())).collect();\n    let fields = fields.as_slice();\n";
 
 pub(super) fn values(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static str, String)> {
-    let texts = if links.is_empty() {
+    let has_unique = unique::has_unique(resource);
+    let texts = if links.is_empty() && !has_unique {
         simple(resource)
     } else {
         linked(resource, links)
@@ -23,7 +25,14 @@ pub(super) fn values(resource: &Resource, links: &[Link<'_>]) -> Vec<(&'static s
         "{{fields_start}}",
         "{{FIELDS}}",
     ];
-    names.into_iter().zip(texts).collect()
+    let again = if has_unique {
+        // Le premier élément garde ses valeurs uniques.
+        texts[5].clone()
+    } else {
+        String::new()
+    };
+    let again = ("{{fields_again}}", again);
+    names.into_iter().zip(texts).chain([again]).collect()
 }
 
 /// Sans lien, les valeurs sont fixes.
@@ -45,41 +54,97 @@ fn simple(resource: &Resource) -> [String; 7] {
     ]
 }
 
-fn linked(resource: &Resource, links: &[Link<'_>]) -> [String; 7] {
-    let mut statements = String::new();
-    let sample = sample(resource, "", &mut statements).join(", ");
-    let body = format!(
-        "/// Crée d'abord les éléments liés.\nasync fn body(app: &App) -> Value {{\n{statements}    json!({{ {sample} }})\n}}\n\n{CREATED}\n"
-    );
+/// Valeurs d'un formulaire, reprises de `body` quand elles changent à chaque test.
+fn form(resource: &Resource) -> String {
     let form = resource.fields.iter().map(|field| {
         let name = &field.name;
-        if field.target.is_some() {
+        if field.is_many() {
+            // Une seule case cochée arrive comme un nombre.
+            format!("(\"{name}\", body[\"{name}\"][0].to_string())")
+        } else if field.target.is_some() || field.is_unique_number() {
             format!("(\"{name}\", body[\"{name}\"].to_string())")
+        } else if field.details.is_unique {
+            format!("(\"{name}\", body[\"{name}\"].as_str().unwrap().to_owned())")
         } else {
             format!("(\"{name}\", \"{}\".to_owned())", field.form_sample())
         }
     });
-    let form = form.collect::<Vec<_>>().join(", ");
+    form.collect::<Vec<_>>().join(", ")
+}
+
+fn linked(resource: &Resource, links: &[Link<'_>]) -> [String; 7] {
+    let mut statements = String::new();
+    let sample = sample(resource, "", &mut statements).join(", ");
+    let unique = unique::function(resource);
+    let body = if links.is_empty() {
+        format!("{unique}fn body() -> Value {{\n    json!({{ {sample} }})\n}}\n\n")
+    } else {
+        format!(
+            "{unique}/// Crée d'abord les éléments liés.\nasync fn body(app: &App) -> Value {{\n{statements}    json!({{ {sample} }})\n}}\n\n{CREATED}\n"
+        )
+    };
+    let form = form(resource);
+    let [parameter, argument, read] = if links.is_empty() {
+        ["()", "form()", "body()"]
+    } else {
+        ["(app: &App)", "form(&app).await", "body(app).await"]
+    };
+    let wait = if links.is_empty() { "" } else { "async " };
     let fields = format!(
-        "{body}async fn fields(app: &App) -> Vec<(&'static str, String)> {{\n    let body = body(app).await;\n    vec![{form}]\n}}\n\n"
+        "{body}{wait}fn form{parameter} -> Vec<(&'static str, String)> {{\n    let body = {read};\n    vec![{form}]\n}}\n\n"
     );
     let expected = links.iter().map(|link| {
         let (name, field) = (link.name(), &link.field.name);
         let shown = match link.target.shown() {
-            Some(_) => "\"Exemple\"".to_owned(),
+            Some(shown) if shown.details.is_unique => return read_shown(link, shown),
+            Some(shown) => shown.json_sample(),
+            None if link.is_many() => format!("body[\"{field}\"][0].to_string()"),
             None => format!("body[\"{field}\"].to_string()"),
+        };
+        let shown = if link.is_many() {
+            format!("[{shown}]")
+        } else {
+            shown
         };
         format!("    expected[\"{name}\"] = json!({shown});\n")
     });
     [
         body,
         fields,
-        "body(&app).await".to_owned(),
+        if links.is_empty() {
+            "body()"
+        } else {
+            "body(&app).await"
+        }
+        .to_owned(),
         expected.collect(),
-        links.first().map(link_test).unwrap_or_default(),
-        FIELDS_START.to_owned(),
+        tests(links),
+        FIELDS_START.replace("form(&app).await", argument),
         "fields".to_owned(),
     ]
+}
+
+/// Nom affiché pour un lien, quand il change à chaque test.
+fn read_shown(link: &Link<'_>, shown: &Field) -> String {
+    let target = link.resource();
+    let (first, name) = if link.is_many() {
+        ("[0]", "[0]")
+    } else {
+        ("", "")
+    };
+    let start = if link.is_many() {
+        format!("    expected[\"{}\"] = json!([null]);\n", link.name())
+    } else {
+        String::new()
+    };
+    format!(
+        "{start}    let linked = format!(\"/api/v1/{}/{}/{{}}\", body[\"{}\"]{first});\n    expected[\"{}\"]{name} = app.get(&linked).await.1[\"{}\"].clone();\n",
+        target.module,
+        target.plural,
+        link.field.name,
+        link.name(),
+        shown.name
+    )
 }
 
 /// Valeurs en JSON. La création de chaque élément visé s'ajoute à `statements`.
@@ -88,25 +153,79 @@ fn sample(resource: &Resource, prefix: &str, statements: &mut String) -> Vec<Str
         let name = &field.name;
         let target = field.target.as_ref();
         let Some(target) = target.and_then(|target| target.resource.as_deref()) else {
-            return format!("\"{name}\": {}", field.json_sample());
+            let value = field.unique_sample();
+            return format!(
+                "\"{name}\": {}",
+                value.unwrap_or_else(|| field.json_sample())
+            );
         };
         let variable = format!("{prefix}{name}");
         let prefix = format!("{prefix}{}_", field.base());
         let values = sample(target, &prefix, statements).join(", ");
         let _ = writeln!(
             statements,
-            "    let {variable} = created(app, \"/{}/{}\", json!({{ {values} }})).await;",
+            "    let {variable} = created(app, \"/api/v1/{}/{}\", json!({{ {values} }})).await;",
             target.module, target.plural
         );
+        if field.is_many() {
+            return format!("\"{name}\": [{variable}]");
+        }
         format!("\"{name}\": {variable}")
     });
     fields.collect()
 }
 
+/// Un test pour le premier lien de chaque sorte.
+fn tests(links: &[Link<'_>]) -> String {
+    let first = |is_many| links.iter().find(|link| link.is_many() == is_many);
+    let one = first(false).map(link_test).unwrap_or_default();
+    one + &first(true).map(links_test).unwrap_or_default()
+}
+
+/// Les liens se remplacent ensemble, et un élément lié ne se supprime pas.
+fn links_test(link: &Link<'_>) -> String {
+    let (field, name, target) = (&link.field.name, link.name(), link.resource());
+    let path = format!("/api/v1/{}/{}", target.module, target.plural);
+    format!(
+        r#"
+#[tokio::test]
+async fn remplace_les_elements_lies() {{
+{{{{start}}}}    let mut body = body(&app).await;
+    let linked = body["{field}"][0].clone();
+    let mut unknown = body.clone();
+    unknown["{field}"] = json!([linked, i64::MAX]);
+    let (status, error) = app.post(PATH, unknown).await;
+    let expected = json!("cet élément n'existe pas");
+    assert_eq!((status, &error["fields"]["{field}"]), (422, &expected));
+
+    // Un identifiant répété compte une fois.
+    body["{field}"] = json!([linked, linked]);
+    let id = created(&app, PATH, body.clone()).await;
+    let item = format!("{{PATH}}/{{id}}");
+    let (_, saved) = app.get(&item).await;
+    assert_eq!(saved["{field}"], json!([linked]));
+    assert_eq!(saved["{name}"].as_array().unwrap().len(), 1);
+    let target = format!("{path}/{{linked}}");
+    assert_eq!(app.delete(&target).await.0, 409);
+    let (status, choices) = app.get(&format!("{{PATH}}/choix/{field}?current={{linked}}")).await;
+    assert_eq!(status, 200);
+    let mut choices = choices.as_array().unwrap().iter();
+    assert!(choices.any(|choice| choice["id"] == linked));
+
+    body["{field}"] = json!([]);
+    let (status, saved) = app.put(&item, body).await;
+    assert_eq!((status, &saved["{name}"]), (200, &json!([])));
+    assert_eq!(app.delete(&target).await.0, 204);
+    assert_eq!(app.delete(&item).await.0, 204);
+}}
+"#
+    )
+}
+
 /// Un lien inconnu est refusé, et un élément employé ne se supprime pas.
 fn link_test(link: &Link<'_>) -> String {
     let (field, target) = (&link.field.name, link.resource());
-    let path = format!("/{}/{}", target.module, target.plural);
+    let path = format!("/api/v1/{}/{}", target.module, target.plural);
     format!(
         r#"
 #[tokio::test]

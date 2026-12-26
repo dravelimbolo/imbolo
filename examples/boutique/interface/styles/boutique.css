@@ -1,0 +1,128 @@
+/* Achat d'un produit et reçu. */
+.achat {
+  display: grid;
+  gap: var(--espace-4);
+}
+
+.quantites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quantites legend {
+  padding: 0 0 var(--espace-3);
+  font-weight: 600;
+}
+
+.quantites label {
+  position: relative;
+}
+
+/* Les flèches du clavier changent le choix natif, posé sur toute la case. */
+.quantites input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.quantites span {
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+  min-height: 3rem;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--arrondi-bouton);
+  font-variant-numeric: tabular-nums;
+}
+
+.quantites label:hover span {
+  background: var(--couleur-secondaire);
+}
+
+.quantites input:checked + span {
+  border: 3px solid var(--couleur-action);
+  background: var(--couleur-secondaire);
+  color: var(--couleur-action);
+  font-weight: 700;
+}
+
+.quantites input:focus-visible + span {
+  outline: 3px solid var(--couleur-focus);
+  outline-offset: 3px;
+}
+
+.achat-nombre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.champ .achat-nombre input {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.montant {
+  display: flex;
+  max-width: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  padding-block-start: var(--espace-4);
+  border-top: 1px solid var(--couleur-separateur);
+  font-weight: 600;
+}
+
+.montant :is(output, strong) {
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le total de la quantité choisie, sans script. Le serveur le recalcule. */
+.montant [class^="choix-"] {
+  display: none;
+}
+
+.achat:has(#q-1:checked) .choix-1,
+.achat:has(#q-2:checked) .choix-2,
+.achat:has(#q-3:checked) .choix-3,
+.achat:has(#q-4:checked) .choix-4,
+.achat:has(#q-5:checked) .choix-5,
+.achat:has(#q-6:checked) .choix-6,
+.achat:has(#q-7:checked) .choix-7,
+.achat:has(#q-8:checked) .choix-8,
+.achat:has(#q-9:checked) .choix-9,
+.achat:has(#q-10:checked) .choix-10 {
+  display: inline;
+}
+
+.recu {
+  display: grid;
+  gap: var(--espace-6);
+  width: min(100%, 44rem);
+  margin-inline: auto;
+}
+
+.recu h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+.recu h1 .icone {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--couleur-succes);
+}

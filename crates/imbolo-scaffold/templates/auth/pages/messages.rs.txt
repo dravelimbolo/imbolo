@@ -26,6 +26,7 @@ struct ForgottenPage {
 #[template(path = "message_envoye.html")]
 struct SentPage {
     frame: Frame,
+    is_open: bool,
 }
 
 #[derive(Template)]
@@ -36,6 +37,8 @@ struct ChoicePage {
     /// Vide si le lien ne fonctionne plus.
     email: String,
     token: String,
+    /// Vrai si chacun peut créer son compte.
+    is_open: bool,
 }
 
 /// Jeton placé dans le lien.
@@ -81,8 +84,9 @@ pub(super) fn invite(
     Ok(go_to(SENT)?.into_response())
 }
 
-async fn sent_page(frame: Frame) -> Page<SentPage> {
-    Page(SentPage { frame })
+async fn sent_page(accounts: Service, frame: Frame) -> Page<SentPage> {
+    let is_open = accounts.is_open();
+    Page(SentPage { frame, is_open })
 }
 
 async fn forgotten_page(frame: Frame) -> Page<ForgottenPage> {
@@ -113,6 +117,7 @@ async fn choice_page(
         form: FormState::default(),
         email: email(&accounts, &token).await?,
         token,
+        is_open: accounts.is_open(),
     }))
 }
 
@@ -142,6 +147,7 @@ async fn choose(
                 form,
                 email,
                 token,
+                is_open: accounts.is_open(),
             })
         }
     }

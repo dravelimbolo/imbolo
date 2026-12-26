@@ -14,7 +14,7 @@ const PATH = "/{{module}}/{{plural}}";
 function Ecran({ champ }: { champ: FileField }) {
   const { id = "" } = useParams();
   const { data: item, error, dataUpdatedAt } = useQuery(itemOf(id));
-{{can_write}}  const title = `${t("{{label}}")} : ${files[champ].label}`;
+{{rights}}  const title = `${t("{{label}}")} : ${files[champ].label}`;
   const file = item?.[champ];
   return (
     <>
@@ -26,7 +26,7 @@ function Ecran({ champ }: { champ: FileField }) {
       {file && (
         <Contenu file={file} address={addressOf(id, champ, dataUpdatedAt)} />
       )}
-      {item && canWrite && <Envoi id={id} champ={champ} hasFile={!!file} />}
+      {item && rights.change && <Envoi id={id} champ={champ} hasFile={!!file} />}
     </>
   );
 }

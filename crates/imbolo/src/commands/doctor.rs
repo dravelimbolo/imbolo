@@ -4,7 +4,7 @@ use std::env;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
-use imbolo_codegen::Changes;
+use imbolo_codegen::{Changes, Contract, IDENTITY_MODULE};
 use imbolo_manifest::Database;
 
 use crate::project::Project;
@@ -125,6 +125,7 @@ fn parse_version(text: &str) -> Option<(u32, u32)> {
 
 fn inspect(project: &Project) -> Vec<Diagnosis> {
     let mut diagnoses = vec![repository(project), wiring(project), architecture(project)];
+    diagnoses.extend(journal(project));
     if project.manifest.client().is_some() {
         diagnoses.extend([node(), packages(project)]);
     }
@@ -204,6 +205,22 @@ fn architecture(project: &Project) -> Diagnosis {
     Diagnosis::new("Architecture", problem)
 }
 
+/// Un module de comptes créé avant le journal ne reçoit pas les actions.
+fn journal(project: &Project) -> Option<Diagnosis> {
+    if !project.manifest.modules().contains_key(IDENTITY_MODULE) {
+        return None;
+    }
+    // Un contrat illisible est déjà signalé par le câblage.
+    let contract = Contract::load(&project.root, IDENTITY_MODULE).ok()?;
+    let problem = (!contract.has_journal()).then(|| {
+        (
+            "le contrat auth ne reçoit pas les actions".to_owned(),
+            "ajouter la fonction note, décrite dans docs/administration.md, puis fw generate wiring",
+        )
+    });
+    Some(Diagnosis::new("Journal", problem))
+}
+
 /// Contrôle la présence de l'adresse et son type. Sa valeur n'est jamais affichée.
 fn database_url(module: &str, database: Database) -> Diagnosis {
     let variable = format!("FW_{}_DATABASE_URL", module.to_uppercase());
@@ -211,6 +228,7 @@ fn database_url(module: &str, database: Database) -> Diagnosis {
         Database::Sqlite => "sqlite:",
         Database::Postgres => "postgres",
         Database::Mysql => "mysql:",
+        Database::Mongodb => "mongodb",
     };
     let problem = match env::var(&variable) {
         Ok(url) if url.starts_with(prefix) => None,

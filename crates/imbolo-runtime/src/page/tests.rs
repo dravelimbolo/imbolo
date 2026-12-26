@@ -25,7 +25,11 @@ impl Display for Broken {
 fn application() -> Router {
     let guard = Guard::new(|_| async {
         let roles = vec!["redacteur".to_owned()];
-        Ok(Identity { id: 7, roles })
+        Ok(Identity {
+            id: 7,
+            roles,
+            permissions: Vec::new(),
+        })
     });
     let visitor = async |frame: Frame| {
         Page(format!(
@@ -169,7 +173,11 @@ async fn revient_seulement_dans_l_application() {
 async fn compte_les_ressources_lisibles_et_supporte_une_panne() {
     let guard = Guard::new(|_| async {
         let roles = Vec::new();
-        Ok(Identity { id: 7, roles })
+        Ok(Identity {
+            id: 7,
+            roles,
+            permissions: Vec::new(),
+        })
     });
     let routes = Routes::new()
         .get("/stock", Access::Authenticated, async || (Total(42), "[]"))

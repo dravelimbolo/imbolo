@@ -17,9 +17,12 @@ macro_rules! files {
     };
 }
 
-pub(crate) const SERVER: [(&str, &str); 9] = files![
+pub(crate) const SERVER: [(&str, &str); 12] = files![
     "Cargo.toml" from "Cargo.toml.txt",
     "askama.toml" from "askama.toml",
+    "scripts/copier.js" from "scripts/copier.js",
+    "scripts/saisie.js" from "scripts/saisie.js",
+    "src/bienvenue.rs" from "src/bienvenue.rs.txt",
     "src/lib.rs" from "src/lib.rs.txt",
     "src/theme.rs" from "src/theme.rs.txt",
     "templates/composants.html" from "templates/composants.html",
@@ -29,12 +32,27 @@ pub(crate) const SERVER: [(&str, &str); 9] = files![
     "tests/contrastes.rs" from "tests/contrastes.rs.txt",
 ];
 /// Apparence, la même pour toutes les interfaces.
-pub(crate) const STYLES: [(&str, &str); 5] = files![
+pub(crate) const STYLES: [(&str, &str); 6] = files![
     "styles/theme.css" from "styles/theme.css",
     "styles/tokens.css" from "styles/tokens.css",
     "styles/base.css" from "styles/base.css",
     "styles/composants.css" from "styles/composants.css",
     "styles/icone.svg" from "styles/icone.svg",
+    // Une copie : la page de bienvenue et ses dessins peuvent être retirés.
+    "styles/icone-nuit.svg" from "styles/bienvenue/symbole-nuit.svg",
+];
+/// Apparence de la page de bienvenue, la même pour toutes les interfaces.
+const WELCOME: [(&str, &str); 10] = files![
+    "styles/bienvenue/LICENCE-LUCIDE.txt" from "styles/bienvenue/LICENCE-LUCIDE.txt",
+    "styles/bienvenue/bienvenue.css" from "styles/bienvenue/bienvenue.css",
+    "styles/bienvenue/book-open.svg" from "styles/bienvenue/book-open.svg",
+    "styles/bienvenue/circle-check.svg" from "styles/bienvenue/circle-check.svg",
+    "styles/bienvenue/code-xml.svg" from "styles/bienvenue/code-xml.svg",
+    "styles/bienvenue/copy.svg" from "styles/bienvenue/copy.svg",
+    "styles/bienvenue/file-code.svg" from "styles/bienvenue/file-code.svg",
+    "styles/bienvenue/logo-nuit.svg" from "styles/bienvenue/logo-nuit.svg",
+    "styles/bienvenue/paysage-nuit.svg" from "styles/bienvenue/paysage-nuit.svg",
+    "styles/bienvenue/symbole-nuit.svg" from "styles/bienvenue/symbole-nuit.svg",
 ];
 /// Version acceptée par les gabarits fournis.
 const ASKAMA: &str = "0.16";
@@ -104,6 +122,7 @@ pub(crate) fn add(
                 for (path, content) in files {
                     workspace.create(Path::new(path), &content.replace("{{name}}", name))?;
                 }
+                write_welcome(workspace)?;
                 workspace.create(Path::new("app/tests/pages.rs"), APPLICATION_TEST)?;
                 workspace.add_dependency("interface", "interface")?;
                 workspace.add_external_dependency("askama", ASKAMA)?;
@@ -118,6 +137,16 @@ pub(crate) fn add(
     Ok(())
 }
 
+/// Écrit ce qui manque à la page de bienvenue : un client ajouté plus tard en a aussi besoin.
+pub(crate) fn write_welcome(workspace: &mut Workspace<'_>) -> Result<(), ScaffoldError> {
+    for (path, content) in WELCOME {
+        if !workspace.exists(Path::new(path)) {
+            workspace.create(Path::new(path), content)?;
+        }
+    }
+    Ok(())
+}
+
 /// Écrit les styles d'un projet sans écrans rendus par le serveur, avec leur test.
 pub(crate) fn write_styles(
     workspace: &mut Workspace<'_>,
@@ -126,6 +155,7 @@ pub(crate) fn write_styles(
     for (path, content) in theme::style_files(theme) {
         workspace.create(Path::new(path), content)?;
     }
+    write_welcome(workspace)?;
     let test = include_str!("../templates/interface/tests/contrastes.rs.txt");
     let test = test.replace("../styles/", "../../interface/styles/");
     workspace.create(Path::new("app/tests/contrastes.rs"), &test)

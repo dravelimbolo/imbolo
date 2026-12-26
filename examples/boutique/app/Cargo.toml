@@ -2,7 +2,6 @@
 name = "boutique"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -10,9 +9,11 @@ imbolo-runtime.workspace = true
 tokio.workspace = true
 wiring.workspace = true
 
-[lints]
-workspace = true
-
 [dev-dependencies]
 reqwest.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

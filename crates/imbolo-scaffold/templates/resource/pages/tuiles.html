@@ -1,0 +1,10 @@
+<ul class="tuiles" role="list">
+  {% for item in items %}
+  <li>
+    <a class="tuile" href="/{{module}}/pages/{{plural}}/{{ item.id }}/fiche">
+      <span class="dessin">{% call ui::icone({{item_icon}}) %}{% endcall %}</span>
+      <span class="tuile-texte"><span class="objet-nom">{{item_title}}</span>{{tile_fact}}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>

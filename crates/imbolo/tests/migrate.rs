@@ -68,7 +68,10 @@ fn succeeds(directory: &Path, arguments: &[&str]) -> String {
 #[test]
 fn applique_consulte_et_annule() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(parent.path(), &["new", "essai", "--no-git"]);
+    succeeds(
+        parent.path(),
+        &["new", "essai", "--no-git", "--interface", "aucun"],
+    );
     let root = parent.path().join("essai");
     assert_eq!(
         fw(&root, &["migrate"]).status.code(),

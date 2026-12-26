@@ -4,7 +4,7 @@ use std::path::Path;
 
 use imbolo_manifest::Manifest;
 
-use super::{Field, FieldType, Resource};
+use super::{Field, Resource};
 use crate::ScaffoldError;
 
 /// Liens suivis avant de conclure que des ressources se visent en boucle.
@@ -35,7 +35,7 @@ impl Target {
     /// Champ affiché à la place de l'identifiant : le premier texte obligatoire.
     pub(super) fn shown(&self) -> Option<&Field> {
         let mut fields = self.resource.as_ref()?.fields.iter();
-        fields.find(|field| field.kind == FieldType::Text && !field.optional)
+        fields.find(|field| field.is_name())
     }
 }
 

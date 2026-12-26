@@ -41,6 +41,8 @@ enum Command {
     Migrate(commands::migrate::Arguments),
     /// Remplit les tables avec les exemples de chaque module
     Demo(commands::demo::Arguments),
+    /// Crée un administrateur, ou rend administrateur un compte existant
+    Superuser(commands::superuser::Arguments),
     /// Ajoute une fonction complète au projet
     #[command(subcommand)]
     Add(commands::add::Addition),
@@ -80,6 +82,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Generate(target) => commands::generate::run(&project()?, &target),
         Command::Migrate(arguments) => commands::migrate::run(&project()?, arguments),
         Command::Demo(arguments) => commands::demo::run(&project()?, arguments),
+        Command::Superuser(arguments) => commands::superuser::run(&project()?, arguments),
         Command::Add(addition) => commands::add::run(&project()?, &addition),
         Command::Theme(arguments) => commands::theme::run(&project()?, &arguments),
         Command::Serve(arguments) => commands::serve::run(project()?, &arguments),

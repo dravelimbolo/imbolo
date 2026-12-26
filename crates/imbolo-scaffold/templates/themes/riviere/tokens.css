@@ -1,0 +1,54 @@
+/* Rivière : la charte d'Imbolo, sombre pour tout le monde. Seul fichier à modifier pour changer l'apparence. */
+:root {
+  color-scheme: dark;
+
+  /* Couleurs, une par rôle. */
+  --couleur-fond: #0b1c19;
+  --couleur-surface: #102421;
+  --couleur-texte: #ecf5f0;
+  --couleur-texte-discret: #b6ccc2;
+  --couleur-separateur: #29443c;
+  --couleur-bordure: #779a8c;
+  --couleur-action: #5cc4a4;
+  --couleur-action-survol: #86d8bf;
+  --couleur-action-texte: #0b1c19;
+  --couleur-secondaire: #152f29;
+  --couleur-secondaire-survol: #20473d;
+  --couleur-secondaire-bordure: #779a8c;
+  --couleur-barre: #102421;
+  --couleur-barre-texte: #ecf5f0;
+  --couleur-focus: #f7c575;
+  --couleur-erreur: #ffaf96;
+  --couleur-erreur-survol: #ffc9b8;
+  --couleur-erreur-texte: #0b1c19;
+  --couleur-erreur-fond: #402720;
+  --couleur-succes: #8fd9a8;
+  --couleur-succes-fond: #16352e;
+
+  /* Espaces en base 4. */
+  --espace-1: 0.25rem;
+  --espace-2: 0.5rem;
+  --espace-3: 0.75rem;
+  --espace-4: 1rem;
+  --espace-6: 1.5rem;
+  --espace-8: 2rem;
+  --espace-12: 3rem;
+
+  /* Texte. */
+  --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --texte-petit: 0.875rem;
+  --texte-courant: 1rem;
+  --texte-section: 1.25rem;
+  --texte-titre: 1.75rem;
+  --interligne: 1.5;
+  --interligne-titre: 1.25;
+
+  /* Formes et tailles. */
+  --arrondi: 0.5rem;
+  --arrondi-champ: 0.375rem;
+  --arrondi-bouton: 0.375rem;
+  --cible: 2.75rem;
+  --largeur-page: 72rem;
+  --largeur-formulaire: 30rem;
+  --largeur-lecture: 65ch;
+}

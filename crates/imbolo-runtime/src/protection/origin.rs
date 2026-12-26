@@ -4,18 +4,20 @@
 //! falsifier ces en-têtes. Aucun jeton n'est donc nécessaire dans les formulaires.
 
 use std::sync::Arc;
+use std::time::Duration;
 use std::{env, io};
 
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, Method, Uri, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, Uri, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use tower_http::cors::CorsLayer;
 
 use super::client::Relayed;
 use super::sockets::is_socket;
 use crate::{Error, ErrorKind};
 
-/// Autres sites autorisés à modifier des données, séparés par des virgules.
+/// Autres sites autorisés à lire et modifier des données, séparés par des virgules.
 const ORIGINS_VARIABLE: &str = "FW_TRUSTED_ORIGINS";
 
 /// Sites de confiance, par exemple `https://admin.exemple.fr`.
@@ -27,7 +29,7 @@ impl TrustedOrigins {
         Self::new(&env::var(ORIGINS_VARIABLE).unwrap_or_default())
     }
 
-    fn new(list: &str) -> io::Result<Self> {
+    pub(super) fn new(list: &str) -> io::Result<Self> {
         let origins = list
             .split(',')
             .map(str::trim)
@@ -46,6 +48,36 @@ impl TrustedOrigins {
             )));
         }
         Ok(Self(origins.into()))
+    }
+
+    /// Laisse ces sites lire les réponses, avec la session de la personne.
+    ///
+    /// La liste est exacte : `*` est refusé au démarrage, et aucune origine reçue n'est recopiée.
+    pub(super) fn cors(&self) -> Option<CorsLayer> {
+        let origins = self.0.iter().filter_map(|text| text.parse().ok());
+        let origins: Vec<HeaderValue> = origins.collect();
+        if origins.is_empty() {
+            return None;
+        }
+        Some(
+            CorsLayer::new()
+                .allow_origin(origins)
+                .allow_credentials(true)
+                .allow_methods([
+                    Method::GET,
+                    Method::POST,
+                    Method::PUT,
+                    Method::PATCH,
+                    Method::DELETE,
+                ])
+                .allow_headers([header::ACCEPT_LANGUAGE, header::CONTENT_TYPE])
+                .expose_headers([
+                    header::CONTENT_LANGUAGE,
+                    header::RETRY_AFTER,
+                    HeaderName::from_static("x-total-count"),
+                ])
+                .max_age(Duration::from_mins(10)),
+        )
     }
 
     fn accept(&self, headers: &HeaderMap) -> bool {
@@ -91,8 +123,6 @@ pub(super) async fn check(
 
 #[cfg(test)]
 mod tests {
-    use axum::http::HeaderName;
-
     use super::*;
 
     fn accepts(headers: &[(&'static str, &str)]) -> bool {

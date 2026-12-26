@@ -34,7 +34,7 @@ const { mutate, error, isPending } = useMutation({
   <p v-if="!item && !loadError" role="status">{{ t("Chargement…") }}</p>
   <template v-if="item">
     <p>{{ t("Cette action est définitive.") }}</p>
-    <dl class="carte">
+    <dl class="valeurs">
 {{vue_details}}    </dl>
     <div class="actions">
       <Bouton

@@ -1,0 +1,20 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ item.content.reference }}{% endblock %}
+
+{% block contenu %}
+<p class="retour"><a href="/commandes/pages/commandes">{% call ui::icone("arrow-left") %}{% endcall %}{{ frame.t(TITLE) }}</a></p>
+<article class="fiche fiche-dessinee">
+  <span class="dessin">{% call ui::icone(frame.item_icon(item.content.reference, frame.resource_icon(ICON, TITLE))) %}{% endcall %}</span>
+  <div class="fiche-texte">
+    <h1>{{ item.content.reference }}</h1>
+    <dl class="valeurs">
+      <div><dt>{{ frame.t("Article") }}</dt><dd><a href="/catalogue/pages/produits/{{ item.content.produit }}/fiche">{{ item.content.article }}</a></dd></div>
+      <div><dt>{{ frame.t("Quantité") }}</dt><dd>{{ item.content.quantite }}</dd></div>
+      <div><dt>{{ frame.t("Total") }}</dt><dd>{{ frame.money(item.content.total, "€") }}</dd></div>
+      <div><dt>{{ frame.t("Passée le") }}</dt><dd>{{ frame.shown(item.content.passee_le) }}</dd></div>
+    </dl>
+  </div>
+</article>
+{% endblock %}

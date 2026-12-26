@@ -6,7 +6,7 @@ import { open, screen, waitFor } from "../../../test/app";
 
 const PATH = "/{{module}}/{{plural}}";
 const CONTENT = `${PATH}/3/fichiers/{{file_name}}`;
-const ADMIN = { id: 1, roles: ["admin"] };
+const ADMIN = { id: 1, roles: ["admin"], permissions: [] };
 const LABEL = "Choisir un fichier";
 const SEND = { name: "Envoyer le fichier" };
 
@@ -29,7 +29,7 @@ const field = async () => {
 };
 
 test("remplace une image, visible aussitôt", async () => {
-  const { replies, sent, user } = open(PATH, {
+  const { replies, sent, user } = open(`${PATH}/3/fiche`, {
     "GET /auth/moi": [200, ADMIN],
 {{choices_replies}}    [`GET ${PATH}`]: [200, [item("avant.png")], { "x-total-count": "1" }],
     [`GET ${PATH}/3`]: [200, item("avant.png")],
@@ -37,7 +37,7 @@ test("remplace une image, visible aussitôt", async () => {
   });
   await user.click(await screen.findByRole("link", { name: "avant.png" }));
   const before = (await screen.findByRole("img")).getAttribute("src");
-  expect(new URL(before ?? "").pathname).toBe(CONTENT);
+  expect(new URL(before ?? "").pathname).toBe(`/api/v1${CONTENT}`);
 
   replies[`GET ${PATH}/3`] = [200, item("après.png")];
   const input = await field();

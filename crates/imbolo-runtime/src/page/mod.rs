@@ -12,9 +12,12 @@
 pub mod client;
 mod errors;
 mod list;
+mod presentation;
 mod shown;
 mod site;
+mod span;
 mod total;
+mod visit;
 
 use std::fmt::{Display, Write as _};
 
@@ -32,10 +35,13 @@ use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
+pub use imbolo_icons::{ICONS, icon};
 pub use list::List;
 pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
+pub use span::{Span, Step};
 pub use total::Total;
+pub use visit::{Answer, Sent, Visit};
 
 /// Une page peut montrer des données personnelles : aucun cache ne la garde.
 pub const NO_STORE: [(HeaderName, HeaderValue); 1] =
@@ -111,11 +117,45 @@ impl Frame {
         value.shown(self)
     }
 
+    /// Valeur d'un choix, telle qu'une personne la lit : `en_attente` devient « En attente ».
+    ///
+    /// Le résultat se traduit comme une phrase du projet.
+    #[must_use]
+    pub fn choice(&self, value: impl Shown) -> String {
+        let text = value.shown(self).replace('_', " ");
+        let mut letters = text.chars();
+        let first = letters.next().into_iter().flat_map(char::to_uppercase);
+        self.t(first.chain(letters).collect::<String>())
+    }
+
     /// Nom d'un fichier joint, ou son absence.
     #[must_use]
     pub fn file(&self, file: &Option<FileInfo>) -> String {
         let file = file.as_ref();
         file.map_or_else(|| self.t("Aucun fichier"), |file| file.name.clone())
+    }
+
+    /// Dessin d'une ressource : celui du projet, sinon celui qui convient à son titre.
+    #[must_use]
+    pub fn resource_icon<'a>(&self, chosen: &'a str, title: &str) -> &'a str {
+        if chosen.is_empty() {
+            imbolo_icons::icon_or_default(title)
+        } else {
+            chosen
+        }
+    }
+
+    /// Dessin d'un élément d'après son nom, sinon celui de sa ressource.
+    #[must_use]
+    pub fn item_icon<'a>(&self, name: impl Display, otherwise: &'a str) -> &'a str {
+        icon(&name.to_string()).unwrap_or(otherwise)
+    }
+
+    /// Adresse d'une image jointe, ou un texte vide si le fichier manque ou n'est pas une image.
+    #[must_use]
+    pub fn image(&self, file: &Option<FileInfo>, address: impl Display) -> String {
+        let image = file.as_ref().filter(|file| file.is_image());
+        image.map_or_else(String::new, |_| address.to_string())
     }
 
     /// Indique si la personne est connectée.
@@ -131,14 +171,18 @@ impl Frame {
         visitor.is_some_and(|identity| identity.has_role(role))
     }
 
+    /// Indique si la personne a ce droit. Sert à l'affichage, jamais à protéger une URL.
+    #[must_use]
+    pub fn can(&self, permission: &str) -> bool {
+        let visitor = self.visitor.as_ref();
+        visitor.is_some_and(|identity| identity.can(permission))
+    }
+
     /// Indique si la personne passerait cette règle. Sert à montrer ou non une action.
     #[must_use]
     pub fn allows(&self, access: Access) -> bool {
-        match access {
-            Access::Public => true,
-            Access::Authenticated => self.is_signed_in(),
-            Access::Role(role) => self.has_role(role),
-        }
+        let visitor = self.visitor.as_ref();
+        access == Access::Public || visitor.is_some_and(|identity| identity.passes(access))
     }
 
     /// Indique si la page ouverte est `path` ou l'une de ses pages.

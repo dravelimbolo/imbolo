@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
+use crate::access::API_PREFIX;
 use crate::event::{Envelope, Receipt, Subscriber};
-use crate::protection::{CLIENT_HEADER, Client, Connections, Permit, RELAY_HEADER, is_socket};
+use crate::protection::{CLIENT_HEADER, Client, Connections, Place, RELAY_HEADER, is_socket};
 use crate::tls::Identity;
 pub use crate::token::Token;
 use crate::{Error, ErrorKind, Result};
@@ -216,18 +217,21 @@ struct Target {
     token: Token,
 }
 
-/// Relaie toutes les requêtes vers un service, chemin public compris.
+/// Relaie vers un service l'API et les pages de `module`, chemin public compris.
 ///
 /// # Errors
 ///
 /// Renvoie une erreur si l'adresse ou le jeton manque.
-pub fn proxy(variable: &str) -> io::Result<Router> {
+pub fn proxy(module: &str, variable: &str) -> io::Result<Router> {
     let target = Target {
         http: http_client(Identity::from_env()?)?,
         url: service_url(variable)?,
         token: Token::from_env()?,
     };
-    Ok(Router::new().fallback(forward).with_state(target))
+    let service = Router::new().fallback(forward).with_state(target);
+    Ok(Router::new()
+        .nest(&format!("{API_PREFIX}/{module}"), service.clone())
+        .nest(&format!("/{module}"), service))
 }
 
 async fn forward(
@@ -238,6 +242,9 @@ async fn forward(
     mut request: Request,
 ) -> Result<Response> {
     let path = uri.path_and_query().map_or("/", |value| value.as_str());
+    if leaves_module(uri.path()) {
+        return Err(Error::new(ErrorKind::NotFound, "adresse inconnue"));
+    }
     let method = request.method().clone();
     let mut headers = std::mem::take(request.headers_mut());
     let tunnel = if is_socket(&headers) {
@@ -280,10 +287,18 @@ async fn forward(
     Ok((status, headers, body).into_response())
 }
 
+/// Vrai si l'adresse contient `.` ou `..`, même codé : le client HTTP la réécrirait, et la
+/// requête sortirait des adresses confiées à ce service.
+fn leaves_module(path: &str) -> bool {
+    let path = path.to_ascii_lowercase().replace("%2e", ".");
+    let mut segments = path.split(['/', '\\']);
+    segments.any(|segment| matches!(segment, "." | ".."))
+}
+
 /// Connexion WebSocket relayée telle quelle : le service en vérifie le contenu.
 struct Tunnel {
     client: OnUpgrade,
-    permit: Permit,
+    permit: Place,
 }
 
 impl Tunnel {
@@ -353,6 +368,16 @@ mod tests {
     use crate::tls::tests::{identity, start};
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn ne_sort_pas_des_adresses_du_module() {
+        for path in ["/a/../b", "/a/%2e%2E/b", "/a/.%2e", "/a/./b", "/a/x\\..\\b"] {
+            assert!(leaves_module(path), "{path}");
+        }
+        for path in ["/a/b", "/a/v1.2", "/a/...", "/a/%2e%2eb"] {
+            assert!(!leaves_module(path), "{path}");
+        }
+    }
 
     fn http() -> reqwest::Client {
         http_client(identity("application")).unwrap()

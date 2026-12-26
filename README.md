@@ -20,9 +20,9 @@ L'organisation du code, le déploiement et l'interface se choisissent séparéme
 | Code | N-tiers ou hexagonal |
 | Déploiement | Monolithe, monolithe modulaire, événementiel ou microservices |
 | Interface | Pages du serveur, React, Vue, Angular ou API seule |
-| Apparence | `neutre`, `registre`, `galet`, `bootstrap`, `material` ou `tailwind` |
+| Apparence | `riviere`, `neutre`, `registre`, `galet`, `bootstrap`, `material` ou `tailwind` |
 | Écriture des pages du serveur | Askama, proche de Twig, ou [syntaxe de Vue](https://github.com/dravelimbolo/imbolo/blob/main/docs/gabarits-vue.md) |
-| Base de données | SQLite, PostgreSQL ou MySQL |
+| Base de données | SQLite, PostgreSQL ou MySQL, et MongoDB pour un module choisi |
 
 ```mermaid
 flowchart LR
@@ -35,9 +35,10 @@ flowchart LR
 | `fw new <projet>` | Créer un projet |
 | `fw explain <architecture>` | Comprendre une architecture avant de la choisir |
 | `fw check` | Format, lint, règles, audit et tests |
-| `fw add auth` | Ajouter comptes, sessions et rôles |
+| `fw add auth` | Ajouter comptes, sessions, groupes et droits |
 | `fw add mail` | Envoyer des messages, confirmer les adresses, remplacer un mot de passe oublié |
 | `fw add websocket` | Prévenir les personnes connectées sans qu'elles rechargent la page |
+| `fw add admin` | Ajouter l'espace d'administration, sur `/administration` |
 | `fw add dashboard` | Ajouter la page qui réunit les ressources |
 | `fw add react`, `vue` ou `angular` | Ajouter un client séparé, relié à l'API |
 | `fw add module <source>` | Reprendre un module d'un autre projet, montré avant d'être installé |
@@ -45,6 +46,7 @@ flowchart LR
 | `fw generate resource` | Créer un CRUD complet avec ses tests |
 | `fw migrate` | Appliquer, consulter ou annuler les migrations |
 | `fw generate demo` | Écrire les exemples d'un module, à adapter |
+| `fw superuser` | Créer le premier administrateur |
 | `fw demo` | Ajouter ces exemples dans des tables vides |
 | `fw serve` | Lancer l'application et la recharger après une modification |
 | `fw openapi` | Écrire la documentation OpenAPI |
@@ -62,21 +64,21 @@ Rust 1.100 ou plus récent est nécessaire, avec rustfmt.
 
 ```bash
 cargo install imbolo --locked
-fw new ma-boutique --interface serveur
+fw new ma-boutique
 cd ma-boutique
-fw add auth
 fw generate resource Produit nom:text prix:int --module catalogue
 fw migrate
+fw superuser
 fw serve
 ```
 
-L'application répond sur `http://127.0.0.1:3000`. Pour ouvrir la gestion des produits, définir `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` avant `fw serve`, puis se connecter avec ce compte sur `/auth/pages/connexion`. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
+L'application répond sur `http://127.0.0.1:3000`. Se connecter sur `/administration` avec le compte créé par `fw superuser` : les produits, les comptes et les groupes s'y gèrent déjà. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) est une boutique complète : catalogue, commandes qui réservent le stock, comptes et administration.
 
 Le projet créé utilise les crates `imbolo-…` publiées sur crates.io, dans la même version que l'outil. Pour travailler sur le framework lui-même, `cargo install --path crates/imbolo` depuis un clone crée des projets reliés à ce clone.
 
 ## Documentation
 
-Le point d'entrée est [docs/README.md](https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md). Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](https://github.com/dravelimbolo/imbolo/blob/main/CONTRIBUTING.md).
+Le [site de documentation](https://dravelimbolo.github.io/imbolo-docs/) apprend Imbolo pas à pas, avec des schémas et des exercices. La [référence du dépôt](https://github.com/dravelimbolo/imbolo/blob/main/docs/README.md) décrit chaque commande. Le fonctionnement des contributions est décrit dans [CONTRIBUTING.md](https://github.com/dravelimbolo/imbolo/blob/main/CONTRIBUTING.md).
 
 ## Licence
 

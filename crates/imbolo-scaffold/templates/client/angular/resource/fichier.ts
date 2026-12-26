@@ -30,7 +30,7 @@ export class EcranFichier {
   readonly champ = input.required<FileField>();
 
   protected readonly path = "/{{module}}/{{plural}}";
-{{angular_can_write}}  protected readonly found = injectQuery(() => itemOf(this.id()));
+{{angular_rights}}  protected readonly found = injectQuery(() => itemOf(this.id()));
   protected readonly file = computed(() => this.found.data()?.[this.champ()]);
   protected readonly address = computed(() =>
     addressOf(this.id(), this.champ(), this.found.dataUpdatedAt()),

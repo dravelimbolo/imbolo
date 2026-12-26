@@ -1,0 +1,63 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Produit") }} : {{ frame.t("suppression") }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ frame.t("Supprimer cet élément ?") }}</h1>
+<p>{{ frame.t("Cette action est définitive.") }}</p>
+<dl class="valeurs">
+  <div>
+    <dt>{{ frame.t("Nom") }}</dt>
+    <dd>{{ item.content.nom }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Référence") }}</dt>
+    <dd>{{ item.content.reference }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Description") }}</dt>
+    <dd>{{ frame.shown(item.content.description) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Prix") }}</dt>
+    <dd>{{ frame.shown(item.content.prix) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Stock") }}</dt>
+    <dd>{{ item.content.stock }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("État") }}</dt>
+    <dd>{{ frame.choice(item.content.etat) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Matière") }}</dt>
+    <dd>{{ frame.shown(item.content.matiere) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Couleur") }}</dt>
+    <dd>{{ frame.shown(item.content.couleur) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Parution") }}</dt>
+    <dd>{{ frame.shown(item.content.parution) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Site du fabricant") }}</dt>
+    <dd>{{ frame.shown(item.content.fabricant) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Catégorie") }}</dt>
+    <dd>{{ frame.shown(item.links.categorie) }}</dd>
+  </div>
+  <div>
+    <dt>{{ frame.t("Étiquettes") }}</dt>
+    <dd>{{ frame.shown(item.links.etiquettes) }}</dd>
+  </div>
+</dl>
+<form class="actions" method="post">
+  {% call ui::bouton(frame.t("Supprimer l'élément"), "danger") %}{% endcall %}
+  {% call ui::lien_bouton("/catalogue/pages/produits", frame.t("Garder l'élément"), "secondaire") %}{% endcall %}
+</form>
+{% endblock %}

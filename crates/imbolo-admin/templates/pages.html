@@ -1,0 +1,10 @@
+<nav class="pages" aria-label="{{ shell.frame.t("Pages") }}">
+  <p>{{ shell.frame.t(span.text()) }}</p>
+  {% if !span.is_alone() %}
+  {% if !span.previous.is_empty() %}<a class="bouton borde precedent" href="{{ span.previous }}" rel="prev">{% call ui::icone("arrow-left") %}{% endcall %}{{ shell.frame.t("Précédent") }}</a>{% endif %}
+  <ul>
+    {% for page in span.links %}{% if page.address.is_empty() %}<li aria-hidden="true">…</li>{% else %}<li><a href="{{ page.address }}"{% if page.is_current %} aria-current="page"{% endif %} aria-label="{{ shell.with("Page {}", page.number) }}">{{ page.number }}</a></li>{% endif %}{% endfor %}
+  </ul>
+  {% if !span.next.is_empty() %}<a class="bouton borde suivant" href="{{ span.next }}" rel="next">{{ shell.frame.t("Suivant") }}{% call ui::icone("arrow-right") %}{% endcall %}</a>{% endif %}
+  {% endif %}
+</nav>

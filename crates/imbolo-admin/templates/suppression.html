@@ -1,0 +1,18 @@
+{% extends "cadre.html" %}
+{% block titre %}{{ shell.frame.t("Supprimer") }}{% endblock %}
+{% block retour %}<a class="retour" href="{{ item }}">{% call ui::icone("arrow-left") %}{% endcall %}{{ title }}</a>{% endblock %}
+{% block contenu %}
+<div class="etroite">
+  <h1>{{ shell.with("Supprimer « {} » ?", title) }}</h1>
+  {% if !problem.is_empty() %}{% call ui::refus(shell.frame.t(problem)) %}{% endcall %}{% endif %}
+  <dl class="lecture">
+    {% for (champ, cellule) in lines %}<div><dt>{{ shell.frame.t(champ.label) }}</dt><dd>{% call ui::valeur(cellule, false) %}{% endcall %}</dd></div>
+    {% endfor %}
+  </dl>
+  <p>{{ shell.frame.t(warning) }}</p>
+  <form class="actions" method="post" action="{{ item }}/supprimer">
+    <button class="bouton destructif" type="submit">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</button>
+    <a class="bouton" href="{{ item }}">{{ shell.frame.t("Annuler") }}</a>
+  </form>
+</div>
+{% endblock %}

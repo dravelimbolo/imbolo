@@ -25,6 +25,11 @@ export class Criteria {
     return this.filters.some((name) => this.values[name]);
   }
 
+  /** Vrai si un filtre, en plus du texte cherché, réduit la liste. */
+  get isNarrowed(): boolean {
+    return this.filters.some((name) => name !== "search" && this.values[name]);
+  }
+
   /** Paramètres d'une page, avec les mêmes critères. */
   at(page: number): Parameters {
     return page > 0 ? { ...this.values, page: page.toString() } : this.values;
@@ -58,6 +63,19 @@ function filled(
 ): Parameters {
   const values = names.map((name) => [name, read(name)?.trim() ?? ""] as const);
   return Object.fromEntries(values.filter(([, value]) => value !== ""));
+}
+
+/** Pages proposées : la première, la dernière et celles autour. `null` marque un saut. */
+export function pagesAround(page: number, count: number): (number | null)[] {
+  const wanted = [0, page - 1, page, page + 1, count - 1];
+  const numbers = [...new Set(wanted)]
+    .filter((number) => number >= 0 && number < count)
+    .sort((one, other) => one - other);
+  return numbers.flatMap((number, index) => {
+    const gap = number - (numbers[index - 1] ?? number);
+    if (gap === 2) return [number - 1, number];
+    return gap > 2 ? [null, number] : [number];
+  });
 }
 
 /** Écrit des paramètres à la suite d'une adresse. */

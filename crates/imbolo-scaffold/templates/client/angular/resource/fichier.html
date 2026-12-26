@@ -15,7 +15,7 @@
 } @else if (!found.error()) {
   <p role="status">{{ t("Chargement…") }}</p>
 }
-@if (found.data() && canWrite()) {
+@if (found.data() && rights().change) {
   <form class="formulaire" (submit)="submit($event)">
     <app-fichier nom="fichier" [libelle]="t('Choisir un fichier')" />
     <div class="actions">

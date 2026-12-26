@@ -1,0 +1,20 @@
+{% import "pieces.html" as ui %}
+<!doctype html>
+<html lang="{{ door.frame.lang() }}"{% if door.is_light %} data-theme="clair"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block titre %}{% endblock %} | {{ door.site }}</title>
+  <link rel="icon" href="/administration/fichiers/symbole-clair.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/administration/fichiers/symbole.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="/administration/fichiers/administration.css">
+</head>
+<body class="porte">
+<div class="rive">
+  <img src="/administration/fichiers/symbole{% if !door.is_light %}-clair{% endif %}.svg" alt="" width="112" height="112">
+  <p><strong>{{ door.site }}</strong> {{ door.frame.t("Administration") }}</p>
+</div>
+<main>{% block contenu %}{% endblock %}</main>
+</body>
+</html>

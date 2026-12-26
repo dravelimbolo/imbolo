@@ -24,8 +24,8 @@ Avec `fw add auth`, chaque personne choisit sa langue et son fuseau dans « Mon 
 
 | Adresse | Effet |
 |---|---|
-| `GET /auth/preferences` | Lire le choix |
-| `PUT /auth/preferences` | L'enregistrer, par exemple `{"language": "en", "zone": "Europe/Paris"}`. `null` le retire |
+| `GET /api/v1/auth/preferences` | Lire le choix |
+| `PUT /api/v1/auth/preferences` | L'enregistrer, par exemple `{"language": "en", "zone": "Europe/Paris"}`. `null` le retire |
 
 Le choix vaut sur tous les appareils après la connexion. Il est effacé du navigateur à la déconnexion, pour ne pas s'appliquer à la personne suivante. Un compte sans choix suit le navigateur pour la langue, et le projet pour le fuseau.
 
@@ -61,6 +61,11 @@ Les pages créées par `fw` sont déjà prêtes. Dans les vôtres, `frame` donne
 | `{{ frame.t("Modifier l'élément " ~ item.id) }}` | Traduit avec la clé `Modifier l'élément {id}` |
 | `{{ frame.count(total, "élément", "éléments") }}` | Nom accordé, puis traduit |
 | `{{ frame.shown(item.content.sortie) }}` | Date, oui ou non, ou valeur absente |
+| `{{ frame.long_date(item.content.sortie) }}` | « 4 juillet 2026 » |
+| `{{ frame.ago(item.content.envoi) }}` | « il y a 3 jours », « dans 2 heures » |
+| `{{ frame.money(item.content.prix, "€") }}` | « 1 250,00 € », et « €1,250.00 » en anglais |
+| `{{ frame.number(total) }}` | « 1 234 567 » |
+| `{{ frame.excerpt(item.content.resume, 80) }}` | Début du texte, coupé entre deux mots |
 
 La syntaxe de Vue s'écrit de la même façon : `:titre="frame.t('Accueil')"`. Avant un `~`, entourer l'appel de parenthèses : `(frame.t(TITLE)) ~ " : "`. Ne jamais traduire une donnée enregistrée : afficher `{{ item.content.nom }}`.
 

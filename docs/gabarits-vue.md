@@ -50,15 +50,21 @@ struct ListPage {
 | Composant | Propriétés | Contenu |
 |---|---|---|
 | `Bouton` | `genre` | Texte |
-| `LienBouton` | `to`, `genre` | Texte |
+| `LienBouton` | `to`, `genre`, `icone` | Texte |
 | `Alerte` | `genre` | Texte |
-| `Champ` | `nom`, `libelle`, `type`, `aide`, `facultatif`, `autocomplete` | Aucun |
+| `Champ` | `nom`, `libelle`, `type`, `aide`, `step`, `facultatif`, `autocomplete` | Aucun |
 | `Case` | `nom`, `libelle` | Aucun |
+| `Cases` | `nom`, `libelle`, `choix` | Aucun |
+| `Zone` | `nom`, `libelle`, `aide`, `facultatif` | Aucun |
+| `ListeDeroulante` | `nom`, `libelle`, `valeurs`, `aide`, `facultatif`, `filtre` | Aucun |
 | `OuiNon` | `nom`, `libelle`, `filtre` | Aucun |
 | `Choix` | `nom`, `libelle`, `choix`, `facultatif`, `filtre` | Aucun |
 | `Recherche` | `libelle` | Aucun |
 | `Fichier` | `nom`, `libelle` | Aucun |
 | `Apercu` | `adresse`, `libelle` | Aucun |
+| `Icone` | `nom` | Aucun |
+| `Image` | `adresse` | Aucun |
+| `Pagination` | `etendue` | Aucun |
 | `Carte` | `titre` | Éléments |
 | `Tableau` | `legende` | Éléments |
 | `EtatVide` | `titre`, `message` | Éléments |

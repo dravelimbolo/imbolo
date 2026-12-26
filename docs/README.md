@@ -8,6 +8,7 @@
 | [Décisions](adr/README.md) | Choix techniques et leurs conséquences |
 | [API](api.md) | Documentation OpenAPI, formulaires et erreurs par champ |
 | [Interface](interface.md) | Écrans, composants et apparence |
+| [Administration](administration.md) | Gérer toutes les ressources sur `/administration` avec `fw add admin` |
 | [Client séparé](clients.md) | React, Vue ou Angular, relié à l'API par des types |
 | [Thèmes](themes.md) | Apparence, et comment en changer |
 | [Partager un module](modules-partages.md) | Reprendre un module d'un autre projet |
@@ -15,7 +16,7 @@
 | [Langues](langues.md) | Déclarer des langues et traduire les messages |
 | [Pages à la syntaxe de Vue](gabarits-vue.md) | Balises et directives acceptées, et limites |
 | [Notifications](notifications.md) | Messages envoyés aux navigateurs avec `fw add websocket` |
-| [Comptes](comptes.md) | Inscription, sessions et rôles avec `fw add auth` |
+| [Comptes](comptes.md) | Inscription, sessions, groupes et droits avec `fw add auth` |
 | [Messages](messages.md) | Envoi de messages, adresses confirmées et mot de passe oublié |
 | [Sécurité](securite.md) | Protections par défaut et réglages |
 | [Ressources](ressources.md) | CRUD complet avec `fw generate resource` |
@@ -27,5 +28,5 @@
 | [Tâches de fond](taches.md) | Travailler en dehors des demandes, à une heure prévue ou dès que possible |
 | [Cache](cache.md) | Garder un résultat en mémoire, et quand l'oublier |
 | [Déploiement](deploiement.md) | Image, HTTPS, bases et mise à jour |
-| [Application témoin](../examples/boutique/README.md) | Boutique à deux modules |
+| [Application témoin](../examples/boutique/README.md) | Boutique complète : catalogue, commandes, comptes et administration |
 | [Contribution](../CONTRIBUTING.md) | Branches, contrôles et conventions |

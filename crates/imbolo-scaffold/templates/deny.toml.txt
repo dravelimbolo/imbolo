@@ -7,4 +7,4 @@ multiple-versions = "allow"
 
 [sources]
 unknown-registry = "deny"
-unknown-git = "warn"
+unknown-git = "deny"

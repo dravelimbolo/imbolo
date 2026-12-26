@@ -1,0 +1,45 @@
+{# Une saisie. Attend `saisie` et `shell`. #}
+{% match saisie.shape() %}
+{% when Shape::Checkbox %}
+<div class="champ case">
+  <label><input type="checkbox" name="{{ saisie.field.name }}"{% if saisie.options[0].is_chosen %} checked{% endif %}{% call ui::description(saisie) %}{% endcall %}>{{ shell.frame.t(saisie.field.label) }}</label>
+  {% call ui::dessous(saisie) %}{% endcall %}
+</div>
+{% when Shape::List %}
+<div class="champ">
+  <label for="{{ saisie.field.name }}">{% call ui::etiquette(saisie) %}{% endcall %}</label>
+  <select id="{{ saisie.field.name }}" name="{{ saisie.field.name }}"{% if saisie.field.is_required %} required{% endif %}{% call ui::description(saisie) %}{% endcall %}>
+    <option value="">{% if saisie.field.is_required %}{{ shell.frame.t("Choisir") }}{% else %}{{ shell.frame.t("Non renseigné") }}{% endif %}</option>
+    {% for choix in saisie.options %}<option value="{{ choix.value }}"{% if choix.is_chosen %} selected{% endif %}>{{ choix.label }}</option>
+    {% endfor %}
+  </select>
+  {% call ui::dessous(saisie) %}{% endcall %}
+</div>
+{% when Shape::Checkboxes %}
+<fieldset class="champ large"{% call ui::description(saisie) %}{% endcall %}>
+  <legend>{{ shell.frame.t(saisie.field.label) }}</legend>
+  {% if saisie.options.is_empty() %}<p class="aide">{{ shell.frame.t("Aucun choix pour le moment") }}</p>{% else %}
+  <div class="cases">
+    {% for choix in saisie.options %}<label><input type="checkbox" name="{{ saisie.field.name }}" value="{{ choix.value }}"{% if choix.is_chosen %} checked{% endif %}>{{ choix.label }}</label>
+    {% endfor %}
+  </div>{% endif %}
+  {% call ui::dessous(saisie) %}{% endcall %}
+</fieldset>
+{% when Shape::Area %}
+<div class="champ large">
+  <label for="{{ saisie.field.name }}">{% call ui::etiquette(saisie) %}{% endcall %}</label>
+  <textarea id="{{ saisie.field.name }}" name="{{ saisie.field.name }}" rows="5"{% if saisie.field.is_required %} required{% endif %}{% call ui::description(saisie) %}{% endcall %}>
+{{ saisie.value }}</textarea>
+  {% call ui::dessous(saisie) %}{% endcall %}
+</div>
+{% when Shape::Line %}
+<div class="champ">
+  <label for="{{ saisie.field.name }}">{% call ui::etiquette(saisie) %}{% endcall %}</label>
+  <input id="{{ saisie.field.name }}" name="{{ saisie.field.name }}" type="{{ saisie.kind() }}" value="{{ saisie.value }}" autocomplete="off"
+    {%- if !saisie.step().is_empty() %} step="{{ saisie.step() }}"{% endif %}
+    {%- if saisie.kind() == "number" %}{% if let Some(limite) = saisie.field.minimum %} min="{{ limite }}"{% endif %}{% if let Some(limite) = saisie.field.maximum %} max="{{ limite }}"{% endif %}
+    {%- else %}{% if let Some(limite) = saisie.field.maximum %} maxlength="{{ limite }}"{% endif %}{% endif %}
+    {%- if saisie.field.is_required %} required{% endif %}{% call ui::description(saisie) %}{% endcall %}>
+  {% call ui::dessous(saisie) %}{% endcall %}
+</div>
+{% endmatch %}

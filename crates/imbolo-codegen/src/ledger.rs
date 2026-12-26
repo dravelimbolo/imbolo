@@ -103,8 +103,15 @@ pub(crate) fn safe(path: &Path) -> Result<&Path, CodegenError> {
     }
 }
 
-/// Refuse aussi un dossier du chemin remplacé par un lien symbolique.
-fn resolve(root: &Path, path: &Path) -> Result<PathBuf, CodegenError> {
+/// Emplacement d'un fichier du projet.
+///
+/// Dans un dépôt reçu d'un tiers, un dossier peut être un lien vers un autre endroit du disque :
+/// y écrire sortirait du projet.
+///
+/// # Errors
+///
+/// Renvoie une erreur si le chemin sort du projet ou traverse un lien symbolique.
+pub fn resolve(root: &Path, path: &Path) -> Result<PathBuf, CodegenError> {
     let mut current = root.to_owned();
     for part in safe(path)?.components() {
         current.push(part);

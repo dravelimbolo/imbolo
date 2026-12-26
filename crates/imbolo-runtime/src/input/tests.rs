@@ -1,6 +1,7 @@
 use axum::body::Body;
 use axum::http::StatusCode;
 use serde::Deserialize;
+use serde_json::json;
 
 use super::*;
 
@@ -235,4 +236,74 @@ async fn lit_les_criteres_d_une_liste() {
     let (_, refused) = criteria("actif=peut-etre&page=-1&autre=1").await;
     let fields: Vec<_> = refused.unwrap_err().fields.into_keys().collect();
     assert_eq!(fields, ["actif", "page"]);
+}
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Labelled {
+    name: String,
+    label_ids: Vec<i64>,
+}
+
+#[tokio::test]
+async fn reunit_les_cases_cochees() {
+    for (body, expected) in [
+        ("name=a", vec![]),
+        ("name=a&label_ids=3", vec![3]),
+        ("label_ids=3&name=a&label_ids=5&label_ids=9", vec![3, 5, 9]),
+    ] {
+        let request = Request::post("/").header("content-type", FORM);
+        let request = request.body(Body::from(body)).unwrap();
+        let form = Form::<Labelled>::from_request(request, &()).await.unwrap();
+        assert_eq!(form.state.ids("label_ids"), expected);
+        assert_eq!(form.content.unwrap().label_ids, expected);
+    }
+    let request = Request::post("/").header("content-type", FORM);
+    let request = request
+        .body(Body::from("name=a&name=b&label_ids=x"))
+        .unwrap();
+    let form = Form::<Labelled>::from_request(request, &()).await.unwrap();
+    assert_eq!(form.state.value("name"), "b");
+    let error = form.content.unwrap_err();
+    assert_eq!(error.fields["label_ids"], "valeur incorrecte");
+}
+
+#[tokio::test]
+async fn lit_vite_un_formulaire_demesure() {
+    let started = std::time::Instant::now();
+    // Chacun de ces corps occupait un cœur pendant plusieurs secondes.
+    let repeated = vec!["a=1"; 1_999].join("&");
+    let blank: Vec<_> = (0..1_990).map(|index| format!("{index}=")).collect();
+    let blank = format!("title=a&summary=&price=1&{}", blank.join("&"));
+    let read = form(&blank).await.content.unwrap();
+    assert_eq!((read.title.as_str(), read.summary), ("a", None));
+    assert!(form(&repeated).await.content.is_err());
+    let unknown: Map<_, _> = (0..60_000).map(|i| (format!("k{i}"), json!(1))).collect();
+    assert!(read_json(&unknown).await.is_err());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+
+    let request = Request::post("/").header("content-type", FORM);
+    let request = request
+        .body(Body::from(vec!["a=1"; 250_000].join("&")))
+        .unwrap();
+    let refused = Form::<Article>::from_request(request, &()).await;
+    let status = refused.err().map(|response| response.status());
+    assert_eq!(status, Some(StatusCode::UNPROCESSABLE_ENTITY));
+}
+
+async fn read_json(
+    object: &Map<String, Value>,
+) -> std::result::Result<Product, (StatusCode, Value)> {
+    read(JSON, &serde_json::to_string(object).unwrap()).await
+}
+
+#[tokio::test]
+async fn refuse_un_caractere_nul() {
+    let refused = "caractère interdit";
+    let (_, body) = read(FORM, "name=a%00&price=1").await.unwrap_err();
+    assert_eq!(body["fields"], json!({ "name": refused }));
+    let json = r#"{"name":"a","price":1,"active":true,"tags":["\u0000"]}"#;
+    let (_, body) = read(JSON, json).await.unwrap_err();
+    assert_eq!(body["fields"], json!({ "tags": refused }));
+    assert!(criteria("search=%00").await.1.is_err());
 }

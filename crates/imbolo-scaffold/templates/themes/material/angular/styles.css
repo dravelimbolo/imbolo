@@ -4,6 +4,7 @@
 @import "../../../interface/styles/tokens.css";
 @import "../../../interface/styles/base.css";
 @import "../../../interface/styles/composants.css";
+@import "../../../interface/styles/bienvenue/bienvenue.css";
 
 /* Les couleurs et les formes viennent de tokens.css, mode sombre compris. */
 html {

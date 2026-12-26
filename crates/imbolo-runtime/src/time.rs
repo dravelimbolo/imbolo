@@ -46,7 +46,9 @@ const YEARS: std::ops::RangeInclusive<i16> = 1000..=9999;
 
 /// Explication d'une date refusée.
 const DATE: &str = "écrire une date comme 2026-07-14";
-/// Explication d'une heure refusée.
+/// Explication d'une heure du jour refusée.
+const TIME: &str = "écrire une heure comme 09:30";
+/// Explication d'un moment refusé.
 const INSTANT: &str = "écrire une heure avec son fuseau, comme 2026-07-14T09:30:00+02:00";
 /// Le navigateur envoie sans fuseau une heure qu'il ne peut pas convertir.
 const LOCAL: &str = "heure sans fuseau, ou supprimée ou répétée par un changement d'heure ; écrire par exemple 2026-07-14T09:30:00+02:00";
@@ -72,6 +74,14 @@ pub struct Date(civil::Date);
 #[schema(value_type = String, format = DateTime, examples("2026-07-14T07:30:00Z"))]
 pub struct Instant(Timestamp);
 
+/// Heure d'une journée, sans date ni fuseau : une ouverture, un départ.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema,
+)]
+#[serde(try_from = "String", into = "String")]
+#[schema(value_type = String, examples("09:30"))]
+pub struct Time(civil::Time);
+
 impl Date {
     /// Valeur de `jiff`, pour les calculs.
     #[must_use]
@@ -96,6 +106,30 @@ impl Date {
         let days = days.checked_mul(24).map(SignedDuration::from_hours);
         let date = days.and_then(|days| start.checked_add(days).ok());
         date.ok_or_else(|| invalid(DATE))?.try_into()
+    }
+}
+
+impl Time {
+    /// Valeur de `jiff`, pour les calculs.
+    #[must_use]
+    pub const fn get(self) -> civil::Time {
+        self.0
+    }
+
+    /// Secondes écoulées depuis minuit.
+    #[must_use]
+    pub fn seconds(self) -> i64 {
+        self.0.duration_since(civil::Time::midnight()).as_secs()
+    }
+
+    /// Heure située à ce nombre de secondes de minuit.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie une erreur si la journée est dépassée.
+    pub fn from_seconds(seconds: i64) -> Result<Self> {
+        let time = civil::Time::midnight().checked_add(SignedDuration::from_secs(seconds));
+        time.map(Self).map_err(|_| invalid(TIME))
     }
 }
 
@@ -163,6 +197,22 @@ impl FromStr for Date {
     }
 }
 
+impl FromStr for Time {
+    type Err = Error;
+
+    /// Accepte `09:30` et `09:30:15`, comme un navigateur les envoie.
+    fn from_str(text: &str) -> Result<Self> {
+        let is_time = ["09:30".len(), "09:30:15".len()].contains(&text.len())
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || byte == b':');
+        let time = text.parse::<civil::Time>().ok().filter(|_| is_time);
+        // `jiff` lit une seconde ajoutée, 23:59:60, comme la précédente.
+        let time = time.filter(|_| !text.ends_with(":60"));
+        time.map(Self).ok_or_else(|| invalid(TIME))
+    }
+}
+
 impl FromStr for Instant {
     type Err = Error;
 
@@ -181,6 +231,18 @@ impl Display for Date {
     }
 }
 
+impl Display for Time {
+    /// Sans secondes, le navigateur ne les demande pas.
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let format = if self.0.second() == 0 {
+            "%H:%M"
+        } else {
+            "%H:%M:%S"
+        };
+        self.0.strftime(format).fmt(formatter)
+    }
+}
+
 impl Display for Instant {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
@@ -192,6 +254,20 @@ impl TryFrom<String> for Date {
 
     fn try_from(text: String) -> Result<Self> {
         text.parse()
+    }
+}
+
+impl TryFrom<String> for Time {
+    type Error = Error;
+
+    fn try_from(text: String) -> Result<Self> {
+        text.parse()
+    }
+}
+
+impl From<Time> for String {
+    fn from(time: Time) -> Self {
+        time.to_string()
     }
 }
 
@@ -217,7 +293,7 @@ impl From<Instant> for String {
 
 /// Reconnaît, parmi les erreurs de lecture, celles qu'une personne peut comprendre.
 pub(crate) fn explanation(error: &str) -> Option<&'static str> {
-    [DATE, INSTANT, LOCAL]
+    [DATE, TIME, INSTANT, LOCAL]
         .into_iter()
         .find(|message| error.starts_with(message))
 }
@@ -386,6 +462,24 @@ mod tests {
             "",
         ] {
             assert_eq!(text.parse::<Date>().unwrap_err().message, DATE, "{text}");
+        }
+    }
+
+    #[test]
+    fn lit_une_heure_du_jour() {
+        for (text, seconds) in [("00:00", 0), ("09:30", 34_200), ("23:59:59", 86_399)] {
+            let time: Time = text.parse().unwrap();
+            assert_eq!((time.to_string().as_str(), time.seconds()), (text, seconds));
+            assert_eq!(Time::from_seconds(seconds).unwrap(), time);
+        }
+        assert_eq!("09:30:00".parse::<Time>().unwrap().to_string(), "09:30");
+        for text in [
+            "", "9:30", "24:00", "09:60", "23:59:60", "0930", "09:30Z", "09-30",
+        ] {
+            assert_eq!(text.parse::<Time>().unwrap_err().message, TIME, "{text}");
+        }
+        for seconds in [-1, 86_400] {
+            assert!(Time::from_seconds(seconds).is_err());
         }
     }
 

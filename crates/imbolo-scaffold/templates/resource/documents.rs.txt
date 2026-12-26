@@ -1,0 +1,104 @@
+//! Stockage de {{Name}} dans MongoDB et ses migrations.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use imbolo_data::mongo::{self, Database, Filter, {{index_import}}Items, Migration, Migrations};
+use serde::{Deserialize, Serialize};
+
+{{storage_port_import}}use {{model}}::{{name}}::{{{Name}}, {{Name}}Content, {{Name}}Search, {{Name}}Sort};
+
+{{storage_port}}const COLLECTION: &str = "{{module}}_{{plural}}";
+
+/// Document enregistré. Une valeur facultative absente n'y figure pas.
+#[derive(Debug, Serialize, Deserialize)]
+struct Document {
+    #[serde(rename = "_id")]
+    id: i64,
+{{document_fields}}}
+
+impl From<Document> for {{Name}} {
+    fn from(row: Document) -> Self {
+        Self {
+            id: row.id,
+            content: {{Name}}Content {
+{{from_row}}            },
+        }
+    }
+}
+
+fn document(id: i64, content: {{Name}}Content) -> Document {
+    Document {
+        id,
+{{to_document}}    }
+}
+
+{{filter_function}}/// Champ du document pour chaque ordre possible.
+const fn field(sort: {{Name}}Sort) -> &'static str {
+    match sort {
+        {{Name}}Sort::Id => "_id",
+{{sort_fields}}    }
+}
+
+/// Ouvre le stockage sur la base du module.
+pub fn repository(database: Database) -> Arc<dyn {{Name}}Repository> {
+    Arc::new(Documents{{Name}}Repository { items: Items::new(&database, COLLECTION) })
+}
+
+struct Documents{{Name}}Repository {
+    items: Items<Document>,
+}
+
+#[async_trait]
+impl {{Name}}Repository for Documents{{Name}}Repository {
+    async fn list(&self, search: &{{Name}}Search, page: u64, size: u64) -> imbolo_runtime::Result<Vec<{{Name}}>> {
+        let order = search.sort.map(|order| (field(order.column), order.is_descending));
+        let found = self.items.list(&{{filter}}, order, page, size).await?;
+        Ok(found.into_iter().map(Into::into).collect())
+    }
+
+    async fn count(&self, {{counted_search}}: &{{Name}}Search) -> imbolo_runtime::Result<u64> {
+        self.items.count(&{{filter}}).await
+    }
+
+    async fn find(&self, id: i64) -> imbolo_runtime::Result<Option<{{Name}}>> {
+        Ok(self.items.find(id).await?.map(Into::into))
+    }
+
+    async fn insert(&self, content: {{Name}}Content) -> imbolo_runtime::Result<{{Name}}> {
+        let saved = self.items.insert(|id| document(id, content)).await?;
+        Ok(saved.into())
+    }
+
+    async fn update(&self, id: i64, content: {{Name}}Content) -> imbolo_runtime::Result<Option<{{Name}}>> {
+        let document = document(id, content);
+        let is_known = self.items.replace(id, &document).await?;
+        Ok(is_known.then(|| document.into()))
+    }
+
+    async fn delete(&self, id: i64) -> imbolo_runtime::Result<bool> {
+        self.items.delete(id).await
+    }
+}
+
+/// Migrations de la collection. Ajouter les suivantes à la fin, sans modifier celles déjà livrées.
+pub fn migrations() -> Migrations {
+    vec![Box::new(CreateCollection)]
+}
+
+struct CreateCollection;
+
+#[async_trait]
+impl Migration for CreateCollection {
+    fn name(&self) -> &'static str {
+        "{{date}}_creer_{{plural}}"
+    }
+
+    async fn up(&self, database: &Database) -> mongo::Result<()> {
+        mongo::create(database, COLLECTION, &[{{document_indexes}}]).await
+    }
+
+    async fn down(&self, database: &Database) -> mongo::Result<()> {
+        mongo::drop(database, COLLECTION).await
+    }
+}

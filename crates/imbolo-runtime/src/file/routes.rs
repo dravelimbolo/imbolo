@@ -8,6 +8,7 @@ use super::received::{Content, FileName, Sent};
 use super::{File, FileInfo, FileStore};
 use crate::access::{Access, Routes};
 use crate::input::{Path, Query};
+use crate::journal::note_file;
 use crate::page::done;
 use crate::{Error, ErrorKind, Result};
 
@@ -28,31 +29,40 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
                 file.ok_or_else(missing)
             },
         )
+        .summary("Lire le fichier")
         .returns_file()
         .put(
             path,
             write,
             async move |State(state): State<S>,
                         Path(id): Path<i64>,
+                        OriginalUri(uri): OriginalUri,
                         Query(FileName { name }): Query<FileName>,
                         Content(content): Content| {
                 let file = File::new(&name, content)?;
                 let info = file.info.clone();
                 save(store(&state), id, file).await?;
+                note_file(field(uri.path()));
                 Ok::<_, Error>(Json(info))
             },
         )
+        .summary("Envoyer le fichier")
+        .description("Le corps de la demande est le contenu, sans formulaire. Il remplace le fichier précédent.")
         .parameters::<FileName>()
         .accepts_file()
         .returns::<FileInfo>(StatusCode::OK)
         .delete(
             path,
             write,
-            async move |State(state): State<S>, Path(id): Path<i64>| {
+            async move |State(state): State<S>,
+                        Path(id): Path<i64>,
+                        OriginalUri(uri): OriginalUri| {
                 remove(store(&state), id).await?;
+                note_file(field(uri.path()));
                 Ok::<_, Error>(StatusCode::NO_CONTENT)
             },
         )
+        .summary("Retirer le fichier")
         .answers(StatusCode::NO_CONTENT)
     }
 
@@ -68,6 +78,7 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
                         OriginalUri(uri): OriginalUri,
                         Sent(file): Sent| {
                 save(store(&state), id, file).await?;
+                note_file(field(uri.path()));
                 done(uri.path(), "modifie")
             },
         )
@@ -78,10 +89,17 @@ impl<S: Clone + Send + Sync + 'static> Routes<S> {
                         Path(id): Path<i64>,
                         OriginalUri(uri): OriginalUri| {
                 remove(store(&state), id).await?;
-                done(uri.path().trim_end_matches(REMOVAL), "modifie")
+                let page = uri.path().trim_end_matches(REMOVAL);
+                note_file(field(page));
+                done(page, "modifie")
             },
         )
     }
+}
+
+/// Nom du champ, à la fin de l'adresse.
+fn field(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or_default()
 }
 
 async fn save(store: &dyn FileStore, id: i64, file: File) -> Result<()> {

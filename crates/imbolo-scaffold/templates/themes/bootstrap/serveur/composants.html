@@ -6,20 +6,23 @@
 {% endmacro %}
 
 {# Même apparence qu'un bouton, pour ouvrir une page. #}
-{% macro lien_bouton(href, libelle, genre="principal") %}
-<a class="btn {% if genre == "secondaire" %}btn-outline-secondary{% else if genre == "danger" %}btn-danger{% else if genre == "discret" %}btn-link{% else %}btn-primary{% endif %}" href="{{ href }}">{{ libelle }}</a>
+{% macro lien_bouton(href, libelle, genre="principal", icone="") %}
+<a class="btn {% if genre == "secondaire" %}btn-outline-secondary{% else if genre == "danger" %}btn-danger{% else if genre == "discret" %}btn-link{% else %}btn-primary{% endif %}" href="{{ href }}">{% if !icone.is_empty() %}{% call icone(icone) %}{% endcall %}{% endif %}{{ libelle }}</a>
 {% endmacro %}
 
 {# genre : type HTML du champ. remplissage : valeur de autocomplete. Un mot de passe ou un code n'est jamais réaffiché. #}
-{% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off") %}
+{% macro champ(form, nom, libelle, genre="text", aide="", requis=true, remplissage="off", pas="") %}
 <div>
   <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
   {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  {% if genre == "password" %}<div class="secret">{% else if remplissage == "one-time-code" %}<div class="chiffres" data-label="{{ frame.t("Code à 6 chiffres") }}" data-help="{{ frame.t("Il s'affiche dans l'application de votre téléphone.") }}" data-other="{{ frame.t("Utiliser un code de secours") }}">{% endif %}
   <input class="form-control" id="{{ nom }}" name="{{ nom }}" type="{{ genre }}" autocomplete="{{ remplissage }}"
     {%- if genre != "password" && remplissage != "one-time-code" %} value="{{ form.value(nom) }}"{% endif %}
+    {%- if !pas.is_empty() %} step="{{ pas }}"{% endif %}
     {%- if requis %} required{% endif %}
     {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
     {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+  {% if genre == "password" %}<button class="oeil" type="button" aria-label="{{ frame.t("Afficher le mot de passe") }}" aria-controls="{{ nom }}" aria-pressed="false" hidden>{% call icone("eye") %}{% endcall %}{% call icone("eye-off") %}{% endcall %}</button></div>{% else if remplissage == "one-time-code" %}</div>{% if !aide.is_empty() %}<button class="autre" type="button" data-label="{{ frame.t("Code de secours") }}" data-help="{{ frame.t("Un des codes gardés à l'activation. Il ne sert qu'une fois.") }}" data-other="{{ frame.t("Utiliser le code du téléphone") }}" hidden></button>{% endif %}{% endif %}
   {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
 </div>
 {% endmacro %}
@@ -63,11 +66,60 @@
 </div>
 {% endmacro %}
 
+{# Plusieurs éléments à cocher parmi d'autres. #}
+{% macro cases(form, nom, libelle, choix) %}
+<fieldset
+  {%- if !form.error(nom).is_empty() %} aria-describedby="{{ nom }}-erreur"{% endif %}>
+  <legend class="form-label fw-semibold fs-6">{{ libelle }} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span></legend>
+  {% if choix.is_empty() %}<p class="form-text mt-0">{{ frame.t("Aucun choix pour le moment") }}</p>{% endif %}
+  <div class="row row-cols-1 row-cols-sm-2 gx-0">
+  {% for element in choix %}
+  <div class="form-check col ps-0">
+    <label class="form-check-label"><input class="form-check-input" name="{{ nom }}" type="checkbox" value="{{ element.id }}"{% if form.ids(nom).contains(&element.id) %} checked{% endif %}> {{ element.label }}</label>
+  </div>
+  {% endfor %}
+  </div>
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
+</fieldset>
+{% endmacro %}
+
+{# Texte de plusieurs lignes. #}
+{% macro zone(form, nom, libelle, aide="", requis=true) %}
+<div>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
+  {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  <textarea class="form-control" id="{{ nom }}" name="{{ nom }}" rows="6"
+    {%- if requis %} required{% endif %}
+    {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
+    {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+{{ form.value(nom) }}</textarea>
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# Une valeur parmi des valeurs fixes, écrites en_attente et affichées « En attente ». filtre : choix d'une recherche. #}
+{% macro liste_deroulante(form, nom, libelle, valeurs, aide="", requis=true, filtre=false) %}
+<div>
+  <label class="form-label fw-semibold" for="{{ nom }}">{{ libelle }}{% if !requis && !filtre %} <span class="form-text fw-normal">{{ frame.t("(facultatif)") }}</span>{% endif %}</label>
+  {% if !aide.is_empty() %}<p class="form-text mt-0 mb-1" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+  <select class="form-select" id="{{ nom }}" name="{{ nom }}"
+    {%- if requis %} required{% endif %}
+    {%- if !form.error(nom).is_empty() %} aria-invalid="true"{% endif %}
+    {%- if !aide.is_empty() || !form.error(nom).is_empty() %} aria-describedby="{% if !aide.is_empty() %}{{ nom }}-aide {% endif %}{% if !form.error(nom).is_empty() %}{{ nom }}-erreur{% endif %}"{% endif %}>
+    <option value="">{% if filtre %}{{ frame.t("Tous") }}{% else if requis %}{{ frame.t("Choisir") }}{% else %}{{ frame.t("Non renseigné") }}{% endif %}</option>
+    {% for valeur in valeurs %}
+    <option value="{{ valeur }}"{% if form.is_chosen(nom, valeur) %} selected{% endif %}>{{ frame.choice(valeur) }}</option>
+    {% endfor %}
+  </select>
+  {% if !form.error(nom).is_empty() %}<p class="invalid-feedback d-block message" id="{{ nom }}-erreur">{{ frame.t(form.error(nom)) }}</p>{% endif %}
+</div>
+{% endmacro %}
+
 {# Texte à chercher dans une liste. #}
 {% macro recherche(form, libelle) %}
-<div>
-  <label class="form-label fw-semibold" for="search">{{ libelle }}</label>
-  <input class="form-control" id="search" name="search" type="search" autocomplete="off" value="{{ form.value("search") }}">
+<div class="loupe">
+  <input id="search" name="search" type="search" autocomplete="off" value="{{ form.value("search") }}" aria-label="{{ libelle }}" placeholder="{{ libelle }}">
+  <button type="submit" aria-label="{{ frame.t("Rechercher") }}">{% call icone("search") %}{% endcall %}</button>
 </div>
 {% endmacro %}
 
@@ -116,4 +168,27 @@
   <p>{{ message }}</p>
   {{ caller() }}
 </div>
+{% endmacro %}
+
+{# nom : celui d'un dessin de Lucide présent dans la planche. Il accompagne un texte et n'est jamais lu. #}
+{% macro icone(nom) %}<svg class="icone" aria-hidden="true"><use href="/icones.svg#{{ nom }}"/></svg>{% endmacro %}
+
+{# Image d'un élément. Sans adresse, un dessin garde sa place. #}
+{% macro image(adresse) %}
+{% if adresse.is_empty() %}<span class="objet-image sans-image">{% call icone("image") %}{% endcall %}</span>
+{% else %}<img class="objet-image" src="{{ adresse }}" alt="" loading="lazy">{% endif %}
+{% endmacro %}
+
+{# etendue : Span, préparé par le contrôleur. #}
+{% macro pagination(etendue) %}
+<nav class="pages" aria-label="{{ frame.t("Pages de la liste") }}">
+  <p>{{ frame.t(etendue.text()) }}</p>
+  {% if !etendue.is_alone() %}
+  {% if !etendue.previous.is_empty() %}<a class="btn btn-outline-secondary" href="{{ etendue.previous }}" rel="prev">{% call icone("arrow-left") %}{% endcall %}{{ frame.t("Page précédente") }}</a>{% endif %}
+  <ul role="list">
+    {% for page in etendue.links %}{% if page.address.is_empty() %}<li aria-hidden="true">…</li>{% else %}<li><a href="{{ page.address }}"{% if page.is_current %} aria-current="page"{% endif %} aria-label="{{ frame.t("Page " ~ page.number) }}">{{ page.number }}</a></li>{% endif %}{% endfor %}
+  </ul>
+  {% if !etendue.next.is_empty() %}<a class="btn btn-outline-secondary" href="{{ etendue.next }}" rel="next">{{ frame.t("Page suivante") }}{% call icone("arrow-right") %}{% endcall %}</a>{% endif %}
+  {% endif %}
+</nav>
 {% endmacro %}

@@ -43,7 +43,7 @@ fn readable(document: &str) -> anyhow::Result<String> {
 /// Met la description à jour. Rend `false` si elle l'était déjà.
 pub fn update(project: &Project) -> anyhow::Result<bool> {
     let current = readable(&describe(project)?)?;
-    let path = project.root.join(DOCUMENT);
+    let path = imbolo_codegen::resolve(&project.root, Path::new(DOCUMENT))?;
     if fs::read_to_string(&path).is_ok_and(|known| known == current) {
         return Ok(false);
     }

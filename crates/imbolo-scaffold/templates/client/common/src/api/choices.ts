@@ -18,3 +18,17 @@ export function withCurrent(
   if (id == null || choices.some((choice) => choice.id === id)) return choices;
   return [{ id, label: label ?? id.toString() }, ...choices];
 }
+
+/** Comme `withCurrent`, pour plusieurs éléments déjà enregistrés. */
+export function withLinked(
+  choices: readonly Choice[] = [],
+  ids: readonly number[] = [],
+  labels: readonly string[] = [],
+): readonly Choice[] {
+  const known = new Set(choices.map((choice) => choice.id));
+  const linked = ids.map((id, index) => ({
+    id,
+    label: labels[index] ?? id.toString(),
+  }));
+  return [...linked.filter(({ id }) => !known.has(id)), ...choices];
+}

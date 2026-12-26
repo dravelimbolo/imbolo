@@ -1,0 +1,19 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Étiquette") }} : {{ frame.t("suppression") }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ frame.t("Supprimer cet élément ?") }}</h1>
+<p>{{ frame.t("Cette action est définitive.") }}</p>
+<dl class="valeurs">
+  <div>
+    <dt>{{ frame.t("Nom") }}</dt>
+    <dd>{{ item.content.nom }}</dd>
+  </div>
+</dl>
+<form class="actions" method="post">
+  {% call ui::bouton(frame.t("Supprimer l'élément"), "danger") %}{% endcall %}
+  {% call ui::lien_bouton("/catalogue/pages/etiquettes", frame.t("Garder l'élément"), "secondaire") %}{% endcall %}
+</form>
+{% endblock %}

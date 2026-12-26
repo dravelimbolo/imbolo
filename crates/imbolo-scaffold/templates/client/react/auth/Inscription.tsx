@@ -29,7 +29,7 @@ export function Inscription() {
   if (create.isSuccess && sendsMessages) return <MessageEnvoye />;
   const errors = fieldsOf(create.error);
   return (
-    <>
+    <div className="porte">
       <title>{`${t("Créer un compte")} | {{name}}`}</title>
       <h1>{t("Créer un compte")}</h1>
       <form
@@ -72,6 +72,6 @@ export function Inscription() {
         {t("Déjà inscrit ?")}{" "}
         <Link to="/auth/connexion">{t("Se connecter")}</Link>
       </p>
-    </>
+    </div>
   );
 }

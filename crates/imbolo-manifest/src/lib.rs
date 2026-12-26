@@ -233,7 +233,10 @@ impl Manifest {
         let mut document = self.document.clone();
         let mut table = Table::new();
         if let Some(database) = module.database {
-            let database = self.defaults().database.unwrap_or(database);
+            let database = match self.defaults().database {
+                Some(own) if database.is_relational() => own,
+                _ => database,
+            };
             table["database"] = value(database.as_str());
         }
         let lists = [

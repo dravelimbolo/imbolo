@@ -1,0 +1,33 @@
+{% extends "cadre.html" %}
+{% import "droits.html" as droits %}
+{% block titre %}{{ shell.frame.t("Créer un compte") }}{% endblock %}
+{% block retour %}{% include "chemin.html" %}{% endblock %}
+{% block contenu %}
+<div class="titre"><h1>{{ shell.frame.t("Créer un compte") }}</h1></div>
+{% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
+<form method="post" action="{{ resource.page }}/ajouter">
+  <div class="grille">
+    <div class="champ">
+      <label for="email">{{ shell.frame.t("Adresse électronique") }}</label>
+      <input id="email" name="email" type="email" value="{{ form.value("email") }}" autocomplete="off" required{% call droits::liens(form, "email") %}{% endcall %}>
+      {% call droits::dessous(form, "email", shell.frame.t("Par exemple nom@exemple.fr")) %}{% endcall %}
+    </div>
+    {% if !by_message %}
+    <div class="champ">
+      <label for="password">{{ shell.frame.t("Mot de passe") }}</label>
+      <div class="secret">
+        <input id="password" name="password" type="password" autocomplete="new-password" required{% call droits::liens(form, "password") %}{% endcall %}>
+        <button class="oeil" type="button" aria-label="{{ shell.frame.t("Afficher le mot de passe") }}" aria-controls="password" aria-pressed="false" hidden>{% call ui::icone("eye") %}{% endcall %}{% call ui::icone("eye-off") %}{% endcall %}</button>
+      </div>
+      {% call droits::dessous(form, "password", shell.frame.t("12 caractères au moins. La personne le changera dans « Mon compte ».")) %}{% endcall %}
+    </div>
+    {% endif %}
+  </div>
+  {% if by_message %}<p class="aide">{{ shell.frame.t("La personne choisira son mot de passe en ouvrant le lien envoyé à cette adresse.") }}</p>{% endif %}
+  <div class="actions">
+    <button class="bouton principal" type="submit">{% call ui::icone("check") %}{% endcall %}{{ shell.frame.t("Créer le compte") }}</button>
+    <a class="bouton" href="{{ resource.page }}">{{ shell.frame.t("Annuler") }}</a>
+  </div>
+</form>
+<script type="module" src="/administration/fichiers/mot-de-passe.js"></script>
+{% endblock %}

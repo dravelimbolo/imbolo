@@ -21,7 +21,7 @@ impl Project {
             .canonicalize()
             .unwrap();
         let directory = tempfile::tempdir().unwrap();
-        copy(&repository.join("examples/boutique"), directory.path());
+        copy(&repository.join("tests/boutique"), directory.path());
         let project = Self { directory };
         let runtime = repository
             .join("crates/imbolo-runtime")
@@ -109,6 +109,9 @@ impl Project {
         files
     }
 }
+
+/// Choix du projet montrés par ses pages : `fw` les réécrit avec l'architecture.
+pub const DISPLAYED_CHOICES: &str = "interface/src/project.rs";
 
 pub fn request(module: &str, transactions: &[&str]) -> Request {
     let decisions = transactions

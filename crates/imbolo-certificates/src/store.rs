@@ -61,8 +61,13 @@ impl Store {
     /// Écrit à côté puis renomme : un lecteur ne voit jamais un fichier incomplet.
     fn write(&self, name: &str, content: &str) -> io::Result<()> {
         let temporary = self.0.join(format!("{name}.nouveau"));
+        // Un reste d'une écriture interrompue garderait ses anciens droits.
+        match fs::remove_file(&temporary) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
         let mut options = OpenOptions::new();
-        options.write(true).create(true).truncate(true);
+        options.write(true).create_new(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let mut file = options.open(&temporary)?;

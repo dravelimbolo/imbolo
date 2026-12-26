@@ -134,3 +134,12 @@
   outline-offset: 2px;
   box-shadow: none;
 }
+
+.btn > .icone {
+  margin-inline-end: var(--espace-2);
+  vertical-align: text-bottom;
+}
+
+.table > thead > tr > th {
+  vertical-align: middle;
+}

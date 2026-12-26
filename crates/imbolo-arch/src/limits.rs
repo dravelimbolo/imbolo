@@ -121,6 +121,15 @@ impl<'ast> Visit<'ast> for Functions {
     }
 }
 
+/// Une correspondance entre des noms, comme `Sort::Name => Column::Name`, se lit comme un
+/// tableau : le nombre de lignes ne la rend pas plus difficile.
+fn is_table(item: &syn::ExprMatch) -> bool {
+    item.arms.iter().all(|arm| {
+        let is_value = matches!(*arm.body, Expr::Path(_) | Expr::Lit(_));
+        arm.guard.is_none() && is_value
+    })
+}
+
 /// Complexité cyclomatique : un chemin, plus un par décision.
 struct Paths(usize);
 
@@ -128,6 +137,7 @@ impl<'ast> Visit<'ast> for Paths {
     fn visit_expr(&mut self, expression: &'ast Expr) {
         self.0 += match expression {
             Expr::If(_) | Expr::While(_) | Expr::ForLoop(_) | Expr::Loop(_) => 1,
+            Expr::Match(item) if is_table(item) => 1,
             Expr::Match(item) => item.arms.len().saturating_sub(1),
             Expr::Binary(item) => {
                 usize::from(matches!(item.op, syn::BinOp::And(_) | syn::BinOp::Or(_)))

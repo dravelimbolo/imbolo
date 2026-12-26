@@ -1,0 +1,20 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as cadre %}
+
+{% block titre %}Commande confirmée{% endblock %}
+
+{% block contenu %}
+<main class="limite confirmation" id="contenu" tabindex="-1">
+  <h1><span class="icone icone-succes"></span>Commande confirmée</h1>
+  <section class="recu" aria-label="Récapitulatif">
+    {% if let Some(product) = product %}{% call cadre::dessin(product.name) %}{% endcall %}{% else %}{% call cadre::dessin("") %}{% endcall %}{% endif %}
+    <dl>
+      <div><dt>Référence</dt><dd class="reference">{{ order.reference }}</dd></div>
+      <div><dt>Produit</dt><dd>{% if let Some(product) = product %}{{ product.name }}{% else %}Produit retiré du catalogue{% endif %}</dd></div>
+      <div><dt>Quantité</dt><dd>{{ order.quantity }}</dd></div>
+      <div class="total"><dt>Total</dt><dd>{% call cadre::prix(order.total_cents) %}{% endcall %}</dd></div>
+    </dl>
+  </section>
+  <a class="bouton" href="/catalogue/pages/produits">Retour au catalogue</a>
+</main>
+{% endblock %}

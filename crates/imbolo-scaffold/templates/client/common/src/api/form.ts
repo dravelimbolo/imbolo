@@ -21,6 +21,11 @@ export function optionalInteger(form: FormData, name: string): number | null {
   return text(form, name) === "" ? null : integer(form, name);
 }
 
+/** Cases cochées sous le même nom. */
+export function integers(form: FormData, name: string): number[] {
+  return form.getAll(name).map(Number);
+}
+
 /**
  * Heure saisie dans le fuseau du navigateur, envoyée en UTC. Une heure supprimée ou
  * répétée par un changement d'heure part telle quelle : l'API la refuse et l'explique.

@@ -32,7 +32,7 @@ fn refuse_une_commande_inconnue() {
     assert!(!fw(&["inconnue"]).status.success());
 }
 
-const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/boutique");
+const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/boutique");
 
 #[test]
 fn check_accepte_l_application_temoin_depuis_un_sous_dossier() {
@@ -93,7 +93,14 @@ fn new_cree_un_projet_conforme_sans_poser_de_question() {
             .output()
             .expect("le binaire fw doit pouvoir démarrer")
     };
-    let output = run(&["new", "essai", "--database", "mysql"]);
+    let output = run(&[
+        "new",
+        "essai",
+        "--database",
+        "mysql",
+        "--interface",
+        "aucun",
+    ]);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert!(parent.path().join("essai/.git").is_dir());
     assert_eq!(

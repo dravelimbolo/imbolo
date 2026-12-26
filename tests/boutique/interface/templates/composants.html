@@ -1,0 +1,16 @@
+{# Un produit créé par l'API n'a pas de dessin : une boîte le remplace. #}
+{% macro dessin(nom) %}
+{% if nom == "Chaise" %}<span class="dessin sauge"><img src="/images/chaise.svg" alt="Chaise en bois doré à dossier ajouré et assise verte"></span>
+{% else if nom == "Lampe" %}<span class="dessin sable"><img src="/images/lampe.svg" alt="Lampe à abat-jour plissé vert, pied en laiton et tirette ocre"></span>
+{% else if nom == "Vase" %}<span class="dessin brume"><img src="/images/vase.svg" alt="Vase ocre à frise triangulaire et branches de feuillage vert"></span>
+{% else if nom == "Tapis" %}<span class="dessin sable"><img src="/images/tapis.svg" alt="Tapis vert tissé de losanges écrus et ocre, à franges courtes"></span>
+{% else if nom == "Étagère" %}<span class="dessin brume"><img src="/images/etagere.svg" alt="Étagère en bois à trois niveaux avec quelques livres et un petit bol vert"></span>
+{% else if nom == "Théière" %}<span class="dessin sauge"><img src="/images/theiere.svg" alt="Théière en grès vert à anse arquée et bouton ocre"></span>
+{% else %}<span class="dessin sauge"><img src="/images/liste-vide.svg" alt=""></span>
+{% endif %}
+{% endmacro %}
+
+{# Montant enregistré en centimes. #}
+{% macro prix(centimes) %}<data value="{{ centimes }}">{% if centimes >= 100000 %}{{ centimes / 100000 }}&nbsp;{{ "{:03}"|format(centimes / 100 % 1000) }}{% else %}{{ centimes / 100 }}{% endif %},{{ "{:02}"|format(centimes % 100) }}&nbsp;€</data>{% endmacro %}
+
+{% macro stock(reste) %}<span class="stock">{% if reste == 0 %}<strong>Épuisé</strong>{% else %}{{ reste }} en stock{% endif %}</span>{% endmacro %}

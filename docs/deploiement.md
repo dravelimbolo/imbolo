@@ -24,10 +24,10 @@ Il faut un serveur avec Docker, les ports 80 et 443 ouverts et un nom de domaine
 
 1. Enregistrer `Cargo.lock` dans Git : l'image utilise exactement ces versions.
 2. Copier `deploiement/.env.example` sous le nom `deploiement/.env` et remplir chaque valeur.
-3. Avec le module `auth`, écrire `FW_ADMIN_EMAIL` et `FW_ADMIN_PASSWORD` dans `deploiement/.env.application`.
-4. Dans le dossier `deploiement`, lancer `docker compose up --build --detach --wait`.
+3. Dans le dossier `deploiement`, lancer `docker compose up --build --detach --wait`.
+4. Avec le module `auth`, créer l'administrateur : `docker compose run --rm migrations migrate superuser`.
 
-Ces deux fichiers contiennent des secrets. Git et Docker les ignorent.
+`deploiement/.env.application` reçoit les autres réglages de l'application, comme l'envoi de messages. Ces deux fichiers contiennent des secrets. Git et Docker les ignorent.
 
 ## Mettre à jour
 
@@ -78,7 +78,7 @@ curl http://127.0.0.1:9100/metrics
 ```
 
 ```text
-http_request_duration_seconds_count{route="/catalogue/produits/{id}",method="GET",status="200"} 42
+http_request_duration_seconds_count{route="/api/v1/catalogue/produits/{id}",method="GET",status="200"} 42
 ```
 
 | Question | Requête Prometheus |
@@ -94,13 +94,14 @@ Sans cette variable, rien n'est mesuré. Plusieurs processus sur une même machi
 1. Les processus n'ont ni droits administrateur ni privilèges, et leur système de fichiers est en lecture seule.
 2. Seul le serveur frontal est accessible de l'extérieur.
 3. Les bases sont sur un réseau sans accès à Internet.
-4. Le démarrage est refusé si un secret ou un certificat manque.
-5. Les processus échangent en TLS mutuel, et chacun n'admet que les appelants prévus dans `fw.toml`.
+4. Les secrets de `.env.application` ne sont pas donnés aux migrations ni à la création des certificats.
+5. Le démarrage est refusé si un secret ou un certificat manque.
+6. Les processus échangent en TLS mutuel, et chacun n'admet que les appelants prévus dans `fw.toml`.
 
 ## Limites
 
 1. Une seule machine : la répartition sur plusieurs serveurs n'est pas fournie.
 2. Aucune sauvegarde automatique des bases.
 3. Tous les modules partagent la base fournie. Donner une adresse par module pour les séparer.
-4. Une base MySQL externe qui exige `caching_sha2_password` doit déjà connaître la connexion ou accepter une connexion chiffrée, que `fw` n'active pas encore. La base fournie fonctionne.
+4. Une base MySQL externe qui exige `caching_sha2_password` doit déjà connaître la connexion ou accepter une connexion chiffrée, que `fw` n'active pas encore. Les échanges avec elle passent donc en clair : la garder sur un réseau privé. La base fournie fonctionne.
 5. Les étiquettes des images de base suivent leurs mises à jour. Pour une construction identique dans le temps, conserver l'image produite.

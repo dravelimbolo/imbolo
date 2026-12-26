@@ -11,7 +11,8 @@ use imbolo_manifest::Theme;
 use super::architecture::pick;
 use crate::project::Project;
 
-const CHOICES: [Choice; 6] = [
+const CHOICES: [Choice; 7] = [
+    Choice(Theme::River),
     Choice(Theme::Neutral),
     Choice(Theme::Register),
     Choice(Theme::Pebble),
@@ -34,6 +35,7 @@ pub struct Choice(pub Theme);
 impl Choice {
     fn summary(self) -> &'static str {
         match self.0 {
+            Theme::River => "charte d'Imbolo, sombre",
             Theme::Neutral => "gris et formes simples, à personnaliser",
             Theme::Register => {
                 "grands textes et bandeau foncé, pour un service ou une administration"

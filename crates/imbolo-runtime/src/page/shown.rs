@@ -3,7 +3,8 @@
 use jiff::fmt::strtime::BrokenDownTime;
 
 use super::Frame;
-use crate::time::{Date, Instant};
+use crate::decimal::Decimal;
+use crate::time::{Date, Instant, Time};
 
 /// Ordre du jour et du mois, traduit comme une phrase.
 const DATE: &str = "%d/%m/%Y";
@@ -39,6 +40,18 @@ impl Shown for Instant {
     }
 }
 
+impl Shown for Time {
+    fn shown(&self, _: &Frame) -> String {
+        self.to_string()
+    }
+}
+
+impl<const SCALE: u32> Shown for Decimal<SCALE> {
+    fn shown(&self, frame: &Frame) -> String {
+        self.to_string().replace('.', &frame.decimal_mark())
+    }
+}
+
 impl Shown for bool {
     fn shown(&self, frame: &Frame) -> String {
         frame.t(if *self { "Oui" } else { "Non" })
@@ -48,6 +61,12 @@ impl Shown for bool {
 impl Shown for i64 {
     fn shown(&self, _: &Frame) -> String {
         self.to_string()
+    }
+}
+
+impl Shown for str {
+    fn shown(&self, _: &Frame) -> String {
+        self.to_owned()
     }
 }
 
@@ -61,6 +80,16 @@ impl<T: Shown> Shown for Option<T> {
     fn shown(&self, frame: &Frame) -> String {
         let value = self.as_ref();
         value.map_or_else(|| frame.t("Non renseigné"), |value| value.shown(frame))
+    }
+}
+
+/// Noms des éléments liés, séparés par une virgule.
+impl Shown for Vec<String> {
+    fn shown(&self, frame: &Frame) -> String {
+        if self.is_empty() {
+            return frame.t("Aucun");
+        }
+        self.join(", ")
     }
 }
 
@@ -114,6 +143,10 @@ mod tests {
             assert_eq!(frame.shown(None::<bool>), none);
             // Une donnée n'est jamais traduite, même si elle ressemble à un texte de la page.
             assert_eq!(frame.shown("Oui".to_owned()), "Oui");
+            assert_eq!(
+                frame.shown(vec!["Oui".to_owned(), "Non".to_owned()]),
+                "Oui, Non"
+            );
         }
         assert_eq!(Frame::default().shown(day), "04/07/2026");
     }

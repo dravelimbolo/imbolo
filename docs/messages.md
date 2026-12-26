@@ -42,7 +42,7 @@ sequenceDiagram
 | La double authentification reste demandée | Lire la messagerie ne suffit pas |
 | 3 messages par minute vers une adresse | La boîte n'est pas inondée |
 
-Sans pages, régler `password_page` dans `modules/auth/src/lib.rs` : c'est la page de votre client qui lit `jeton` et l'envoie à `POST /auth/mot-de-passe/choix`.
+Sans pages, régler `password_page` dans `modules/auth/src/lib.rs` : c'est la page de votre client qui lit `jeton` et l'envoie à `POST /api/v1/auth/mot-de-passe/choix`.
 
 ## Envoyer un message depuis un module
 

@@ -22,7 +22,7 @@ lignes_par_fonction = 60
 complexite = 12
 ```
 
-Ces valeurs sont celles par défaut. La complexité compte un chemin, plus un par décision. Le code de test écrit dans les modules est compris. Le dossier `app/tests` et le code généré hors des modules ne le sont pas.
+Ces valeurs sont celles par défaut. La complexité compte un chemin, plus un par décision. Un `match` qui associe seulement des noms ou des valeurs compte une fois : il se lit comme un tableau. Le code de test écrit dans les modules est compris. Le dossier `app/tests` et le code généré hors des modules ne le sont pas.
 
 ## Dépendances
 

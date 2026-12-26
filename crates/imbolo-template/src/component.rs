@@ -45,20 +45,21 @@ const TITRE: (&str, &str) = ("titre", "titre");
 const FILTRE: (&str, &str) = ("filtre", "filtre");
 /// Le contraire du paramètre `requis`.
 const OPTIONAL: &str = "facultatif";
-const FIELD: [(&str, &str); 6] = [
+const FIELD: [(&str, &str); 7] = [
     NOM,
     LIBELLE,
     ("type", "genre"),
     ("aide", "aide"),
+    ("step", "pas"),
     (OPTIONAL, "requis"),
     ("autocomplete", "remplissage"),
 ];
 
-const KNOWN: [Known; 13] = [
+const KNOWN: [Known; 19] = [
     known("Bouton", &[GENRE], false, Content::Text("libelle")),
     known(
         "LienBouton",
-        &[("to", "href"), GENRE],
+        &[("to", "href"), GENRE, ("icone", "icone")],
         false,
         Content::Text("libelle"),
     ),
@@ -78,11 +79,44 @@ const KNOWN: [Known; 13] = [
         true,
         Content::None,
     ),
+    known(
+        "Cases",
+        &[NOM, LIBELLE, ("choix", "choix")],
+        true,
+        Content::None,
+    ),
+    known(
+        "Zone",
+        &[NOM, LIBELLE, ("aide", "aide"), (OPTIONAL, "requis")],
+        true,
+        Content::None,
+    ),
+    known(
+        "ListeDeroulante",
+        &[
+            NOM,
+            LIBELLE,
+            ("valeurs", "valeurs"),
+            ("aide", "aide"),
+            (OPTIONAL, "requis"),
+            FILTRE,
+        ],
+        true,
+        Content::None,
+    ),
     known("Recherche", &[LIBELLE], true, Content::None),
     known("Fichier", &[NOM, LIBELLE], false, Content::None),
     known(
         "Apercu",
         &[("adresse", "adresse"), LIBELLE],
+        false,
+        Content::None,
+    ),
+    known("Icone", &[NOM], false, Content::None),
+    known("Image", &[("adresse", "adresse")], false, Content::None),
+    known(
+        "Pagination",
+        &[("etendue", "etendue")],
         false,
         Content::None,
     ),

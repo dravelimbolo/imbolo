@@ -71,6 +71,7 @@ impl Accounts {
         id: i64,
         code: &str,
         client: IpAddr,
+        session: &str,
     ) -> Result<Vec<String>> {
         let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
         let attempt = self.attempt(&account.email, client)?;
@@ -88,7 +89,10 @@ impl Accounts {
         let codes: Result<Vec<_>> = (0..RECOVERY_CODES).map(|_| recovery_code()).collect();
         let codes = codes?;
         let digests = codes.iter().map(|code| digest(code)).collect();
-        self.store.activate_second_factor(id, digests).await?;
+        let session = token::digest(session);
+        self.store
+            .activate_second_factor(id, digests, &session)
+            .await?;
         Ok(codes)
     }
 
@@ -122,15 +126,23 @@ impl Accounts {
             "code de double authentification requis".clone_into(&mut error.message);
             return Err(error);
         };
-        if self.accepts_code(account, &factor.secret, code).await?
-            || self
-                .store
-                .use_recovery_code(account.id, &digest(code))
-                .await?
-        {
+        // Un code de secours est trop long pour être deviné : il ouvre le compte même quand les
+        // codes du téléphone sont suspendus par quelqu'un qui connaît le mot de passe.
+        let recovery = digest(code);
+        if self.store.use_recovery_code(account.id, &recovery).await? {
             return Ok(());
         }
-        Err(wrong_code())
+        if !self.allows_code(account.id) {
+            return Err(Error::new(
+                ErrorKind::TooManyRequests,
+                "trop de codes faux, réessayer dans une heure ou employer un code de secours",
+            ));
+        }
+        if !self.accepts_code(account, &factor.secret, code).await? {
+            return Err(wrong_code());
+        }
+        self.forgive_code(account.id);
+        Ok(())
     }
 
     /// Un code valable est consommé : le présenter une seconde fois échoue.

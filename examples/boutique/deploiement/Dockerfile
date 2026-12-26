@@ -8,8 +8,8 @@ WORKDIR /depot/n/projet
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,id=boutique-target,target=/depot/n/projet/target \
-    cargo build --release --locked -p boutique \
-    && install -D -t /sortie target/release/boutique
+    cargo build --release --locked -p boutique -p migrate \
+    && install -D -t /sortie target/release/boutique target/release/migrate
 
 FROM debian:trixie-slim
 RUN apt-get update \

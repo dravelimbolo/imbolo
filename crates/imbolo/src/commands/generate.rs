@@ -3,13 +3,33 @@
 use std::process::ExitCode;
 
 use anyhow::bail;
-use clap::{Args, Subcommand};
+use clap::{Args, Subcommand, ValueEnum};
 use imbolo_codegen::Changes;
 use imbolo_manifest::Database;
 use imbolo_scaffold::resource::{self, Label, Part, Resource};
 
 use crate::client;
 use crate::project::Project;
+
+/// Bases d'un module.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum DatabaseChoice {
+    Sqlite,
+    Postgres,
+    Mysql,
+    Mongodb,
+}
+
+impl From<DatabaseChoice> for Database {
+    fn from(choice: DatabaseChoice) -> Self {
+        match choice {
+            DatabaseChoice::Sqlite => Self::Sqlite,
+            DatabaseChoice::Postgres => Self::Postgres,
+            DatabaseChoice::Mysql => Self::Mysql,
+            DatabaseChoice::Mongodb => Self::Mongodb,
+        }
+    }
+}
 
 #[derive(Debug, Subcommand)]
 pub enum Target {
@@ -31,12 +51,19 @@ pub enum Target {
 pub struct Arguments {
     /// Nom au singulier, par exemple Produit
     name: String,
-    /// Champs nom:type avec text, int, bool, date, datetime ou une ressource du module, comme categorie:Categorie ; ajouter ? si la valeur est facultative. photo:file? joint un fichier
+    /// Champs nom:type,attribut comme note:int,min=1,max=5
+    ///
+    /// Types : text, longtext, email, url, phone, color, slug, choice=a/b, int, bool, date, datetime, file? pour un fichier joint, ou une ressource du module, comme categorie:Categorie.
+    ///
+    /// Ajouter ? après le type si la valeur est facultative, puis les attributs, séparés par des virgules : unique, index, min=1, max=80, default=valeur. Après une ressource : unique pour un à un, many pour plusieurs à plusieurs.
     #[arg(required = true, value_name = "CHAMP")]
     fields: Vec<Part>,
     /// Module qui reçoit la ressource, créé au besoin [défaut : nom au pluriel]
     #[arg(long, value_name = "NOM")]
     module: Option<String>,
+    /// Base d'un nouveau module : sqlite, postgres, mysql ou mongodb [défaut : celle du projet]
+    #[arg(long, value_enum, value_name = "BASE")]
+    database: Option<DatabaseChoice>,
     /// Pluriel employé dans les URL [défaut : nom suivi de s]
     #[arg(long, value_name = "NOM")]
     plural: Option<String>,
@@ -46,6 +73,9 @@ pub struct Arguments {
     /// Texte affiché pour un champ, la ressource ou son pluriel, comme echeance=Échéance. Peut se répéter
     #[arg(long = "label", value_name = "NOM=TEXTE")]
     labels: Vec<Label>,
+    /// Aide affichée sous le libellé d'un champ, comme isbn="13 chiffres". Peut se répéter
+    #[arg(long = "hint", value_name = "CHAMP=TEXTE")]
+    hints: Vec<Label>,
 }
 
 pub fn run(project: &Project, target: &Target) -> anyhow::Result<ExitCode> {
@@ -101,6 +131,22 @@ fn demo(project: &Project, module: &str) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// Base demandée, sinon celle du module, sinon celle du projet.
+fn database(project: &Project, module: &str, chosen: Option<Database>) -> anyhow::Result<Database> {
+    let known = project.manifest.modules().get(module);
+    let known = known.and_then(|module| module.database);
+    if let (Some(known), Some(chosen)) = (known, chosen)
+        && known != chosen
+    {
+        bail!(
+            "le module « {module} » est déjà dans {}, et un module n'a qu'une base : choisir un autre module",
+            known.label()
+        );
+    }
+    let default = project.manifest.defaults().database;
+    Ok(chosen.or(known).or(default).unwrap_or(Database::Sqlite))
+}
+
 fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
     let default = format!("{}s", resource::snake(&arguments.name));
     let plural = arguments.plural.clone().unwrap_or(default);
@@ -111,21 +157,20 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
             Part::File(file) => files.push(file),
         }
     }
+    let module = arguments.module.clone().unwrap_or_else(|| plural.clone());
+    let database = database(project, &module, arguments.database.map(Into::into))?;
     let mut resource = Resource {
         name: arguments.name.clone(),
-        module: arguments.module.clone().unwrap_or_else(|| plural.clone()),
+        module,
         plural,
-        database: project
-            .manifest
-            .defaults()
-            .database
-            .unwrap_or(Database::Sqlite),
+        database,
         is_public: arguments.public,
         fields,
         files,
         labels: resource::Labels::default(),
     };
     resource.set_labels(&arguments.labels)?;
+    resource.set_hints(&arguments.hints)?;
     let date = jiff::Timestamp::now()
         .strftime("m%Y%m%d_%H%M%S")
         .to_string();
@@ -135,13 +180,16 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
         println!("{}", file.display());
     }
     println!(
-        "\nRessource disponible sur /{}/{}",
+        "\nRessource disponible sur /api/v1/{}/{}",
         resource.module, resource.plural
     );
     if resource.is_public {
         println!("Attention : chacun peut lire et modifier ces données sans se connecter");
     } else {
-        println!("Lecture : personnes connectées. Écriture : rôle admin");
+        let (module, plural) = (&resource.module, &resource.plural);
+        println!(
+            "Quatre droits à accorder : {module}.{plural}.voir, ajouter, modifier et supprimer. Le rôle admin les a déjà"
+        );
     }
     println!("Préparer la base : fw migrate\nLancer les tests : cargo test --workspace");
     if project.manifest.client().is_some() {

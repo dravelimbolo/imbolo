@@ -1,7 +1,7 @@
 //! Imports du câblage, déduits de ce que le code emploie.
 
 /// Texte recherché dans le code, et l'import qu'il demande.
-const IMPORTS: [(&str, &str); 16] = [
+const IMPORTS: [(&str, &str); 17] = [
     ("Router::new", "axum::Router"),
     ("Events::", "imbolo_data::events::Events"),
     ("Relay::", "imbolo_data::events::Relay"),
@@ -11,7 +11,9 @@ const IMPORTS: [(&str, &str); 16] = [
     ("dyn Subscriber", "imbolo_runtime::event::Subscriber"),
     ("client::router", "imbolo_runtime::page::client"),
     ("Some(Pages", "imbolo_runtime::page::Pages"),
-    ("Site::new", "imbolo_runtime::page::{Entry, Site}"),
+    // Absent tant qu'aucune ressource n'a de page.
+    ("Entry {", "imbolo_runtime::page::Entry"),
+    ("Site::new", "imbolo_runtime::page::Site"),
     ("remote::", "imbolo_runtime::remote"),
     (
         "Transactions::",

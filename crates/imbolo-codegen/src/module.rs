@@ -40,7 +40,7 @@ pub(crate) fn inputs(root: &Path, module: &str) -> Result<Vec<Input>, CodegenErr
     let inputs = build.sig.inputs.iter().map(input).collect::<Option<_>>();
     inputs.ok_or_else(|| {
         unsupported(
-            "build accepte seulement Transactions, Events, DatabaseConnection, Mailer et Arc<dyn Contrat>",
+            "build accepte seulement Transactions, Events, DatabaseConnection, Database, Mailer et Arc<dyn Contrat>",
         )
     })
 }
@@ -54,7 +54,7 @@ fn input(argument: &FnArg) -> Option<Input> {
     match words.as_slice() {
         [.., "Events"] => Some(Input::Events),
         [.., "Transactions"] => Some(Input::Transactions),
-        [.., "DatabaseConnection"] => Some(Input::Database),
+        [.., "DatabaseConnection" | "Database"] => Some(Input::Database),
         [.., "Mailer"] => Some(Input::Mailer),
         [.., name, ">"] if text.contains("Arc < dyn ") => Some(Input::Contract((*name).to_owned())),
         _ => None,
@@ -111,6 +111,19 @@ pub(crate) fn has_tasks(root: &Path, module: &str) -> Result<bool, CodegenError>
             is_named && matches!(field.vis, Visibility::Public(_))
         }),
         _ => false,
+    }))
+}
+
+/// Indique si le `Cargo.toml` d'un module demande cette crate.
+pub(crate) fn depends_on(root: &Path, module: &str, name: &str) -> Result<bool, CodegenError> {
+    let path = PathBuf::from(format!("modules/{module}/Cargo.toml"));
+    // Un module écrit à la main peut ranger ses dépendances ailleurs : il n'a pas cette commande.
+    let content = crate::ledger::read(root, &path)?.unwrap_or_default();
+    let text = String::from_utf8_lossy(&content);
+    let mut lines = text.lines().map(str::trim_start);
+    Ok(lines.any(|line| {
+        let rest = line.strip_prefix(name);
+        rest.is_some_and(|rest| rest.starts_with(['.', ' ', '=']))
     }))
 }
 

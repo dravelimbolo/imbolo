@@ -1,0 +1,3 @@
+//! Stockage.
+
+pub mod commande;

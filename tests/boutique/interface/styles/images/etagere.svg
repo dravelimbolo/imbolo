@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-labelledby="titre">
+  <title id="titre">Étagère en bois à trois niveaux avec quelques livres et un petit bol vert</title>
+  <path fill="#102F28" opacity=".14" d="m73 280 242-12 103 29-78 24-191-12Z"/>
+  <defs>
+    <g id="planche">
+      <path fill="#754327" d="m98 47 211-12 71 24v14L164 91 98 62Z"/>
+      <path fill="#E0A030" d="m98 47 211-12 71 24-217 17Z"/>
+      <path fill="#F1C36D" d="m98 47 211-12-146 41Z"/>
+      <path fill="#BE752C" d="m163 76 217-17v13L163 91Z"/>
+    </g>
+    <g id="dos">
+      <path fill="#754327" d="m98 48 13-1 8 4 2 234-14 3-9-5Z"/>
+      <path fill="#BE752C" d="m98 48 9 5v235l-9-5Z"/>
+    </g>
+    <g id="pied">
+      <path fill="#754327" d="m152 76 21-1v238l-14 2-7-4Z"/>
+      <path fill="#BE752C" d="m152 76 8 4-1 235-7-4Z"/>
+      <path fill="#E0A030" d="m160 80 13-5v238l-14 2Z"/>
+    </g>
+  </defs>
+  <use href="#dos"/>
+  <use href="#dos" transform="translate(204 -12)"/>
+  <path stroke="#754327" stroke-width="5" d="m108 60 207 183M315 55 113 254"/>
+  <use href="#planche" transform="translate(0 193)"/>
+  <!-- Livres couchés -->
+  <path fill="#0F5C4A" d="m197 241 81-6 28 11v12l-78 6-31-13Z"/>
+  <path fill="#FBF0D5" d="m228 253 78-6v8l-78 6Z"/>
+  <path fill="#338568" d="m192 225 73-6 32 13v13l-77 6-28-12Z"/>
+  <path fill="#5CC4A4" d="m192 225 73-6 32 13-77 6Z"/>
+  <path fill="#FBF0D5" d="m222 240 75-6v8l-75 6Z"/>
+  <use href="#planche" transform="translate(0 96)"/>
+  <path fill="#0F5C4A" d="m183 106 18-1v58l-18 2Z"/>
+  <path fill="#073F36" d="m173 100 10 6v59l-12-4Z"/>
+  <path fill="#338568" d="m201 95 14-1v68l-14 1Z"/>
+  <path fill="#E0A030" d="m216 107 12-1v56l-12 1Z"/>
+  <path fill="#14624D" d="m230 108 15-3 19 53-16 3Z"/>
+  <path fill="#FBF0D5" d="m183 117 18-1v4l-18 1Zm18 29 14-1v4l-14 1Zm44 5 16-3 1 4-16 3Z"/>
+  <path fill="#073F36" d="m274 127 21-4 31-1 20 4-7 18-14 10h-31l-13-10Z"/>
+  <path fill="#0F5C4A" d="m274 127 36 4 36-5-7 18-14 10h-31l-13-10Z"/>
+  <path fill="#5CC4A4" d="m274 127 36 4-16 23-13-10Z"/>
+  <use href="#pied"/>
+  <use href="#pied" transform="translate(205 -16)"/>
+  <use href="#planche"/>
+</svg>

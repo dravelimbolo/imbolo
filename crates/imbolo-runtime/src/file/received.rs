@@ -38,7 +38,7 @@ impl<S: Send + Sync> FromRequest<S> for Content {
 }
 
 /// Premier fichier d'un formulaire HTML.
-pub(super) struct Sent(pub(super) File);
+pub struct Sent(pub File);
 
 impl<S: Send + Sync> FromRequest<S> for Sent {
     type Rejection = Error;

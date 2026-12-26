@@ -56,7 +56,7 @@ fn accepted(path: &str, text: &str) {
 
 #[test]
 fn accepte_l_application_temoin() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/boutique");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/boutique");
     let manifest = Manifest::parse(&fs::read_to_string(root.join("fw.toml")).unwrap()).unwrap();
     assert_eq!(check(&root, &manifest).unwrap(), []);
     let found = shared_transactions(&root, &manifest).unwrap();
@@ -194,6 +194,23 @@ fn applique_les_limites_du_manifeste() {
         complexity[0].1.contains("longue de complexité 4"),
         "{complexity:?}"
     );
+}
+
+/// Une correspondance simple compte une fois, quel que soit le nombre de ses lignes.
+#[test]
+fn compte_une_fois_une_correspondance() {
+    let complexity = |last: &str| {
+        let source = format!(
+            "pub fn nom(a: u8) -> u8 {{\n    match a {{\n        0 => 1,\n        1 => 2,\n        2 => 3,\n        {last}\n    }}\n}}\n"
+        );
+        let (directory, _) = project(&[("modules/a/src/adapters/x.rs", &source)]);
+        let manifest = format!("{MANIFEST}[limits]\ncomplexite = 1\n");
+        let found = check(directory.path(), &Manifest::parse(&manifest).unwrap()).unwrap();
+        found[0].message.clone()
+    };
+    assert!(complexity("_ => 4,").contains("complexité 2"));
+    assert!(complexity("_ => { calcul() }").contains("complexité 4"));
+    assert!(complexity("n if n > 9 => 4,\n        _ => 5,").contains("complexité 5"));
 }
 
 /// Le même contrôle, sur un projet qui déclare l'organisation N-tiers.

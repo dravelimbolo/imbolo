@@ -10,7 +10,7 @@ async fn affiche_l_accueil_et_ses_styles() {
     let accueil = app.page("/").await;
     assert_eq!(accueil.status, 200);
     assert!(accueil.body.contains("<h1>"));
-    for file in ["/styles.css", "/icone.svg"] {
+    for file in ["/styles.css", "/icone.svg", "/icone-nuit.svg"] {
         assert!(accueil.body.contains(file), "{file}");
         assert_eq!(app.page(file).await.status, 200, "{file}");
     }

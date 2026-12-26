@@ -6,7 +6,7 @@
 {% block contenu %}
 <h1>{{ frame.t("Supprimer cet élément ?") }}</h1>
 <p>{{ frame.t("Cette action est définitive.") }}</p>
-<dl class="carte">
+<dl class="valeurs">
 {{details}}</dl>
 <form class="actions" method="post">
   {% call ui::bouton(frame.t("Supprimer l'élément"), "danger") %}{% endcall %}

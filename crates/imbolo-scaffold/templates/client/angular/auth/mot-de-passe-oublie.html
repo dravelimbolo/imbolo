@@ -1,24 +1,26 @@
 @if (ask.isSuccess()) {
   <app-message-envoye />
 } @else {
-  <h1>{{ t("Mot de passe oublié") }}</h1>
-  <form class="formulaire" (submit)="submit($event)">
-    @if (ask.error(); as error) {
-      <app-alerte genre="erreur">{{ error.message }}</app-alerte>
-    }
-    <app-champ
-      nom="email"
-      [libelle]="t('Adresse électronique')"
-      type="email"
-      [aide]="t('Celle de votre compte')"
-      autocomplete="username"
-      [erreur]="fieldsOf(ask.error()).email"
-    />
-    <button appBouton [enCours]="ask.isPending()">
-      {{ t("Recevoir un lien") }}
-    </button>
-  </form>
-  <p>
-    <a routerLink="/auth/connexion">{{ t("Revenir à la connexion") }}</a>
-  </p>
+  <div class="porte">
+    <h1>{{ t("Mot de passe oublié") }}</h1>
+    <form class="formulaire" (submit)="submit($event)">
+      @if (ask.error(); as error) {
+        <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+      }
+      <app-champ
+        nom="email"
+        [libelle]="t('Adresse électronique')"
+        type="email"
+        [aide]="t('Celle de votre compte')"
+        autocomplete="username"
+        [erreur]="fieldsOf(ask.error()).email"
+      />
+      <button appBouton [enCours]="ask.isPending()">
+        {{ t("Recevoir un lien") }}
+      </button>
+    </form>
+    <p>
+      <a routerLink="/auth/connexion">{{ t("Revenir à la connexion") }}</a>
+    </p>
+  </div>
 }

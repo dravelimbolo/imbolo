@@ -9,14 +9,21 @@ use syn::{Expr, Item, Lit};
 use crate::module::layer_file;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
-use crate::{CodegenError, contract};
+use crate::{CodegenError, administration, contract, permissions};
 
 pub(crate) const PATH: &str = "interface/templates/generated/navigation.html";
+/// Au-delà, les rubriques passent sous « Plus » : un menu court se lit d'un regard.
+const VISIBLE: usize = 5;
+/// Lien vers l'espace ajouté par `fw add admin`, qui mène aussi aux comptes.
+const SPACE: &str = r#"{% if frame.can("administration.ouvrir") %}
+    <a class="outil" href="/administration" title="{{ frame.t("Administration") }}"{% if frame.is_current("/administration") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#settings"/></svg><span class="lu">{{ frame.t("Administration") }}</span></a>
+{% endif %}
+"#;
 const ACCOUNTS: &str = r#"{% if frame.is_signed_in() %}
-  <a class="compte" href="/auth/pages/compte"{% if frame.is_current("/auth/pages/compte") %} aria-current="page"{% endif %}>{{ frame.t("Mon compte") }}</a>
-  <form method="post" action="/auth/pages/deconnexion"><button class="bouton bouton-discret" type="submit">{{ frame.t("Se déconnecter") }}</button></form>
+    <a class="outil" href="/auth/pages/compte" title="{{ frame.t("Mon compte") }}"{% if frame.is_current("/auth/pages/compte") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#user-round"/></svg><span class="lu">{{ frame.t("Mon compte") }}</span></a>
+    <form method="post" action="/auth/pages/deconnexion"><button class="outil" type="submit" title="{{ frame.t("Se déconnecter") }}"><svg class="icone" aria-hidden="true"><use href="/icones.svg#log-out"/></svg><span class="lu">{{ frame.t("Se déconnecter") }}</span></button></form>
 {% else %}
-  <a class="compte" href="/auth/pages/connexion"{% if frame.is_current("/auth/pages/connexion") %} aria-current="page"{% endif %}>{{ frame.t("Se connecter") }}</a>
+    <a href="/auth/pages/connexion"{% if frame.is_current("/auth/pages/connexion") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#user-round"/></svg>{{ frame.t("Se connecter") }}</a>
 {% endif %}
 "#;
 
@@ -26,9 +33,18 @@ pub(crate) struct Screen {
     path: String,
     /// Chemin de l'API dans le module.
     api: String,
-    title: String,
-    /// Vrai si la lecture ne demande pas de connexion.
-    is_public: bool,
+    pub(crate) title: String,
+    /// Dessin choisi par le projet, vide sinon.
+    icon: String,
+    reader: Reader,
+}
+
+/// Personnes qui peuvent lire une ressource, donc voir son lien.
+enum Reader {
+    Everyone,
+    Member,
+    Role(String),
+    Permission(String),
 }
 
 /// Indique si le projet a des pages de connexion.
@@ -122,23 +138,25 @@ pub(crate) fn screen(
     let api = contract::parse(root, &api_path)?;
     Ok(Some(Screen {
         path: text("PATH")?,
+        // Absente des pages écrites avant elle.
+        icon: constant(&syntax, "ICON").unwrap_or_default(),
         api: constant(&api, "PATH").ok_or_else(|| CodegenError::Unsupported {
             path: api_path,
             message: "la constante PATH doit être un texte".to_owned(),
         })?,
         title: text("TITLE")?,
-        is_public: is_public(&api),
+        reader: reader(&api),
     }))
 }
 
-fn expression<'a>(syntax: &'a syn::File, name: &str) -> Option<&'a Expr> {
+pub(crate) fn expression<'a>(syntax: &'a syn::File, name: &str) -> Option<&'a Expr> {
     syntax.items.iter().find_map(|item| match item {
         Item::Const(constant) if constant.ident == name => Some(&*constant.expr),
         _ => None,
     })
 }
 
-fn constant(syntax: &syn::File, name: &str) -> Option<String> {
+pub(crate) fn constant(syntax: &syn::File, name: &str) -> Option<String> {
     match expression(syntax, name)? {
         Expr::Lit(literal) => match &literal.lit {
             Lit::Str(text) => Some(text.value()),
@@ -148,42 +166,91 @@ fn constant(syntax: &syn::File, name: &str) -> Option<String> {
     }
 }
 
-fn is_public(api: &syn::File) -> bool {
-    matches!(expression(api, "READ"), Some(Expr::Path(rule))
-        if rule.path.segments.last().is_some_and(|last| last.ident == "Public"))
+/// Une règle inconnue montre le lien aux personnes connectées : l'API garde le dernier mot.
+fn reader(api: &syn::File) -> Reader {
+    match expression(api, "READ") {
+        Some(Expr::Path(rule)) => match rule.path.segments.last() {
+            Some(last) if last.ident == "Public" => Reader::Everyone,
+            _ => Reader::Member,
+        },
+        Some(Expr::Call(rule)) => match permissions::rule(rule) {
+            Some((name, text)) if name == "Permission" && permissions::scope(&text).is_some() => {
+                Reader::Permission(text)
+            }
+            Some((name, text)) if name == "Role" && text.chars().all(is_role) => Reader::Role(text),
+            _ => Reader::Member,
+        },
+        _ => Reader::Member,
+    }
+}
+
+fn is_role(letter: char) -> bool {
+    letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '_'
 }
 
 pub(crate) fn render(root: &Path, manifest: &Manifest) -> Result<String, CodegenError> {
-    let mut links = String::new();
+    let mut links = Vec::new();
     if has_dashboard(root) {
-        links += &anchor("/tableau-de-bord", "Tableau de bord");
+        links.push(anchor(
+            "/tableau-de-bord",
+            "Tableau de bord",
+            "layout-dashboard",
+        ));
     }
-    for (module, screen) in screens(root, manifest)? {
-        links += &link(module, &screen);
+    let screens = screens(root, manifest)?;
+    links.extend(screens.iter().map(|(module, screen)| link(module, screen)));
+    let mut tools = String::new();
+    if administration::is_installed(root) {
+        tools += SPACE;
     }
-    let accounts = if has_accounts(root) { ACCOUNTS } else { "" };
-    if links.is_empty() && accounts.is_empty() {
+    if has_accounts(root) {
+        tools += ACCOUNTS;
+    }
+    if links.is_empty() && tools.is_empty() {
         return Ok(format!("{{# {HEADER} #}}\n"));
     }
+    // Un seul lien caché ne mérite pas un menu.
+    let split = if links.len() > VISIBLE + 1 {
+        VISIBLE
+    } else {
+        links.len()
+    };
+    let (shown, hidden) = links.split_at(split);
+    let mut sections = shown.concat();
+    if !hidden.is_empty() {
+        let _ = write!(
+            sections,
+            "  <details class=\"plus\">\n  <summary>{{{{ frame.t(\"Plus\") }}}}<svg class=\"icone\" aria-hidden=\"true\"><use href=\"/icones.svg#chevron-down\"/></svg></summary>\n  <div>\n{}  </div>\n  </details>\n",
+            hidden.concat()
+        );
+    }
     Ok(format!(
-        "{{# {HEADER} #}}\n<nav class=\"navigation\" aria-label=\"{{{{ frame.t(\"Menu principal\") }}}}\">\n{links}{accounts}</nav>\n"
+        "{{# {HEADER} #}}\n<nav class=\"navigation\" aria-label=\"{{{{ frame.t(\"Menu principal\") }}}}\">\n  <div class=\"rubriques\">\n{sections}  </div>\n  <div class=\"outils\">\n{tools}  </div>\n</nav>\n"
     ))
 }
 
-fn anchor(path: &str, title: &str) -> String {
+fn anchor(path: &str, title: &str, icon: &str) -> String {
     let path = escape(path);
+    let (title, icon) = (format!("{title:?}"), format!("{icon:?}"));
     format!(
-        "  <a href=\"{path}\"{{% if frame.is_current(\"{path}\") %}} aria-current=\"page\"{{% endif %}}>{{{{ frame.t({title:?}) }}}}</a>\n"
+        "  <a href=\"{path}\"{{% if frame.is_current(\"{path}\") %}} aria-current=\"page\"{{% endif %}}><svg class=\"icone\" aria-hidden=\"true\"><use href=\"/icones.svg#{{{{ frame.resource_icon({icon}, {title}) }}}}\"/></svg>{{{{ frame.t({title}) }}}}</a>\n"
     )
 }
 
-/// Un écran réservé n'apparaît qu'aux personnes connectées.
+/// Un écran réservé n'apparaît qu'aux personnes qui peuvent le lire.
 fn link(module: &str, screen: &Screen) -> String {
-    let link = anchor(&format!("/{module}{}", screen.path), &screen.title);
-    if screen.is_public {
-        return link;
-    }
-    format!("  {{% if frame.is_signed_in() %}}\n{link}  {{% endif %}}\n")
+    let link = anchor(
+        &format!("/{module}{}", screen.path),
+        &screen.title,
+        &screen.icon,
+    );
+    let condition = match &screen.reader {
+        Reader::Everyone => return link,
+        Reader::Member => "is_signed_in()".to_owned(),
+        Reader::Role(role) => format!("has_role({role:?})"),
+        Reader::Permission(permission) => format!("can({permission:?})"),
+    };
+    format!("  {{% if frame.{condition} %}}\n{link}  {{% endif %}}\n")
 }
 
 /// Le chemin est écrit par le développeur : il ne doit former ni balise ni instruction.

@@ -2,26 +2,28 @@
 
 use super::super::{Field, Resource};
 use super::choices::variable;
-use super::{attributes, component, displayed, help, search, start, when};
+use super::{attributes, choices_list, component, displayed, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
-    let [role_import, can_write] = if resource.is_public {
-        ["", "  protected readonly canWrite = () => true;\n"]
+    let (role_import, rights) = if resource.is_public {
+        (
+            "",
+            "  protected readonly rights = () => ({ add: true, change: true, remove: true });\n"
+                .to_owned(),
+        )
     } else {
-        [
-            "import { hasRole } from \"../../../api/session\";\nimport { injectSession } from \"../../../app/session\";\n",
-            "  private readonly session = injectSession();\n  protected readonly canWrite = computed(() =>\n    hasRole(this.session.data(), \"admin\"),\n  );\n",
-        ]
+        (
+            "import { rightsOn } from \"../../../api/session\";\nimport { injectSession } from \"../../../app/session\";\n",
+            format!(
+                "  private readonly session = injectSession();\n  protected readonly rights = computed(() =>\n    rightsOn(this.session.data(), \"{}\"),\n  );\n",
+                resource.scope()
+            ),
+        )
     };
     vec![
         ("{{module_kebab}}", resource.module.replace('_', "-")),
         ("{{plural_kebab}}", resource.plural.replace('_', "-")),
-        ("{{angular_headers}}", each(&search::angular_header)),
-        (
-            "{{angular_cells}}",
-            each(&|f| format!("          <td>{{{{ {} }}}}</td>\n", displayed(f))),
-        ),
         (
             "{{angular_displays}}",
             resource
@@ -47,7 +49,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             ),
         ),
         ("{{angular_role_import}}", role_import.to_owned()),
-        ("{{angular_can_write}}", can_write.to_owned()),
+        ("{{angular_rights}}", rights),
     ]
 }
 
@@ -60,11 +62,17 @@ fn detail(field: &Field) -> String {
 
 fn input(field: &Field) -> String {
     let (name, label) = (&field.name, field.label());
-    let value = start(field, &format!("item?.{name}"));
+    let value = start(field, &format!("item?.{name}"), '\'');
     let common = format!("nom=\"{name}\" [libelle]=\"t('{label}')\" [valeur]=\"{value}\"");
     let element = match component(field) {
         "Case" => "app-case",
         "OuiNon" => "app-oui-non",
+        "Cases" => {
+            let (base, choices) = (field.base(), variable(field));
+            return format!(
+                "    <app-cases nom=\"{name}\" [libelle]=\"t('{label}')\" [valeurs]=\"item?.{name}\" [textes]=\"item?.{base}\" [choix]=\"{choices}.data()\" [erreur]=\"errors().{name} ?? {choices}.error()?.message\" />\n"
+            );
+        }
         "Choix" => {
             let (base, choices) = (field.base(), variable(field));
             let optional = if field.optional { " facultatif" } else { "" };
@@ -72,13 +80,24 @@ fn input(field: &Field) -> String {
                 "    <app-choix {common} [texte]=\"item?.{base}\" [choix]=\"{choices}.data()\" [erreur]=\"errors().{name} ?? {choices}.error()?.message\"{optional} />\n"
             );
         }
-        _ => {
+        name => {
             let kind: String = attributes(field).map(|text| format!(" {text}")).collect();
-            let help =
-                help(field).map_or_else(String::new, |text| format!(" [aide]=\"t('{text}')\""));
+            let help = field.help();
+            let help = help.map_or_else(String::new, |help| {
+                format!(" [aide]=\"{}\"", help.call('\''))
+            });
+            let (element, choices) = match name {
+                "Zone" => ("app-zone", String::new()),
+                "ListeDeroulante" => {
+                    let choices = choices_list(field, '\'');
+                    ("app-liste-deroulante", format!(" [valeurs]=\"{choices}\""))
+                }
+                _ => ("app-champ", String::new()),
+            };
             let optional = if field.optional { " facultatif" } else { "" };
             return format!(
-                "    <app-champ {common}{kind}{help} [erreur]=\"errors().{name}\"{optional} />\n"
+                "    <{element} {common}{choices}{kind}{help} [erreur]=\"errors().{field}\"{optional} />\n",
+                field = field.name
             );
         }
     };

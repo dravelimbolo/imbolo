@@ -7,7 +7,7 @@ use imbolo_data::sea_orm::{
 };
 use imbolo_runtime::Result;
 
-use super::{Store, failed};
+use super::{Store, failed, session};
 
 pub(crate) mod factor {
     use imbolo_data::sea_orm::{self, entity::prelude::*};
@@ -76,11 +76,14 @@ impl Store {
         transaction.commit().await.map_err(failed)
     }
 
-    /// Active le secret et enregistre les codes de secours ensemble.
+    /// Active le secret, enregistre les codes de secours et ferme les autres sessions ensemble.
+    ///
+    /// Une session volée avant la protection ne lui survit donc pas.
     pub(crate) async fn activate_second_factor(
         &self,
         account_id: i64,
         digests: Vec<String>,
+        kept_session: &str,
     ) -> Result<()> {
         let transaction = self.0.begin().await.map_err(failed)?;
         let activation = factor::Entity::update_many()
@@ -94,6 +97,10 @@ impl Store {
             };
             code.insert(&transaction).await.map_err(failed)?;
         }
+        let others = session::Entity::delete_many()
+            .filter(session::Column::AccountId.eq(account_id))
+            .filter(session::Column::Digest.ne(kept_session));
+        others.exec(&transaction).await.map_err(failed)?;
         transaction.commit().await.map_err(failed)
     }
 

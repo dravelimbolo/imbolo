@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
       - run: cargo fmt --all --check
+      - run: cargo fmt --all --check --manifest-path tests/boutique/Cargo.toml
       - run: cargo fmt --all --check --manifest-path examples/boutique/Cargo.toml
 
   lint:
@@ -48,8 +49,10 @@ jobs:
         with:
           workspaces: |
             .
+            tests/boutique
             examples/boutique
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo clippy --manifest-path tests/boutique/Cargo.toml --workspace --all-targets --locked -- -D warnings
       - run: cargo clippy --manifest-path examples/boutique/Cargo.toml --workspace --all-targets --locked -- -D warnings
 
   test:
@@ -65,8 +68,10 @@ jobs:
         with:
           workspaces: |
             .
+            tests/boutique
             examples/boutique
       - run: cargo test --workspace --exclude imbolo --exclude imbolo-scaffold --exclude imbolo-evolve --exclude imbolo-data --all-features --locked
+      - run: cargo test --manifest-path tests/boutique/Cargo.toml --workspace --locked
       - run: cargo test --manifest-path examples/boutique/Cargo.toml --workspace --locked
 
   projects:
@@ -82,9 +87,11 @@ jobs:
         with:
           workspaces: |
             .
+            tests/boutique
             examples/boutique
-      # Le scénario des événements tourne dans le travail Évolution, plus court.
-      - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre
+      # Le scénario des événements tourne dans Évolution, celui des ressources dans Bases de données.
+      - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre --skip le_crud_fonctionne_avec
+      - run: cargo run --locked -p imbolo -- check --only architecture --project tests/boutique
       - run: cargo run --locked -p imbolo -- check --only architecture --project examples/boutique
 
   evolution:
@@ -100,6 +107,7 @@ jobs:
         with:
           workspaces: |
             .
+            tests/boutique
             examples/boutique
       - run: cargo test --locked -p imbolo-evolve
       - run: cargo test --locked -p imbolo --test events
@@ -122,10 +130,25 @@ jobs:
           package-manager-cache: false
       - run: cargo test --locked -p imbolo --test client -- --ignored
 
-  databases:
-    name: Bases de données
+  # Un travail par base : l'un après l'autre, les scénarios dépassaient la limite.
+  each-database:
+    name: Base ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: crates
+            tests: -p imbolo-data -p imbolo-auth --features imbolo-data/mongodb
+          - part: sqlite
+            tests: -p imbolo --test resource le_crud_fonctionne_avec_sqlite
+          - part: postgres
+            tests: -p imbolo --test resource le_crud_fonctionne_avec_postgres
+          - part: mysql
+            tests: -p imbolo --test resource le_crud_fonctionne_avec_mysql
+          - part: mongodb
+            tests: -p imbolo --test mongodb
     services:
       postgres:
         image: postgres:17-alpine
@@ -140,18 +163,39 @@ jobs:
           MYSQL_DATABASE: essai
         ports: ["3306:3306"]
         options: --health-cmd "mysql -h127.0.0.1 -uroot -pessai essai -e 'select 1'" --health-interval 3s --health-retries 30
+      # MongoDB 8.0 refuse de démarrer sur les noyaux Linux 6.19 à 7.0.13.
+      mongodb:
+        image: mongo:7.0
+        ports: ["27017:27017"]
+        options: --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'" --health-interval 3s --health-retries 30
     env:
       FW_TEST_ALL_DATABASES: "1"
       FW_TEST_POSTGRES_URL: postgres://postgres:essai@127.0.0.1:5432/postgres
       FW_TEST_MYSQL_URL: mysql://root:essai@127.0.0.1:3306/essai
+      FW_TEST_MONGODB_URL: mongodb://127.0.0.1:27017/essai
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --locked -p imbolo-data -p imbolo-auth
-      - run: cargo test --locked -p imbolo --test resource
+        with:
+          key: ${{ matrix.part }}
+      - run: cargo test --locked $TESTS
+        env:
+          TESTS: ${{ matrix.tests }}
+
+  # Contrôle exigé avant une fusion : il réunit les travaux précédents.
+  databases:
+    name: Bases de données
+    if: always()
+    needs: each-database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.each-database.result }}
 
   audit:
     name: Audit
@@ -166,6 +210,7 @@ jobs:
         with:
           tool: cargo-deny@0.22.3
       - run: cargo deny --locked --all-features check
+      - run: cargo deny --locked --manifest-path tests/boutique/Cargo.toml --config deny.toml check
       - run: cargo deny --locked --manifest-path examples/boutique/Cargo.toml --config deny.toml check
 
   inventory:

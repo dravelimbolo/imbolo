@@ -1,0 +1,22 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as cadre %}
+
+{% block titre %}Stock insuffisant{% endblock %}
+
+{% block contenu %}
+<main class="limite etats" id="contenu" tabindex="-1">
+  <section class="cas">
+    {% call cadre::dessin(product.name) %}{% endcall %}
+    <div>
+      <h1>Stock insuffisant</h1>
+      {% if product.stock == 0 %}
+      <p>{{ product.name }} : ce produit vient d'être épuisé. Aucune commande n'a été enregistrée.</p>
+      <a href="/catalogue/pages/produits">Voir les autres objets<span class="icone icone-suite"></span></a>
+      {% else %}
+      <p>{{ product.name }} : vous en avez demandé {{ wished }}. Il en reste {{ product.stock }} en stock. Aucune commande n'a été enregistrée.</p>
+      <a href="/catalogue/pages/produits/{{ product.id }}?quantite={{ product.stock }}">Modifier la quantité<span class="icone icone-suite"></span></a>
+      {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}

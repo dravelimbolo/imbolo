@@ -7,16 +7,21 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use imbolo_manifest::{
-    CodeStyle, Database, FILE_NAME, InterfaceKind, Manifest, TransactionStrategy,
+    CodeStyle, Database, FILE_NAME, InterfaceKind, Manifest, Module, TransactionStrategy,
 };
 
 use crate::contract::{Contract, Operation};
+use crate::deployment::application_name;
 use crate::imports::imports;
 use crate::module::{self, Input};
 use crate::topology::{
     APPLICATION, IDENTITY_MODULE, Process, internal_url_variable, processes, public_url_variable,
 };
-use crate::{CodegenError, certificates, client, deployment, events, navigation};
+use crate::{
+    CodegenError, administration, certificates, client, deployment, events, navigation,
+    permissions,
+    project::{self, Project},
+};
 
 pub(crate) const HEADER: &str = "Fichier généré par fw, ne pas modifier.";
 
@@ -50,7 +55,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         if !module.resources.is_empty() {
             let path = PathBuf::from(format!("modules/{name}/src/resources.rs"));
             let style = manifest.architecture().code;
-            files.insert(path, resources(root, name, &module.resources, style)?);
+            files.insert(path, resources(root, name, module, style)?);
         }
     }
     for process in processes(manifest) {
@@ -62,8 +67,10 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         };
         generator.write(&mut files)?;
     }
+    permissions::generate(root, manifest, &mut files)?;
     if manifest.has_interface(InterfaceKind::Server) {
         files.insert(navigation::PATH.into(), navigation::render(root, manifest)?);
+        files.insert(project::PATH.into(), Project::read(root, manifest)?.rust());
     }
     if manifest.client().is_some() {
         client::generate(root, manifest, &mut files)?;
@@ -83,9 +90,16 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
 fn resources(
     root: &Path,
     module: &str,
-    names: &[String],
+    description: &Module,
     style: CodeStyle,
 ) -> Result<String, CodegenError> {
+    let names = &description.resources;
+    let is_documents = is_documents(description);
+    let connection = if is_documents {
+        "Database"
+    } else {
+        "DatabaseConnection"
+    };
     let layout = style.layout();
     let path = |directory: &str| format!("crate::{}", directory.replace('/', "::"));
     let (http, service, storage) = (
@@ -93,41 +107,45 @@ fn resources(
         path(layout.service),
         path(layout.storage),
     );
-    let mut services = String::new();
+    let mut functions = String::new();
     let mut routes = String::new();
     let mut migrations = String::new();
-    let mut emits = false;
-    for name in names {
-        let events = if module::repository_emits(root, module, style, name)? {
-            emits = true;
-            ", events.clone()"
+    let emitting = names
+        .iter()
+        .map(|name| module::repository_emits(root, module, style, name));
+    let emitting = emitting.collect::<Result<Vec<_>, _>>()?;
+    for (name, emits) in names.iter().zip(&emitting) {
+        let (parameter, argument, events) = if *emits {
+            (", events: &Events", ", events", ", events.clone()")
         } else {
-            ""
+            ("", "", "")
         };
-        let built = format!(
-            "{service}::{name}::service({storage}::{name}::repository(database.clone(){events}))"
-        );
-        if navigation::screen(root, module, style, name)?.is_some() {
-            let _ = writeln!(services, "let {name} = {built};");
-            let _ = write!(
-                routes,
-                ".nest({http}::{name}::PATH, {http}::{name}::routes({name}.clone())).nest({http}::{name}_pages::PATH, {http}::{name}_pages::routes({name}))"
-            );
+        let pages = if navigation::screen(root, module, style, name)?.is_some() {
+            format!(".nest({http}::{name}_pages::PATH, {http}::{name}_pages::routes({name}))")
         } else {
-            let _ = write!(
-                routes,
-                ".nest({http}::{name}::PATH, {http}::{name}::routes({built}))"
-            );
-        }
+            String::new()
+        };
+        let shared = if pages.is_empty() { "" } else { ".clone()" };
+        // Une fonction par ressource : aucune ne s'allonge quand le module grandit.
+        let _ = write!(
+            functions,
+            "\n\nfn {name}_routes(database: &{connection}{parameter}) -> Routes {{\nlet {name} = {service}::{name}::service({storage}::{name}::repository(database.clone(){events}));\nRoutes::new().nest({http}::{name}::PATH, {http}::{name}::routes({name}{shared})){pages}\n}}"
+        );
+        let _ = write!(routes, ".merge({name}_routes(database{argument}))");
         let _ = write!(migrations, ".chain({storage}::{name}::migrations())");
     }
-    let (import, parameter) = if emits {
+    let (import, parameter) = if emitting.contains(&true) {
         ("use imbolo_data::events::Events;\n", ", events: &Events")
     } else {
         ("", "")
     };
+    let data = if is_documents {
+        "use imbolo_data::mongo::{Database, Migrations};"
+    } else {
+        "use imbolo_data::migration::Migrations;\nuse imbolo_data::sea_orm::DatabaseConnection;"
+    };
     Ok(format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use imbolo_data::migration::Migrations;\nuse imbolo_data::sea_orm::DatabaseConnection;\nuse imbolo_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ {services} Routes::new(){routes} }}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}{data}\nuse imbolo_runtime::access::Routes;\n\npub fn routes(database: &{connection}{parameter}) -> Routes {{ Routes::new(){routes} }}{functions}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
     ))
 }
 
@@ -143,11 +161,21 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
         let _ = writeln!(cargo, "{name}.workspace = true");
         let migrator = migrator(root, manifest, name)?;
         let demo = demo(root, manifest, name)?;
-        let _ = writeln!(list, "{migrator}{demo},");
+        let command = superuser(root, name)?;
+        if !command.is_empty() {
+            cargo += "imbolo-auth.workspace = true\n";
+        }
+        let _ = writeln!(list, "{migrator}{demo}{command},");
     }
-    cargo += "imbolo-data.workspace = true\ntokio.workspace = true\n\n[lints]\nworkspace = true\n";
+    let _ = writeln!(cargo, "{}", data_dependency(manifest, modules.iter()));
+    cargo += "tokio.workspace = true\n\n[lints]\nworkspace = true\n";
+    let kind = if list.contains("Kind::") {
+        "use imbolo_data::Kind;\n"
+    } else {
+        ""
+    };
     let main = format!(
-        "//! Migrations de tous les modules. {HEADER}\n\nuse std::process::ExitCode;\n\nuse imbolo_data::Kind;\nuse imbolo_data::migration::{{Migrator, cli}};\n\n#[tokio::main]\nasync fn main() -> ExitCode {{ cli::run(&[{list}]).await }}\n"
+        "//! Migrations de tous les modules. {HEADER}\n\nuse std::process::ExitCode;\n\n{kind}use imbolo_data::migration::{{Migrator, cli}};\n\n#[tokio::main]\nasync fn main() -> ExitCode {{ cli::run(&[{list}]).await }}\n"
     );
     files.insert("generated/migrate/Cargo.toml".into(), cargo);
     files.insert("generated/migrate/src/main.rs".into(), main);
@@ -169,6 +197,45 @@ fn demo(root: &Path, manifest: &Manifest, module: &str) -> Result<String, Codege
     ))
 }
 
+/// Appel qui crée un administrateur, vide si les comptes ne viennent pas de `imbolo-auth`.
+fn superuser(root: &Path, module: &str) -> Result<&'static str, CodegenError> {
+    if module != IDENTITY_MODULE || !module::depends_on(root, module, "imbolo-auth")? {
+        return Ok("");
+    }
+    Ok(
+        ".with_command(\"superuser\", |database, arguments| Box::pin(imbolo_auth::superuser::run(database, arguments)))",
+    )
+}
+
+fn is_documents(module: &Module) -> bool {
+    module
+        .database
+        .is_some_and(|database| !database.is_relational())
+}
+
+/// Dépendance vers `imbolo-data`, avec le pilote de MongoDB si l'un de ces modules s'en sert.
+fn data_dependency<'m>(
+    manifest: &Manifest,
+    mut modules: impl Iterator<Item = &'m String>,
+) -> &'static str {
+    if modules.any(|name| is_documents(&manifest.modules()[name])) {
+        "imbolo-data = { workspace = true, features = [\"mongodb\"] }"
+    } else {
+        "imbolo-data.workspace = true"
+    }
+}
+
+/// Expression qui ouvre la base d'un module.
+fn opened(root: &Path, manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
+    let migrator = migrator(root, manifest, module)?;
+    if is_documents(&manifest.modules()[module]) {
+        return Ok(format!(
+            "imbolo_data::mongo::open(\"{module}\", {module}::migrations).await?"
+        ));
+    }
+    Ok(format!("imbolo_data::open(&{migrator}).await?"))
+}
+
 /// Expression qui décrit la base et les migrations d'un module.
 fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
     let database = manifest.modules()[module].database;
@@ -176,6 +243,19 @@ fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, Co
         Some(Database::Sqlite) => "Sqlite",
         Some(Database::Postgres) => "Postgres",
         Some(Database::Mysql) => "Mysql",
+        Some(Database::Mongodb) => {
+            if module::has_tasks(root, module)? {
+                return Err(CodegenError::Unsupported {
+                    path: FILE_NAME.into(),
+                    message: format!(
+                        "modules.{module}.database : les tâches demandent une base SQL"
+                    ),
+                });
+            }
+            return Ok(format!(
+                "Migrator::documents(\"{module}\", {module}::migrations)"
+            ));
+        }
         None => {
             return Err(CodegenError::Unsupported {
                 path: FILE_NAME.into(),
@@ -249,6 +329,10 @@ impl Generator<'_> {
         };
         let modules = self.modules()?;
         files.insert(source.join(main), self.application(&modules)?);
+        if self.has_administration() {
+            let text = administration::render(self.root, self.manifest)?;
+            files.insert(source.join("administration.rs"), text);
+        }
         let cargo = self.cargo(&package, &modules);
         files.insert(directory.join("Cargo.toml"), cargo);
         Ok(())
@@ -297,6 +381,9 @@ impl Generator<'_> {
         if self.has_pages() {
             dependencies.insert("interface".to_owned());
         }
+        if self.has_administration() {
+            dependencies.insert("imbolo-admin".to_owned());
+        }
         // Un service échange toujours avec l'application, qui relaie ses URL.
         let runtime = if processes(self.manifest).len() > 1 {
             "imbolo-runtime = { workspace = true, features = [\"remote\"] }\n"
@@ -305,7 +392,12 @@ impl Generator<'_> {
         };
         let mut text = package(package_name);
         for name in dependencies {
-            let _ = writeln!(text, "{name}.workspace = true");
+            if name == "imbolo-data" {
+                let line = data_dependency(self.manifest, self.process.modules.iter());
+                let _ = writeln!(text, "{line}");
+            } else {
+                let _ = writeln!(text, "{name}.workspace = true");
+            }
         }
         text + runtime + "\n[lints]\nworkspace = true\n"
     }
@@ -340,6 +432,9 @@ impl Generator<'_> {
         body += &self.routers(&exposed)?;
 
         let mut text = format!("//! Câblage des modules selon `fw.toml`. {HEADER}\n\n");
+        if self.has_administration() {
+            text += "mod administration;\n";
+        }
         for name in &remote {
             let _ = writeln!(text, "mod {name}_client;");
         }
@@ -365,12 +460,9 @@ impl Generator<'_> {
             let mut arguments = Vec::new();
             let is_heard = events::is_heard(self.manifest, name);
             if is_heard {
-                let migrator = migrator(self.root, self.manifest, name)?;
+                let opened = opened(self.root, self.manifest, name)?;
                 modules.uses_database = true;
-                let _ = writeln!(
-                    modules.text,
-                    "let {name}_database = imbolo_data::open(&{migrator}).await?;"
-                );
+                let _ = writeln!(modules.text, "let {name}_database = {opened};");
             }
             for input in module::inputs(self.root, name)? {
                 arguments.push(match input {
@@ -385,8 +477,7 @@ impl Generator<'_> {
                     Input::Database if is_heard => format!("{name}_database.clone()"),
                     Input::Database => {
                         modules.uses_database = true;
-                        let migrator = migrator(self.root, self.manifest, name)?;
-                        format!("imbolo_data::open(&{migrator}).await?")
+                        opened(self.root, self.manifest, name)?
                     }
                     Input::Events => {
                         modules.uses_database = true;
@@ -449,8 +540,17 @@ impl Generator<'_> {
         } else {
             return "let guard = Guard::closed();\n".to_owned();
         };
+        // Un contrat écrit avant le journal n'a pas cette fonction : `fw doctor` le signale.
+        let (journal, writer) = if contract.has_journal() {
+            (
+                "\nlet journal = Arc::clone(&identity);",
+                ".with_journal(move |author, deed| { let journal = Arc::clone(&journal); async move { journal.note(author, deed).await } })",
+            )
+        } else {
+            ("", "")
+        };
         format!(
-            "let identity: Arc<dyn {IDENTITY_MODULE}_contract::{trait_name}> = {source};\nlet guard = Guard::new(move |token| {{ let identity = Arc::clone(&identity); async move {{ identity.authenticate(token).await }} }});\n"
+            "let identity: Arc<dyn {IDENTITY_MODULE}_contract::{trait_name}> = {source};{journal}\nlet guard = Guard::new(move |token| {{ let identity = Arc::clone(&identity); async move {{ identity.authenticate(token).await }} }}){writer};\n"
         )
     }
 
@@ -479,7 +579,40 @@ impl Generator<'_> {
         }
         let entries = navigation::entries(self.root, self.manifest)?;
         Ok(Some(format!(
-            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router(guard));\n"
+            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router({{guard}}.without_journal()));\n"
+        )))
+    }
+
+    /// Pages qui réunissent les modules. Le dernier espace reçoit le garde, sans copie inutile.
+    fn spaces(&self) -> Result<String, CodegenError> {
+        let spaces = [self.dashboard()?, self.administration()?];
+        let spaces: Vec<_> = spaces.into_iter().flatten().collect();
+        let last = spaces.len().saturating_sub(1);
+        let filled = spaces.iter().enumerate().map(|(rank, space)| {
+            let guard = if rank < last {
+                "guard.clone()"
+            } else {
+                "guard"
+            };
+            space.replace("{guard}", guard)
+        });
+        Ok(filled.collect())
+    }
+
+    fn has_administration(&self) -> bool {
+        self.process.service.is_none()
+            && self.has_pages()
+            && administration::is_installed(self.root)
+    }
+
+    /// L'espace d'administration appelle les mêmes routes, services relayés compris.
+    fn administration(&self) -> Result<Option<String>, CodegenError> {
+        if !self.has_administration() {
+            return Ok(None);
+        }
+        let name = application_name(self.root)?;
+        Ok(Some(format!(
+            "let space = imbolo_admin::router(Site::new(public.clone(), &[]), {name:?}, administration::RESOURCES, interface::administration::settings(), {{guard}});\nlet public = public.merge(space);\n"
         )))
     }
 
@@ -511,6 +644,18 @@ impl Generator<'_> {
         })
     }
 
+    /// Documentation du processus et des services qu'il relaie.
+    fn documentation(&self) -> Result<String, CodegenError> {
+        let name = application_name(self.root)?;
+        let mut text = format!(
+            ";\nlet documentation = Documentation::new(routes.document()).titled({name:?}, env!(\"CARGO_PKG_VERSION\"))"
+        );
+        for name in self.relayed() {
+            let _ = write!(text, ".with_service(\"{}\")?", public_url_variable(&name));
+        }
+        Ok(text)
+    }
+
     fn routers(&self, exposed: &[String]) -> Result<String, CodegenError> {
         let mut text = "let routes = Routes::new()".to_owned();
         let pages = self.pages();
@@ -521,23 +666,20 @@ impl Generator<'_> {
         for name in &self.process.modules {
             let _ = write!(text, ".nest(\"/{name}\", {name}.routes)");
         }
-        text += ";\nlet documentation = Documentation::new(routes.document())";
-        for name in self.relayed() {
-            let _ = write!(text, ".with_service(\"{}\")?", public_url_variable(&name));
-        }
-        let dashboard = self.dashboard()?;
-        let guard = if dashboard.is_some() {
-            "guard.clone()"
-        } else {
+        text += &self.documentation()?;
+        let spaces = self.spaces()?;
+        let guard = if spaces.is_empty() {
             "guard"
+        } else {
+            "guard.clone()"
         };
         let _ = write!(text, ";\nlet public = routes.into_router({guard})");
         for name in self.relayed() {
             let variable = public_url_variable(&name);
-            let _ = write!(text, ".nest(\"/{name}\", remote::proxy(\"{variable}\")?)");
+            let _ = write!(text, ".merge(remote::proxy({name:?}, \"{variable}\")?)");
         }
         text += ";\n";
-        text += &dashboard.unwrap_or_default();
+        text += &spaces;
         if self.process.service.is_none() && self.manifest.client().is_some() {
             // Les pages du serveur gardent l'adresse `/`.
             let is_home = !self.has_pages();

@@ -92,7 +92,7 @@ impl<E: EntityTrait> Target<E> {
 
     /// Éléments à proposer, dans l'ordre de `order`.
     ///
-    /// L'élément `current` y figure toujours : enregistrer un formulaire ne change pas un lien
+    /// Les éléments `current` y figurent toujours : enregistrer un formulaire ne change pas un lien
     /// que la personne n'a pas touché.
     ///
     /// # Errors
@@ -101,14 +101,15 @@ impl<E: EntityTrait> Target<E> {
     pub async fn choices(
         &self,
         database: &DatabaseConnection,
-        current: Option<i64>,
+        current: impl IntoIterator<Item = i64>,
     ) -> Result<Vec<Choice>> {
         let query = E::find().order_by_asc(self.order).order_by_asc(self.id);
         let rows = query.limit(MAXIMUM_CHOICES).all(database).await;
         let rows = rows.map_err(|cause| error(&cause))?;
         let mut found: Vec<_> = rows.into_iter().map(self.name).collect();
-        let missing = current.filter(|current| found.iter().all(|(id, _)| id != current));
-        found.extend(self.names(database, missing.into_iter()).await?);
+        let known: BTreeSet<_> = found.iter().map(|(id, _)| *id).collect();
+        let missing = current.into_iter().filter(|id| !known.contains(id));
+        found.extend(self.names(database, missing).await?);
         let choices = found.into_iter().map(|(id, label)| Choice { id, label });
         Ok(choices.collect())
     }

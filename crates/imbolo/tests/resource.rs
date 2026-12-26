@@ -7,6 +7,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use common::{command, fw, snapshot, succeeds};
 use imbolo_evolve::{Plan, Request};
@@ -72,17 +73,18 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let name = "\"><script>alert(1)</script>{{ 1 }}";
     let product =
         json!({ "nom": name, "prix": 3, "actif": true, "sortie": "2026-07-14T07:30:07Z" });
-    let (status, product) = app.post("/catalogue/produits", product).await;
+    let (status, product) = app.post("/api/v1/catalogue/produits", product).await;
     assert_eq!(status, 201);
     let pages = "/catalogue/pages/produits";
     let page = format!("{pages}/{}", product["id"]);
     let removal = format!("{page}/suppression");
     // Les autres tests du projet laissent des produits dans la même base.
-    let (_, all) = app.get("/catalogue/produits?size=100").await;
+    let (_, all) = app.get("/api/v1/catalogue/produits?size=100").await;
     let mut all = all.as_array().unwrap().iter();
     let position = all.position(|item| item["id"] == product["id"]).unwrap();
     let pages = format!("{pages}?page={}", position / 20);
-    for path in [&pages, &page, &removal] {
+    let sheet = format!("{page}/fiche");
+    for path in [&pages, &page, &sheet, &removal] {
         let body = app.page(path).await.body;
         assert!(body.contains("&#60;script&#62;alert(1)"), "{path} : {body}");
         assert!(!body.contains("<script>alert"), "{path} : {body}");
@@ -95,7 +97,7 @@ async fn une_donnee_ne_devient_pas_du_code() {
     for number in 0..21 {
         let name = format!("lot & {number}");
         let product = json!({ "nom": name, "prix": number, "actif": number > 0 });
-        assert_eq!(app.post("/catalogue/produits", product).await.0, 201);
+        assert_eq!(app.post("/api/v1/catalogue/produits", product).await.0, 201);
     }
     let found = "/catalogue/pages/produits?search=LOT+%26&sort=-prix";
     let first = app.page(found).await.body;
@@ -119,7 +121,7 @@ async fn une_donnee_ne_devient_pas_du_code() {
     ];
     assert_eq!(app.submit(&page, &fields).await.status, 303);
     let (_, kept) = app
-        .get(&format!("/catalogue/produits/{}", product["id"]))
+        .get(&format!("/api/v1/catalogue/produits/{}", product["id"]))
         .await;
     assert_eq!(kept["sortie"], product["sortie"]);
     let fields = [("nom", "a"), ("prix", "3"), ("sortie", "2026-03-29T02:30")];
@@ -146,7 +148,7 @@ async fn accepte_le_rythme_des_tests() {
     }
     let app = App::start();
     for _ in 0..300 {
-        assert_eq!(app.get("/catalogue/ligne_tarifs").await.0, 200);
+        assert_eq!(app.get("/api/v1/catalogue/ligne_tarifs").await.0, 200);
     }
 }
 
@@ -162,10 +164,20 @@ async fn accepte_de_nombreuses_connexions() {
 }
 "#;
 
+/// Chaque type et chaque attribut.
+const FULL: &str = "Fiche nom:text,min=2,max=80 courriel:email,unique adresse:slug,unique telephone:phone? site:url? teinte:color,default=#0f5c4a fond:color? texte:longtext? note:int,min=1,max=5,default=3 age:int?,min=18 points:int,max=100 statut:choice=actif/en_attente,default=en_attente niveau:choice=debutant/expert? numero:int,unique ville:text,index accepte:bool,default=true tarif:decimal,min=0,default=9.90 poids:decimal?,scale=3 ouverture:time,default=08:30 depart:time? --hint ville=Commune";
+
 fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>) -> Api {
     let runner = Runner { url };
     let parent = tempfile::tempdir().unwrap();
-    let options = ["--no-git", "--database", database, "--code", code];
+    let options = [
+        "--no-git",
+        "--no-auth",
+        "--database",
+        database,
+        "--code",
+        code,
+    ];
     let options = [&options[..], &["--interface"], interface].concat();
     let create = [&["new", "essai"][..], &options].concat();
     runner.fw(parent.path(), &create);
@@ -177,6 +189,13 @@ fn scenario(code: &str, database: &str, interface: &[&str], url: Option<String>)
         // Avant ses cibles dans l'ordre alphabétique, avec deux liens vers la même.
         "Article titre:text produit:Produit remplace:Produit? tarif:LigneTarif? photo:file?",
         "Avis note:int article:Article --plural avis",
+        FULL,
+        // Une seule carte par fiche, et des valeurs uniques courtes.
+        "Carte fiche:Fiche,unique code:text,max=4,unique rang:int?,unique",
+        "Etiquette nom:text",
+        // Deux listes vers la même ressource, à côté d'un lien simple.
+        "Guide titre:text etiquettes:Etiquette,many produit:Produit relues:Etiquette,many --label etiquettes=Étiquettes",
+        "Dossier nom:text guides:Guide,many",
         // Rien que des liens.
         "Classement article:Article produit:Produit?",
     ] {
@@ -249,8 +268,15 @@ fn become_hexagonal(root: &Path) {
     plan.changes.apply(root).unwrap();
 }
 
+/// Les projets partagent leur dossier de compilation : un seul scénario à la fois.
+fn alone() -> MutexGuard<'static, ()> {
+    static ALONE: Mutex<()> = Mutex::new(());
+    ALONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[test]
-fn le_crud_fonctionne_sur_chaque_base() {
+fn le_crud_fonctionne_avec_sqlite() {
+    let _alone = alone();
     let hexagonal = scenario("hexagonal", "sqlite", &["aucun"], None);
     let n_tiers = scenario("n-tiers", "sqlite", &["serveur"], None);
     let vue = ["serveur", "--gabarits", "vue", "--theme", "bootstrap"];
@@ -259,24 +285,37 @@ fn le_crud_fonctionne_sur_chaque_base() {
         hexagonal == n_tiers && n_tiers == vue,
         "l'API dépend de l'organisation ou des pages"
     );
-    for (database, variable) in [
-        ("postgres", "FW_TEST_POSTGRES_URL"),
-        ("mysql", "FW_TEST_MYSQL_URL"),
-    ] {
-        match std::env::var(variable) {
-            Ok(url) => drop(scenario("n-tiers", database, &["aucun"], Some(url))),
-            Err(_) => assert!(
-                std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
-                "{variable}"
-            ),
-        }
+}
+
+#[test]
+fn le_crud_fonctionne_avec_postgres() {
+    works_with("postgres", "FW_TEST_POSTGRES_URL");
+}
+
+#[test]
+fn le_crud_fonctionne_avec_mysql() {
+    works_with("mysql", "FW_TEST_MYSQL_URL");
+}
+
+/// Sans l'adresse d'un serveur, la base est ignorée, sauf dans la CI.
+fn works_with(database: &str, variable: &str) {
+    let _alone = alone();
+    match std::env::var(variable) {
+        Ok(url) => drop(scenario("n-tiers", database, &["aucun"], Some(url))),
+        Err(_) => assert!(
+            std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
+            "{variable}"
+        ),
     }
 }
+
+/// Projet réduit à son API.
+const BARE: [&str; 5] = ["new", "essai", "--no-git", "--interface", "aucun"];
 
 #[test]
 fn un_refus_ne_laisse_aucune_trace() {
     let parent = tempfile::tempdir().unwrap();
-    succeeds(&fw(parent.path(), &["new", "essai", "--no-git"]));
+    succeeds(&fw(parent.path(), &BARE));
     let root = parent.path().join("essai");
     let refused = |arguments: &[&str]| {
         let before = snapshot(&root);
@@ -291,7 +330,9 @@ fn un_refus_ne_laisse_aucune_trace() {
         &["produit", "nom:text"][..],
         &["Produit"],
         &["Produit", "nom"],
-        &["Produit", "nom:decimal"],
+        &["Produit", "nom:nombre"],
+        &["Produit", "nom:text,max=300", "etat:choice"],
+        &["Produit", "nom:text", "--hint", "absent=Aide"],
         &["Produit", "id:int"],
         &["Produit", "type:text"],
         &["Produit", "a:int", "a:text"],
@@ -299,6 +340,7 @@ fn un_refus_ne_laisse_aucune_trace() {
         &["Produit", "a:Inconnu"],
         &["Produit", "a:Produit"],
         &["Produit", "a:Categorie_x"],
+        &["Produit", "nom:text", "a:Inconnu,many"],
     ] {
         refused(arguments);
     }

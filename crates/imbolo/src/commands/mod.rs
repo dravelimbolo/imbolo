@@ -15,4 +15,5 @@ pub mod new;
 pub mod openapi;
 pub mod sbom;
 pub mod serve;
+pub mod superuser;
 pub mod theme;

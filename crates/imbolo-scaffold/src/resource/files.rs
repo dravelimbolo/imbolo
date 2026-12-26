@@ -106,7 +106,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         (
             "{{files_response}}",
             each(resource, |file| {
-                let label = labels::field_comment(file.label.as_ref());
+                let label = labels::field_comment(file.label.as_ref(), None);
                 format!(
                     "/// Fichier joint, en lecture seule. L'envoyer à `/fichiers/{0}`.\n{label}{0}: Option<imbolo_runtime::file::FileInfo>,\n",
                     file.name
@@ -116,7 +116,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         (
             "{{file_routes}}",
             named(
-                "        .file(\"/{id}/fichiers/{file}\", READ, WRITE, |service: &Arc<{{Name}}Service>| service.{file}())\n",
+                "        .file(\"/{id}/fichiers/{file}\", READ, UPDATE, |service: &Arc<{{Name}}Service>| service.{file}())\n",
             ),
         ),
         (
@@ -218,7 +218,7 @@ pub(super) fn page(resource: &Resource, template: &str) -> (&'static str, String
 fn pages(resource: &Resource) -> Vec<(&'static str, String)> {
     let routes = named(
         resource,
-        "        .page(\"/{id}/{file}\", READ, {file}_page)\n        .file_form(\"/{id}/{file}\", WRITE, |service: &Arc<{{Name}}Service>| service.{file}())\n",
+        "        .page(\"/{id}/{file}\", READ, {file}_page)\n        .file_form(\"/{id}/{file}\", UPDATE, |service: &Arc<{{Name}}Service>| service.{file}())\n",
     );
     let handlers = each(resource, |file| {
         format!(
@@ -247,7 +247,7 @@ struct FilePage {
     /// Adresse du contenu.
     content: String,
     action: String,
-    can_write: bool,
+    can_update: bool,
 }
 
 impl FilePage {
@@ -256,9 +256,9 @@ impl FilePage {
             title: format!("{} : {}", frame.t("{{label}}"), frame.t(label)),
             is_image: file.as_ref().is_some_and(imbolo_runtime::file::FileInfo::is_image),
             name: file.map(|file| file.name).unwrap_or_default(),
-            content: format!("/{{module}}/{{plural}}/{id}/fichiers/{field}"),
+            content: format!("/api/v1/{{module}}/{{plural}}/{id}/fichiers/{field}"),
             action: format!("{LIST}/{id}/{field}"),
-            can_write: frame.allows(WRITE),
+            can_update: frame.allows(UPDATE),
             frame,
         }
     }
@@ -276,9 +276,7 @@ fn test(resource: &Resource) -> String {
 }
 
 const ACCESS_TEST: &str = r#"
-    let (email, password) = (App::unique_email(), "une phrase assez longue");
-    app.register(&email, password).await;
-    assert_eq!(app.login(&email, password).await, 200);
+    app.login_as_member(&["{{module}}.{{plural}}.voir"]).await;
     assert_eq!(app.get(&file).await.0, 200);
     assert_eq!(app.upload("PUT", &file, BINARY, PNG.to_vec()).await.0, 403);
     assert_eq!(app.delete(&file).await.0, 403);

@@ -3,15 +3,15 @@
 use std::fs;
 use std::path::Path;
 
+use imbolo_codegen::description::comments;
 use imbolo_manifest::{Database, Manifest};
 use quote::ToTokens;
-use syn::{Attribute, Expr, ExprLit, Item, ItemStruct, Lit};
+use syn::{Expr, Item, ItemStruct, Lit};
 
-use super::{Attachment, Field, FieldType, Resource, labels};
+use super::{Attachment, Details, Field, FieldType, Resource, TextFormat, labels, rules};
 use crate::ScaffoldError;
 
-/// Début de la description d'un lien dans la requête de l'API.
-pub(super) const LINK: &str = "Identifiant de ";
+pub(super) use imbolo_codegen::description::{LINK, LINKS};
 
 impl Resource {
     /// Retrouve les champs dans la requête de l'API, et les fichiers dans sa réponse.
@@ -76,21 +76,6 @@ fn request(syntax: &syn::File) -> Option<&ItemStruct> {
     })
 }
 
-/// Lignes de la description, sans espaces autour.
-fn comments(attributes: &[Attribute]) -> Vec<String> {
-    let line = |attribute: &Attribute| {
-        let value = &attribute.meta.require_name_value().ok()?.value;
-        match value {
-            Expr::Lit(ExprLit {
-                lit: Lit::Str(text),
-                ..
-            }) => Some(text.value().trim().to_owned()),
-            _ => None,
-        }
-    };
-    attributes.iter().filter_map(line).collect()
-}
-
 fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {
     let request = request(syntax)?;
     let name = request.ident.to_string();
@@ -109,7 +94,11 @@ fn find(syntax: &syn::File) -> Option<(String, String, bool, Vec<Field>)> {
     if plural.is_empty() || !plural.chars().all(is_plain) {
         return None;
     }
-    let write = constant(syntax, "WRITE")?.to_token_stream().to_string();
+    // Avant les droits par ressource, une seule règle couvrait toutes les écritures.
+    let write = constant(syntax, "CREATE")
+        .or_else(|| constant(syntax, "WRITE"))?
+        .to_token_stream()
+        .to_string();
     Some((name, plural, write.ends_with("Public"), fields))
 }
 
@@ -125,12 +114,38 @@ fn field(field: &syn::Field) -> Option<Field> {
     let inner = text
         .strip_prefix("Option<")
         .and_then(|text| text.strip_suffix('>'));
-    let label = labels::read_field(&comments(&field.attrs));
-    if let Some((name, target)) = link(field) {
-        let link = Field::link(&name, &target, inner.is_some()).ok()?;
-        return Some(Field { label, ..link });
+    let comments = comments(&field.attrs);
+    let label = labels::read_field(&comments);
+    let mut details = specified(&comments, inner.is_some());
+    details.hint = labels::read_hint(&comments);
+    if let Some((name, target)) = link(field, "_ids", LINKS).filter(|_| text == "Vec<i64>") {
+        let links = Field::links(&name, &target).ok()?;
+        return Some(Field {
+            label,
+            details,
+            ..links
+        });
     }
-    let kind = match inner.unwrap_or(&text) {
+    if let Some((name, target)) = link(field, "_id", LINK) {
+        let link = Field::link(&name, &target, inner.is_some()).ok()?;
+        return Some(Field {
+            label,
+            details,
+            ..link
+        });
+    }
+    let name = inner.unwrap_or(&text);
+    let (name, scale) = match name.split_once("Decimal<") {
+        Some((_, scale)) => ("Decimal", scale.trim_end_matches('>').parse().ok()),
+        None => (name, None),
+    };
+    if name == "Decimal" {
+        // Deux chiffres sont le choix habituel : il ne s'écrit pas.
+        details.scale = Some(scale?).filter(|scale| *scale != 2 || details.scale.is_some());
+    }
+    let kind = match name {
+        "Decimal" => FieldType::Decimal,
+        "imbolo_runtime::time::Time" | "Time" => FieldType::Time,
         "String" => FieldType::Text,
         "i64" => FieldType::Integer,
         "bool" => FieldType::Boolean,
@@ -138,20 +153,41 @@ fn field(field: &syn::Field) -> Option<Field> {
         "imbolo_runtime::time::Instant" | "Instant" => FieldType::Instant,
         _ => return None,
     };
+    if kind != FieldType::Text && details.format != TextFormat::Plain {
+        details = Details::default();
+    }
     Some(Field {
         name: field.ident.as_ref()?.to_string(),
         kind,
         optional: inner.is_some(),
         target: None,
         label,
+        details,
     })
 }
 
+/// Attributs gardés dans la description. Un commentaire modifié à la main rend un champ simple.
+fn specified(comments: &[String], is_optional: bool) -> Details {
+    let text = comments
+        .iter()
+        .find_map(|text| text.strip_prefix(rules::FIELD));
+    let text = text.map(|text| text.strip_suffix('.').unwrap_or(text));
+    let field = text.and_then(|text| {
+        let (kind, attributes) = text.split_once(',').unwrap_or((text, ""));
+        let comma = if attributes.is_empty() { "" } else { "," };
+        let suffix = if is_optional { "?" } else { "" };
+        format!("champ:{kind}{suffix}{comma}{attributes}")
+            .parse::<Field>()
+            .ok()
+    });
+    field.map(|field| field.details).unwrap_or_default()
+}
+
 /// Un lien se reconnaît à sa description, publiée aussi dans la documentation de l'API.
-fn link(field: &syn::Field) -> Option<(String, String)> {
+fn link(field: &syn::Field, suffix: &str, start: &str) -> Option<(String, String)> {
     let name = field.ident.as_ref()?.to_string();
-    let name = name.strip_suffix("_id")?;
+    let name = name.strip_suffix(suffix)?;
     let comments = comments(&field.attrs);
-    let target = comments.iter().find_map(|text| text.strip_prefix(LINK))?;
+    let target = comments.iter().find_map(|text| text.strip_prefix(start))?;
     Some((name.to_owned(), target.trim_end_matches('.').to_owned()))
 }

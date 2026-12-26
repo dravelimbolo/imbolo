@@ -9,6 +9,8 @@ use axum::http::{HeaderMap, HeaderName};
 use axum::middleware::Next;
 use axum::response::Response;
 
+use super::Limits;
+use super::places::{Place, Places};
 use crate::token::Token;
 
 /// Adresse du client, transmise par l'application principale à un service.
@@ -71,7 +73,8 @@ impl Origins {
         let forwarded = headers.get_all(FORWARDED_HEADER).iter();
         let forwarded: Vec<_> = forwarded
             .flat_map(|value| value.to_str().unwrap_or_default().split(','))
-            .map(|text| text.trim().parse::<IpAddr>())
+            // Un intermédiaire peut écrire une adresse IPv4 sous sa forme IPv6.
+            .map(|text| text.trim().parse::<IpAddr>().map(|ip| ip.to_canonical()))
             .collect();
         for address in forwarded.into_iter().rev() {
             match address {
@@ -83,6 +86,47 @@ impl Origins {
         peer
     }
 }
+
+/// Connexions qu'une même adresse peut garder ouvertes.
+///
+/// Un serveur frontal connu en ouvre pour tous ses clients : il n'est pas compté.
+pub(crate) struct Door {
+    proxies: Arc<[IpAddr]>,
+    places: Places,
+}
+
+impl Door {
+    pub(crate) fn from_env(limits: &Limits) -> io::Result<Self> {
+        Ok(Self::new(Origins::from_env()?, limits))
+    }
+
+    /// Porte derrière ces serveurs frontaux.
+    #[cfg(test)]
+    pub(crate) fn behind(proxies: &str, limits: &Limits) -> io::Result<Self> {
+        Ok(Self::new(Origins::new(proxies, None)?, limits))
+    }
+
+    fn new(origins: Origins, limits: &Limits) -> Self {
+        Self {
+            proxies: origins.proxies,
+            places: Places::new(u32::MAX, limits.connections_per_client),
+        }
+    }
+
+    /// `Ok(None)` pour un serveur frontal, `Err` si l'adresse a trop de connexions.
+    pub(crate) fn enter(&self, peer: IpAddr) -> Result<Option<Place>, TooManyConnections> {
+        let peer = peer.to_canonical();
+        if self.proxies.contains(&peer) {
+            return Ok(None);
+        }
+        let place = self.places.take(Client(peer).network());
+        place.map(Some).ok_or(TooManyConnections)
+    }
+}
+
+/// Refus d'une nouvelle connexion.
+#[derive(Debug)]
+pub(crate) struct TooManyConnections;
 
 pub(super) async fn identify(
     State(origins): State<Origins>,
@@ -137,6 +181,10 @@ mod tests {
         assert_eq!(
             client("10.0.0.1", &[("x-forwarded-for", "1.1.1.1, faux")]),
             "10.0.0.1"
+        );
+        assert_eq!(
+            client("10.0.0.1", &[("x-forwarded-for", "::ffff:1.1.1.1")]),
+            "1.1.1.1"
         );
         let address = ("x-fw-client", "2.2.2.2");
         assert_eq!(client("9.9.9.9", &[address]), "9.9.9.9");

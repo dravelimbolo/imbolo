@@ -3,26 +3,50 @@
 mod angular;
 mod choices;
 mod files;
+mod headers;
 mod react;
+mod screens;
 mod search;
+mod syntax;
 mod vue;
 
 use super::pages::label;
-use super::{Field, FieldType, Resource};
+use super::{Field, FieldType, Resource, Shape, TextFormat, rules, shape};
 
 const ERRORS_IMPORT: &str = "import { fieldsOf } from \"../../../api/call\";\n";
 
 const INPUT_IMPORT: &str = "import { instantInput } from \"../../../api/display\";\n";
 
-const ROLE_IMPORT: &str = "import { hasRole } from \"../../../api/session\";\nimport { useSession } from \"../../../app/session\";\n";
+const ROLE_IMPORT: &str = "import { rightsOn } from \"../../../api/session\";\nimport { useSession } from \"../../../app/session\";\n";
+const ROW_ACTIONS_TEST: &str = r#"  screen.getByText("{{title}}, page 1 sur 2");
+  screen.getByRole("link", { name: "Modifier l'élément 3" });
+  screen.getByRole("link", { name: "Supprimer l'élément 3" });
+"#;
 const READER_TEST: &str = r#"
-test("ne montre aucune action sans le rôle nécessaire", async () => {
-  open(PATH, {
-    "GET /auth/moi": [200, { id: 2, roles: [] }],
+const member = (...actions: string[]) => ({
+  id: 2,
+  roles: [],
+  permissions: actions.map((action) => `{{module}}.{{plural}}.${action}`),
+});
+
+test("montre seulement les actions permises", async () => {
+  const { user } = open(PATH, {
+    "GET /auth/moi": [200, member("voir", "supprimer")],
     [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "1" }],
+    [`GET ${PATH}/3`]: [200, ITEM],
   });
-  await screen.findByRole("table");
+  const link = await sheet();
+  menu().getByRole("link", { name: "{{title}}" });
   expect(screen.queryByRole("link", { name: /Modifier|Ajouter/ })).toBeNull();
+  await user.click(link);
+  await screen.findByRole("link", { name: "Supprimer" });
+  expect(screen.queryByRole("link", { name: "Modifier" })).toBeNull();
+});
+
+test("retire du menu un écran interdit", async () => {
+  open("/", { "GET /auth/moi": [200, member("ajouter")] });
+  await screen.findByRole("button", { name: "Se déconnecter" });
+  expect(screen.queryByRole("link", { name: "{{title}}" })).toBeNull();
 });
 
 test("demande la connexion, puis revient", async () => {
@@ -52,11 +76,20 @@ impl Resource {
             ("{{title}}", self.title()),
             ("{{label}}", self.label()),
             ("{{is_public}}", self.is_public.to_string()),
+            (
+                "{{screen_permission}}",
+                if self.is_public {
+                    String::new()
+                } else {
+                    format!("  permission: \"{}.voir\",\n", self.scope())
+                },
+            ),
         ];
         let values = self
             .lines()
             .into_iter()
             .chain(files::values(self))
+            .chain(screens::values(self))
             .chain(search::values(self))
             .chain(choices::values(self));
         let values = values
@@ -87,12 +120,17 @@ impl Resource {
             ),
             ("{{json_sample}}", samples.join(", ")),
             ("{{fill}}", each(&fill)),
+            ("{{test_events}}", when(self.has_color(), "fireEvent, ")),
             ("{{first_field}}", self.fields[0].name.clone()),
             ("{{errors_import}}", when(self.has_errors(), ERRORS_IMPORT)),
             ("{{display_functions}}", self.displays().join(", ")),
             ("{{input_import}}", when(self.has_instant(), INPUT_IMPORT)),
             ("{{field_error}}", self.field_error()),
             ("{{role_import}}", when(!self.is_public, ROLE_IMPORT)),
+            (
+                "{{row_actions_test}}",
+                when(shape(self) == Shape::Table, ROW_ACTIONS_TEST),
+            ),
             ("{{reader_test}}", when(!self.is_public, READER_TEST)),
         ]
     }
@@ -103,6 +141,13 @@ impl Resource {
         if !shows_error(first) {
             return String::new();
         }
+        if first.is_many() {
+            return format!(
+                "  const field = screen.getByRole(\"group\", {{ name: \"{}\" }});\n  expect(field.getAttribute(\"aria-describedby\")).toBe(\"{}-erreur\");\n",
+                full_label(first),
+                first.name
+            );
+        }
         format!(
             "  const field = screen.getByLabelText(\"{}\");\n  expect(field.getAttribute(\"aria-invalid\")).toBe(\"true\");\n",
             full_label(first)
@@ -112,6 +157,11 @@ impl Resource {
     /// `Case` et `OuiNon` n'affichent pas d'erreur : ces saisies ne peuvent pas être incorrectes.
     fn has_errors(&self) -> bool {
         self.fields.iter().any(shows_error)
+    }
+
+    fn has_color(&self) -> bool {
+        let is_picker = |field: &Field| field.input_type() == Some("color");
+        self.fields.iter().any(is_picker)
     }
 
     fn has_instant(&self) -> bool {
@@ -142,10 +192,13 @@ fn pascal(name: &str) -> String {
 
 fn reader(field: &Field) -> &'static str {
     match (field.kind, field.optional) {
-        (FieldType::Text | FieldType::Date, false) => "text",
-        (FieldType::Text | FieldType::Date, true) => "optionalText",
+        (FieldType::Text | FieldType::Decimal | FieldType::Date | FieldType::Time, false) => "text",
+        (FieldType::Text | FieldType::Decimal | FieldType::Date | FieldType::Time, true) => {
+            "optionalText"
+        }
         (FieldType::Integer | FieldType::Link, false) => "integer",
         (FieldType::Integer | FieldType::Link, true) => "optionalInteger",
+        (FieldType::Links, _) => "integers",
         (FieldType::Boolean, false) => "flag",
         (FieldType::Boolean, true) => "optionalFlag",
         (FieldType::Instant, false) => "instant",
@@ -156,8 +209,11 @@ fn reader(field: &Field) -> &'static str {
 /// Fonction qui affiche une valeur.
 fn display(field: &Field) -> &'static str {
     match field.kind {
+        FieldType::Decimal => "shownDecimal",
+        FieldType::Links => "shownList",
         FieldType::Date => "shownDate",
         FieldType::Instant => "shownInstant",
+        _ if field.is_format(TextFormat::Choice) => "shownChoice",
         _ => "shown",
     }
 }
@@ -167,33 +223,35 @@ fn displayed(field: &Field) -> String {
     format!("{}(item.{})", display(field), field.base())
 }
 
-/// Attribut propre au type d'un `Champ`.
-fn attributes(field: &Field) -> impl Iterator<Item = &'static str> {
-    let attribute = match field.kind {
-        FieldType::Integer => Some("type=\"number\""),
-        FieldType::Date => Some("type=\"date\""),
-        FieldType::Instant => Some("type=\"datetime-local\""),
-        FieldType::Text | FieldType::Boolean | FieldType::Link => None,
-    };
-    attribute.into_iter()
+/// Attributs propres au type d'un `Champ`.
+fn attributes(field: &Field) -> impl Iterator<Item = String> {
+    let kind = field.input_type();
+    let kind = kind.map(|kind| format!("type=\"{kind}\""));
+    let step = field.step().map(|step| format!("step=\"{step}\""));
+    kind.into_iter().chain(step)
 }
 
-/// Aide affichée sous le libellé d'un `Champ`.
-fn help(field: &Field) -> Option<&'static str> {
-    (field.kind == FieldType::Integer).then_some("Nombre entier")
+/// Valeurs proposées par une `Liste`.
+fn choices_list(field: &Field, quote: char) -> String {
+    rules::list(&field.details.choices, quote)
 }
 
-/// Valeur de départ d'une saisie, lue à `path`.
-fn start(field: &Field, path: &str) -> String {
+/// Valeur de départ d'une saisie, lue à `path` ou donnée par `default`.
+fn start(field: &Field, path: &str, quote: char) -> String {
     if field.kind == FieldType::Instant {
-        format!("instantInput({path})")
-    } else {
-        path.to_owned()
+        return format!("instantInput({path})");
+    }
+    match (&field.details.default, field.kind) {
+        (Some(value), FieldType::Text | FieldType::Decimal | FieldType::Time) => {
+            format!("{path} ?? {quote}{value}{quote}")
+        }
+        (Some(value), _) => format!("{path} ?? {value}"),
+        (None, _) => path.to_owned(),
     }
 }
 
 fn shows_error(field: &Field) -> bool {
-    ["Champ", "Choix"].contains(&component(field))
+    ["Cases", "Champ", "Choix", "ListeDeroulante", "Zone"].contains(&component(field))
 }
 
 fn component(field: &Field) -> &'static str {
@@ -201,18 +259,41 @@ fn component(field: &Field) -> &'static str {
         (FieldType::Boolean, false) => "Case",
         (FieldType::Boolean, true) => "OuiNon",
         (FieldType::Link, _) => "Choix",
-        _ => "Champ",
+        (FieldType::Links, _) => "Cases",
+        _ => match field.details.format {
+            TextFormat::Long => "Zone",
+            TextFormat::Choice => "ListeDeroulante",
+            _ => "Champ",
+        },
     }
 }
 
 /// Saisie d'un champ dans le test, comme le ferait une personne.
 fn fill(field: &Field) -> String {
     let target = format!("screen.getByLabelText(\"{}\")", full_label(field));
+    // Une valeur proposée est remplacée, comme le ferait une personne.
+    let clear = match (&field.details.default, component(field)) {
+        (Some(_), "Champ" | "Zone") => format!("  await user.clear({target});\n"),
+        _ => String::new(),
+    };
+    let sample = field.form_sample();
     match (field.kind, field.optional) {
-        (FieldType::Text, _) => format!("  await user.type({target}, \"Exemple\");\n"),
-        (FieldType::Integer, _) => format!("  await user.type({target}, \"42\");\n"),
+        (FieldType::Text, _) if field.is_format(TextFormat::Choice) => {
+            format!("  await user.selectOptions({target}, \"{sample}\");\n")
+        }
+        // Un sélecteur de couleur ne se remplit pas au clavier.
+        (FieldType::Text, false) if field.is_format(TextFormat::Color) => {
+            format!("  fireEvent.input({target}, {{ target: {{ value: \"{sample}\" }} }});\n")
+        }
+        (FieldType::Text | FieldType::Integer | FieldType::Decimal | FieldType::Time, _) => {
+            format!("{clear}  await user.type({target}, \"{sample}\");\n")
+        }
         (FieldType::Link, _) => format!(
             "  await screen.findByRole(\"option\", {{ name: \"Choix {}\" }});\n  await user.selectOptions({target}, \"42\");\n",
+            field.base()
+        ),
+        (FieldType::Links, _) => format!(
+            "  await user.click(\n    await screen.findByRole(\"checkbox\", {{ name: \"Choix {}\" }}),\n  );\n",
             field.base()
         ),
         (FieldType::Date, _) => format!("  await user.type({target}, \"2026-07-14\");\n"),
@@ -221,6 +302,10 @@ fn fill(field: &Field) -> String {
                 "  await user.type({target}, instantInput({}));\n",
                 field.json_sample()
             )
+        }
+        // Une case déjà cochée le reste.
+        (FieldType::Boolean, false) if field.details.default.as_deref() == Some("true") => {
+            String::new()
         }
         (FieldType::Boolean, false) => format!("  await user.click({target});\n"),
         (FieldType::Boolean, true) => {
@@ -235,6 +320,11 @@ fn fill(field: &Field) -> String {
 
 /// Libellé affiché, exact : « Nom » ne doit pas désigner aussi « Nom complet ».
 fn full_label(field: &Field) -> String {
-    let suffix = if field.optional { " (facultatif)" } else { "" };
+    // Une liste de cases peut rester vide : elle est signalée comme facultative.
+    let suffix = if field.optional || field.is_many() {
+        " (facultatif)"
+    } else {
+        ""
+    };
     field.label() + suffix
 }

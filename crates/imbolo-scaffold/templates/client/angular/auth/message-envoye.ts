@@ -7,7 +7,7 @@ import { LienBouton } from "../../ui";
 /** Même réponse que le compte existe ou non : rien n'est révélé. */
 @Component({
   selector: "app-message-envoye",
-  host: { class: "sans-boite" },
+  host: { class: "porte" },
   imports: [LienBouton, RouterLink],
   template: `
     <h1>{{ t("Consultez vos messages") }}</h1>

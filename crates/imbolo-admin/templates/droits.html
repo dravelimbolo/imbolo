@@ -1,0 +1,41 @@
+{# Grille des droits : une ligne par élément, une colonne par action. #}
+{% macro case_droit(titre, droit) %}
+<label><input type="checkbox" name="{{ droit.field }}" aria-label="{{ shell.frame.t(titre) }} : {{ shell.frame.choice(droit.action.as_str()) }}"{% if droit.is_checked %} checked{% endif %}><span class="action">{{ shell.frame.choice(droit.action.as_str()) }}</span>{% if droit.is_inherited %}<span class="option">{{ shell.frame.t("par un groupe") }}</span>{% endif %}</label>
+{% endmacro %}
+
+{% macro grille(droits) %}
+{% if droits.rows.is_empty() %}
+<p class="aide">{{ shell.frame.t("Aucun élément de l'application ne demande de droit pour le moment.") }}</p>
+{% else %}
+<div class="tableau" role="region" aria-label="{{ shell.frame.t("Droits") }}" tabindex="0">
+  <table class="droits">
+    <thead><tr>
+      <th scope="col">{{ shell.frame.t("Élément") }}</th>
+      <th scope="col">{{ shell.frame.t("Voir") }}</th>
+      <th scope="col">{{ shell.frame.t("Ajouter") }}</th>
+      <th scope="col">{{ shell.frame.t("Modifier") }}</th>
+      <th scope="col">{{ shell.frame.t("Supprimer") }}</th>
+      {% if droits.has_others %}<th scope="col">{{ shell.frame.t("Autres droits") }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
+      {% for ligne in droits.rows %}
+      <tr>
+        <th scope="row">{{ shell.frame.t(ligne.title) }}</th>
+        {% for droit in ligne.usual %}<td>{% if let Some(droit) = droit %}{% call case_droit(ligne.title, droit) %}{% endcall %}{% endif %}</td>
+        {% endfor %}
+        {% if droits.has_others %}<td class="autres">{% for droit in ligne.others %}{% call case_droit(ligne.title, droit) %}{% endcall %}{% endfor %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endmacro %}
+
+{# Texte sous une saisie, puis sa faute. #}
+{% macro dessous(form, nom, aide) %}
+{% if !aide.is_empty() %}<p class="aide" id="{{ nom }}-aide">{{ aide }}</p>{% endif %}
+{% if !form.error(nom).is_empty() %}<p class="faute" id="{{ nom }}-erreur"><svg class="icone" aria-hidden="true"><use href="/administration/fichiers/icones.svg#circle-alert"/></svg>{{ shell.frame.t(form.error(nom)) }}</p>{% endif %}
+{% endmacro %}
+
+{% macro liens(form, nom) %} aria-describedby="{{ nom }}-aide{% if !form.error(nom).is_empty() %} {{ nom }}-erreur" aria-invalid="true{% endif %}"{% endmacro %}

@@ -1,6 +1,6 @@
 import { call, callList } from "../../../api/call";
 import type { Parameters } from "../../../api/criteria";
-import { {{form_imports}} } from "../../../api/form";
+{{name_import}}import { {{form_imports}} } from "../../../api/form";
 import {
   delete{{Sdk}}ById,
   get{{Sdk}},
@@ -15,6 +15,9 @@ import type {
 
 export type Item = Get{{Sdk}}ByIdResponses[200];
 export type ItemInput = Post{{Sdk}}Data["body"];
+
+/** Nom d'un élément, montré dans la liste et sur sa fiche. */
+export const nameOf = (item: Item): string => {{item_name}};
 
 export const PAGE_SIZE = 20;
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 
 import { refreshLanguage, t } from "../api/language";
 import { signOut } from "../api/session";
-import { Bouton } from "../ui";
+import { Icone } from "../ui";
 
 const queries = useQueryClient();
 const router = useRouter();
@@ -17,16 +18,20 @@ const { mutate, isError, isPending } = useMutation({
     refreshLanguage();
   },
 });
+const label = computed(() =>
+  isError.value ? t("Réessayer de se déconnecter") : t("Se déconnecter"),
+);
 </script>
 
 <template>
-  <Bouton
-    class="compte"
-    genre="discret"
+  <button
+    class="outil"
     type="button"
-    :en-cours="isPending"
+    :title="label"
+    :disabled="isPending"
     @click="mutate()"
   >
-    {{ isError ? t("Réessayer de se déconnecter") : t("Se déconnecter") }}
-  </Bouton>
+    <Icone nom="log-out" />
+    <span :class="{ lu: !isError }">{{ label }}</span>
+  </button>
 </template>

@@ -121,11 +121,29 @@ fn show(found: &Found, source: &str, manifest: &Manifest) {
     for (name, version) in module.crates() {
         println!("  {name} {version}");
     }
+    let public: Vec<_> = module
+        .files()
+        .iter()
+        .filter(|(_, text)| is_public(text))
+        .collect();
+    if !public.is_empty() {
+        println!("\nAttention : ces fichiers ouvrent des adresses à tous, sans compte :");
+        for (path, _) in public {
+            println!("  {}", path.display());
+        }
+    }
     println!("\nModifiés aussi : fw.toml, Cargo.toml, Cargo.lock et les fichiers générés.");
     if module.has_build_script() {
         println!("Attention : ce module exécute un programme pendant la compilation.");
     }
     println!("Le projet est compilé après la copie. Installer seulement un code de confiance.");
+}
+
+/// Vrai si le code déclare une adresse ouverte à tous.
+fn is_public(text: &str) -> bool {
+    text.lines()
+        .map(|line| line.split("//").next().unwrap_or_default())
+        .any(|line| line.contains("Public"))
 }
 
 fn accept(arguments: &Arguments, commit: Option<&str>) -> anyhow::Result<bool> {

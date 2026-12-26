@@ -2,33 +2,44 @@
 //!
 //! Les fichiers créés appartiennent au développeur : ils ne sont jamais réécrits.
 
+mod attributes;
 mod client;
 pub(crate) mod demo;
+mod details;
+mod documents;
 mod existing;
 mod field;
 mod files;
+mod inputs;
+mod journal;
 mod labels;
+mod layout;
 mod links;
 mod pages;
 mod render;
+mod rules;
 mod sample;
 mod search;
 mod target;
+mod unique;
+mod values;
 
 use std::path::{Path, PathBuf};
 
 use imbolo_manifest::{Database, Manifest};
 
+pub use details::{Details, TextFormat};
 pub use field::{Field, FieldType};
 pub use files::{Attachment, Part};
 pub use labels::{Label, Labels};
+pub(crate) use layout::{Shape, shape};
 pub use target::Target;
 
 use crate::ScaffoldError;
 use crate::workspace::{Workspace, reversible};
 use render::render;
 
-const RESERVED_FILE_NAMES: [&str; 16] = [
+const RESERVED_FILE_NAMES: [&str; 17] = [
     "check_links",
     "complete",
     "content",
@@ -36,6 +47,7 @@ const RESERVED_FILE_NAMES: [&str; 16] = [
     "create",
     "database",
     "delete",
+    "fiche",
     "find",
     "insert",
     "links",
@@ -56,7 +68,7 @@ pub struct Resource {
     pub plural: String,
     /// Module qui la reçoit, créé s'il n'existe pas.
     pub module: String,
-    /// Base d'un nouveau module.
+    /// Base du module. Celle d'un module déjà créé reste la sienne.
     pub database: Database,
     /// Ouvre toutes les URL, même en écriture, à des personnes non connectées.
     pub is_public: bool,
@@ -69,6 +81,12 @@ pub struct Resource {
 }
 
 impl Resource {
+    /// Début du nom des droits, comme `catalogue.produits`.
+    #[must_use]
+    pub fn scope(&self) -> String {
+        format!("{}.{}", self.module, self.plural)
+    }
+
     /// Nom des fichiers : `LigneCommande` devient `ligne_commande`.
     #[must_use]
     pub fn snake_name(&self) -> String {
@@ -97,6 +115,11 @@ impl Resource {
         if self.fields.is_empty() {
             return refuse("indiquer au moins un champ, par exemple nom:text".to_owned());
         }
+        if self.fields.iter().all(Field::is_many) {
+            return refuse(
+                "une liste de liens accompagne un autre champ, par exemple nom:text".to_owned(),
+            );
+        }
         for (index, field) in self.fields.iter().enumerate() {
             if self.fields[..index]
                 .iter()
@@ -114,7 +137,20 @@ impl Resource {
                 ));
             }
         }
-        self.validate_files()
+        for field in self.fields.iter().filter(|field| field.is_many()) {
+            self.validate_table(&links::join_table(self, field))?;
+        }
+        self.validate_files()?;
+        documents::validate(self)
+    }
+
+    fn validate_table(&self, table: &str) -> Result<(), ScaffoldError> {
+        if table.len() <= files::MAXIMUM_TABLE_NAME {
+            return Ok(());
+        }
+        Err(ScaffoldError::InvalidResource(format!(
+            "le nom de table « {table} » est trop long : raccourcir le champ ou la ressource"
+        )))
     }
 
     fn validate_files(&self) -> Result<(), ScaffoldError> {
@@ -129,12 +165,7 @@ impl Resource {
             if RESERVED_FILE_NAMES.contains(&name.as_str()) {
                 return refuse(format!("nom de fichier « {name} » réservé"));
             }
-            let table = files::table(self, file);
-            if table.len() > files::MAXIMUM_TABLE_NAME {
-                return refuse(format!(
-                    "le nom de table « {table} » est trop long : raccourcir le champ ou la ressource"
-                ));
-            }
+            self.validate_table(&files::table(self, file))?;
         }
         Ok(())
     }
@@ -173,6 +204,11 @@ pub fn add(
     resource: &Resource,
     date: &str,
 ) -> Result<Vec<PathBuf>, ScaffoldError> {
+    let mut resource = resource.clone();
+    // Un module déjà créé garde sa base.
+    if let Some(module) = manifest.modules().get(&resource.module) {
+        resource.database = module.database.unwrap_or(resource.database);
+    }
     resource.validate()?;
     if !resource.is_public
         && !manifest
@@ -183,7 +219,7 @@ pub fn add(
             "les URL seront réservées aux personnes connectées : lancer d'abord fw add auth, ou ajouter --public pour les ouvrir à tous".to_owned(),
         ));
     }
-    let resource = target::resolve(root, manifest, resource)?;
+    let resource = target::resolve(root, manifest, &resource)?;
     reversible(root, |workspace| {
         write(workspace, manifest, &resource, date)
     })
@@ -218,7 +254,11 @@ fn write(
     let layers = [
         (layout.model, "Règles métier.", render::MODEL),
         (layout.service, "Cas d'usage.", render::SERVICE),
-        (layout.storage, "Stockage.", render::STORAGE),
+        (
+            layout.storage,
+            "Stockage.",
+            render::storage(resource.database),
+        ),
         (layout.http, "URL publiques.", render::HTTP),
     ];
     for (layer, title, template) in layers {

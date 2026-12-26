@@ -31,3 +31,8 @@
 | [027](027-mesures.md) | Mesurer les demandes sur une adresse à part | Acceptée |
 | [028](028-cache.md) | Donner un cache en mémoire, sans rien garder par défaut | Acceptée |
 | [029](029-exemples.md) | Remplir les tables par le code du module | Acceptée |
+| [030](030-version-de-l-api.md) | Servir l'API sous /api/v1 | Acceptée |
+| [031](031-types-et-attributs.md) | Décrire les champs par un type et des attributs | Acceptée |
+| [032](032-plusieurs-a-plusieurs.md) | Relier plusieurs éléments à plusieurs autres par une table de liaison | Acceptée |
+| [033](033-mongodb.md) | Garder un module dans MongoDB | Acceptée |
+| [034](034-journal.md) | Noter les actions à la règle d'accès | Acceptée |

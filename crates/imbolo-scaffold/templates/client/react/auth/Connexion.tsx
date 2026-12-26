@@ -1,18 +1,19 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
-import { nextPage, signIn } from "../../api/accounts";
+import { nextPage, registration, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, text } from "../../api/form";
 import { refreshLanguage, t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
-import { Alerte, Bouton, Champ } from "../../ui";
+import { Alerte, Bouton, Champ, Code } from "../../ui";
 
 export function Connexion() {
   const queries = useQueryClient();
   const navigate = useNavigate();
   const [search] = useSearchParams();
+  const { data: registered } = useQuery(registration);
   const enter = useMutation({
     mutationFn: (form: FormData) =>
       signIn({
@@ -32,7 +33,7 @@ export function Connexion() {
   });
   const errors = fieldsOf(enter.error);
   return (
-    <>
+    <div className="porte">
       <title>{`${t("Se connecter")} | {{name}}`}</title>
       <h1>{t("Se connecter")}</h1>
       <form
@@ -59,14 +60,7 @@ export function Connexion() {
         />
         <details open={errors.code ? true : undefined}>
           <summary>{t("J'utilise la double authentification")}</summary>
-          <Champ
-            nom="code"
-            libelle={t("Code")}
-            aide={t("Code à 6 chiffres du téléphone, ou code de secours")}
-            autoComplete="one-time-code"
-            erreur={errors.code}
-            facultatif
-          />
+          <Code nom="code" erreur={errors.code} facultatif />
         </details>
         <Bouton enCours={enter.isPending}>{t("Se connecter")}</Bouton>
       </form>
@@ -77,10 +71,12 @@ export function Connexion() {
           </Link>
         </p>
       )}
-      <p>
-        {t("Pas encore de compte ?")}{" "}
-        <Link to="/auth/inscription">{t("Créer un compte")}</Link>
-      </p>
-    </>
+      {registered?.open && (
+        <p>
+          {t("Pas encore de compte ?")}{" "}
+          <Link to="/auth/inscription">{t("Créer un compte")}</Link>
+        </p>
+      )}
+    </div>
   );
 }

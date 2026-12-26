@@ -154,8 +154,11 @@ impl InterfaceKind {
 /// Apparence des écrans.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub enum Theme {
-    /// Gris et formes simples, à personnaliser.
+    /// Charte d'Imbolo, sombre.
     #[default]
+    #[serde(rename = "riviere")]
+    River,
+    /// Gris et formes simples, à personnaliser.
     #[serde(rename = "neutre")]
     Neutral,
     /// Grands textes, angles discrets et bandeau foncé.
@@ -177,7 +180,8 @@ pub enum Theme {
 
 impl Theme {
     /// Tous les thèmes.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
+        Self::River,
         Self::Neutral,
         Self::Register,
         Self::Pebble,
@@ -190,6 +194,7 @@ impl Theme {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::River => "riviere",
             Self::Neutral => "neutre",
             Self::Register => "registre",
             Self::Pebble => "galet",
@@ -237,6 +242,8 @@ pub enum Database {
     Mysql,
     /// SQLite.
     Sqlite,
+    /// MongoDB, pour un module sans événement ni tâche.
+    Mongodb,
 }
 
 impl Deployment {
@@ -264,11 +271,28 @@ impl Deployment {
             Self::Microservices => "microservices",
         }
     }
+
+    /// Nom affiché aux personnes.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Monolith => "Monolithe",
+            Self::ModularMonolith => "Monolithe modulaire",
+            Self::EventDriven => "Événementiel",
+            Self::Microservices => "Microservices",
+        }
+    }
 }
 
 impl Database {
-    /// Toutes les bases prises en charge.
-    pub const ALL: [Self; 3] = [Self::Sqlite, Self::Postgres, Self::Mysql];
+    /// Bases SQL, les seules proposées à un projet entier.
+    pub const RELATIONAL: [Self; 3] = [Self::Sqlite, Self::Postgres, Self::Mysql];
+
+    /// Indique si la base parle SQL. Les comptes, les événements et les tâches le demandent.
+    #[must_use]
+    pub const fn is_relational(self) -> bool {
+        !matches!(self, Self::Mongodb)
+    }
 
     /// Nom employé dans le manifeste.
     #[must_use]
@@ -277,6 +301,18 @@ impl Database {
             Self::Postgres => "postgres",
             Self::Mysql => "mysql",
             Self::Sqlite => "sqlite",
+            Self::Mongodb => "mongodb",
+        }
+    }
+
+    /// Nom affiché aux personnes.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Postgres => "PostgreSQL",
+            Self::Mysql => "MySQL",
+            Self::Sqlite => "SQLite",
+            Self::Mongodb => "MongoDB",
         }
     }
 }
@@ -363,6 +399,15 @@ impl CodeStyle {
         match self {
             Self::NTiers => "n-tiers",
             Self::Hexagonal => "hexagonal",
+        }
+    }
+
+    /// Nom affiché aux personnes.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::NTiers => "N-tiers",
+            Self::Hexagonal => "Hexagonal",
         }
     }
 

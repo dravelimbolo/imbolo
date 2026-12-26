@@ -1,0 +1,11 @@
+<ul class="grille" role="list">
+  @for (item of items(); track item.id) {
+    <li>
+      <a class="objet" [routerLink]="[path, item.id, 'fiche']">
+        {{angular_drawing}}
+        <span class="objet-nom">{{ nameOf(item) }}</span>
+        {{angular_card_facts}}
+      </a>
+    </li>
+  }
+</ul>

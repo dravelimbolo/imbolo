@@ -18,7 +18,12 @@ fn alone() -> MutexGuard<'static, ()> {
 }
 
 fn create(parent: &Path, name: &str, options: &[&str]) -> PathBuf {
-    succeeds(&fw(parent, &[&["new", name, "--no-git"], options].concat()));
+    // Sans choix de l'essai, le projet se réduit à son API.
+    let bare = ["--interface", "aucun"];
+    let has_interface = options.contains(&"--interface");
+    let interface = if has_interface { &[][..] } else { &bare };
+    let create = [&["new", name, "--no-git", "--no-auth"], options, interface].concat();
+    succeeds(&fw(parent, &create));
     parent.join(name)
 }
 
@@ -176,7 +181,16 @@ fn refuse_un_module_inadapte_avant_toute_ecriture() {
         fs::write(&cargo, valid.replace("[dependencies]", &line)).unwrap();
         refuses(&root, &install, "autre ne vient pas du registre");
     }
+    // Cargo lit aussi cette écriture : elle échapperait à la liste des crates.
+    let hidden = "\n[dev_dependencies]\nautre = { git = \"https://exemple.test/x\" }\n";
+    fs::write(&cargo, valid.clone() + hidden).unwrap();
+    refuses(
+        &root,
+        &install,
+        "table dev_dependencies non prise en charge",
+    );
     fs::write(&cargo, valid).unwrap();
+    refuses(&root, &install[..1], "ouvrent des adresses à tous");
 
     fs::write(source.join("modules/catalogue/build.rs"), "fn main() {}\n").unwrap();
     refuses(

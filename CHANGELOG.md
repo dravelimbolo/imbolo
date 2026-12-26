@@ -2,9 +2,7 @@
 
 Ce projet suit le versionnement sémantique.
 
-## Non publié
-
-## 0.1.0, à dater le jour de la publication
+## 0.1.0, 2026-12-26
 
 Première version publiée.
 
@@ -95,3 +93,79 @@ Première version publiée.
 83. Option `--label` de `fw generate resource` : libellés avec accents dans les pages, les clients et la documentation de l'API.
 84. Installation avec `cargo install imbolo`. Le projet créé dépend de la version publiée, et les crates s'appellent `imbolo-…`.
 85. Logo d'Imbolo dans `docs/images`, pour fond clair et fond sombre.
+86. Page de bienvenue des projets neufs, pour les pages du serveur et les clients React, Vue et Angular, avec les choix du projet et des commandes à copier.
+87. Symbole d'Imbolo comme icône d'un projet neuf, en vert clair dans les onglets sombres.
+88. Pages de la boutique témoin : catalogue, fiche, commande, reçu et refus.
+89. Titres, descriptions et présentation des modules dans Swagger, avec le nom et la version du projet.
+90. Adresses `/docs` et `/health`, en plus de `/documentation` et `/sante`.
+91. Neuf types de champs : `longtext`, `email`, `url`, `phone`, `color`, `slug`, `choice`, `decimal` et `time`.
+92. Attributs de champs : `unique`, `index`, `min`, `max`, `scale` et `default`, et l'option `--hint`.
+93. Relations un à un, avec un lien `unique`, et plusieurs à plusieurs, avec un lien `many`.
+94. Règles de champs réutilisables dans `imbolo_runtime::rule`, et nombres exacts dans `imbolo_runtime::decimal`.
+95. Composants `Zone`, `ListeDeroulante` et `Cases`, dans les pages du serveur et les trois clients.
+96. Présentations d'une valeur dans une page : `money`, `number`, `long_date`, `ago` et `excerpt`, selon la langue.
+97. `fw superuser` crée un administrateur, ou rend administrateur un compte existant.
+98. Un administrateur crée les comptes, par l'API ou par une page.
+99. Groupes et droits : `Access::Permission`, quatre droits par ressource, droits propres à un compte.
+100. Comptes, groupes et droits dans l'espace d'administration, avec recherche et pages. L'API de ces deux listes accepte `page`, `size` et `search`, et annonce son total.
+101. En-têtes CORS pour les sites de `FW_TRUSTED_ORIGINS`, qui peuvent maintenant lire les réponses.
+102. Thème `riviere`, sombre, appliqué par défaut aux pages et aux clients d'un projet neuf. `neutre` reste disponible.
+103. Espace d'administration sur `/administration`, avec `fw add admin` : listes, recherche, filtres, pagination, formulaires, fichiers et sa propre page de connexion.
+104. Dans l'administration, `alert` fait ressortir les valeurs d'un choix qui attendent une action.
+105. Page `/{id}/fiche` pour chaque élément, grille d'images pour une ressource avec un fichier, et numéros de page dans les listes.
+106. Composants `icone`, `image` et `pagination`, dans les deux syntaxes de gabarits.
+107. Dessins choisis d'après le nom d'une rubrique ou d'un élément, et tuiles pour les listes courtes, dans les pages et l'administration.
+108. Bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres, dans les pages et les trois clients.
+109. Fiche, grille d'images, tuiles, dessins, numéros de page et menu à cinq rubriques dans les clients React, Vue et Angular.
+110. Ressource en lecture seule dans l'administration, quand le code garde seulement la règle `READ`, et règle `Access::Nobody`.
+111. Boutique témoin complète : base de données, catégories, étiquettes, images, comptes, administration et commandes qui réservent le stock.
+112. Suppression d'un compte par un administrateur, dans l'API et dans l'administration.
+113. Suppression de plusieurs éléments dans l'administration, avec confirmation et raison de chaque refus.
+114. Modification de plusieurs éléments dans l'administration, pour un champ à choix ou un oui ou non.
+115. Journal des créations, modifications et suppressions de chaque personne connectée, depuis l'administration, les pages, les clients ou l'API : historique d'un élément, liste complète pour l'administrateur et derniers éléments à reprendre sur l'accueil. `fw migrate` crée sa table, et `journal` choisit la durée de conservation.
+116. Un module peut garder ses données dans MongoDB : `fw generate resource … --database mongodb`. La même option choisit une autre base SQL pour un module.
+
+### Modifié
+
+1. L'API est servie sous `/api/v1`. Les pages gardent leur adresse.
+2. Six noms de module sont réservés, dont `api`, `docs` et `health`.
+3. `fw generate resource` affiche l'adresse complète de l'API.
+4. Une ressource neuve demande un droit pour chaque action, lecture comprise. Le rôle `admin` les a tous. Une ressource déjà créée garde ses règles.
+5. Le menu montre seulement les écrans que la personne peut lire.
+6. `fw new` crée un projet avec ses pages, ses comptes et son administration. `--interface aucun` garde l'ancien comportement, et `--no-auth` retire les comptes.
+7. Le menu des pages montre cinq rubriques avec leur dessin. L'administration, le compte et la déconnexion deviennent des icônes.
+8. Sur un téléphone, une ligne de tableau devient un bloc au lieu de défiler sur le côté.
+
+Pour proposer les droits dans un projet existant, ajouter `mod permissions;` et `permissions: permissions::ALL,` dans les réglages de `modules/auth/src/lib.rs`, puis lancer `fw generate wiring` et `fw migrate`.
+
+### Corrigé
+
+1. La documentation de `POST /notifications` annonçait 200 au lieu de 202.
+2. Un client refusait une date obligatoire avec un libellé.
+3. Une commande entre plusieurs modules est annulée si la personne coupe la connexion au milieu.
+4. Une page démesurée de la liste des comptes est vide, au lieu d'échouer.
+5. `fw check` échouait avec un tableau de bord et aucune ressource.
+6. `fw check` refusait une ressource de plus de onze champs : une correspondance simple compte maintenant une fois.
+7. `fw check` refusait un module de plus de cinq ressources avec pages : chacune a maintenant sa fonction dans `resources.rs`.
+8. Le client Vue arrondissait le texte d'une saisie de nombre.
+
+### Sécurité
+
+1. Un formulaire de plusieurs milliers de champs n'occupe plus le serveur : il est refusé au-delà de 2 000.
+2. Avec MySQL, un lien de mot de passe oublié ne vaut plus pour une adresse voisine, comme `ß` et `ss`.
+3. Les codes faux de double authentification sont comptés par compte, toutes adresses confondues.
+4. Relier ou retirer un fournisseur externe demande le mot de passe et le code.
+5. Une connexion commencée avec un ancien mot de passe n'ouvre plus de session après son changement.
+6. Activer la double authentification ferme les autres sessions.
+7. Les inscriptions et les départs vers un fournisseur sont limités par adresse, et un afflux de mots de passe est refusé au lieu de faire attendre.
+8. L'adresse du premier administrateur ne peut plus être prise avant lui.
+9. Une adresse électronique qui en contient une autre est refusée.
+10. Une requête relayée ne peut plus sortir des adresses de son module.
+11. `fw add module` refuse les tables inconnues de `Cargo.toml` et signale les adresses ouvertes à tous.
+12. `fw` n'écrit plus à travers un lien symbolique du projet.
+13. Un caractère nul est refusé dans toutes les saisies.
+14. Les réponses de l'API ne sont gardées par aucun cache.
+15. Les migrations et la création des certificats ne reçoivent plus les secrets de l'application.
+16. Les demandes en cours sont bornées, au total et par client, et les connexions par adresse.
+17. Une connexion qui n'envoie pas ses en-têtes est fermée après 75 secondes.
+18. L'inscription est fermée dans les nouveaux projets. Les écrans ne la proposent plus quand elle l'est.

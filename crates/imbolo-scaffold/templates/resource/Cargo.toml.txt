@@ -7,7 +7,7 @@ publish.workspace = true
 [dependencies]
 {{askama}}async-trait.workspace = true
 axum.workspace = true
-imbolo-data.workspace = true
+{{data_dependency}}
 imbolo-runtime.workspace = true
 {{translator}}serde.workspace = true
 

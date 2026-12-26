@@ -1,18 +1,22 @@
 import { Component, computed, inject } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
-import { injectMutation, QueryClient } from "@tanstack/angular-query";
+import {
+  injectMutation,
+  injectQuery,
+  QueryClient,
+} from "@tanstack/angular-query";
 
-import { nextPage, signIn } from "../../api/accounts";
+import { nextPage, registration, signIn } from "../../api/accounts";
 import { fieldsOf } from "../../api/call";
 import { optionalText, sent, text } from "../../api/form";
 import { refreshLanguage, t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
-import { Alerte, Bouton, Champ } from "../../ui";
+import { Alerte, Bouton, Champ, Code } from "../../ui";
 
 @Component({
   selector: "app-connexion",
-  imports: [Alerte, Bouton, Champ, RouterLink],
+  imports: [Alerte, Bouton, Champ, Code, RouterLink],
   templateUrl: "./connexion.html",
 })
 export class Connexion {
@@ -22,6 +26,7 @@ export class Connexion {
   private readonly router = inject(Router);
 
   protected readonly sendsMessages = sendsMessages;
+  protected readonly registered = injectQuery(() => registration);
   protected readonly enter = injectMutation(() => ({
     mutationFn: (form: FormData) =>
       signIn({

@@ -1,0 +1,31 @@
+<form class="achat" action="/commandes/pages/achats" method="post">
+  <input type="hidden" name="produit" value="{{ item.id }}">
+  <input type="hidden" name="demande" value="{{ basket.request }}">
+  {% if basket.choices.is_empty() %}
+  <div class="champ">
+    <label for="quantite">{{ frame.t("Quantité") }}</label>
+    <div class="achat-nombre">
+      <input id="quantite" type="number" name="quantite" min="1" max="{{ item.content.stock }}" value="{{ basket.quantity }}" required>
+      {# Premier bouton du formulaire : la touche Entrée calcule, elle ne commande pas. #}
+      <button class="bouton bouton-secondaire" type="submit" formmethod="get" formaction="/catalogue/pages/produits/{{ item.id }}/fiche">{{ frame.t("Actualiser le total") }}</button>
+    </div>
+  </div>
+  {# Une quantité modifiée sans recalcul revient ici avec son total, sans commander. #}
+  <input type="hidden" name="total_pour" value="{{ basket.quantity }}">
+  <p class="montant"><span>{{ frame.t("Total pour " ~ basket.quantity) }}</span> <output>{{ frame.money(basket.total, "€") }}</output></p>
+  {% else %}
+  {# Premier bouton du formulaire : Entrée sur une quantité la confirme, sans commander. #}
+  <button class="lu" type="submit" formmethod="get" formaction="/catalogue/pages/produits/{{ item.id }}/fiche" tabindex="-1" aria-hidden="true">{{ frame.t("Choisir") }}</button>
+  <fieldset class="quantites">
+    <legend>{{ frame.t("Quantité") }}</legend>
+    {% for choice in basket.choices %}
+    <label><input id="q-{{ choice.quantity }}" type="radio" name="quantite" value="{{ choice.quantity }}"{% if choice.quantity == basket.quantity %} checked{% endif %}><span>{{ choice.quantity }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <p class="montant">
+    <span id="somme">{{ frame.t("Total") }}</span>
+    <output aria-labelledby="somme" aria-live="polite">{% for choice in basket.choices %}<span class="choix-{{ choice.quantity }}">{{ frame.money(choice.total, "€") }}</span>{% endfor %}</output>
+  </p>
+  {% endif %}
+  <button class="bouton bouton-principal" type="submit">{{ frame.t("Commander") }}</button>
+</form>

@@ -66,6 +66,12 @@ pub fn preference(name: &str, value: Option<&str>, seconds: u64) -> Option<Heade
     HeaderValue::from_str(&text).ok()
 }
 
+/// Lit une préférence posée par [`preference`]. N'importe qui peut écrire cette valeur.
+#[must_use]
+pub fn read_preference(headers: &HeaderMap, name: &str) -> Option<String> {
+    find(headers, name)
+}
+
 pub(crate) fn find(headers: &HeaderMap, name: &str) -> Option<String> {
     let lines = headers.get_all(header::COOKIE).iter();
     lines
