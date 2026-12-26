@@ -17,7 +17,7 @@ use crate::input::Input;
 use crate::resource::{Field, Kind, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell, Reader};
-use crate::{Admin, Here, OPEN, journal};
+use crate::{Admin, Here, OPEN, change, journal};
 
 const SIZE: u64 = 20;
 /// Colonnes d'une liste montrée en tuiles.
@@ -36,8 +36,10 @@ struct ListPage {
     span: Span,
     can_add: bool,
     can_edit: bool,
+    /// Vrai si plusieurs lignes peuvent changer ensemble.
+    can_change: bool,
     /// Vrai si plusieurs lignes peuvent être supprimées ensemble.
-    can_choose: bool,
+    can_remove: bool,
     /// Vrai pour un nom et une valeur au plus : un tableau serait presque vide.
     is_short: bool,
     /// Vrai si une ligne montre une image.
@@ -105,7 +107,8 @@ async fn list(
         is_short: is_short(&columns, &rows),
         can_add: shell.frame.allows(resource.access.create) && resource.unknown().is_none(),
         can_edit: shell.frame.allows(resource.access.update) && resource.unknown().is_none(),
-        can_choose: shell.frame.allows(resource.access.delete)
+        can_change: change::is_possible(resource, &shell.frame) && !rows.is_empty(),
+        can_remove: shell.frame.allows(resource.access.delete)
             && resource.name != GROUPS.name
             && !rows.is_empty(),
         has_images: rows.iter().any(|row| !row.image.is_empty()),

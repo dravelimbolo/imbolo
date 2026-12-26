@@ -212,8 +212,10 @@ thead .choisir input { margin-left: 0.625rem; }
 .choisir + th { padding-left: 0.75rem; }
 .gestes-titre { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 /* La barre n'apparaît qu'avec une ligne choisie. */
-.selection { position: sticky; z-index: 2; bottom: 1rem; width: fit-content; margin-top: 1rem; }
+.selection { position: sticky; z-index: 2; bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; width: fit-content; margin-top: 1rem; }
 @supports selector(:has(*)) { main:not(:has(.choisir input:checked)) .selection { display: none; } }
+.selection .court { display: none; }
+.groupee { display: grid; gap: 1.25rem; }
 .choisis li { padding: 0.75rem 0; border-top: 1px solid var(--filet); }
 .choisis + p { margin-top: 1rem; }
 .historique li { display: flex; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--filet); }
@@ -336,6 +338,10 @@ thead .choisir input { margin-left: 0.625rem; }
   .porte main { align-content: start; padding: 2rem 1rem 3rem; }
 }
 @media (max-width: 40rem) {
+  .selection { flex-wrap: nowrap; width: auto; }
+  .selection .bouton { flex: 1; padding-inline: 0.75rem; white-space: nowrap; }
+  .selection .long { display: none; }
+  .selection .court { display: inline; }
   .bandeau { padding-bottom: 6rem; background: var(--pose) var(--vallee) bottom / 100% 5rem no-repeat; }
   .lignes:not(.avec-image):has(.dessin) tbody tr { padding-left: 3.75rem; }
   .lignes .dessin { position: absolute; left: 0; top: 0.75rem; }

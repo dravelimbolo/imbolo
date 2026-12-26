@@ -1,0 +1,36 @@
+{% extends "cadre.html" %}
+{% block titre %}{{ shell.frame.t("Modifier") }}{% endblock %}
+{% block retour %}<a class="retour" href="{{ list }}">{% call ui::icone("arrow-left") %}{% endcall %}{{ shell.frame.t("Revenir à la liste") }}</a>{% endblock %}
+{% block contenu %}
+<div class="etroite">
+  {% if items[0].problem.is_empty() %}
+  <h1>{% if items.len() == 1 %}{{ shell.with("Modifier « {} »", items[0].title) }}{% else %}{{ shell.with("Modifier ces {} éléments", items.len()) }}{% endif %}</h1>
+  {% if !error.is_empty() %}{% call ui::refus(shell.frame.t(error)) %}{% endcall %}{% endif %}
+  <form class="groupee" method="post" action="{{ list }}/modification-groupee">
+    {% for element in items %}<input type="hidden" name="id" value="{{ element.id }}">{% endfor %}
+    {% for saisie in inputs %}
+    <div class="champ">
+      <label for="champ-{{ saisie.field.name }}">{{ shell.frame.t(saisie.field.label) }}</label>
+      <select id="champ-{{ saisie.field.name }}" name="{{ saisie.field.name }}">
+        <option value="">{{ shell.frame.t("Ne pas changer") }}</option>
+        {% for choix in saisie.options %}<option value="{{ choix.value }}">{{ choix.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endfor %}
+    <div class="actions">
+      <button class="bouton principal" type="submit">{% call ui::icone("check") %}{% endcall %}{{ shell.frame.t("Enregistrer") }}</button>
+      <a class="bouton" href="{{ list }}">{{ shell.frame.t("Annuler") }}</a>
+    </div>
+  </form>
+  {% else %}
+  <h1>{{ shell.frame.t("Certains éléments n'ont pas changé") }}</h1>
+  <p>{% if done == 0 %}{{ shell.frame.t("Aucun élément n'est modifié.") }}{% else %}{{ shell.with("Éléments modifiés : {}", done) }}{% endif %}</p>
+  {% endif %}
+  <ul class="choisis">
+    {% for element in items %}<li><strong>{{ element.title }}</strong>{% if !element.problem.is_empty() %}<span class="faute">{% call ui::icone("circle-alert") %}{% endcall %}{{ element.problem }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if !items[0].problem.is_empty() %}<p><a class="bouton principal" href="{{ list }}">{{ shell.frame.t("Revenir à la liste") }}</a></p>{% endif %}
+</div>
+{% endblock %}
