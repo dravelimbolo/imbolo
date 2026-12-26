@@ -4,9 +4,12 @@ use std::env;
 use std::sync::Arc;
 
 use imbolo_runtime::access::Identity;
+use imbolo_runtime::journal::{Deed, differences, note};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
 use crate::accounts::{invalid_field, normalize_email, unknown_account};
+use crate::groups::same;
+use crate::journal::ACCOUNTS;
 use crate::{
     ADMIN_EMAIL_VARIABLE, ADMIN_PASSWORD_VARIABLE, ADMINISTRATOR, Accounts, Browser, Reason, token,
 };
@@ -39,6 +42,7 @@ impl Accounts {
         // Sans mot de passe, une valeur inconnue de tous attend le choix de la personne.
         let password = password.map_or_else(token::random, Ok)?;
         let account = self.create(email, password, &[]).await?;
+        note(Deed::added(ACCOUNTS, account.id, &account.email));
         if is_invited {
             self.send_link(browser, account.email, Reason::ForgottenPassword)?;
         }
@@ -98,8 +102,11 @@ impl Accounts {
                 "un autre administrateur doit retirer ce rôle",
             ));
         }
-        self.store.find(id).await?.ok_or_else(unknown_account)?;
+        let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
+        let is_changed = !same(&self.store.roles(id).await?, &roles);
         self.store.replace_roles(id, &roles).await?;
+        let fields = differences([("roles", is_changed)]);
+        note(Deed::changed(ACCOUNTS, id, account.email, &fields));
         self.identity(id).await
     }
 
@@ -129,6 +136,7 @@ impl Accounts {
             ));
         }
         if self.store.delete(&account).await? {
+            note(Deed::removed(ACCOUNTS, id, account.email));
             return Ok(());
         }
         Err(Error::new(

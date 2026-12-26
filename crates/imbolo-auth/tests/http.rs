@@ -27,6 +27,7 @@ use tower::ServiceExt;
 const PASSWORD: &str = "une phrase assez longue";
 
 struct App {
+    accounts: Arc<Accounts>,
     router: Router,
     /// Dernier nombre de l'adresse du client.
     client: u8,
@@ -78,8 +79,15 @@ impl App {
             let accounts = Arc::clone(&verifier);
             async move { accounts.authenticate(&token).await }
         });
-        let routes = Routes::new().nest("/auth", imbolo_auth::routes(accounts));
+        let journal = Arc::clone(&accounts);
+        let guard = guard.with_journal(move |author, deed| {
+            let accounts = Arc::clone(&journal);
+            async move { accounts.note(author, deed).await }
+        });
+        let routes = imbolo_auth::routes(Arc::clone(&accounts));
+        let routes = Routes::new().nest("/auth", routes);
         Self {
+            accounts,
             router: routes.into_router(guard),
             client: 1,
             cookie: String::new(),

@@ -1,4 +1,4 @@
-//! Adresses du journal de l'administration.
+//! Adresse du journal, en lecture seule.
 
 use std::sync::Arc;
 
@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use imbolo_runtime::access::{Access, Identity, Routes};
-use imbolo_runtime::input::{Input, Query};
+use imbolo_runtime::input::Query;
 use imbolo_runtime::page::Total;
 use imbolo_runtime::time::Instant;
 use imbolo_runtime::utoipa::{self, IntoParams, ToSchema};
@@ -14,55 +14,11 @@ use imbolo_runtime::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 use super::Service;
-use crate::journal::{Action, Deed, Entry, Filter};
+use crate::journal::{Action, Entry, Filter};
 use crate::{Accounts, MAXIMUM_PAGE};
 
 /// Droit d'ouvrir l'espace, le même que celui de ses écrans.
 const OPEN: Access = Access::Permission("administration.ouvrir");
-
-/// Ce qui a été fait.
-#[derive(Serialize, Deserialize, ToSchema, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum ActionName {
-    Ajout,
-    Modification,
-    Suppression,
-}
-
-impl From<ActionName> for Action {
-    fn from(name: ActionName) -> Self {
-        match name {
-            ActionName::Ajout => Self::Addition,
-            ActionName::Modification => Self::Change,
-            ActionName::Suppression => Self::Removal,
-        }
-    }
-}
-
-impl From<Action> for ActionName {
-    fn from(action: Action) -> Self {
-        match action {
-            Action::Addition => Self::Ajout,
-            Action::Change => Self::Modification,
-            Action::Removal => Self::Suppression,
-        }
-    }
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-struct NewEntry {
-    action: ActionName,
-    /// Nom de la ressource, comme `catalogue.produits`.
-    resource: String,
-    /// Identifiant de l'élément.
-    element: String,
-    /// Nom de l'élément.
-    title: String,
-    /// Noms des champs changés, sans leurs valeurs.
-    #[serde(default)]
-    fields: Vec<String>,
-}
 
 #[derive(Serialize, ToSchema)]
 struct EntryResponse {
@@ -70,7 +26,7 @@ struct EntryResponse {
     at: Instant,
     /// Adresse de la personne à ce moment.
     email: String,
-    action: ActionName,
+    action: Action,
     resource: String,
     element: String,
     title: String,
@@ -85,7 +41,7 @@ impl TryFrom<Entry> for EntryResponse {
             id: entry.id,
             at: Instant::from_seconds(entry.at)?,
             email: entry.email,
-            action: entry.action.into(),
+            action: entry.action,
             resource: entry.resource,
             element: entry.element,
             title: entry.title,
@@ -111,7 +67,7 @@ struct Asked {
     element: Option<String>,
     /// `ajout`, `modification` ou `suppression`.
     #[param(inline)]
-    action: Option<ActionName>,
+    action: Option<Action>,
     /// Vrai pour lire seulement ses propres actions.
     #[serde(default)]
     mine: bool,
@@ -124,18 +80,13 @@ const fn maximum_page() -> u64 {
 pub(super) fn routes() -> Routes<Arc<Accounts>> {
     Routes::new()
         .get("/journal", OPEN, list)
-        .summary("Journal de l'administration : lire")
+        .summary("Journal : lire")
         .description(
             "Un administrateur lit tout. Une autre personne lit ses propres actions, ou celles \
              d'une ressource qu'elle a le droit de voir.",
         )
         .parameters::<Asked>()
         .returns_list::<EntryResponse>(StatusCode::OK)
-        .post("/journal", OPEN, add)
-        .summary("Journal de l'administration : noter une action")
-        .description("L'auteur est toujours la personne connectée.")
-        .accepts::<NewEntry>()
-        .answers(StatusCode::NO_CONTENT)
 }
 
 async fn list(
@@ -147,27 +98,11 @@ async fn list(
         search: asked.search,
         resource: asked.resource,
         element: asked.element,
-        action: asked.action.map(Into::into),
+        action: asked.action,
         author: asked.mine.then_some(reader.id),
     };
     let found = accounts.journal(&reader, &filter, asked.page, asked.size);
     let (total, entries) = found.await?;
     let entries = entries.into_iter().map(TryInto::try_into);
     Ok((Total(total), Json(entries.collect::<Result<_>>()?)))
-}
-
-async fn add(
-    State(accounts): Service,
-    author: Identity,
-    Input(entry): Input<NewEntry>,
-) -> Result<StatusCode> {
-    let deed = Deed {
-        action: entry.action.into(),
-        resource: entry.resource,
-        element: entry.element,
-        title: entry.title,
-        fields: entry.fields,
-    };
-    accounts.note(author.id, deed).await?;
-    Ok(StatusCode::NO_CONTENT)
 }
