@@ -10,6 +10,7 @@ pub mod event;
 pub mod file;
 pub mod input;
 pub mod job;
+pub mod journal;
 pub mod language;
 mod metrics;
 pub mod page;
