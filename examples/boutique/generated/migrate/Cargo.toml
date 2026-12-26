@@ -1,0 +1,17 @@
+# Fichier généré par fw, ne pas modifier.
+[package]
+name = "migrate"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+auth.workspace = true
+imbolo-auth.workspace = true
+catalogue.workspace = true
+commandes.workspace = true
+imbolo-data.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

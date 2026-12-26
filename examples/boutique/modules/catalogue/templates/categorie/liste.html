@@ -1,0 +1,39 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t(TITLE) }}{% endblock %}
+
+{% block contenu %}
+<div class="entete">
+  <div class="entete-titre"><span class="dessin">{% call ui::icone(frame.resource_icon(ICON, TITLE)) %}{% endcall %}</span><h1>{{ frame.t(TITLE) }}</h1></div>
+  {% if can_create && !items.is_empty() %}{% call ui::lien_bouton("/catalogue/pages/categories/ajout", frame.t("Ajouter un élément"), icone="plus") %}{% endcall %}{% endif %}
+</div>
+{% if !items.is_empty() || list.is_filtered() %}
+<form class="filtres" method="get" action="/catalogue/pages/categories" role="search">
+  {% call ui::recherche(form, frame.t("Texte à chercher")) %}{% endcall %}
+  {% if !form.value("sort").is_empty() %}<input type="hidden" name="sort" value="{{ form.value("sort") }}">{% endif %}
+</form>
+{% endif %}
+{% if pages == 0 && list.is_filtered() %}
+{% call ui::etat_vide(frame.t("Aucun résultat"), frame.t("Aucun élément ne correspond à cette recherche.")) %}
+  {% call ui::lien_bouton("/catalogue/pages/categories", frame.t("Effacer la recherche"), "secondaire") %}{% endcall %}
+{% endcall %}
+{% else if items.is_empty() %}
+{% call ui::etat_vide(frame.t("Aucun élément"), frame.t("Les éléments ajoutés apparaîtront ici.")) %}
+  {% if page > 0 %}{% call ui::lien_bouton(list.at(0), frame.t("Revenir au début de la liste"), "secondaire") %}{% endcall %}
+  {% elif can_create %}{% call ui::lien_bouton("/catalogue/pages/categories/ajout", frame.t("Ajouter un élément"), icone="plus") %}{% endcall %}{% endif %}
+{% endcall %}
+{% else %}
+<ul class="tuiles" role="list">
+  {% for item in items %}
+  <li>
+    <a class="tuile" href="/catalogue/pages/produits?categorie_id={{ item.id }}">
+      <span class="dessin">{% call ui::icone(frame.item_icon(item.content.nom, frame.resource_icon(ICON, TITLE))) %}{% endcall %}</span>
+      <span class="tuile-texte"><span class="objet-nom">{{ item.content.nom }}</span></span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% call ui::pagination(span) %}{% endcall %}
+{% endif %}
+{% endblock %}

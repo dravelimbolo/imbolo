@@ -1,0 +1,22 @@
+{# Fichier généré par fw, ne pas modifier. #}
+<nav class="navigation" aria-label="{{ frame.t("Menu principal") }}">
+  <div class="rubriques">
+  <a href="/catalogue/pages/produits"{% if frame.is_current("/catalogue/pages/produits") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#{{ frame.resource_icon("", "Produits") }}"/></svg>{{ frame.t("Produits") }}</a>
+  <a href="/catalogue/pages/categories"{% if frame.is_current("/catalogue/pages/categories") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#{{ frame.resource_icon("", "Catégories") }}"/></svg>{{ frame.t("Catégories") }}</a>
+  <a href="/catalogue/pages/etiquettes"{% if frame.is_current("/catalogue/pages/etiquettes") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#{{ frame.resource_icon("", "Étiquettes") }}"/></svg>{{ frame.t("Étiquettes") }}</a>
+  {% if frame.can("commandes.commandes.voir") %}
+  <a href="/commandes/pages/commandes"{% if frame.is_current("/commandes/pages/commandes") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#{{ frame.resource_icon("", "Commandes") }}"/></svg>{{ frame.t("Commandes") }}</a>
+  {% endif %}
+  </div>
+  <div class="outils">
+{% if frame.can("administration.ouvrir") %}
+    <a class="outil" href="/administration" title="{{ frame.t("Administration") }}"{% if frame.is_current("/administration") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#settings"/></svg><span class="lu">{{ frame.t("Administration") }}</span></a>
+{% endif %}
+{% if frame.is_signed_in() %}
+    <a class="outil" href="/auth/pages/compte" title="{{ frame.t("Mon compte") }}"{% if frame.is_current("/auth/pages/compte") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#user-round"/></svg><span class="lu">{{ frame.t("Mon compte") }}</span></a>
+    <form method="post" action="/auth/pages/deconnexion"><button class="outil" type="submit" title="{{ frame.t("Se déconnecter") }}"><svg class="icone" aria-hidden="true"><use href="/icones.svg#log-out"/></svg><span class="lu">{{ frame.t("Se déconnecter") }}</span></button></form>
+{% else %}
+    <a href="/auth/pages/connexion"{% if frame.is_current("/auth/pages/connexion") %} aria-current="page"{% endif %}><svg class="icone" aria-hidden="true"><use href="/icones.svg#user-round"/></svg>{{ frame.t("Se connecter") }}</a>
+{% endif %}
+  </div>
+</nav>

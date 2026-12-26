@@ -72,7 +72,7 @@ fw superuser
 fw serve
 ```
 
-L'application répond sur `http://127.0.0.1:3000`. Se connecter sur `/administration` avec le compte créé par `fw superuser` : les produits, les comptes et les groupes s'y gèrent déjà. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) montre l'extraction d'un module en service.
+L'application répond sur `http://127.0.0.1:3000`. Se connecter sur `/administration` avec le compte créé par `fw superuser` : les produits, les comptes et les groupes s'y gèrent déjà. L'[application témoin](https://github.com/dravelimbolo/imbolo/blob/main/examples/boutique/README.md) est une boutique complète : catalogue, commandes qui réservent le stock, comptes et administration.
 
 Le projet créé utilise les crates `imbolo-…` publiées sur crates.io, dans la même version que l'outil. Pour travailler sur le framework lui-même, `cargo install --path crates/imbolo` depuis un clone crée des projets reliés à ce clone.
 

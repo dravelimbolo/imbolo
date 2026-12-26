@@ -1,0 +1,36 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ item.content.nom }}{% endblock %}
+
+{% block contenu %}
+<p class="retour"><a href="/catalogue/pages/produits">{% call ui::icone("arrow-left") %}{% endcall %}{{ frame.t(TITLE) }}</a></p>
+<article class="fiche fiche-illustree">
+  {% call ui::image(frame.image(item.photo, "/api/v1/catalogue/produits/" ~ item.id ~ "/fichiers/photo")) %}{% endcall %}
+  <div class="fiche-texte">
+    <h1>{{ item.content.nom }}</h1>
+    <div class="fiche-tarif">
+      <span class="objet-montant"><span class="lu">{{ frame.t("Prix") }}</span> {{ frame.money(item.content.prix, "€") }}</span>
+      <span class="objet-faits">{% if item.content.etat == "en_pause" %}{{ frame.t("Vente en pause") }}{% else if item.content.stock == 0 %}<strong>{{ frame.t("Épuisé") }}</strong>{% else %}{{ item.content.stock }} {{ frame.t("en stock") }}{% endif %}</span>
+    </div>
+    {% if item.content.description.is_some() %}<p class="fiche-recit">{{ frame.shown(item.content.description) }}</p>{% endif %}
+    {% if basket.is_open %}{% include "produit/achat.html" %}{% endif %}
+    <dl class="valeurs">
+      <div><dt>{{ frame.t("Référence") }}</dt><dd>{{ item.content.reference }}</dd></div>
+      {% if item.content.matiere.is_some() %}<div><dt>{{ frame.t("Matière") }}</dt><dd>{{ frame.shown(item.content.matiere) }}</dd></div>{% endif %}
+      {% if can_update && item.content.couleur.is_some() %}<div><dt>{{ frame.t("Couleur") }}</dt><dd>{{ frame.shown(item.content.couleur) }}</dd></div>{% endif %}
+      {% if item.content.parution.is_some() %}<div><dt>{{ frame.t("Parution") }}</dt><dd>{{ frame.shown(item.content.parution) }}</dd></div>{% endif %}
+      {% if item.content.fabricant.is_some() %}<div><dt>{{ frame.t("Site du fabricant") }}</dt><dd>{{ frame.shown(item.content.fabricant) }}</dd></div>{% endif %}
+      <div><dt>{{ frame.t("Catégorie") }}</dt><dd><a href="/catalogue/pages/produits?categorie_id={{ item.content.categorie_id }}">{{ frame.shown(item.links.categorie) }}</a></dd></div>
+      <div><dt>{{ frame.t("Étiquettes") }}</dt><dd>{{ frame.shown(item.links.etiquettes) }}</dd></div>
+      {% if can_update %}<div><dt>{{ frame.t("Photo") }}</dt><dd><a href="/catalogue/pages/produits/{{ item.id }}/photo">{{ frame.file(item.photo) }}</a></dd></div>{% endif %}
+    </dl>
+    {% if can_update || can_delete %}
+    <div class="actions">
+      {% if can_update %}{% call ui::lien_bouton("/catalogue/pages/produits/" ~ item.id, frame.t("Modifier"), "secondaire", icone="pencil") %}{% endcall %}{% endif %}
+      {% if can_delete %}{% call ui::lien_bouton("/catalogue/pages/produits/" ~ item.id ~ "/suppression", frame.t("Supprimer"), "secondaire", icone="trash-2") %}{% endcall %}{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

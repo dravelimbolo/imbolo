@@ -1,0 +1,25 @@
+# Architecture du projet. Voir les règles avec : fw check
+schema = 1
+
+[architecture]
+code = "hexagonal"
+deploiement = "monolithe-modulaire"
+
+[defaults]
+database = "sqlite"
+
+[interface]
+clients = ["serveur"]
+theme = "riviere"
+
+[modules.auth]
+database = "sqlite"
+
+[modules.catalogue]
+database = "sqlite"
+resources = ["produit", "categorie", "etiquette"]
+
+[modules.commandes]
+depend_de = ["catalogue"]
+database = "sqlite"
+resources = ["commande"]

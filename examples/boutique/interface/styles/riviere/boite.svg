@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-labelledby="titre">
+  <title id="titre">Boîte vide ouverte, avec ses quatre rabats dépliés</title>
+  <path fill="#102F28" opacity=".14" d="m71 275 168-40 188 38-185 54Z"/>
+  <path fill="#338568" d="m104 129 143-38 133 36-135 59Z"/>
+  <path fill="#073F36" d="m104 129 143-38-2 95Z"/>
+  <path fill="#0F5C4A" d="m104 129 141 44-3 146-132-51Z"/>
+  <path fill="#338568" d="m104 129 141 44-3 146Z"/>
+  <path fill="#073F36" d="m380 127-135 46-3 146 132-52Z"/>
+  <path fill="#14624D" d="m380 127-135 46-3 146Z"/>
+  <path fill="#F1C36D" d="m104 129-42-37 141-39 44 38 51-38 121 34-39 40-133-36Z"/>
+  <path fill="#E0A030" d="m62 92 141-39 44 38Zm185-1 51-38 121 34Z"/>
+  <path fill="#BE752C" d="m104 129 141 44-59 58-141-52Zm141 44 135-46 55 48-130 55Z"/>
+  <path fill="#F1C36D" d="m104 129 141 44-60 50-140-49Z"/>
+  <path fill="#E0A030" d="m104 129 141 44-60 50Zm141 44 135-46 55 43-130 52Z"/>
+  <path fill="#BE752C" d="m245 173 190-3-130 52Z"/>
+  <path fill="#5CC4A4" d="m198 265 25 10-13 12Zm-33-13 23 9-11 13Zm-33-13 23 9-11 13Z"/>
+</svg>

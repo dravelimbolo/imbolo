@@ -1,0 +1,50 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t(TITLE) }}{% endblock %}
+
+{% block contenu %}
+<div class="entete">
+  <div class="entete-titre"><span class="dessin">{% call ui::icone(frame.resource_icon(ICON, TITLE)) %}{% endcall %}</span><h1>{{ frame.t("Objets pour la maison") }}</h1></div>
+  {% if can_create && !items.is_empty() %}{% call ui::lien_bouton("/catalogue/pages/produits/ajout", frame.t("Ajouter un élément"), icone="plus") %}{% endcall %}{% endif %}
+</div>
+{% if !items.is_empty() || list.is_filtered() %}
+<form class="filtres" method="get" action="/catalogue/pages/produits" role="search">
+  {% call ui::recherche(form, frame.t("Texte à chercher")) %}{% endcall %}
+  <details class="volet"{% if list.is_narrowed() %} open{% endif %}>
+    <summary>{{ frame.t("Filtres") }}</summary>
+    <div class="volet-champs">
+  {% call ui::liste_deroulante(form, "etat", frame.t("État"), ["en_vente", "en_pause"], requis=false, filtre=true) %}{% endcall %}
+  {% call ui::choix(form, "categorie_id", frame.t("Catégorie"), choices.categorie_id, requis=false, filtre=true) %}{% endcall %}
+  {% call ui::choix(form, "etiquettes_ids", frame.t("Étiquettes"), choices.etiquettes_ids, requis=false, filtre=true) %}{% endcall %}
+{% call ui::bouton(frame.t("Appliquer"), "secondaire") %}{% endcall %}
+    </div>
+  </details>
+  {% if !form.value("sort").is_empty() %}<input type="hidden" name="sort" value="{{ form.value("sort") }}">{% endif %}
+</form>
+{% endif %}
+{% if pages == 0 && list.is_filtered() %}
+{% call ui::etat_vide(frame.t("Aucun résultat"), frame.t("Aucun élément ne correspond à cette recherche.")) %}
+  {% call ui::lien_bouton("/catalogue/pages/produits", frame.t("Effacer la recherche"), "secondaire") %}{% endcall %}
+{% endcall %}
+{% else if items.is_empty() %}
+{% call ui::etat_vide(frame.t("Aucun élément"), frame.t("Les éléments ajoutés apparaîtront ici.")) %}
+  {% if page > 0 %}{% call ui::lien_bouton(list.at(0), frame.t("Revenir au début de la liste"), "secondaire") %}{% endcall %}
+  {% elif can_create %}{% call ui::lien_bouton("/catalogue/pages/produits/ajout", frame.t("Ajouter un élément"), icone="plus") %}{% endcall %}{% endif %}
+{% endcall %}
+{% else %}
+<ul class="grille" role="list">
+  {% for item in items %}
+  <li>
+    <a class="objet" href="/catalogue/pages/produits/{{ item.id }}/fiche">
+      {% call ui::image(frame.image(item.photo, "/api/v1/catalogue/produits/" ~ item.id ~ "/fichiers/photo")) %}{% endcall %}
+      <span class="objet-nom">{{ item.content.nom }}</span>
+      <span class="objet-montant"><span class="lu">{{ frame.t("Prix") }}</span> {{ frame.money(item.content.prix, "€") }}</span>
+      <span class="objet-faits">{% if item.content.etat == "en_pause" %}{{ frame.t("Vente en pause") }}{% else if item.content.stock == 0 %}<strong>{{ frame.t("Épuisé") }}</strong>{% else %}{{ item.content.stock }} {{ frame.t("en stock") }}{% endif %}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% call ui::pagination(span) %}{% endcall %}
+{% endif %}
+{% endblock %}

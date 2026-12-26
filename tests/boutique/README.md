@@ -1,4 +1,6 @@
-# Application témoin
+# Projet des essais
+
+Les essais d'Imbolo copient ce projet, puis le transforment. L'exemple à lire et à lancer est dans [`examples/boutique`](../../examples/boutique/README.md).
 
 Cet exemple n'est pas fait pour être mis en ligne : sans comptes, chacun peut y ajouter un produit.
 

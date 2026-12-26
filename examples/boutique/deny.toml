@@ -1,0 +1,10 @@
+# Audit des dépendances, lancé par : fw check --only audit
+[advisories]
+yanked = "deny"
+
+[bans]
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

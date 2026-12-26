@@ -1,0 +1,20 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ item.content.nom }}{% endblock %}
+
+{% block contenu %}
+<p class="retour"><a href="/catalogue/pages/categories">{% call ui::icone("arrow-left") %}{% endcall %}{{ frame.t(TITLE) }}</a></p>
+<article class="fiche fiche-dessinee">
+  <span class="dessin">{% call ui::icone(frame.item_icon(item.content.nom, frame.resource_icon(ICON, TITLE))) %}{% endcall %}</span>
+  <div class="fiche-texte">
+    <h1>{{ item.content.nom }}</h1>
+    {% if can_update || can_delete %}
+    <div class="actions">
+      {% if can_update %}{% call ui::lien_bouton("/catalogue/pages/categories/" ~ item.id, frame.t("Modifier"), icone="pencil") %}{% endcall %}{% endif %}
+      {% if can_delete %}{% call ui::lien_bouton("/catalogue/pages/categories/" ~ item.id ~ "/suppression", frame.t("Supprimer"), "secondaire", icone="trash-2") %}{% endcall %}{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}
