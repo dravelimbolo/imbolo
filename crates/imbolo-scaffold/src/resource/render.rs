@@ -3,8 +3,8 @@
 use imbolo_manifest::{CodeStyle, Database};
 
 use super::{
-    Field, FieldType, Resource, documents, existing, files, labels, links, pages, rules, search,
-    unique,
+    Field, FieldType, Resource, documents, existing, files, journal, labels, links, pages, rules,
+    search, unique,
 };
 
 macro_rules! template {
@@ -51,6 +51,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .chain(field_tests(resource))
         .chain(documents::values(resource))
         .chain(files::values(resource))
+        .chain(journal::values(resource))
         .chain(search::values(resource))
         .chain(pages::common(resource))
         .chain([unique::tests(resource)])
@@ -139,6 +140,26 @@ async fn protege_les_donnees() {
     app.login_as_member(&["{{module}}.{{plural}}.supprimer"]).await;
     assert_eq!(app.delete(&url).await.0, 404);
     assert_eq!(app.put(&url, json!({})).await.0, 403);
+}
+"#;
+
+const JOURNAL_TEST: &str = r#"
+#[tokio::test]
+async fn garde_une_ligne_par_action_reussie() {
+    let mut app = App::start();
+    app.login_as_administrator().await;
+    let body = {{call_body}};
+    let id = app.post(PATH, body.clone()).await.1["id"].clone();
+    let url = format!("{PATH}/{id}");
+    // Enregistrer la même valeur n'est pas un changement, et un refus ne laisse rien.
+    assert_eq!(app.put(&url, body.clone()).await.0, 200);
+    assert_eq!(app.delete(&url).await.0, 204);
+    assert_eq!(app.put(&url, body).await.0, 404);
+    let journal = "/api/v1/auth/journal?resource={{module}}.{{plural}}&element=";
+    let (status, entries) = app.get(&format!("{journal}{id}&size=2")).await;
+    assert_eq!(status, 200, "{entries}");
+    let actions = [&entries[0]["action"], &entries[1]["action"]];
+    assert_eq!(actions, [&json!("suppression"), &json!("ajout")]);
 }
 "#;
 
@@ -252,6 +273,11 @@ fn field_tests(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{empty_status}}", status.to_owned()),
         ("{{invalid_test}}", unit.unwrap_or_default()),
         ("{{invalid_http}}", http.unwrap_or_default()),
+        (
+            "{{journal_test}}",
+            // Une adresse publique ne connaît pas la personne : rien n'est noté.
+            if resource.is_public { "" } else { JOURNAL_TEST }.to_owned(),
+        ),
     ]
 }
 
