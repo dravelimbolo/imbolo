@@ -1,9 +1,16 @@
-import { booleanAttribute, Component, computed, input } from "@angular/core";
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  input,
+  signal,
+} from "@angular/core";
 
 import { type Choice, withCurrent } from "../api/choices";
 import { shownChoice } from "../api/display";
 import { t } from "../api/language";
 import { classes } from "./classes";
+import { Oeil } from "./oeil";
 
 /** Textes lus avec la saisie par un lecteur d'écran. */
 function described(nom: string, aide?: string, erreur?: string) {
@@ -29,7 +36,7 @@ export class Libelle {
 
 @Component({
   selector: "app-champ",
-  imports: [Libelle],
+  imports: [Libelle, Oeil],
   host: { "[class]": "classes.champ" },
   template: `
     <label
@@ -41,18 +48,23 @@ export class Libelle {
     @if (aide()) {
       <p [class]="classes.aide" [id]="nom() + '-aide'">{{ aide() }}</p>
     }
-    <input
-      [class]="classes.saisie"
-      [id]="nom()"
-      [name]="nom()"
-      [type]="type()"
-      [attr.step]="step()"
-      [autocomplete]="autocomplete()"
-      [attr.value]="valeur()"
-      [required]="!facultatif() && !filtre()"
-      [attr.aria-invalid]="erreur() ? true : null"
-      [attr.aria-describedby]="descriptions()"
-    />
+    <div [class.secret]="type() === 'password'">
+      <input
+        [class]="classes.saisie"
+        [id]="nom()"
+        [name]="nom()"
+        [type]="visible() ? 'text' : type()"
+        [attr.step]="step()"
+        [autocomplete]="autocomplete()"
+        [attr.value]="valeur()"
+        [required]="!facultatif() && !filtre()"
+        [attr.aria-invalid]="erreur() ? true : null"
+        [attr.aria-describedby]="descriptions()"
+      />
+      @if (type() === "password") {
+        <app-oeil [nom]="nom()" [(visible)]="visible" />
+      }
+    </div>
     @if (erreur()) {
       <p [class]="classes.erreur" [id]="nom() + '-erreur'">
         {{ erreur() }}
@@ -61,6 +73,7 @@ export class Libelle {
   `,
 })
 export class Champ {
+  protected readonly visible = signal(false);
   protected readonly classes = classes;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();

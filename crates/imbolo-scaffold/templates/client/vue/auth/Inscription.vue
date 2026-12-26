@@ -30,7 +30,7 @@ const errors = computed(() => fieldsOf(error.value));
 
 <template>
   <MessageEnvoye v-if="isSuccess && sendsMessages" />
-  <template v-else>
+  <div v-else class="porte">
     <h1>{{ t("Créer un compte") }}</h1>
     <form class="formulaire" @submit="mutate(sent($event))">
       <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
@@ -66,5 +66,5 @@ const errors = computed(() => fieldsOf(error.value));
       {{ t("Déjà inscrit ?") }}
       <RouterLink to="/auth/connexion">{{ t("Se connecter") }}</RouterLink>
     </p>
-  </template>
+  </div>
 </template>

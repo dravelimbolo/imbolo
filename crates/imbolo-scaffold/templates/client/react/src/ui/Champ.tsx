@@ -4,6 +4,7 @@ import { type Choice, withCurrent } from "../api/choices";
 import { shownChoice } from "../api/display";
 import { t } from "../api/language";
 import { classes } from "./classes";
+import { Oeil } from "./Oeil";
 
 interface Props extends Omit<
   ComponentProps<"input">,
@@ -28,8 +29,11 @@ export function Champ({
   erreur,
   facultatif = false,
   filtre = false,
+  type,
   ...others
 }: Props) {
+  const [visible, setVisible] = useState(false);
+  const isSecret = type === "password";
   return (
     <Cadre
       nom={nom}
@@ -38,17 +42,21 @@ export function Champ({
       erreur={erreur}
       facultatif={facultatif && !filtre}
     >
-      <input
-        className={classes.saisie}
-        id={nom}
-        name={nom}
-        defaultValue={valeur ?? undefined}
-        autoComplete="off"
-        required={!facultatif && !filtre}
-        aria-invalid={erreur ? true : undefined}
-        aria-describedby={described(nom, aide, erreur)}
-        {...others}
-      />
+      <div className={isSecret ? "secret" : undefined}>
+        <input
+          className={classes.saisie}
+          id={nom}
+          name={nom}
+          type={visible ? "text" : type}
+          defaultValue={valeur ?? undefined}
+          autoComplete="off"
+          required={!facultatif && !filtre}
+          aria-invalid={erreur ? true : undefined}
+          aria-describedby={described(nom, aide, erreur)}
+          {...others}
+        />
+        {isSecret && <Oeil nom={nom} visible={visible} onChange={setVisible} />}
+      </div>
     </Cadre>
   );
 }

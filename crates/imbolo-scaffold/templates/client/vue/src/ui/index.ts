@@ -7,6 +7,7 @@ export { default as Case } from "./Case.vue";
 export { default as Cases } from "./Cases.vue";
 export { default as Champ } from "./Champ.vue";
 export { default as Choix } from "./Choix.vue";
+export { default as Code } from "./Code.vue";
 export { default as EtatVide } from "./EtatVide.vue";
 export { default as Fichier } from "./Fichier.vue";
 export { default as Icone } from "./Icone.vue";

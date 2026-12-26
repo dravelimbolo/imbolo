@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { VTextField } from "vuetify/components/VTextField";
 
 import { t } from "../api/language";
+import Oeil from "./Oeil.vue";
 
 interface Props {
   nom: string;
@@ -22,6 +23,7 @@ interface Props {
 defineOptions({ inheritAttrs: false });
 const { valeur, type = "text" } = defineProps<Props>();
 const saisie = ref(valeur);
+const visible = ref(false);
 </script>
 
 <template>
@@ -30,7 +32,7 @@ const saisie = ref(valeur);
       :id="nom"
       v-model="saisie"
       :name="nom"
-      :type="type"
+      :type="visible ? 'text' : type"
       :label="
         facultatif && !filtre ? `${libelle} ${t('(facultatif)')}` : libelle
       "
@@ -48,7 +50,11 @@ const saisie = ref(valeur);
       hide-details
       persistent-placeholder
       v-bind="$attrs"
-    />
+    >
+      <template v-if="type === 'password'" #append-inner>
+        <Oeil v-model="visible" :nom="nom" />
+      </template>
+    </VTextField>
     <p v-if="aide" :id="`${nom}-aide`" class="champ-aide">{{ aide }}</p>
     <p v-if="erreur" :id="`${nom}-erreur`" class="champ-erreur message">
       {{ erreur }}

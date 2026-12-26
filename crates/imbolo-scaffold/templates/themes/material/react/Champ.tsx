@@ -1,12 +1,14 @@
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import InputAdornment from "@mui/material/InputAdornment";
 import TextField from "@mui/material/TextField";
 import { type ComponentProps, useState } from "react";
 
 import { type Choice, withCurrent } from "../api/choices";
 import { shownChoice } from "../api/display";
 import { t } from "../api/language";
+import { Oeil } from "./Oeil";
 
 interface Props extends Omit<
   ComponentProps<"input">,
@@ -47,12 +49,15 @@ export function Champ({
   erreur,
   facultatif = false,
   filtre = false,
+  type,
   ...others
 }: Props) {
+  const [visible, setVisible] = useState(false);
   return (
     <TextField
       id={nom}
       name={nom}
+      type={visible ? "text" : type}
       label={fullLabel(libelle, facultatif && !filtre)}
       defaultValue={valeur ?? undefined}
       required={!facultatif && !filtre}
@@ -63,6 +68,13 @@ export function Champ({
         // Seuls les champs facultatifs sont signalés.
         inputLabel: { shrink: true, required: false },
         htmlInput: { autoComplete: "off", ...others },
+        input: {
+          endAdornment: type === "password" && (
+            <InputAdornment position="end">
+              <Oeil nom={nom} visible={visible} onChange={setVisible} />
+            </InputAdornment>
+          ),
+        },
       }}
     />
   );

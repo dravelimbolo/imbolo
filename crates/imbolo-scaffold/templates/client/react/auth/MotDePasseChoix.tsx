@@ -27,7 +27,7 @@ export function MotDePasseChoix() {
   });
   const error = fieldsOf(choose.error).password;
   return (
-    <>
+    <div className="porte">
       <title>{`${t("Choisir un mot de passe")} | {{name}}`}</title>
       <h1>{t("Choisir un mot de passe")}</h1>
       <form
@@ -62,6 +62,6 @@ export function MotDePasseChoix() {
           </LienBouton>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import { optionalText, text } from "../../api/form";
 import { refreshLanguage, t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
-import { Alerte, Bouton, Champ } from "../../ui";
+import { Alerte, Bouton, Champ, Code } from "../../ui";
 
 export function Connexion() {
   const queries = useQueryClient();
@@ -33,7 +33,7 @@ export function Connexion() {
   });
   const errors = fieldsOf(enter.error);
   return (
-    <>
+    <div className="porte">
       <title>{`${t("Se connecter")} | {{name}}`}</title>
       <h1>{t("Se connecter")}</h1>
       <form
@@ -60,14 +60,7 @@ export function Connexion() {
         />
         <details open={errors.code ? true : undefined}>
           <summary>{t("J'utilise la double authentification")}</summary>
-          <Champ
-            nom="code"
-            libelle={t("Code")}
-            aide={t("Code à 6 chiffres du téléphone, ou code de secours")}
-            autoComplete="one-time-code"
-            erreur={errors.code}
-            facultatif
-          />
+          <Code nom="code" erreur={errors.code} facultatif />
         </details>
         <Bouton enCours={enter.isPending}>{t("Se connecter")}</Bouton>
       </form>
@@ -84,6 +77,6 @@ export function Connexion() {
           <Link to="/auth/inscription">{t("Créer un compte")}</Link>
         </p>
       )}
-    </>
+    </div>
   );
 }

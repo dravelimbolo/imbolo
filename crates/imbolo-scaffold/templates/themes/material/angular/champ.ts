@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   input,
+  signal,
   viewChild,
 } from "@angular/core";
 import { MatCheckbox } from "@angular/material/checkbox";
@@ -12,16 +13,26 @@ import {
   MatFormField,
   MatHint,
   MatLabel,
+  MatSuffix,
 } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 
 import { type Choice, withCurrent } from "../api/choices";
 import { shownChoice } from "../api/display";
 import { t } from "../api/language";
+import { Oeil } from "./oeil";
 
 @Component({
   selector: "app-champ",
-  imports: [MatError, MatFormField, MatHint, MatInput, MatLabel],
+  imports: [
+    MatError,
+    MatFormField,
+    MatHint,
+    MatInput,
+    MatLabel,
+    MatSuffix,
+    Oeil,
+  ],
   template: `
     <mat-form-field
       appearance="outline"
@@ -39,12 +50,15 @@ import { t } from "../api/language";
         matInput
         [id]="nom()"
         [name]="nom()"
-        [type]="type()"
+        [type]="visible() ? 'text' : type()"
         [attr.step]="step()"
         [autocomplete]="autocomplete()"
         [attr.value]="valeur()"
         [required]="!facultatif() && !filtre()"
       />
+      @if (type() === "password") {
+        <app-oeil matSuffix [nom]="nom()" [(visible)]="visible" />
+      }
       @if (aide()) {
         <mat-hint>{{ aide() }}</mat-hint>
       }
@@ -60,6 +74,7 @@ import { t } from "../api/language";
   `,
 })
 export class Champ {
+  protected readonly visible = signal(false);
   protected readonly t = t;
   readonly nom = input.required<string>();
   readonly libelle = input.required<string>();
