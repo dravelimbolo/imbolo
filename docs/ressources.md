@@ -16,6 +16,7 @@ cargo test --workspace
 | Champ facultatif | Ajouter `?` au type |
 | `--module` | Module qui reçoit la ressource, créé au besoin. Par défaut, le nom au pluriel |
 | `--public` | Ouvre toutes les URL, même en écriture, sans connexion |
+| `--database mongodb` | Choisit la base d'un nouveau module : `sqlite`, `postgres`, `mysql` ou `mongodb`. Voir [ses limites](base-de-donnees.md#un-module-dans-mongodb) |
 | `--plural` | Pluriel des URL et de la table. Par défaut, le nom suivi de `s` |
 | `--label` | Texte affiché, voir ci-dessous. Peut se répéter |
 | `--hint` | Aide affichée sous le libellé d'un champ, comme `--hint "isbn=13 chiffres"`. Peut se répéter |

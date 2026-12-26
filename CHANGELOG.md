@@ -35,6 +35,7 @@ Ce projet suit le versionnement sémantique.
 27. Suppression d'un compte par un administrateur, dans l'API et dans l'administration.
 28. Suppression de plusieurs éléments dans l'administration, avec confirmation et raison de chaque refus.
 29. Journal de l'administration : historique d'un élément, liste complète pour l'administrateur et derniers éléments à reprendre sur l'accueil. `fw migrate` crée sa table.
+30. Un module peut garder ses données dans MongoDB : `fw generate resource … --database mongodb`. La même option choisit une autre base SQL pour un module.
 
 ### Modifié
 
