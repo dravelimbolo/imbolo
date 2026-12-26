@@ -45,7 +45,7 @@ Après une modification de l'API, lancer `fw generate client`. TypeScript signal
 |---|---|---|
 | `openapi.json` | Description de l'API, à enregistrer dans Git | `fw` |
 | `src/api/generated` | Types et fonctions, absents de Git | `npm run api` |
-| `src/generated` | Menu et navigation | `fw` |
+| `src/generated` | Menu, navigation et choix des dessins | `fw` |
 | `src/api` | Erreurs, session et lecture des formulaires | Le développeur |
 | `src/app` | Cadre, menu et droits | Le développeur |
 | `src/pages` | Écrans | Le développeur |
@@ -62,11 +62,17 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | `Cases` | Plusieurs éléments liés, à cocher |
 | `Fichier`, `Apercu` | Choix d'un fichier, et image déjà envoyée |
 | `Carte` | Groupe d'informations |
-| `Tableau` | Liste, qui défile dans son cadre sur un petit écran |
+| `Tableau` | Liste en colonnes. Sur un téléphone, chaque ligne devient un bloc |
+| `Recherche` | Champ de recherche avec sa loupe |
+| `Pagination` | Nombre d'éléments, numéros de page, page précédente et suivante |
+| `Vignette` | Image d'un élément, ou un dessin si elle manque |
+| `Icone` | Dessin à côté d'un texte, comme `plus`, `pencil` ou `calendar` |
 | `Alerte` | Confirmation ou problème |
 | `EtatVide` | Liste sans élément, avec l'action qui la remplit |
 
 En Angular, un composant est un élément comme `<app-champ>`, sauf les boutons, qui restent natifs : `<button appBouton>` et `<a appLienBouton routerLink="/">`.
+
+Les dessins sont les mêmes que dans les pages du serveur. La planche `icones.svg` et la licence de Lucide sont copiées dans `src/ui`. `src/api/icons.ts` choisit un dessin d'après un nom, avec la liste écrite par `fw` dans `src/generated/icons.ts`.
 
 Les formulaires fournis lisent les saisies avec `FormData`. Un écran peut employer les formulaires de son framework : `data.ts` attend seulement un objet.
 
@@ -79,9 +85,10 @@ Les formulaires fournis lisent les saisies avec `FormData`. Un écran peut emplo
 | `data.ts` | Appels à l'API et lecture du formulaire |
 | `Champs` | Saisies, colonnes et détails, en React. En Vue et en Angular, ils sont dans chaque écran |
 | `queries` | Cache des données |
-| `Liste`, `Formulaire`, `Suppression` | Écrans |
+| `Liste`, `Fiche`, `Formulaire`, `Suppression` | Écrans |
+| `Elements` | Éléments de la liste : grille d'images, tuiles ou tableau, [selon les champs](ressources.md) |
 | `Fichier`, `fichiers.ts` | Écran et appels des fichiers joints, si la ressource en a |
-| `routes.ts` | Titre du menu et adresses |
+| `routes.ts` | Titre et dessin du menu, adresses |
 | `ecrans.test` | Tests, sans serveur |
 
 Un champ ajouté plus tard se reporte dans `data.ts` et dans les écrans, après `fw generate client`.

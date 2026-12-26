@@ -29,6 +29,7 @@ Ce projet suit le versionnement sémantique.
 21. Composants `icone`, `image` et `pagination`, dans les deux syntaxes de gabarits.
 22. Dessins choisis d'après le nom d'une rubrique ou d'un élément, et tuiles pour les listes courtes, dans les pages et l'administration.
 23. Dans les pages, bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres.
+24. Fiche, grille d'images, tuiles, dessins, numéros de page et menu à cinq rubriques dans les clients React, Vue et Angular.
 
 ### Modifié
 
@@ -39,6 +40,7 @@ Ce projet suit le versionnement sémantique.
 5. Le menu montre seulement les écrans que la personne peut lire.
 6. `fw new` crée un projet avec ses pages, ses comptes et son administration. `--interface aucun` garde l'ancien comportement, et `--no-auth` retire les comptes.
 7. Le menu des pages montre cinq rubriques avec leur dessin. L'administration, le compte et la déconnexion deviennent des icônes.
+8. Sur un téléphone, une ligne de tableau devient un bloc au lieu de défiler sur le côté.
 
 Pour proposer les droits dans un projet existant, ajouter `mod permissions;` et `permissions: permissions::ALL,` dans les réglages de `modules/auth/src/lib.rs`, puis lancer `fw generate wiring` et `fw migrate`.
 
