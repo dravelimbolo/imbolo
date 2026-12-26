@@ -83,7 +83,7 @@ impl Kind {
     }
 }
 
-fn is_enabled(variable: &str) -> bool {
+pub(crate) fn is_enabled(variable: &str) -> bool {
     env::var(variable).is_ok_and(|value| value == "1")
 }
 
@@ -131,13 +131,13 @@ pub async fn connect(module: &str, kind: Kind) -> Result<DatabaseConnection, Dat
 /// Renvoie une erreur si la base est inaccessible ou si une migration échoue.
 pub async fn open(migrator: &Migrator) -> Result<DatabaseConnection, DataError> {
     if is_enabled(DESCRIPTION_VARIABLE) {
-        let database = unused(migrator.kind()).await;
+        let database = unused(migrator.kind()?).await;
         return database.map_err(|source| DataError::Connection {
             variable: DESCRIPTION_VARIABLE.to_owned(),
             source,
         });
     }
-    let database = connect(migrator.module(), migrator.kind()).await?;
+    let database = connect(migrator.module(), migrator.kind()?).await?;
     if is_enabled(AUTO_MIGRATE_VARIABLE) {
         let applied = migrator.apply(&database).await;
         applied.map_err(|source| DataError::Migration {
