@@ -1,0 +1,15 @@
+<template>
+  <Page>
+    <template #titre>{{item_title}}</template>
+    <p class="retour"><a href="/{{module}}/pages/{{plural}}"><Icone nom="retour" />{{ frame.t(TITLE) }}</a></p>
+    <article class="fiche{{sheet_class}}">
+{{sheet_picture}}      <div class="fiche-texte">
+        <h1>{{item_title}}</h1>
+{{sheet_facts}}{{sheet_texts}}{{sheet_details}}        <div v-if="can_update || can_delete" class="actions">
+          <LienBouton v-if="can_update" :to="'/{{module}}/pages/{{plural}}/' ~ item.id" icone="modifier">{{ frame.t("Modifier") }}</LienBouton>
+          <LienBouton v-if="can_delete" :to="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/suppression'" genre="secondaire" icone="supprimer">{{ frame.t("Supprimer") }}</LienBouton>
+        </div>
+      </div>
+    </article>
+  </Page>
+</template>

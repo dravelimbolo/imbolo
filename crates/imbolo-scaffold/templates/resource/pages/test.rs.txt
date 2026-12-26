@@ -21,6 +21,7 @@ async fn ajoute_modifie_puis_supprime() {
     let (_, element) = app.post(API, {{call_body}}).await;
     let url = format!("{PAGES}/{}", element["id"]);
     assert_eq!(app.page(&url).await.status, 200);
+    assert_eq!(app.page(&format!("{url}/fiche")).await.status, 200);
 {{fields_again}}    assert_eq!(app.submit(&url, {{FIELDS}}).await.status, 303);
     let removal = format!("{url}/suppression");
     assert_eq!(app.page(&removal).await.status, 200);

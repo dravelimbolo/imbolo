@@ -693,3 +693,12 @@ dt {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Les actions se rangent au bout de la ligne. */
+.gestes {
+  text-align: end;
+}
+
+.gestes .actions {
+  justify-content: flex-end;
+}
