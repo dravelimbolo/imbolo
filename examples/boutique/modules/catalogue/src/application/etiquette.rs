@@ -3,10 +3,13 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use imbolo_runtime::journal::{Deed, differences, note};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
 use crate::domain::etiquette::{Etiquette, EtiquetteContent, EtiquetteSearch};
 
+/// Nom de la ressource dans le journal.
+const RESOURCE: &str = "catalogue.etiquettes";
 /// Nombre maximal d'éléments rendus en une fois.
 pub const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -77,21 +80,28 @@ impl EtiquetteService {
 
     pub async fn create(&self, content: EtiquetteContent) -> Result<Etiquette> {
         check(&content)?;
-        self.repository.insert(content).await
+        let item = self.repository.insert(content).await?;
+        note(Deed::added(RESOURCE, item.id, &item.content.nom));
+        Ok(item)
     }
 
     pub async fn update(&self, id: i64, content: EtiquetteContent) -> Result<Etiquette> {
         check(&content)?;
+        let before = self.find(id).await?.content;
         let updated = self.repository.update(id, content).await?;
-        updated.ok_or_else(|| missing(id))
+        let item = updated.ok_or_else(|| missing(id))?;
+        let fields = changes(&before, &item.content);
+        note(Deed::changed(RESOURCE, id, &item.content.nom, &fields));
+        Ok(item)
     }
 
     pub async fn delete(&self, id: i64) -> Result<()> {
-        if self.repository.delete(id).await? {
-            Ok(())
-        } else {
-            Err(missing(id))
+        let item = self.find(id).await?;
+        if !self.repository.delete(id).await? {
+            return Err(missing(id));
         }
+        note(Deed::removed(RESOURCE, item.id, &item.content.nom));
+        Ok(())
     }
 }
 
@@ -101,6 +111,11 @@ fn check(content: &EtiquetteContent) -> Result<()> {
         return Ok(());
     }
     Err(Error::invalid_fields(errors))
+}
+
+/// Champs changés, pour le journal. Il garde leur nom, jamais leur valeur.
+fn changes(before: &EtiquetteContent, after: &EtiquetteContent) -> Vec<&'static str> {
+    differences([("nom", before.nom != after.nom)])
 }
 
 fn missing(id: i64) -> Error {

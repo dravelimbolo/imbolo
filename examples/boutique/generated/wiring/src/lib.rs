@@ -44,9 +44,14 @@ pub async fn application() -> io::Result<App> {
         Arc::clone(&catalogue.contract),
     );
     let identity: Arc<dyn auth_contract::Auth> = Arc::clone(&auth.contract);
+    let journal = Arc::clone(&identity);
     let guard = Guard::new(move |token| {
         let identity = Arc::clone(&identity);
         async move { identity.authenticate(token).await }
+    })
+    .with_journal(move |author, deed| {
+        let journal = Arc::clone(&journal);
+        async move { journal.note(author, deed).await }
     });
     let background: Vec<Task> = vec![];
     let routes = Routes::new()

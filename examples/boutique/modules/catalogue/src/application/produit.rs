@@ -3,10 +3,13 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use imbolo_runtime::journal::{Deed, differences, note};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
 use crate::domain::produit::{Produit, ProduitContent, ProduitSearch};
 
+/// Nom de la ressource dans le journal.
+const RESOURCE: &str = "catalogue.produits";
 /// Nombre maximal d'éléments rendus en une fois.
 pub const MAXIMUM_PAGE_SIZE: u64 = 100;
 
@@ -90,22 +93,29 @@ impl ProduitService {
     pub async fn create(&self, content: ProduitContent) -> Result<Produit> {
         check(&content)?;
         self.check_links(&content).await?;
-        self.repository.insert(content).await
+        let item = self.repository.insert(content).await?;
+        note(Deed::added(RESOURCE, item.id, &item.content.nom));
+        Ok(item)
     }
 
     pub async fn update(&self, id: i64, content: ProduitContent) -> Result<Produit> {
         check(&content)?;
         self.check_links(&content).await?;
+        let before = self.find(id).await?.content;
         let updated = self.repository.update(id, content).await?;
-        updated.ok_or_else(|| missing(id))
+        let item = updated.ok_or_else(|| missing(id))?;
+        let fields = changes(&before, &item.content);
+        note(Deed::changed(RESOURCE, id, &item.content.nom, &fields));
+        Ok(item)
     }
 
     pub async fn delete(&self, id: i64) -> Result<()> {
-        if self.repository.delete(id).await? {
-            Ok(())
-        } else {
-            Err(missing(id))
+        let item = self.find(id).await?;
+        if !self.repository.delete(id).await? {
+            return Err(missing(id));
         }
+        note(Deed::removed(RESOURCE, item.id, &item.content.nom));
+        Ok(())
     }
 
     /// Refuse un lien vers un élément absent.
@@ -159,6 +169,34 @@ fn check(content: &ProduitContent) -> Result<()> {
         return Ok(());
     }
     Err(Error::invalid_fields(errors))
+}
+
+/// Champs changés, pour le journal. Il garde leur nom, jamais leur valeur.
+fn changes(before: &ProduitContent, after: &ProduitContent) -> Vec<&'static str> {
+    differences([
+        ("nom", before.nom != after.nom),
+        ("reference", before.reference != after.reference),
+        ("description", before.description != after.description),
+        ("prix", before.prix != after.prix),
+        ("stock", before.stock != after.stock),
+        ("etat", before.etat != after.etat),
+        ("matiere", before.matiere != after.matiere),
+        ("couleur", before.couleur != after.couleur),
+        ("parution", before.parution != after.parution),
+        ("fabricant", before.fabricant != after.fabricant),
+        ("categorie_id", before.categorie_id != after.categorie_id),
+        (
+            "etiquettes_ids",
+            before
+                .etiquettes_ids
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                != after
+                    .etiquettes_ids
+                    .iter()
+                    .collect::<std::collections::BTreeSet<_>>(),
+        ),
+    ])
 }
 
 fn missing(id: i64) -> Error {

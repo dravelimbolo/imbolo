@@ -9,7 +9,7 @@ mod permissions;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use auth_contract::{Auth, Identity};
+use auth_contract::{Auth, Deed, Identity};
 use imbolo_auth::{Accounts, Settings};
 use imbolo_data::migration::Migrations;
 use imbolo_data::sea_orm::DatabaseConnection;
@@ -56,5 +56,9 @@ struct LocalAuth(Arc<Accounts>);
 impl Auth for LocalAuth {
     async fn authenticate(&self, token: String) -> Result<Identity> {
         self.0.authenticate(&token).await
+    }
+
+    async fn note(&self, author: i64, deed: Deed) -> Result<()> {
+        self.0.note(author, deed).await
     }
 }
