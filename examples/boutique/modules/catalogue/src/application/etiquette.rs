@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use imbolo_runtime::journal::{Deed, differences, note};
+use imbolo_runtime::journal::{Deed, note};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
 use crate::domain::etiquette::{Etiquette, EtiquetteContent, EtiquetteSearch};
@@ -90,7 +90,7 @@ impl EtiquetteService {
         let before = self.find(id).await?.content;
         let updated = self.repository.update(id, content).await?;
         let item = updated.ok_or_else(|| missing(id))?;
-        let fields = changes(&before, &item.content);
+        let fields = before.changes(&item.content);
         note(Deed::changed(RESOURCE, id, &item.content.nom, &fields));
         Ok(item)
     }
@@ -111,11 +111,6 @@ fn check(content: &EtiquetteContent) -> Result<()> {
         return Ok(());
     }
     Err(Error::invalid_fields(errors))
-}
-
-/// Champs changés, pour le journal. Il garde leur nom, jamais leur valeur.
-fn changes(before: &EtiquetteContent, after: &EtiquetteContent) -> Vec<&'static str> {
-    differences([("nom", before.nom != after.nom)])
 }
 
 fn missing(id: i64) -> Error {
