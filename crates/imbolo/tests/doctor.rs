@@ -61,6 +61,31 @@ fn diagnostique_sans_reveler_de_secret() {
     assert_eq!(fs::read_to_string(&wiring).unwrap(), edited);
 }
 
+/// Sans cette fonction, aucune action ne serait notée et rien ne le dirait.
+#[test]
+fn signale_un_module_de_comptes_sans_journal() {
+    let parent = tempfile::tempdir().unwrap();
+    assert!(fw(parent.path(), &["new", "essai"], "").status.success());
+    let root = parent.path().join("essai");
+    let diagnosis = || String::from_utf8(fw(&root, &["doctor"], "").stdout).unwrap();
+    let missing = "le contrat auth ne reçoit pas les actions";
+    let text = diagnosis();
+    assert!(
+        text.contains("Journal") && !text.contains(missing),
+        "{text}"
+    );
+
+    let contract = root.join("contracts/auth/src/lib.rs");
+    let text = fs::read_to_string(&contract).unwrap();
+    let old = text.replace("async fn note(", "async fn other(");
+    fs::write(&contract, old).unwrap();
+    let text = diagnosis();
+    assert!(
+        text.contains(missing) && text.contains("ajouter la fonction note"),
+        "{text}"
+    );
+}
+
 #[test]
 fn reste_utile_hors_d_un_projet() {
     let empty = tempfile::tempdir().unwrap();
