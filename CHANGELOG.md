@@ -32,6 +32,9 @@ Ce projet suit le versionnement sémantique.
 24. Fiche, grille d'images, tuiles, dessins, numéros de page et menu à cinq rubriques dans les clients React, Vue et Angular.
 25. Ressource en lecture seule dans l'administration, quand le code garde seulement la règle `READ`, et règle `Access::Nobody`.
 26. Boutique témoin complète : base de données, catégories, étiquettes, images, comptes, administration et commandes qui réservent le stock.
+27. Suppression d'un compte par un administrateur, dans l'API et dans l'administration.
+28. Suppression de plusieurs éléments dans l'administration, avec confirmation et raison de chaque refus.
+29. Journal de l'administration : historique d'un élément, liste complète pour l'administrateur et derniers éléments à reprendre sur l'accueil. `fw migrate` crée sa table.
 
 ### Modifié
 

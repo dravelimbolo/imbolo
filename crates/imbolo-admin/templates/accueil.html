@@ -21,6 +21,15 @@
   </ul>
 </section>
 {% endif %}
+{% if !recent.is_empty() %}
+<section class="bloc">
+  <h2>{{ shell.frame.t("Reprendre") }}</h2>
+  <ul class="reprises">
+    {% for element in recent %}<li><a href="{{ element.page }}"><span class="dessin">{% call ui::icone(element.icon) %}{% endcall %}</span><strong>{{ element.title }}</strong><span>{{ shell.frame.t(element.resource) }}, {{ element.ago }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if self.has_search() %}
 <form class="chercher" action="/administration" role="search">
   {% let phrase = shell.frame.t("Trouver une ressource") %}

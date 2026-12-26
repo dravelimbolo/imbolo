@@ -56,6 +56,7 @@
     {% when "cree" %}{% call ui::avis(shell.frame.t("L'élément est créé.")) %}{% endcall %}
     {% when "modifie" %}{% call ui::avis(shell.frame.t("Les modifications sont enregistrées.")) %}{% endcall %}
     {% when "supprime" %}{% call ui::avis(shell.frame.t("L'élément est supprimé.")) %}{% endcall %}
+    {% when "supprimes" %}{% call ui::avis(shell.frame.t("Les éléments sont supprimés.")) %}{% endcall %}
     {% when _ %}
   {% endmatch %}
   {% block contenu %}{% endblock %}

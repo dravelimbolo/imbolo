@@ -73,8 +73,38 @@ Le rôle `admin` ouvre deux rubriques de plus, `/administration/auth/comptes` et
 | Un compte | Ses groupes, puis ses droits propres. « par un groupe » signale un droit déjà reçu |
 | Groupes | Liste avec le nombre de membres, création d'un groupe |
 | Un groupe | Ses droits, une ligne par élément et une colonne par action |
+| Journal | Toutes les actions faites dans l'espace, avec recherche et filtre |
 
 Une personne nouvelle reçoit d'abord un groupe, par exemple `vendeurs`. Un droit propre sert seulement à une exception.
+
+Supprimer un compte ferme ses sessions et retire ses droits, sa double authentification et ses liens reçus par message. Trois comptes ne se suppriment pas : le sien, le dernier administrateur et celui de `FW_ADMIN_EMAIL`, que l'application recréerait à son démarrage. Les éléments créés avec ce compte restent, avec son ancien numéro.
+
+## Supprimer plusieurs éléments
+
+Une case accompagne chaque ligne pour qui a le droit `supprimer`. Le bouton « Supprimer la sélection » apparaît dès qu'une case est cochée, puis une page montre les éléments et demande confirmation.
+
+```mermaid
+flowchart LR
+    A["Cases<br>cochées"] --> B["Page de<br>confirmation"]
+    B --> C["API, un élément<br>après l'autre"]
+    C --> D["Liste, ou raison<br>de chaque refus"]
+```
+
+Un refus n'arrête pas les suivants. Une page montre alors ce qui reste et pourquoi, par exemple une catégorie encore employée. Les groupes se suppriment un par un.
+
+## Journal et historique
+
+Chaque écriture faite dans l'espace est notée : la personne, le moment, l'élément, l'action et le nom des champs changés. Les valeurs ne sont pas notées, car elles peuvent être confidentielles.
+
+| Où | Ce que l'on lit | Pour qui |
+|---|---|---|
+| Accueil, « Reprendre » | Ses quatre derniers éléments, s'ils existent encore | Chacun |
+| Bouton « Historique » d'un élément | Les actions sur cet élément | Droit `voir` de la ressource |
+| Comptes et droits, « Journal » | Toutes les actions | Rôle `admin` |
+
+Le journal est dans la base du module `auth`, table `auth_journal`. Un projet qui existe déjà la reçoit avec `fw migrate`. Une action est effacée après un an. L'adresse de la personne reste lisible dans ses actions même si son compte est supprimé.
+
+Si le journal est en panne, l'action réussit quand même et l'erreur est écrite dans la sortie du serveur.
 
 ## Présenter une ressource
 
@@ -178,6 +208,7 @@ Le dessin d'une rubrique se choisit d'après son titre, avec `Icon::Auto`. Dans 
 | `Music` | Musique |
 | `News` | Article |
 | `Lock` | Accès |
+| `History` | Historique |
 
 ## Apparence
 
@@ -191,6 +222,7 @@ Le formulaire porte une empreinte de ce qu'il montrait. Si l'élément a changé
 
 1. Entre la vérification de l'empreinte et l'écriture, une autre modification reste possible pendant un très court instant.
 2. Un élément lié se crée dans sa propre page, pas dans le formulaire qui l'utilise.
-3. « Mon compte » s'ouvre dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages. Un compte ne se supprime pas encore.
-4. Il n'y a pas encore d'action sur plusieurs lignes ni d'historique des modifications.
-5. Une API écrite autrement que par `fw generate resource` n'apparaît pas.
+3. « Mon compte » s'ouvre dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages.
+4. Le journal ne connaît que les actions faites dans cet espace. Une écriture par l'API, par les pages du site ou par une commande n'y figure pas. Il aide à comprendre, ce n'est pas une preuve : une personne qui ouvre l'espace peut y noter une action en son propre nom.
+5. La suppression est la seule action sur plusieurs lignes, limitée à 100 éléments.
+6. Une API écrite autrement que par `fw generate resource` n'apparaît pas.

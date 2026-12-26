@@ -3,7 +3,11 @@
 {% block titre %}{{ account.email }}{% endblock %}
 {% block retour %}{% include "chemin.html" %}{% endblock %}
 {% block contenu %}
-<div class="titre"><h1>{{ account.email }}</h1></div>
+<div class="titre">
+  <h1>{{ account.email }}</h1>
+  <div class="gestes-titre"><a class="bouton" href="{{ resource.page }}/{{ account.id }}/historique">{% call ui::icone("history") %}{% endcall %}{{ shell.frame.t("Historique") }}</a>
+  <a class="bouton ecart" href="{{ resource.page }}/{{ account.id }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a></div>
+</div>
 {% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
 <form method="post" action="{{ resource.page }}/{{ account.id }}">
   <fieldset class="partie">

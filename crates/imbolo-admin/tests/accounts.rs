@@ -72,6 +72,33 @@ async fn scopes() -> Json<Value> {
     ] }]))
 }
 
+/// Une création, puis la suppression d'un autre élément.
+async fn journal() -> (Total, Json<Value>) {
+    let entry = |id: i64, action: &str, element: &str| {
+        json!({
+            "id": id, "at": "2026-12-26T10:00:00Z", "email": "ada@exemple.test", "action": action,
+            "resource": "auth.comptes", "element": element, "title": format!("compte {element}"),
+            "fields": ["roles"],
+        })
+    };
+    let entries = [entry(2, "suppression", "3"), entry(1, "modification", "2")];
+    (Total(2), Json(json!(entries)))
+}
+
+/// Ce que le journal attend pour un élément.
+fn noted(
+    action: &str,
+    resource: &str,
+    element: &str,
+    title: &str,
+    fields: &Value,
+) -> (String, Value) {
+    let entry = json!({
+        "action": action, "resource": resource, "element": element, "title": title, "fields": fields,
+    });
+    ("journal".to_owned(), entry)
+}
+
 fn application() -> (Router, Received) {
     let received = Received::default();
     let keep = |name: &'static str| {
@@ -110,6 +137,9 @@ fn application() -> (Router, Received) {
             keep("droits du groupe"),
         )
         .delete("/auth/groupes/{name}", ONLY, keep("suppression"))
+        .delete("/auth/comptes/{id}", ONLY, keep("suppression du compte"))
+        .get("/auth/journal", ONLY, journal)
+        .post("/auth/journal", ONLY, keep("journal"))
         .with_state(Arc::clone(&received));
     let guard = Guard::new(|token: String| async move {
         let permissions = vec!["administration.ouvrir".to_owned()];
@@ -196,6 +226,11 @@ async fn sans_le_role_rien_ne_s_ouvre() {
         GROUPS.to_owned(),
         format!("{GROUPS}/groupe1"),
         format!("{GROUPS}/groupe1/supprimer"),
+        format!("{GROUPS}/groupe1/historique"),
+        format!("{ACCOUNTS}/2/supprimer"),
+        format!("{ACCOUNTS}/2/historique"),
+        format!("{ACCOUNTS}/suppression-groupee?id=2"),
+        "/administration/auth/journal".to_owned(),
     ] {
         assert_eq!(
             ask(&application, "autre", &path, None).await.status,
@@ -209,12 +244,14 @@ async fn sans_le_role_rien_ne_s_ouvre() {
         format!("{GROUPS}/ajouter"),
         format!("{GROUPS}/groupe1"),
         format!("{GROUPS}/groupe1/supprimer"),
+        format!("{ACCOUNTS}/2/supprimer"),
+        format!("{ACCOUNTS}/suppression-groupee"),
     ] {
         let refused = ask(
             &application,
             "autre",
             &path,
-            Some("email=a&password=b&name=c"),
+            Some("email=a&password=b&name=c&id=2"),
         )
         .await;
         assert_eq!(refused.status, 403, "{path}");
@@ -250,7 +287,11 @@ async fn cree_un_compte_puis_ouvre_ses_droits() {
         (303, "/administration/auth/comptes/2?avis=cree")
     );
     let expected = json!({ "email": "ada", "password": "tres-secret" });
-    assert_eq!(*received.lock().unwrap(), [("compte".to_owned(), expected)]);
+    let expected = [
+        ("compte".to_owned(), expected),
+        noted("ajout", "auth.comptes", "2", "ada", &json!([])),
+    ];
+    assert_eq!(*received.lock().unwrap(), expected);
 }
 
 #[tokio::test]
@@ -286,6 +327,13 @@ async fn garde_les_roles_et_n_envoie_que_des_droits_connus() {
             "droits".to_owned(),
             json!({ "permissions": ["catalogue.produits.exporter"] }),
         ),
+        noted(
+            "modification",
+            "auth.comptes",
+            "2",
+            "ada@exemple.test",
+            &json!(["roles", "permissions"]),
+        ),
     ];
     assert_eq!(*received.lock().unwrap(), expected);
 
@@ -303,7 +351,7 @@ async fn garde_les_roles_et_n_envoie_que_des_droits_connus() {
             "name=\"droit:catalogue.produits.voir\" aria-label=\"Produits : Voir\" checked"
         )
     );
-    assert_eq!(received.lock().unwrap().len(), 2);
+    assert_eq!(received.lock().unwrap().len(), 3);
 }
 
 #[tokio::test]
@@ -339,11 +387,19 @@ async fn gere_un_groupe() {
             "groupe".to_owned(),
             json!({ "name": "vendeurs", "permissions": ["catalogue.produits.voir"] }),
         ),
+        noted("ajout", "auth.groupes", "vendeurs", "vendeurs", &json!([])),
         (
             "droits du groupe".to_owned(),
             json!({ "permissions": ["catalogue.produits.voir"] }),
         ),
         ("suppression".to_owned(), Value::Null),
+        noted(
+            "suppression",
+            "auth.groupes",
+            "groupe100",
+            "groupe100",
+            &json!([]),
+        ),
     ];
     assert_eq!(*received.lock().unwrap(), expected);
     // Un nom hostile n'atteint jamais l'API.
@@ -359,5 +415,51 @@ async fn gere_un_groupe() {
             );
         }
     }
-    assert_eq!(received.lock().unwrap().len(), 3);
+    assert_eq!(received.lock().unwrap().len(), 5);
+}
+
+#[tokio::test]
+async fn supprime_un_compte_apres_confirmation() {
+    let (application, received) = application();
+    let path = format!("{ACCOUNTS}/2/supprimer");
+    let page = ask(&application, "admin", &path, None).await;
+    assert!(page.body.contains("Ses sessions se ferment aussitôt"));
+    let removed = ask(&application, "admin", &path, Some("")).await;
+    assert_eq!(
+        (removed.status, removed.location),
+        (303, format!("{ACCOUNTS}?avis=supprime"))
+    );
+    let expected = [
+        ("suppression du compte".to_owned(), Value::Null),
+        noted(
+            "suppression",
+            "auth.comptes",
+            "2",
+            "ada@exemple.test",
+            &json!([]),
+        ),
+    ];
+    assert_eq!(*received.lock().unwrap(), expected);
+}
+
+#[tokio::test]
+async fn montre_le_journal_et_ce_qu_il_reste_a_ouvrir() {
+    let (application, _) = application();
+    let journal = ask(&application, "admin", "/administration/auth/journal", None).await;
+    assert_eq!(journal.status, 200, "{}", journal.body);
+    // L'élément supprimé garde son nom, sans lien vers une page disparue.
+    assert!(journal.body.contains("compte 3") && journal.body.contains("Suppression"));
+    assert!(!journal.body.contains(&format!("{ACCOUNTS}/3")));
+    assert!(journal.body.contains(&format!("href=\"{ACCOUNTS}/2\"")));
+    assert!(!journal.body.contains("name=\"id\""));
+    let home = ask(&application, "admin", "/administration", None)
+        .await
+        .body;
+    assert!(home.contains("Reprendre") && home.contains("ada@exemple.test"));
+    let history = format!("{ACCOUNTS}/2/historique");
+    let history = ask(&application, "admin", &history, None).await.body;
+    assert!(
+        history.contains("Modification</strong> : Groupes"),
+        "{history}"
+    );
 }

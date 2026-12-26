@@ -10,6 +10,7 @@ use imbolo_runtime::access::cookie::preference;
 use imbolo_runtime::access::{Access, Routes};
 use imbolo_runtime::page::{Count, Frame, ICONS, Page, Visit, go_to};
 
+use crate::journal::{self, Recent};
 use crate::shell::{Item, LIGHT, Shell, THEME};
 use crate::{Admin, OPEN, PATH};
 
@@ -25,6 +26,8 @@ struct Home {
     shell: Shell,
     groups: Vec<Counted>,
     search: String,
+    /// Derniers éléments changés par la personne, absents d'une recherche.
+    recent: Vec<Recent>,
     /// Vrai pour un projet qui n'a encore aucune ressource.
     is_new: bool,
 }
@@ -65,6 +68,11 @@ pub(crate) fn routes() -> Routes<Admin> {
             &file("mot-de-passe.js"),
             SCRIPT,
             include_str!("../scripts/mot-de-passe.js"),
+        )
+        .asset(
+            &file("selection.js"),
+            SCRIPT,
+            include_str!("../scripts/selection.js"),
         )
         .asset(&file("code.js"), SCRIPT, include_str!("../scripts/code.js"))
         .asset(&file("icones.svg"), SVG, ICONS)
@@ -125,7 +133,12 @@ async fn home(
             });
         }
     }
+    let recent = match search.is_empty() {
+        true => journal::recent(&admin, &visit, &shell.frame).await,
+        false => Vec::new(),
+    };
     Page(Home {
+        recent,
         shell,
         groups,
         search,

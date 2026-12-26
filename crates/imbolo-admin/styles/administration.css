@@ -202,6 +202,26 @@ tr:nth-child(3n) .sans-image { background: #a9c6be; }
 .tuiles .dessin { align-self: stretch; width: 6rem; height: auto; border-radius: 0; }
 .tuiles .dessin .icone { width: 2.75rem; height: 2.75rem; stroke-width: 1.5; }
 .tuiles a > .icone { margin-left: auto; color: var(--lien); }
+.tuiles li { position: relative; }
+.tuiles .choisir { position: absolute; z-index: 1; top: 0.25rem; right: 0.25rem; }
+.tuiles li:has(.choisir) > a > .icone { align-self: end; margin-bottom: 1rem; }
+label.choisir, .choisir label { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer; }
+td.choisir { width: 2.75rem; padding: 0; overflow: visible; }
+tbody td.choisir { position: relative; z-index: 1; }
+thead .choisir input { margin-left: 0.625rem; }
+.choisir + th { padding-left: 0.75rem; }
+.gestes-titre { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* La barre n'apparaît qu'avec une ligne choisie. */
+.selection { position: sticky; z-index: 2; bottom: 1rem; width: fit-content; margin-top: 1rem; }
+@supports selector(:has(*)) { main:not(:has(.choisir input:checked)) .selection { display: none; } }
+.choisis li { padding: 0.75rem 0; border-top: 1px solid var(--filet); }
+.choisis + p { margin-top: 1rem; }
+.historique li { display: flex; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--filet); }
+.historique .icone { flex: none; margin-top: 0.125rem; color: var(--lien); }
+.historique p { color: var(--discret); }
+.reprises a { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; padding: 0.625rem 0; border-top: 1px solid var(--filet); color: var(--encre); text-decoration: none; }
+.reprises a:hover strong { color: var(--lien); }
+.reprises a > :last-child { margin-left: auto; color: var(--discret); }
 .tuile-texte { display: grid; gap: 0.125rem; min-width: 0; }
 .tuile-texte strong { font-size: 1.0625rem; font-weight: 650; }
 .tuile-texte > span { color: var(--discret); }
@@ -330,8 +350,10 @@ tr:nth-child(3n) .sans-image { background: #a9c6be; }
   .lignes tbody tr { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: 0.75rem 0; }
   .lignes tbody th { flex: 1 0 100%; padding: 0; }
   .lignes td { max-width: 100%; padding: 0; color: var(--discret); text-align: left; }
-  .lignes td:not(.geste) ~ td:not(.geste) { margin-left: auto; }
+  .lignes td:not(.geste, .choisir) ~ td:not(.geste) { margin-left: auto; }
   .lignes .geste { display: none; }
+  .lignes tbody td.choisir { position: absolute; top: 0.75rem; right: 0; }
+  .choisir + th { padding: 0 3rem 0 0; }
   .avec-image tbody tr { min-height: 4.875rem; padding-left: 5.5rem; align-content: center; }
   .lignes .vignette { position: absolute; left: 0; top: 0.75rem; }
   .droits, .droits tbody { display: block; }

@@ -13,10 +13,11 @@ use imbolo_runtime::{Error, ErrorKind, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::journal::Action;
 use crate::resource::{Field, Kind, Resource, Rules, SEARCH};
 use crate::rights::{self, Grid};
 use crate::shell::Shell;
-use crate::{Here, Icon, Settings, groups};
+use crate::{Here, Icon, Settings, bulk, delete, groups, journal};
 
 pub(crate) const ONLY_ADMINISTRATOR: Access = Access::Role(ADMINISTRATOR);
 const RULES: Rules = Rules {
@@ -26,7 +27,7 @@ const RULES: Rules = Rules {
     delete: ONLY_ADMINISTRATOR,
 };
 /// `auth` est réservé aux comptes : aucune ressource du projet ne prend ces adresses.
-const ACCOUNTS: Resource = Resource {
+pub(crate) const ACCOUNTS: Resource = Resource {
     name: "auth.comptes",
     group: "Comptes et droits",
     title: "Comptes",
@@ -40,7 +41,7 @@ const ACCOUNTS: Resource = Resource {
     sorts: &[],
     criteria: &[SEARCH],
 };
-const GROUPS: Resource = Resource {
+pub(crate) const GROUPS: Resource = Resource {
     name: "auth.groupes",
     title: "Groupes",
     page: "/administration/auth/groupes",
@@ -51,7 +52,33 @@ const GROUPS: Resource = Resource {
     ],
     ..ACCOUNTS
 };
-pub(crate) const RESOURCES: &[Resource] = &[ACCOUNTS, GROUPS];
+/// Le code n'écrit dans le journal qu'après une action : aucun écran ne le modifie.
+pub(crate) const JOURNAL: Resource = Resource {
+    name: "auth.journal",
+    title: "Journal",
+    page: "/administration/auth/journal",
+    api: "/auth/journal",
+    access: Rules {
+        create: Access::Nobody,
+        update: Access::Nobody,
+        delete: Access::Nobody,
+        ..RULES
+    },
+    fields: &[
+        field("title", "Élément", Kind::Text),
+        field("resource", "Rubrique", Kind::Text),
+        field(
+            "action",
+            "Action",
+            Kind::Choice(&["ajout", "modification", "suppression"]),
+        ),
+        field("email", "Personne", Kind::Email),
+        field("at", "Moment", Kind::Instant),
+    ],
+    criteria: &[SEARCH, "action"],
+    ..ACCOUNTS
+};
+pub(crate) const RESOURCES: &[Resource] = &[ACCOUNTS, GROUPS, JOURNAL];
 
 const fn field(name: &'static str, label: &'static str, kind: Kind) -> Field {
     Field {
@@ -70,6 +97,7 @@ pub(crate) fn present(settings: Settings) -> Settings {
     settings
         .resource(ACCOUNTS.name, |accounts| accounts.icon(Icon::User))
         .resource(GROUPS.name, |groups| groups.icon(Icon::Group))
+        .resource(JOURNAL.name, |journal| journal.icon(Icon::History))
 }
 
 #[derive(Template)]
@@ -124,6 +152,9 @@ pub(crate) fn routes() -> Routes<Here> {
         .action(&add, ONLY_ADMINISTRATOR, create)
         .page(&item, ONLY_ADMINISTRATOR, edit)
         .action(&item, ONLY_ADMINISTRATOR, update)
+        .merge(delete::routes(ACCOUNTS.page))
+        .merge(bulk::routes(ACCOUNTS.page))
+        .merge(journal::routes(ACCOUNTS.page))
 }
 
 async fn by_message(here: &Here, visit: &Visit) -> Result<bool> {
@@ -147,6 +178,7 @@ async fn create(
     shell: Shell,
     Form { state, content }: Form<NewAccount>,
 ) -> Result<Response> {
+    let email = state.value("email").trim().to_lowercase();
     let created = match content {
         Ok(NewAccount { email, password }) => {
             let account = Sent::Json(json!({ "email": email, "password": password }));
@@ -157,7 +189,9 @@ async fn create(
     };
     match created {
         Ok(answer) => {
-            let page = format!("{}/{}", ACCOUNTS.page, answer.content["id"]);
+            let id = &answer.content["id"];
+            here.note(&visit, Action::Addition, id, &email, &[]).await;
+            let page = format!("{}/{id}", ACCOUNTS.page);
             Ok(done(&page, "cree")?.into_response())
         }
         Err(error) => {
@@ -261,11 +295,31 @@ async fn update(
         Err(error) => Err(error),
     };
     match saved {
-        Ok(_) => Ok(done(ACCOUNTS.page, "modifie")?.into_response()),
+        Ok(_) => {
+            let changes = [
+                ("roles", !same(&roles, &account.roles)),
+                (
+                    "permissions",
+                    !same(&permissions, &account.direct_permissions),
+                ),
+            ];
+            let changes = changes.iter().filter(|(_, is_changed)| *is_changed);
+            let fields: Vec<_> = changes.map(|(name, _)| *name).collect();
+            if !fields.is_empty() {
+                here.note(&visit, Action::Change, id, &account.email, &fields)
+                    .await;
+            }
+            Ok(done(ACCOUNTS.page, "modifie")?.into_response())
+        }
         Err(error) => {
             let form = state.clone().refused(error.clone());
             let page = here.account_page(&visit, shell, account, form).await?;
             again(state, error, |_| page)
         }
     }
+}
+
+/// Compare sans tenir compte de l'ordre.
+pub(crate) fn same(one: &[String], other: &[String]) -> bool {
+    one.len() == other.len() && one.iter().all(|text| other.contains(text))
 }

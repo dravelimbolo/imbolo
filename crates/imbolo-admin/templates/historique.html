@@ -1,0 +1,17 @@
+{% extends "cadre.html" %}
+{% block titre %}{{ shell.frame.t("Historique") }}{% endblock %}
+{% block retour %}<a class="retour" href="{{ item }}">{% call ui::icone("arrow-left") %}{% endcall %}{{ title }}</a>{% endblock %}
+{% block contenu %}
+<div class="titre"><h1>{{ shell.frame.t("Historique") }}</h1></div>
+{% if lines.is_empty() %}
+<div class="vide">{% call ui::icone("history") %}{% endcall %}<p>{{ shell.frame.t("Aucune action notée pour le moment.") }}</p></div>
+{% else %}
+<ol class="historique">
+  {% for ligne in lines %}
+  <li>{% call ui::icone(ligne.icon) %}{% endcall %}<div><strong>{{ ligne.action }}</strong>{% if !ligne.fields.is_empty() %} : {{ ligne.fields }}{% endif %}<p>{{ ligne.at }}, {{ ligne.email }}</p></div></li>
+  {% endfor %}
+</ol>
+{% include "pages.html" %}
+{% endif %}
+<p class="aide">{{ shell.frame.t("Seules les actions faites dans cet espace sont notées, pendant un an.") }}</p>
+{% endblock %}

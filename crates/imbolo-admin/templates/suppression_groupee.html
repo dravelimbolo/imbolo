@@ -1,0 +1,25 @@
+{% extends "cadre.html" %}
+{% block titre %}{{ shell.frame.t("Supprimer") }}{% endblock %}
+{% block retour %}<a class="retour" href="{{ list }}">{% call ui::icone("arrow-left") %}{% endcall %}{{ shell.frame.t("Revenir à la liste") }}</a>{% endblock %}
+{% block contenu %}
+<div class="etroite">
+  {% if items[0].problem.is_empty() %}
+  <h1>{% if items.len() == 1 %}{{ shell.with("Supprimer « {} » ?", items[0].title) }}{% else %}{{ shell.with("Supprimer ces {} éléments ?", items.len()) }}{% endif %}</h1>
+  {% else %}
+  <h1>{{ shell.frame.t("Certains éléments restent") }}</h1>
+  <p>{% if done == 0 %}{{ shell.frame.t("Aucun élément n'est supprimé.") }}{% else %}{{ shell.with("Éléments supprimés : {}", done) }}{% endif %}</p>
+  {% endif %}
+  <ul class="choisis">
+    {% for element in items %}<li><strong>{{ element.title }}</strong>{% if !element.problem.is_empty() %}<span class="faute">{% call ui::icone("circle-alert") %}{% endcall %}{{ shell.frame.t(element.problem) }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if items[0].problem.is_empty() %}
+  <p>{{ shell.frame.t(warning) }}</p>
+  <form class="actions" method="post" action="{{ list }}/suppression-groupee">
+    {% for element in items %}<input type="hidden" name="id" value="{{ element.id }}">{% endfor %}
+    <button class="bouton destructif" type="submit">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</button>
+    <a class="bouton" href="{{ list }}">{{ shell.frame.t("Annuler") }}</a>
+  </form>
+  {% else %}<p><a class="bouton principal" href="{{ list }}">{{ shell.frame.t("Revenir à la liste") }}</a></p>{% endif %}
+</div>
+{% endblock %}

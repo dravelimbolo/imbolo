@@ -54,7 +54,7 @@
     {% if is_short %}
     <ul class="tuiles">
       {% for ligne in rows %}
-      <li><a href="{{ ligne.page }}"><span class="dessin">{% call ui::icone(shell.frame.item_icon(ligne.title, icon)) %}{% endcall %}</span><span class="tuile-texte"><strong>{{ ligne.title }}</strong>
+      <li>{% if can_choose %}<label class="choisir"><input type="checkbox" form="selection" name="id" value="{{ ligne.key }}" aria-label="{{ shell.with("Choisir {}", ligne.title) }}"></label>{% endif %}<a href="{{ ligne.page }}"><span class="dessin">{% call ui::icone(shell.frame.item_icon(ligne.title, icon)) %}{% endcall %}</span><span class="tuile-texte"><strong>{{ ligne.title }}</strong>
         {% for cellule in ligne.cells %}{% if !loop.first && !cellule.is_empty() %}<span>{% if columns[loop.index0].is_number() %}{{ shell.frame.t(columns[loop.index0].label) }} : {% endif %}{% call ui::valeur(cellule, false) %}{% endcall %}</span>{% endif %}{% endfor %}</span>{% if can_edit %}{% call ui::icone("pencil") %}{% endcall %}{% endif %}</a></li>
       {% endfor %}
     </ul>
@@ -62,6 +62,7 @@
     <div class="tableau" role="region" aria-label="{{ shell.frame.t(resource.title) }}" tabindex="0">
       <table class="lignes{% if has_images %} avec-image{% endif %}">
         <thead><tr>
+          {% if can_choose %}<td class="choisir"><input type="checkbox" id="tout-choisir" aria-label="{{ shell.frame.t("Choisir toute la page") }}" autocomplete="off" hidden></td>{% endif %}
           {% for champ in columns %}
           {% if resource.sorts.contains(&champ.name) %}<th scope="col"{% if champ.is_number() %} class="chiffre"{% endif %} aria-sort="{{ list.direction(champ.name) }}"><a href="{{ list.sorted(champ.name) }}">{{ shell.frame.t(champ.label) }}{% match list.direction(champ.name) %}{% when "ascending" %}{% call ui::icone("arrow-up") %}{% endcall %}{% when "descending" %}{% call ui::icone("arrow-down") %}{% endcall %}{% when _ %}{% call ui::icone("arrow-down-up") %}{% endcall %}{% endmatch %}</a></th>
           {% else %}<th scope="col"{% if champ.is_number() %} class="chiffre"{% endif %}>{{ shell.frame.t(champ.label) }}</th>{% endif %}
@@ -71,8 +72,9 @@
         <tbody>
           {% for ligne in rows %}
           <tr>
+            {% if can_choose %}<td class="choisir"><label><input type="checkbox" form="selection" name="id" value="{{ ligne.key }}" aria-label="{{ shell.with("Choisir {}", ligne.title) }}"></label></td>{% endif %}
             {% for cellule in ligne.cells %}
-            {% if loop.first %}<th scope="row"><a href="{{ ligne.page }}">{% if !ligne.image.is_empty() %}<img class="vignette" src="{{ ligne.image }}" alt="" loading="lazy">{% else if has_images %}<span class="vignette sans-image">{% call ui::icone(icon) %}{% endcall %}</span>{% else %}<span class="dessin">{% call ui::icone(icon) %}{% endcall %}</span>{% endif %}<span>{% if cellule.is_empty() %}{{ ligne.title }}{% else %}{% call ui::valeur(cellule, false) %}{% endcall %}{% endif %}</span></a></th>
+            {% if loop.first %}<th scope="row"><a{% if !ligne.page.is_empty() %} href="{{ ligne.page }}"{% endif %}>{% if !ligne.image.is_empty() %}<img class="vignette" src="{{ ligne.image }}" alt="" loading="lazy">{% else if has_images %}<span class="vignette sans-image">{% call ui::icone(icon) %}{% endcall %}</span>{% else %}<span class="dessin">{% call ui::icone(icon) %}{% endcall %}</span>{% endif %}<span>{% if cellule.is_empty() %}{{ ligne.title }}{% else %}{% call ui::valeur(cellule, false) %}{% endcall %}{% endif %}</span></a></th>
             {% else %}<td{% if columns[loop.index0].is_number() %} class="chiffre"{% endif %}>{% if !cellule.is_empty() && !columns[loop.index0].icon().is_empty() %}{% call ui::icone(columns[loop.index0].icon()) %}{% endcall %}{% endif %}{% call ui::valeur(cellule, false) %}{% endcall %}</td>{% endif %}
             {% endfor %}
             {% if can_edit %}<td class="geste" aria-hidden="true"><span>{% call ui::icone("pencil") %}{% endcall %}{{ shell.frame.t("Modifier") }}</span></td>{% endif %}
@@ -82,15 +84,12 @@
       </table>
     </div>
     {% endif %}
-    <nav class="pages" aria-label="{{ shell.frame.t("Pages") }}">
-      <p>{{ shell.frame.t(span.text()) }}</p>
-      {% if !span.is_alone() %}
-      {% if !span.previous.is_empty() %}<a class="bouton borde precedent" href="{{ span.previous }}" rel="prev">{% call ui::icone("arrow-left") %}{% endcall %}{{ shell.frame.t("Précédent") }}</a>{% endif %}
-      <ul>
-        {% for page in span.links %}{% if page.address.is_empty() %}<li aria-hidden="true">…</li>{% else %}<li><a href="{{ page.address }}"{% if page.is_current %} aria-current="page"{% endif %} aria-label="{{ shell.with("Page {}", page.number) }}">{{ page.number }}</a></li>{% endif %}{% endfor %}
-      </ul>
-      {% if !span.next.is_empty() %}<a class="bouton borde suivant" href="{{ span.next }}" rel="next">{{ shell.frame.t("Suivant") }}{% call ui::icone("arrow-right") %}{% endcall %}</a>{% endif %}
-      {% endif %}
-    </nav>
+    {% if can_choose %}
+    <form class="selection" id="selection" action="{{ resource.page }}/suppression-groupee">
+      <button class="bouton destructif" type="submit">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer la sélection") }}</button>
+    </form>
+    <script src="/administration/fichiers/selection.js" defer></script>
+    {% endif %}
+    {% include "pages.html" %}
   {% endif %}
 {% endblock %}

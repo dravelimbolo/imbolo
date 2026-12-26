@@ -5,7 +5,8 @@
 {% block contenu %}
 <div class="titre">
   <h1>{% if name.is_empty() %}{{ shell.frame.t("Créer un groupe") }}{% else %}{{ name }}{% endif %}</h1>
-  {% if !name.is_empty() %}<a class="bouton ecart" href="{{ resource.page }}/{{ name }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
+  {% if !name.is_empty() %}<div class="gestes-titre"><a class="bouton" href="{{ resource.page }}/{{ name }}/historique">{% call ui::icone("history") %}{% endcall %}{{ shell.frame.t("Historique") }}</a>
+  <a class="bouton ecart" href="{{ resource.page }}/{{ name }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a></div>{% endif %}
 </div>
 {% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
 <form method="post" action="{{ resource.page }}/{% if name.is_empty() %}ajouter{% else %}{{ name }}{% endif %}">
