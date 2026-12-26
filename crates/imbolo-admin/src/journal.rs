@@ -1,16 +1,14 @@
-//! Journal : actions notées par les écrans, historique d'un élément et derniers éléments modifiés.
+//! Journal : historique d'un élément et derniers éléments modifiés.
 //!
-//! Il aide à comprendre : une panne du journal n'annule jamais l'action déjà faite.
-
-use std::fmt::Display;
+//! Les écrans n'y écrivent pas : chacun appelle l'API, qui note elle-même l'action.
 
 use askama::Template;
 use axum::extract::State;
-use axum::http::Method;
 use imbolo_runtime::Result;
 use imbolo_runtime::access::{ADMINISTRATOR, Access, Routes};
 use imbolo_runtime::input::{FormState, Path, Query};
-use imbolo_runtime::page::{Frame, List, Page, Sent, Span, Visit};
+use imbolo_runtime::journal::Action;
+use imbolo_runtime::page::{Frame, List, Page, Span, Visit};
 use imbolo_runtime::time::Instant;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,24 +24,6 @@ const RECENT: usize = 4;
 /// Actions relues pour les trouver.
 const SEARCHED: u64 = 50;
 
-/// Ce qui vient d'être fait.
-#[derive(Clone, Copy)]
-pub(crate) enum Action {
-    Addition,
-    Change,
-    Removal,
-}
-
-impl Action {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Addition => "ajout",
-            Self::Change => "modification",
-            Self::Removal => "suppression",
-        }
-    }
-}
-
 /// Action lue dans le journal.
 #[derive(Deserialize)]
 struct Entry {
@@ -53,28 +33,6 @@ struct Entry {
     resource: String,
     element: String,
     fields: Vec<String>,
-}
-
-impl Here {
-    /// Note une action réussie. L'API connaît elle-même la personne et le moment.
-    pub(crate) async fn note(
-        &self,
-        visit: &Visit,
-        action: Action,
-        element: impl Display,
-        title: &str,
-        fields: &[&str],
-    ) {
-        let entry = json!({
-            "action": action.name(), "resource": self.resource.name,
-            "element": element.to_string(), "title": title, "fields": fields,
-        });
-        let site = &self.admin.0.site;
-        let noted = site.send(visit, Method::POST, JOURNAL.api, Sent::Json(entry));
-        if let Err(cause) = noted.await {
-            tracing::error!(%cause, "action absente du journal");
-        }
-    }
 }
 
 /// Élément modifié récemment par la personne.
@@ -243,10 +201,16 @@ pub(crate) fn present(admin: &Admin, frame: &Frame, entry: &mut Value) -> String
         return String::new();
     };
     entry["resource"] = frame.t(resource.title).into();
-    if entry["action"] == Action::Removal.name() {
+    let element = entry["element"].as_str().unwrap_or_default().to_owned();
+    if entry["title"] == "" {
+        entry["title"] = match element.as_str() {
+            "" => frame.t("Sans nom").into(),
+            element => format!("#{element}").into(),
+        };
+    }
+    if element.is_empty() || entry["action"] == Action::Removal.name() {
         return String::new();
     }
-    let element = entry["element"].as_str().unwrap_or_default();
     format!("{}/{element}", resource.page)
 }
 

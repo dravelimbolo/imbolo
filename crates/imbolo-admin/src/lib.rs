@@ -105,7 +105,8 @@ pub fn router(
         let pages = pages.merge(list::routes(resource.page));
         routes.merge(pages.with_state(Here { admin, resource }))
     });
-    let router = routes.into_router(guard);
+    // Chaque écran appelle l'API, qui note déjà : une action ne compte qu'une fois.
+    let router = routes.into_router(guard.without_journal());
     router.layer(from_fn_with_state(admin, door::present))
 }
 

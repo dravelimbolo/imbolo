@@ -11,7 +11,6 @@ use imbolo_runtime::page::{Sent, Visit, done};
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde_json::Value;
 
-use crate::journal::Action;
 use crate::resource::{Field, Resource};
 use crate::shell::Shell;
 use crate::{Here, OPEN, value};
@@ -67,11 +66,8 @@ impl Here {
         sent.await.map(drop)
     }
 
-    /// Note le changement, puis rouvre l'élément.
-    async fn back(&self, visit: &Visit, id: i64, name: &str) -> Result<Response> {
-        let item = self.item(visit, id).await?;
-        let title = value::title(self.resource, &item);
-        self.note(visit, Action::Change, id, &title, &[name]).await;
+    /// Rouvre l'élément.
+    fn back(&self, id: i64) -> Result<Response> {
         let page = format!("{}/{id}", self.resource.page);
         Ok(done(&page, "modifie")?.into_response())
     }
@@ -89,7 +85,7 @@ async fn replace(
         Err(error) => Err(error),
     };
     match sent {
-        Ok(()) => here.back(&visit, id, &name).await,
+        Ok(()) => here.back(id),
         Err(error) => here.refuse_file(&visit, shell, id, error).await,
     }
 }
@@ -103,5 +99,5 @@ async fn remove(
     let site = &here.admin.0.site;
     site.send(&visit, Method::DELETE, &path, Sent::Nothing)
         .await?;
-    here.back(&visit, id, &name).await
+    here.back(id)
 }

@@ -10,7 +10,6 @@ use imbolo_runtime::page::{Page, Sent, Visit, done};
 use imbolo_runtime::{ErrorKind, Result};
 use serde_json::Value;
 
-use crate::journal::Action;
 use crate::resource::{Field, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell};
@@ -97,11 +96,7 @@ async fn delete(
         .send(&visit, Method::DELETE, &path, Sent::Nothing)
         .await
     {
-        Ok(_) => {
-            let title = value::title(here.resource, &item);
-            here.note(&visit, Action::Removal, id, &title, &[]).await;
-            Ok(done(here.resource.page, "supprime")?.into_response())
-        }
+        Ok(_) => Ok(done(here.resource.page, "supprime")?.into_response()),
         // Un autre élément en dépend : la personne doit savoir pourquoi rien n'a changé.
         Err(error) if matches!(error.kind, ErrorKind::Conflict | ErrorKind::Invalid) => {
             let status = error.kind.status();

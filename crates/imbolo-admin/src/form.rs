@@ -13,7 +13,6 @@ use serde_json::Value;
 
 use crate::file::Attached;
 use crate::input::{Input, Shape};
-use crate::journal::Action;
 use crate::resource::{Field, Kind, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell, Reader};
@@ -238,13 +237,7 @@ async fn create(
     let site = &here.admin.0.site;
     let sent = site.send(&visit, Method::POST, here.resource.api, received.body()?);
     match sent.await {
-        Ok(answer) => {
-            let item = &answer.content;
-            let title = value::title(here.resource, item);
-            here.note(&visit, Action::Addition, &item["id"], &title, &[])
-                .await;
-            received.next(here.resource, &item["id"], "cree")
-        }
+        Ok(answer) => received.next(here.resource, &answer.content["id"], "cree"),
         Err(error) => here.refuse(&visit, shell, &received, error, None).await,
     }
 }
@@ -277,18 +270,7 @@ async fn update(
         .site
         .send(&visit, Method::PUT, &path, received.body()?);
     match sent.await {
-        Ok(_) => {
-            let zone = &shell.frame.zone;
-            let state = received.state();
-            let changed = different(resource, &item, &state, zone);
-            let fields: Vec<_> = changed.map(|field| field.name).collect();
-            // Enregistrer sans rien changer n'apprend rien à personne.
-            if !fields.is_empty() {
-                let title = value::title(resource, &item);
-                here.note(&visit, Action::Change, id, &title, &fields).await;
-            }
-            received.next(resource, &id.into(), "modifie")
-        }
+        Ok(_) => received.next(resource, &id.into(), "modifie"),
         Err(error) => here.refuse(&visit, shell, &received, error, saved).await,
     }
 }

@@ -13,7 +13,6 @@ use imbolo_runtime::{Error, ErrorKind, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::journal::Action;
 use crate::resource::{Field, Kind, Resource, Rules, SEARCH};
 use crate::rights::{self, Grid};
 use crate::shell::Shell;
@@ -52,7 +51,7 @@ pub(crate) const GROUPS: Resource = Resource {
     ],
     ..ACCOUNTS
 };
-/// Le code n'écrit dans le journal qu'après une action : aucun écran ne le modifie.
+/// L'API écrit elle-même dans le journal après une action : aucun écran ne le modifie.
 pub(crate) const JOURNAL: Resource = Resource {
     name: "auth.journal",
     title: "Journal",
@@ -178,7 +177,6 @@ async fn create(
     shell: Shell,
     Form { state, content }: Form<NewAccount>,
 ) -> Result<Response> {
-    let email = state.value("email").trim().to_lowercase();
     let created = match content {
         Ok(NewAccount { email, password }) => {
             let account = Sent::Json(json!({ "email": email, "password": password }));
@@ -190,7 +188,6 @@ async fn create(
     match created {
         Ok(answer) => {
             let id = &answer.content["id"];
-            here.note(&visit, Action::Addition, id, &email, &[]).await;
             let page = format!("{}/{id}", ACCOUNTS.page);
             Ok(done(&page, "cree")?.into_response())
         }
@@ -295,31 +292,11 @@ async fn update(
         Err(error) => Err(error),
     };
     match saved {
-        Ok(_) => {
-            let changes = [
-                ("roles", !same(&roles, &account.roles)),
-                (
-                    "permissions",
-                    !same(&permissions, &account.direct_permissions),
-                ),
-            ];
-            let changes = changes.iter().filter(|(_, is_changed)| *is_changed);
-            let fields: Vec<_> = changes.map(|(name, _)| *name).collect();
-            if !fields.is_empty() {
-                here.note(&visit, Action::Change, id, &account.email, &fields)
-                    .await;
-            }
-            Ok(done(ACCOUNTS.page, "modifie")?.into_response())
-        }
+        Ok(_) => Ok(done(ACCOUNTS.page, "modifie")?.into_response()),
         Err(error) => {
             let form = state.clone().refused(error.clone());
             let page = here.account_page(&visit, shell, account, form).await?;
             again(state, error, |_| page)
         }
     }
-}
-
-/// Compare sans tenir compte de l'ordre.
-pub(crate) fn same(one: &[String], other: &[String]) -> bool {
-    one.len() == other.len() && one.iter().all(|text| other.contains(text))
 }

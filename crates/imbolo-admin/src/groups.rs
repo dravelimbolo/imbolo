@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::Here;
-use crate::accounts::{Boxes, ONLY_ADMINISTRATOR, RESOURCES, same};
+use crate::accounts::{Boxes, ONLY_ADMINISTRATOR, RESOURCES};
 use crate::delete::DeletePage;
-use crate::journal::{self, Action};
+use crate::journal;
 use crate::resource::Resource;
 use crate::rights::{self, Grid};
 use crate::shell::Shell;
@@ -129,11 +129,7 @@ async fn create(
         Err(error) => Err(error),
     };
     match created {
-        Ok(_) => {
-            let name = state.value("name");
-            here.note(&visit, Action::Addition, name, name, &[]).await;
-            Ok(done(PAGE, "cree")?.into_response())
-        }
+        Ok(_) => Ok(done(PAGE, "cree")?.into_response()),
         Err(error) => {
             let form = state.clone().refused(error.clone());
             let page = here.group_page(&visit, shell, form, String::new()).await?;
@@ -163,16 +159,10 @@ async fn update(
     let group = find(&here, &visit, &name).await?;
     let scopes = rights::scopes(&here.admin, &visit).await?;
     let chosen = rights::chosen(&scopes, &state);
-    let is_changed = !same(&chosen, &group.permissions);
     let rights = Sent::Json(json!({ "permissions": chosen }));
     let path = format!("{API}/{}/droits", group.name);
     let site = &here.admin.0.site;
     site.send(&visit, Method::PUT, &path, rights).await?;
-    if is_changed {
-        let name = &group.name;
-        here.note(&visit, Action::Change, name, name, &["permissions"])
-            .await;
-    }
     Ok(done(PAGE, "modifie")?.into_response())
 }
 
@@ -199,7 +189,5 @@ async fn delete(
     let site = &here.admin.0.site;
     site.send(&visit, Method::DELETE, &path, Sent::Nothing)
         .await?;
-    here.note(&visit, Action::Removal, &group.name, &group.name, &[])
-        .await;
     Ok(done(PAGE, "supprime")?.into_response())
 }
