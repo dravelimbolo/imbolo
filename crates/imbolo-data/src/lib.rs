@@ -8,6 +8,8 @@ pub mod files;
 pub mod join;
 pub mod links;
 pub mod migration;
+#[cfg(feature = "mongodb")]
+pub mod mongo;
 mod retry;
 pub mod search;
 pub mod tasks;

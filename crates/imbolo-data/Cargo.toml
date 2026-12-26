@@ -8,9 +8,14 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 
+[features]
+# Stockage dans MongoDB, demandé par les modules qui s'en servent.
+mongodb = ["dep:mongodb"]
+
 [dependencies]
 async-trait.workspace = true
 imbolo-runtime.workspace = true
+mongodb = { workspace = true, optional = true }
 sea-orm.workspace = true
 sea-orm-migration.workspace = true
 serde.workspace = true
