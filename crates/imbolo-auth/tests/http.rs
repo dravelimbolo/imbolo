@@ -41,15 +41,23 @@ struct App {
 
 const SEE: &str = "catalogue.produits.voir";
 const ADD: &str = "catalogue.produits.ajouter";
+/// Tous lisent les catégories : aucun droit `voir` ne s'accorde.
+const CHANGE_CATEGORIES: &str = "catalogue.categories.modifier";
 
 /// Réglages d'une application où chacun peut s'inscrire.
 fn open() -> Settings {
     Settings {
         open_registration: true,
-        permissions: &[Scope {
-            title: "Produits",
-            permissions: &[SEE, ADD],
-        }],
+        permissions: &[
+            Scope {
+                title: "Produits",
+                permissions: &[SEE, ADD],
+            },
+            Scope {
+                title: "Catégories",
+                permissions: &[CHANGE_CATEGORIES],
+            },
+        ],
         ..Settings::default()
     }
 }
@@ -369,7 +377,10 @@ async fn refuses_wrong_groups(app: &mut App) {
     let (_, scopes) = app.call("GET", "/droits", Value::Null).await;
     assert_eq!(
         scopes,
-        json!([{ "title": "Produits", "permissions": [SEE, ADD] }])
+        json!([
+            { "title": "Produits", "permissions": [SEE, ADD] },
+            { "title": "Catégories", "permissions": [CHANGE_CATEGORIES] },
+        ])
     );
     for (name, permission) in [
         ("admin", SEE),

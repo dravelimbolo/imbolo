@@ -99,7 +99,7 @@ Chaque écriture faite dans l'espace est notée : la personne, le moment, l'él�
 | Où | Ce que l'on lit | Pour qui |
 |---|---|---|
 | Accueil, « Reprendre » | Ses quatre derniers éléments, s'ils existent encore | Chacun |
-| Bouton « Historique » d'un élément | Les actions sur cet élément | Droit `voir` de la ressource |
+| Bouton « Historique » d'un élément | Les actions sur cet élément | Droit `voir` de la ressource, ou un autre droit sur elle si tous la lisent |
 | Comptes et droits, « Journal » | Toutes les actions | Rôle `admin` |
 
 Le journal est dans la base du module `auth`, table `auth_journal`. Un projet qui existe déjà la reçoit avec `fw migrate`. Une action est effacée après un an. L'adresse de la personne reste lisible dans ses actions même si son compte est supprimé.

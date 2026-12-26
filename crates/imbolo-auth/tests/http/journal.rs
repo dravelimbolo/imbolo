@@ -3,7 +3,7 @@
 use imbolo_data::sea_orm::{ConnectionTrait, DatabaseConnection};
 use serde_json::{Value, json};
 
-use super::{App, PASSWORD, SEE};
+use super::{App, CHANGE_CATEGORIES, PASSWORD, SEE};
 
 const ADMINISTRATOR: &str = "ada@exemple.fr";
 const MEMBER: &str = "paul@exemple.fr";
@@ -74,7 +74,7 @@ async fn follows_permissions(app: &mut App, database: &DatabaseConnection, id: &
     let changed = deed("modification", "1", &json!(["nom", "prix"]));
     expect(app, "GET", "/journal?mine=true", Value::Null, 403).await;
     expect(app, "POST", "/journal", changed.clone(), 403).await;
-    for right in ["administration.ouvrir", SEE] {
+    for right in ["administration.ouvrir", SEE, CHANGE_CATEGORIES] {
         let insert = format!(
             "INSERT INTO auth_account_permissions (account_id, permission) VALUES ({id}, '{right}')"
         );
@@ -84,6 +84,7 @@ async fn follows_permissions(app: &mut App, database: &DatabaseConnection, id: &
     for (path, expected) in [
         ("/journal", (403, 0)),
         ("/journal?resource=ventes.clients", (403, 0)),
+        ("/journal?resource=catalogue.categories", (200, 0)),
         ("/journal?mine=true", (200, 1)),
         ("/journal?resource=catalogue.produits", (200, 3)),
         ("/journal?resource=catalogue.produits&element=2", (200, 0)),
