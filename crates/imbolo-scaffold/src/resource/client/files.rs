@@ -85,35 +85,5 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{react_file_routes}}", each(REACT_ROUTE)),
         ("{{vue_file_routes}}", each(VUE_ROUTE)),
         ("{{angular_file_routes}}", each(ANGULAR_ROUTE)),
-        (
-            "{{react_file_headers}}",
-            each("      <th scope=\"col\">{t(\"{label}\")}</th>\n"),
-        ),
-        (
-            "{{react_file_cells}}",
-            each(
-                "      <td><Link to={`/{{module}}/{{plural}}/${item.id}/{name}`}>{item.{name}?.name ?? t(\"Aucun fichier\")}</Link></td>\n",
-            ),
-        ),
-        (
-            "{{vue_file_headers}}",
-            each("        <th scope=\"col\">{{ t(\"{label}\") }}</th>\n"),
-        ),
-        (
-            "{{vue_file_cells}}",
-            each(
-                "        <td><RouterLink :to=\"`${PATH}/${item.id}/{name}`\">{{ item.{name}?.name ?? t(\"Aucun fichier\") }}</RouterLink></td>\n",
-            ),
-        ),
-        (
-            "{{angular_file_headers}}",
-            each("        <th scope=\"col\">{{ t(\"{label}\") }}</th>\n"),
-        ),
-        (
-            "{{angular_file_cells}}",
-            each(
-                "          <td><a [routerLink]=\"[path, item.id, '{name}']\">{{ item.{name}?.name ?? t(\"Aucun fichier\") }}</a></td>\n",
-            ),
-        ),
     ]
 }

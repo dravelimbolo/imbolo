@@ -5,6 +5,7 @@ const form = async () => (await import("./formulaire")).Formulaire;
 
 const screen: Screen = {
   title: t("{{title}}"),
+  icon: "{{resource_icon}}",
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
 {{screen_permission}}  routes: [
@@ -23,6 +24,11 @@ const screen: Screen = {
       path: ":id",
       title: `${t("{{label}}")} : ${t("modification")} | {{project}}`,
       loadComponent: form,
+    },
+    {
+      path: ":id/fiche",
+      title: `${t("{{label}}")} | {{project}}`,
+      loadComponent: async () => (await import("./fiche")).Fiche,
     },
     {
       path: ":id/suppression",

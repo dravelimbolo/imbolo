@@ -1,20 +1,46 @@
 import { expect, test } from "vitest";
 
-{{input_import}}import { {{test_events}}open, screen, waitFor } from "../../../test/app";
+{{input_import}}import { {{test_events}}open, screen, waitFor, within } from "../../../test/app";
 
 const PATH = "/{{module}}/{{plural}}";
 const ITEM = { id: 3, {{json_sample}}{{item_links}} };
 const ADMIN = { id: 1, roles: ["admin"], permissions: [] };
 
-test("liste les éléments et leurs actions", async () => {
+/** Lien vers la fiche, présent dans chaque forme de liste. */
+const sheet = () =>
+  waitFor(() => {
+    const isSheet = (link: HTMLElement) =>
+      link.getAttribute("href")?.endsWith(`${PATH}/3/fiche`);
+    const link = screen.getAllByRole("link").find(isSheet);
+    if (!link) throw new Error("aucun lien vers la fiche");
+    return link;
+  });
+const menu = () =>
+  within(screen.getByRole("navigation", { name: "Menu principal" }));
+
+test("liste les éléments et leurs pages", async () => {
   open(PATH, {
     "GET /auth/moi": [200, ADMIN],
     [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "21" }],
   });
-  await screen.findByRole("link", { name: "Modifier l'élément 3" });
+  await sheet();
   screen.getByRole("link", { name: "Ajouter un élément" });
-  screen.getByText("{{title}}, page 1 sur 2");
+{{row_actions_test}}  screen.getByText("1 à 20 sur 21");
   screen.getByRole("link", { name: "Page suivante" });
+  const current = screen.getByRole("link", { name: "Page 1" });
+  expect(current.getAttribute("aria-current")).toBe("page");
+});
+
+test("ouvre la fiche, qui porte les actions", async () => {
+  const { user } = open(PATH, {
+    "GET /auth/moi": [200, ADMIN],
+    [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "1" }],
+    [`GET ${PATH}/3`]: [200, ITEM],
+  });
+  await user.click(await sheet());
+  await screen.findByRole("article");
+  screen.getByRole("link", { name: "Modifier" });
+  screen.getByRole("link", { name: "Supprimer" });
 });
 {{reader_test}}
 test("montre l'erreur de chaque champ, puis enregistre", async () => {
@@ -32,7 +58,7 @@ test("montre l'erreur de chaque champ, puis enregistre", async () => {
   });
   const submit = { name: "Enregistrer l'élément" };
   await screen.findByRole("button", submit);
-  const section = screen.getByRole("link", { name: "{{title}}" });
+  const section = menu().getByRole("link", { name: "{{title}}" });
   expect(section.getAttribute("aria-current")).toBe("page");
 {{fill}}  await user.click(screen.getByRole("button", submit));
   await screen.findByRole("alert");

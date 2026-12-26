@@ -1,6 +1,6 @@
 //! Recherche, ordre et filtres des listes, dans les trois clients.
 
-use super::super::search::{filters, has_form, has_text, is_sortable};
+use super::super::search::{filters, has_form, has_text};
 use super::super::{Field, FieldType, Resource};
 use super::choices::variable;
 use super::{choices_list, when};
@@ -35,13 +35,13 @@ export function Filtres({ values }: { values: Parameters }) {
 }
 ";
 const REACT_SEARCH: &str = "
-interface RechercheProps {
+interface CriteresProps {
   criteria: Criteria;
   /** Absent pendant le chargement. */
   total?: number;
 }
 
-function Recherche({ criteria, total }: RechercheProps) {
+function Criteres({ criteria, total }: CriteresProps) {
   const navigate = useNavigate();
   const search = (form: FormData) =>
     navigate(withParameters(PATH, criteria.searched(form)));
@@ -55,13 +55,23 @@ function Recherche({ criteria, total }: RechercheProps) {
         void search(new FormData(event.currentTarget));
       }}
     >
-      <Filtres values={criteria.values} />
-      <Bouton genre=\"secondaire\">{t(\"Rechercher\")}</Bouton>
-    </form>
+{text}{filters}    </form>
   );
 }
 ";
-const REACT_FORM: &str = "      <Recherche
+const REACT_TEXT: &str =
+    "      <Recherche libelle={t(\"Texte à chercher\")} valeur={criteria.values.search} />
+";
+/// Les filtres restent repliés tant qu'aucun ne sert.
+const REACT_FOLDED: &str = "      <details className=\"volet\" open={criteria.isNarrowed}>
+        <summary>{t(\"Filtres\")}</summary>
+        <div className=\"volet-champs\">
+          <Filtres values={criteria.values} />
+          <Bouton genre=\"secondaire\">{t(\"Appliquer\")}</Bouton>
+        </div>
+      </details>
+";
+const REACT_FORM: &str = "      <Criteres
         key={JSON.stringify(criteria.values)}
         criteria={criteria}
         total={data?.total}
@@ -74,8 +84,17 @@ const VUE_FORM: &str = "  <form
     role=\"search\"
     @submit=\"search(sent($event))\"
   >
-{inputs}    <Bouton genre=\"secondaire\">{{ t(\"Rechercher\") }}</Bouton>
-  </form>
+{text}{filters}  </form>
+";
+const VUE_TEXT: &str =
+    "    <Recherche :libelle=\"t('Texte à chercher')\" :valeur=\"criteria.values.search\" />
+";
+const VUE_FOLDED: &str = "    <details class=\"volet\" :open=\"criteria.isNarrowed\">
+      <summary>{{ t(\"Filtres\") }}</summary>
+      <div class=\"volet-champs\">
+{inputs}        <Bouton genre=\"secondaire\">{{ t(\"Appliquer\") }}</Bouton>
+      </div>
+    </details>
 ";
 const VUE_SEARCH: &str = "const search = (form: FormData) =>
   router.push({ path: PATH, query: criteria.value.searched(form) });
@@ -84,10 +103,19 @@ const ANGULAR_FORM: &str = "@if (!list.data() || items().length > 0 || criteria(
   <!-- Une nouvelle adresse remplit de nouveau le formulaire. -->
   @for (values of [criteria().values]; track formKey()) {
     <form class=\"filtres\" role=\"search\" (submit)=\"search($event)\">
-{inputs}      <button appBouton genre=\"secondaire\">{{ t(\"Rechercher\") }}</button>
-    </form>
+{text}{filters}    </form>
   }
 }
+";
+const ANGULAR_TEXT: &str =
+    "      <app-recherche [libelle]=\"t('Texte à chercher')\" [valeur]=\"values['search']\" />
+";
+const ANGULAR_FOLDED: &str = "      <details class=\"volet\" [open]=\"criteria().isNarrowed\">
+        <summary>{{ t(\"Filtres\") }}</summary>
+        <div class=\"volet-champs\">
+{inputs}          <button appBouton genre=\"secondaire\">{{ t(\"Appliquer\") }}</button>
+        </div>
+      </details>
 ";
 const ANGULAR_SEARCH: &str = "  protected readonly flagOf = flagOf;
   protected readonly numberOf = numberOf;
@@ -105,6 +133,18 @@ fn each(resource: &Resource, line: impl Fn(&Field) -> String) -> String {
     filters(resource).map(line).collect()
 }
 
+fn has_filters(resource: &Resource) -> bool {
+    filters(resource).next().is_some()
+}
+
+/// Formulaire complet : le texte à chercher, puis les filtres repliés.
+fn form(resource: &Resource, template: &str, text: &str, folded: &str, inputs: &str) -> String {
+    let folded = folded.replace("{inputs}", inputs);
+    let form = template.replace("{text}", &when(has_text(resource), text));
+    let form = form.replace("{filters}", &when(has_filters(resource), &folded));
+    when(has_form(resource), &form)
+}
+
 fn is_link(field: &Field) -> bool {
     field.target.is_some()
 }
@@ -113,11 +153,11 @@ fn is_link(field: &Field) -> bool {
 fn components(resource: &Resource) -> Vec<&'static str> {
     let has = |kind| filters(resource).any(|field| field.kind == kind);
     let found = [
-        (has_form(resource), "Bouton"),
-        (has_text(resource), "Champ"),
+        (has_filters(resource), "Bouton"),
         (filters(resource).any(is_link), "Choix"),
         (has(FieldType::Text), "ListeDeroulante"),
         (has(FieldType::Boolean), "OuiNon"),
+        (has_text(resource), "Recherche"),
     ];
     let found = found.into_iter().filter(|(is_used, _)| *is_used);
     found.map(|(_, name)| name).collect()
@@ -126,7 +166,7 @@ fn components(resource: &Resource) -> Vec<&'static str> {
 /// Composants des saisies d'une ressource et de sa recherche.
 pub(super) fn with_fields(resource: &Resource) -> Vec<&'static str> {
     let mut found = components(resource);
-    found.retain(|name| *name != "Bouton");
+    found.retain(|name| !["Bouton", "Recherche"].contains(name));
     found.extend(resource.components());
     found.sort_unstable();
     found.dedup();
@@ -167,7 +207,6 @@ fn react_filters(resource: &Resource) -> String {
         let (name, choices) = (&field.name, variable(field));
         format!("  const {choices} = useQuery(choicesOf(\"{name}\", numberOf(values.{name})));\n")
     });
-    let text = "      <Champ nom=\"search\" libelle={t(\"Texte à chercher\")} type=\"search\" valeur={values.search} filtre />\n";
     let inputs = each(resource, |field| {
         let (name, label) = (&field.name, field.label());
         let common = format!("nom=\"{name}\" libelle={{t(\"{label}\")}}");
@@ -185,7 +224,6 @@ fn react_filters(resource: &Resource) -> String {
             format!("      <OuiNon {common} valeur={{flagOf(values.{name})}} filtre />\n")
         }
     });
-    let inputs = when(has_text(resource), text) + &inputs;
     REACT_FILTERS
         .replace("{queries}", &queries)
         .replace("{inputs}", &inputs)
@@ -193,79 +231,44 @@ fn react_filters(resource: &Resource) -> String {
 
 fn react(resource: &Resource) -> Vec<(&'static str, String)> {
     let has_form = has_form(resource);
-    let is_sorted = resource.fields.iter().any(is_sortable);
-    let filters = react_filters(resource);
+    let has_filters = has_filters(resource);
     let mut read = readers(resource);
-    if has_form {
-        read.push("type Parameters");
-    }
-    if is_sorted {
-        read.extend(["type Criteria", "withParameters"]);
-    }
+    read.push("type Parameters");
     let import = format!(
         "import {{ {} }} from \"../../../api/criteria\";\n",
         read.join(", ")
     );
+    let search = form(resource, REACT_SEARCH, REACT_TEXT, REACT_FOLDED, "");
     vec![
-        ("{{react_filters}}", when(has_form, &filters)),
-        ("{{react_criteria_import}}", when(!read.is_empty(), &import)),
+        (
+            "{{react_filters}}",
+            when(has_filters, &react_filters(resource)),
+        ),
+        ("{{react_criteria_import}}", when(has_filters, &import)),
         (
             "{{react_link_import}}",
             when(
-                is_sorted || !resource.files.is_empty(),
+                !resource.files.is_empty(),
                 "import { Link } from \"react-router\";\n\n",
             ),
         ),
-        (
-            "{{react_headers_parameter}}",
-            when(is_sorted, "{ criteria }: { criteria: Criteria }"),
-        ),
-        (
-            "{{react_headers_attribute}}",
-            when(is_sorted, " criteria={criteria}"),
-        ),
-        ("{{react_search}}", when(has_form, REACT_SEARCH)),
+        ("{{react_search}}", search),
         ("{{react_form}}", when(has_form, REACT_FORM)),
         ("{{react_navigate}}", when(has_form, "useNavigate, ")),
-        ("{{react_button}}", when(has_form, "Bouton, ")),
-        ("{{react_fields}}", when(has_form, ", Filtres")),
+        ("{{react_button}}", when(has_filters, "Bouton, ")),
+        (
+            "{{react_search_component}}",
+            when(has_text(resource), ", Recherche"),
+        ),
+        (
+            "{{react_filters_import}}",
+            when(has_filters, "import { Filtres } from \"./Champs\";\n"),
+        ),
     ]
-}
-
-/// Titre d'une colonne, avec un lien qui la trie.
-pub(super) fn react_header(field: &Field) -> String {
-    let (name, label) = (&field.name, field.label());
-    if !is_sortable(field) {
-        return format!("      <th scope=\"col\">{{t(\"{label}\")}}</th>\n");
-    }
-    format!(
-        "      <th scope=\"col\" aria-sort={{criteria.direction(\"{name}\")}}><Link to={{withParameters(\"\", criteria.sorted(\"{name}\"))}}>{{t(\"{label}\")}}</Link></th>\n"
-    )
-}
-
-pub(super) fn vue_header(field: &Field) -> String {
-    let (name, label) = (&field.name, field.label());
-    if !is_sortable(field) {
-        return format!("        <th scope=\"col\">{{{{ t(\"{label}\") }}}}</th>\n");
-    }
-    format!(
-        "        <th scope=\"col\" :aria-sort=\"criteria.direction('{name}')\"><RouterLink :to=\"{{ path: PATH, query: criteria.sorted('{name}') }}\">{{{{ t(\"{label}\") }}}}</RouterLink></th>\n"
-    )
-}
-
-pub(super) fn angular_header(field: &Field) -> String {
-    let (name, label) = (&field.name, field.label());
-    if !is_sortable(field) {
-        return format!("        <th scope=\"col\">{{{{ t(\"{label}\") }}}}</th>\n");
-    }
-    format!(
-        "        <th scope=\"col\" [attr.aria-sort]=\"criteria().direction('{name}')\"><a [routerLink]=\"path\" [queryParams]=\"criteria().sorted('{name}')\">{{{{ t(\"{label}\") }}}}</a></th>\n"
-    )
 }
 
 fn vue(resource: &Resource) -> Vec<(&'static str, String)> {
     let has_form = has_form(resource);
-    let text = "    <Champ nom=\"search\" :libelle=\"t('Texte à chercher')\" type=\"search\" :valeur=\"criteria.values.search\" filtre />\n";
     let inputs = each(resource, |field| {
         let (name, label) = (&field.name, field.label());
         let common = format!("nom=\"{name}\" :libelle=\"t('{label}')\"");
@@ -283,7 +286,6 @@ fn vue(resource: &Resource) -> Vec<(&'static str, String)> {
             format!("    <OuiNon {common} :valeur=\"flagOf(criteria.values.{name})\" filtre />\n")
         }
     });
-    let inputs = when(has_text(resource), text) + &inputs;
     let queries = each(resource, |field| {
         if !is_link(field) {
             return String::new();
@@ -302,7 +304,7 @@ fn vue(resource: &Resource) -> Vec<(&'static str, String)> {
     vec![
         (
             "{{vue_form}}",
-            when(has_form, &VUE_FORM.replace("{inputs}", &inputs)),
+            form(resource, VUE_FORM, VUE_TEXT, VUE_FOLDED, &inputs),
         ),
         ("{{vue_search}}", when(has_form, VUE_SEARCH) + &queries),
         ("{{vue_router}}", when(has_form, ", useRouter")),
@@ -325,7 +327,6 @@ fn vue(resource: &Resource) -> Vec<(&'static str, String)> {
 
 fn angular(resource: &Resource) -> Vec<(&'static str, String)> {
     let has_form = has_form(resource);
-    let text = "      <app-champ nom=\"search\" [libelle]=\"t('Texte à chercher')\" type=\"search\" [valeur]=\"values['search']\" filtre />\n";
     let inputs = each(resource, |field| {
         let (name, label) = (&field.name, field.label());
         let common = format!("nom=\"{name}\" [libelle]=\"t('{label}')\"");
@@ -343,7 +344,6 @@ fn angular(resource: &Resource) -> Vec<(&'static str, String)> {
             format!("      <app-oui-non {common} [valeur]=\"flagOf(values['{name}'])\" filtre />\n")
         }
     });
-    let inputs = when(has_text(resource), text) + &inputs;
     let queries = each(resource, |field| {
         if !is_link(field) {
             return String::new();
@@ -362,7 +362,13 @@ fn angular(resource: &Resource) -> Vec<(&'static str, String)> {
     vec![
         (
             "{{angular_form}}",
-            when(has_form, &ANGULAR_FORM.replace("{inputs}", &inputs)),
+            form(
+                resource,
+                ANGULAR_FORM,
+                ANGULAR_TEXT,
+                ANGULAR_FOLDED,
+                &inputs,
+            ),
         ),
         ("{{angular_search}}", when(has_form, &search)),
         ("{{angular_list_choices}}", queries),

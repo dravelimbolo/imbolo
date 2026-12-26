@@ -17,23 +17,10 @@ export function Saisies({{errors_parameter}}: SaisiesProps) {
 }
 
 {{react_filters}}
-export function Entetes({{react_headers_parameter}}) {
-  return (
-    <>
-{{headers}}{{react_file_headers}}    </>
-  );
-}
-
-export function Cellules({ item }: { item: Item }) {
-  return (
-    <>
-{{cells}}{{react_file_cells}}    </>
-  );
-}
-
+{{react_content}}/** Toutes les valeurs, avant une suppression. */
 export function Details({ item }: { item: Item }) {
   return (
-    <dl className="carte">
+    <dl className="valeurs">
 {{details}}    </dl>
   );
 }

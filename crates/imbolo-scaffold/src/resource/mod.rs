@@ -11,6 +11,7 @@ mod field;
 mod files;
 mod inputs;
 mod labels;
+mod layout;
 mod links;
 mod pages;
 mod render;
@@ -29,6 +30,7 @@ pub use details::{Details, TextFormat};
 pub use field::{Field, FieldType};
 pub use files::{Attachment, Part};
 pub use labels::{Label, Labels};
+pub(crate) use layout::{Shape, shape};
 pub use target::Target;
 
 use crate::ScaffoldError;

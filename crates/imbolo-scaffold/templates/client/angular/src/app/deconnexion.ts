@@ -1,31 +1,29 @@
-import { Component, inject } from "@angular/core";
+import { Component, computed, inject } from "@angular/core";
 import { Router } from "@angular/router";
 import { injectMutation, QueryClient } from "@tanstack/angular-query";
 
 import { refreshLanguage, t } from "../api/language";
 import { signOut } from "../api/session";
-import { Bouton } from "../ui";
+import { Icone } from "../ui";
 
 @Component({
   selector: "app-deconnexion",
-  imports: [Bouton],
+  host: { class: "sans-boite" },
+  imports: [Icone],
   template: `
     <button
-      appBouton
-      genre="discret"
+      class="outil"
       type="button"
-      [enCours]="leave.isPending()"
+      [title]="label()"
+      [disabled]="leave.isPending()"
       (click)="leave.mutate()"
     >
-      {{
-        leave.isError() ? t("Réessayer de se déconnecter") : t("Se déconnecter")
-      }}
+      <svg appIcone nom="log-out"></svg>
+      <span [class.lu]="!leave.isError()">{{ label() }}</span>
     </button>
   `,
 })
 export class Deconnexion {
-  protected readonly t = t;
-
   private readonly queries = inject(QueryClient);
   private readonly router = inject(Router);
 
@@ -38,4 +36,9 @@ export class Deconnexion {
       refreshLanguage();
     },
   }));
+  protected readonly label = computed(() =>
+    this.leave.isError()
+      ? t("Réessayer de se déconnecter")
+      : t("Se déconnecter"),
+  );
 }

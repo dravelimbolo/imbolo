@@ -1,0 +1,26 @@
+<p class="retour">
+  <a [routerLink]="path"><svg appIcone nom="arrow-left"></svg>{{ t("{{title}}") }}</a>
+</p>
+@if (found.error(); as error) {
+  <app-alerte genre="erreur">{{ error.message }}</app-alerte>
+}
+@if (found.data(); as item) {
+  <article class="{{sheet_class}}">
+    {{angular_drawing}}
+    <div class="fiche-texte">
+      <h1>{{ nameOf(item) }}</h1>
+{{angular_sheet}}      @if (rights().change || rights().remove) {
+        <div class="actions">
+          @if (rights().change) {
+            <a appLienBouton [routerLink]="[path, item.id]"><svg appIcone nom="pencil"></svg>{{ t("Modifier") }}</a>
+          }
+          @if (rights().remove) {
+            <a appLienBouton genre="secondaire" [routerLink]="[path, item.id, 'suppression']"><svg appIcone nom="trash-2"></svg>{{ t("Supprimer") }}</a>
+          }
+        </div>
+      }
+    </div>
+  </article>
+} @else if (!found.error()) {
+  <p role="status">{{ t("Chargement…") }}</p>
+}

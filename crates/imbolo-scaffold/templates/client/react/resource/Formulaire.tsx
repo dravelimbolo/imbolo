@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
 {{errors_import}}import { t } from "../../../api/language";
 import type { Notice } from "../../../app/screen";
-import { Alerte, Bouton, LienBouton } from "../../../ui";
+import { Alerte, Bouton, Icone, LienBouton } from "../../../ui";
 import { Saisies } from "./Champs";
 import { type Item, read, save } from "./data";
 import { itemOf, KEY } from "./queries";
@@ -23,6 +23,12 @@ export function Formulaire() {
   return (
     <>
       <title>{`${title} | {{project}}`}</title>
+      <p className="retour">
+        <Link to={PATH}>
+          <Icone nom="arrow-left" />
+          {t("{{title}}")}
+        </Link>
+      </p>
       <h1>{title}</h1>
       {error && <Alerte genre="erreur">{error.message}</Alerte>}
       {isLoading && <p role="status">{t("Chargement…")}</p>}
@@ -47,7 +53,7 @@ function Saisie({ id, item }: { id: string | undefined; item?: Item }) {
   });
   return (
     <form
-      className="formulaire"
+      className="formulaire formulaire-large"
       onSubmit={(event) => {
         event.preventDefault();
         send.mutate(new FormData(event.currentTarget));

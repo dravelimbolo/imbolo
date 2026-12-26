@@ -3,18 +3,25 @@
 mod angular;
 mod choices;
 mod files;
+mod headers;
 mod react;
+mod screens;
 mod search;
+mod syntax;
 mod vue;
 
 use super::pages::label;
-use super::{Field, FieldType, Resource, TextFormat, rules};
+use super::{Field, FieldType, Resource, Shape, TextFormat, rules, shape};
 
 const ERRORS_IMPORT: &str = "import { fieldsOf } from \"../../../api/call\";\n";
 
 const INPUT_IMPORT: &str = "import { instantInput } from \"../../../api/display\";\n";
 
 const ROLE_IMPORT: &str = "import { rightsOn } from \"../../../api/session\";\nimport { useSession } from \"../../../app/session\";\n";
+const ROW_ACTIONS_TEST: &str = r#"  screen.getByText("{{title}}, page 1 sur 2");
+  screen.getByRole("link", { name: "Modifier l'élément 3" });
+  screen.getByRole("link", { name: "Supprimer l'élément 3" });
+"#;
 const READER_TEST: &str = r#"
 const member = (...actions: string[]) => ({
   id: 2,
@@ -23,13 +30,17 @@ const member = (...actions: string[]) => ({
 });
 
 test("montre seulement les actions permises", async () => {
-  open(PATH, {
+  const { user } = open(PATH, {
     "GET /auth/moi": [200, member("voir", "supprimer")],
     [`GET ${PATH}`]: [200, [ITEM], { "x-total-count": "1" }],
+    [`GET ${PATH}/3`]: [200, ITEM],
   });
-  await screen.findByRole("link", { name: "Supprimer l'élément 3" });
-  screen.getByRole("link", { name: "{{title}}" });
+  const link = await sheet();
+  menu().getByRole("link", { name: "{{title}}" });
   expect(screen.queryByRole("link", { name: /Modifier|Ajouter/ })).toBeNull();
+  await user.click(link);
+  await screen.findByRole("link", { name: "Supprimer" });
+  expect(screen.queryByRole("link", { name: "Modifier" })).toBeNull();
 });
 
 test("retire du menu un écran interdit", async () => {
@@ -78,6 +89,7 @@ impl Resource {
             .lines()
             .into_iter()
             .chain(files::values(self))
+            .chain(screens::values(self))
             .chain(search::values(self))
             .chain(choices::values(self));
         let values = values
@@ -115,6 +127,10 @@ impl Resource {
             ("{{input_import}}", when(self.has_instant(), INPUT_IMPORT)),
             ("{{field_error}}", self.field_error()),
             ("{{role_import}}", when(!self.is_public, ROLE_IMPORT)),
+            (
+                "{{row_actions_test}}",
+                when(shape(self) == Shape::Table, ROW_ACTIONS_TEST),
+            ),
             ("{{reader_test}}", when(!self.is_public, READER_TEST)),
         ]
     }

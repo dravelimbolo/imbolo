@@ -9,14 +9,14 @@ import {
 {{errors_import}}{{input_import}}import { sent } from "../../../api/form";
 import { t } from "../../../api/language";
 import type { Notice } from "../../../app/screen";
-import { Alerte, Bouton, {{components_import}}LienBouton } from "../../../ui";
+import { Alerte, Bouton, {{components_import}}Icone, LienBouton } from "../../../ui";
 import { read, save } from "./data";
 import { {{choices_of}}itemOf, KEY } from "./queries";
 
 /** Ajout ou modification, selon la présence d'un identifiant dans l'adresse. */
 @Component({
   selector: "app-{{module_kebab}}-{{plural_kebab}}-formulaire",
-  imports: [Alerte, Bouton, {{components_import}}LienBouton, RouterLink],
+  imports: [Alerte, Bouton, {{components_import}}Icone, LienBouton, RouterLink],
   templateUrl: "./formulaire.html",
 })
 export class Formulaire {

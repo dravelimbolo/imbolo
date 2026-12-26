@@ -6,7 +6,7 @@ import { App } from "../app/App";
 import { routes } from "../app/routes";
 import { fakeApi, type Replies } from "./api";
 
-export { fireEvent, screen, waitFor } from "@testing-library/react";
+export { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 /** Ouvre un écran devant une fausse API. Changer `replies` change la réponse suivante. */
 export function open(path: string, replies: Replies) {

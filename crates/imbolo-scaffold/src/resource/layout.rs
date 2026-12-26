@@ -1,6 +1,6 @@
-//! Ce que montre une liste et la fiche d'un élément, avec les deux syntaxes.
+//! Ce que montrent une liste et la fiche d'un élément, dans les pages et dans les clients.
 
-use super::{Field, FieldType, Resource, TextFormat, displayed, text};
+use super::{Field, FieldType, Resource, TextFormat};
 
 /// Au-delà, les colonnes serrées coupent les mots. La fiche montre le reste.
 const MAXIMUM_COLUMNS: usize = 5;
@@ -10,7 +10,7 @@ const MAXIMUM_TILE: usize = 2;
 const MAXIMUM_FACTS: usize = 2;
 
 /// Texte qui nomme un élément : le premier texte obligatoire.
-fn title_field(resource: &Resource) -> Option<&Field> {
+pub(super) fn title_field(resource: &Resource) -> Option<&Field> {
     resource.fields.iter().find(|field| {
         let format = field.details.format;
         field.kind == FieldType::Text
@@ -26,26 +26,9 @@ fn is_title(resource: &Resource, field: &Field) -> bool {
     title_field(resource).is_some_and(|title| title.name == field.name)
 }
 
-/// Nom d'un élément, ou son type et son numéro.
-pub(super) fn title(resource: &Resource) -> String {
-    title_field(resource).map_or_else(
-        || "{{ frame.t(\"{{label}}\") }} {{ item.id }}".to_owned(),
-        displayed,
-    )
-}
-
-/// Dessin d'un élément.
-pub(super) fn item_icon(resource: &Resource) -> String {
-    let icon = "frame.resource_icon(ICON, TITLE)";
-    title_field(resource).map_or_else(
-        || icon.to_owned(),
-        |field| format!("frame.item_icon(item.content.{}, {icon})", field.name),
-    )
-}
-
 /// Forme de la liste.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Shape {
+pub(crate) enum Shape {
     /// Images des éléments.
     Pictures,
     /// Un nom et une valeur au plus : un tableau serait presque vide.
@@ -53,7 +36,7 @@ pub(super) enum Shape {
     Table,
 }
 
-pub(super) fn shape(resource: &Resource) -> Shape {
+pub(crate) fn shape(resource: &Resource) -> Shape {
     if !resource.files.is_empty() {
         Shape::Pictures
     } else if title_field(resource).is_some() && columns(resource).len() <= MAXIMUM_TILE {
@@ -64,11 +47,8 @@ pub(super) fn shape(resource: &Resource) -> Shape {
 }
 
 /// Valeur écrite sous le nom d'une tuile.
-pub(super) fn tile_fact(resource: &Resource) -> String {
-    let field = columns(resource).into_iter().nth(1);
-    field.map_or_else(String::new, |field| {
-        format!("<span class=\"objet-faits\">{}</span>", fact(field))
-    })
+pub(super) fn tile_field(resource: &Resource) -> Option<&Field> {
+    columns(resource).into_iter().nth(1)
 }
 
 /// Dessin placé devant une valeur qui se reconnaît à sa forme.
@@ -99,13 +79,13 @@ pub(super) fn columns(resource: &Resource) -> Vec<&Field> {
 }
 
 /// Montant mis en avant à côté du nom.
-fn amount(resource: &Resource) -> Option<&Field> {
+pub(super) fn amount(resource: &Resource) -> Option<&Field> {
     let mut fields = resource.fields.iter();
     fields.find(|field| field.kind == FieldType::Decimal)
 }
 
 /// Autres valeurs courtes : un état, un nombre, un lien ou une date.
-fn facts(resource: &Resource) -> impl Iterator<Item = &Field> {
+pub(super) fn facts(resource: &Resource) -> impl Iterator<Item = &Field> {
     let is_short = |field: &&Field| {
         field.is_format(TextFormat::Choice)
             || matches!(
@@ -116,30 +96,14 @@ fn facts(resource: &Resource) -> impl Iterator<Item = &Field> {
     resource.fields.iter().filter(is_short).take(MAXIMUM_FACTS)
 }
 
-/// Une valeur qui se comprend seule n'a pas de libellé.
-fn fact(field: &Field) -> String {
-    let value = displayed(field);
-    if field.is_format(TextFormat::Choice) || field.kind == FieldType::Link {
-        format!("<span>{value}</span>")
-    } else {
-        format!("<span>{} {value}</span>", text(field))
-    }
+/// Vrai si une valeur a besoin du titre de sa colonne : un nombre, oui ou non, plusieurs noms.
+pub(super) fn needs_label(field: &Field) -> bool {
+    !stands_alone(field) && value_icon(field).is_none() && field.kind != FieldType::Text
 }
 
-/// Montant et valeurs courtes, sur des lignes qui commencent par `margin`.
-pub(super) fn summary(resource: &Resource, margin: &str) -> String {
-    let amount = amount(resource).map(|field| {
-        let (label, value) = (text(field), displayed(field));
-        format!("{margin}<span class=\"objet-montant\"><span class=\"lu\">{label}</span> {value}</span>\n")
-    });
-    let facts: Vec<_> = facts(resource).map(fact).collect();
-    let facts = (!facts.is_empty()).then(|| {
-        format!(
-            "{margin}<span class=\"objet-faits\">{}</span>\n",
-            facts.join(" ")
-        )
-    });
-    amount.into_iter().chain(facts).collect()
+/// Une valeur qui se comprend seule n'a pas de libellé.
+pub(super) fn stands_alone(field: &Field) -> bool {
+    field.is_format(TextFormat::Choice) || field.kind == FieldType::Link
 }
 
 /// Longs textes, lus avant les autres valeurs.

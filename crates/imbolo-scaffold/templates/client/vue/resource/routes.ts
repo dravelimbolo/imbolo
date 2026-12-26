@@ -5,6 +5,7 @@ const form = () => import("./Formulaire.vue");
 
 const screen: Screen = {
   title: t("{{title}}"),
+  icon: "{{resource_icon}}",
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
 {{screen_permission}}  routes: [
@@ -19,6 +20,12 @@ const screen: Screen = {
       component: form,
       props: true,
       meta: { title: `${t("{{label}}")} : ${t("modification")}` },
+    },
+    {
+      path: ":id/fiche",
+      component: () => import("./Fiche.vue"),
+      props: true,
+      meta: { title: t("{{label}}") },
     },
     {
       path: ":id/suppression",

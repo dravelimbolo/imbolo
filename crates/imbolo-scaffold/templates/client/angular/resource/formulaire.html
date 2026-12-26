@@ -1,3 +1,6 @@
+<p class="retour">
+  <a [routerLink]="path"><svg appIcone nom="arrow-left"></svg>{{ t("{{title}}") }}</a>
+</p>
 <h1>{{ t("{{label}}") }} : {{ isNew() ? t("ajout") : t("modification") }}</h1>
 @if (found.error(); as error) {
   <app-alerte genre="erreur">{{ error.message }}</app-alerte>
@@ -6,7 +9,7 @@
   <p role="status">{{ t("Chargement…") }}</p>
 } @else if (isNew() || found.data()) {
   @let item = found.data();
-  <form class="formulaire" (submit)="submit($event)">
+  <form class="formulaire formulaire-large" (submit)="submit($event)">
     @if (send.error(); as error) {
       <app-alerte genre="erreur">{{ error.message }}</app-alerte>
     }

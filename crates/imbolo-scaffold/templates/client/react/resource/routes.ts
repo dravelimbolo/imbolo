@@ -7,6 +7,7 @@ const form = async () => ({
 
 const screen: Screen = {
   title: t("{{title}}"),
+  icon: "{{resource_icon}}",
   path: "{{module}}/{{plural}}",
   isPublic: {{is_public}},
 {{screen_permission}}  routes: [
@@ -16,6 +17,10 @@ const screen: Screen = {
     },
     { path: "ajout", lazy: form },
     { path: ":id", lazy: form },
+    {
+      path: ":id/fiche",
+      lazy: async () => ({ Component: (await import("./Fiche")).Fiche }),
+    },
     {
       path: ":id/suppression",
       lazy: async () => ({

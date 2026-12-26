@@ -88,7 +88,12 @@ fn cells(resource: &Resource) -> String {
         } else {
             let icon = layout::value_icon(field);
             let icon = icon.map_or_else(String::new, |icon| format!("<Icone nom=\"{icon}\" />"));
-            format!("            <td>{icon}{value}</td>\n")
+            let label = if layout::needs_label(field) {
+                format!(" :data-libelle=\"frame.t('{}')\"", field.label())
+            } else {
+                String::new()
+            };
+            format!("            <td{label}>{icon}{value}</td>\n")
         }
     });
     cells.collect()

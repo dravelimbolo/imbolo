@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use imbolo_manifest::{InterfaceKind, Manifest, Theme};
 
 use self::kits::{COMMON, COMMON_ACCOUNTS, COMMON_FILES, COMMON_RESOURCE, kit};
-use crate::resource::Resource;
+use crate::resource::{Resource, shape};
 use crate::theme::{self, Contents};
 use crate::workspace::{Workspace, reversible};
 use crate::{ScaffoldError, interface};
@@ -58,7 +58,12 @@ pub fn add(
 /// Fichiers du projet d'un client, sans ses écrans.
 pub(crate) fn project_files(kind: InterfaceKind) -> Contents {
     let kit = kit(kind).map_or(&[][..], |kit| kit.project);
-    COMMON.iter().chain(kit).copied().collect()
+    let drawings = [
+        ("client/src/ui/icones.svg", imbolo_icons::ICONS),
+        ("client/src/ui/LICENCE-LUCIDE.txt", imbolo_icons::LICENCE),
+    ];
+    let files = COMMON.iter().chain(kit).copied();
+    files.chain(drawings).collect()
 }
 
 /// Écrit le projet du client, sans ses écrans.
@@ -124,7 +129,9 @@ pub(crate) fn resource_files(
     let directory = directory.join(&resource.plural);
     let attached = COMMON_FILES.iter().chain(kit.files);
     let attached = attached.filter(|_| !resource.files.is_empty());
-    let files = COMMON_RESOURCE.iter().chain(kit.resource).chain(attached);
+    let elements = (kit.elements)(shape(resource));
+    let files = COMMON_RESOURCE.iter().chain(kit.resource).chain(elements);
+    let files = files.chain(attached);
     files
         .map(|(path, content)| {
             let file = path.trim_start_matches("client/");
