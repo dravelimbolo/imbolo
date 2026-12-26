@@ -39,11 +39,11 @@ fn guard() -> Guard {
             "redacteur" => vec!["redacteur".to_owned()],
             "admin" => vec![ADMINISTRATOR.to_owned()],
             "correcteur" => {
-                let permissions = vec!["articles.modifier".to_owned()];
+                let permissions = ["articles.modifier", "a.b.modifier"].map(str::to_owned);
                 return Ok(Identity {
                     id: 8,
                     roles: Vec::new(),
-                    permissions,
+                    permissions: permissions.to_vec(),
                 });
             }
             "panne" => return Err(Error::new(ErrorKind::Unavailable, "panne")),
@@ -163,4 +163,72 @@ fn personne_ne_passe_une_action_absente() {
     };
     assert!(administrator.passes(Access::Permission("articles.modifier")));
     assert!(!administrator.passes(Access::Nobody));
+}
+
+#[tokio::test]
+async fn note_une_fois_chaque_action_reussie() {
+    use std::sync::Mutex;
+
+    use axum::response::Redirect;
+
+    use crate::journal::{Action, Deed, note};
+
+    const CHANGE: Access = Access::Permission("a.b.modifier");
+    let written = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&written);
+    let guard = guard().with_journal(move |author, deed: Deed| {
+        kept.lock().unwrap().push((author, deed.clone()));
+        // Une panne du journal n'annule pas l'action.
+        async { Err(Error::new(ErrorKind::Unavailable, "journal en panne")) }
+    });
+    let items = Routes::new()
+        .put("/{id}", CHANGE, async || StatusCode::OK)
+        .action("/{id}", CHANGE, async || Redirect::to("/"))
+        .get("/{id}", CHANGE, async || StatusCode::OK)
+        .post("/{id}/refus", CHANGE, async || StatusCode::CONFLICT)
+        .post("/libre", Access::Authenticated, async || {
+            note(Deed::added("a.b", 9, "Neuf"));
+        })
+        .post("/public", Access::Public, async || {
+            note(Deed::added("a.b", 9, "Neuf"));
+        });
+    let routes = Routes::new().nest("/b", items);
+    let router = Routes::new().nest("/a", routes).into_router(guard);
+    let call = async |method: Method, path: &str, token: &str| {
+        let status = status(&router, method, path, token).await.as_u16();
+        (status, std::mem::take(&mut *written.lock().unwrap()))
+    };
+    let guessed = |element: &str| {
+        let deed = Deed {
+            action: Action::Change,
+            resource: "a.b".to_owned(),
+            element: element.to_owned(),
+            title: String::new(),
+            fields: Vec::new(),
+        };
+        vec![(8, deed)]
+    };
+    let named = vec![(7, Deed::added("a.b", 9, "Neuf"))];
+    for (method, path, token, expected) in [
+        (
+            Method::PUT,
+            "/api/v1/a/b/4",
+            "correcteur",
+            (200, guessed("4")),
+        ),
+        (Method::POST, "/a/b/5", "correcteur", (303, guessed("5"))),
+        (Method::GET, "/api/v1/a/b/4", "correcteur", (200, vec![])),
+        (
+            Method::POST,
+            "/api/v1/a/b/4/refus",
+            "correcteur",
+            (409, vec![]),
+        ),
+        (Method::PUT, "/api/v1/a/b/4", "lecteur", (403, vec![])),
+        (Method::POST, "/api/v1/a/b/libre", "lecteur", (200, named)),
+        (Method::POST, "/api/v1/a/b/public", "lecteur", (200, vec![])),
+    ] {
+        let context = format!("{method} {path}");
+        assert_eq!(call(method, path, token).await, expected, "{context}");
+    }
 }
