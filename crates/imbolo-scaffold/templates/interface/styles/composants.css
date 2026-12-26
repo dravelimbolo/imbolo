@@ -695,7 +695,7 @@ dt {
 }
 
 /* Les actions se rangent au bout de la ligne. */
-.gestes {
+.tableau .gestes {
   text-align: end;
 }
 

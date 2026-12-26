@@ -77,6 +77,11 @@ Les icônes viennent de Lucide. Leur licence est dans `styles/bienvenue/LICENCE-
 | `tableau` | Liste, qui défile dans son cadre sur un petit écran |
 | `alerte` | Confirmation ou problème |
 | `etat_vide` | Liste sans élément, avec l'action qui la remplit |
+| `pagination` | Nombre d'éléments, numéros de page, page précédente et suivante |
+| `image` | Image d'un élément, ou un dessin si elle manque |
+| `icone` | Dessin à côté d'un texte : `plus`, `modifier`, `supprimer`, `chercher`, `retour`, `suite`, `cle`, `bouclier`, `langue`, `lien`, `voir`, `masquer`, `image` |
+
+Un champ de type `password` a un bouton pour afficher le mot de passe. Un champ rempli par `one-time-code` montre six cases, et un lien passe au code de secours si une aide est donnée. Le script `interface/scripts/saisie.js` s'en charge : sans JavaScript, les deux restent des champs ordinaires.
 
 Une page a un seul bouton principal. Le genre `danger` est réservé à ce qui détruit.
 

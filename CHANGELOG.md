@@ -25,6 +25,9 @@ Ce projet suit le versionnement sémantique.
 17. Thème `riviere`, sombre, appliqué par défaut aux pages et aux clients d'un projet neuf. `neutre` reste disponible.
 18. Espace d'administration sur `/administration`, avec `fw add admin` : listes, recherche, filtres, pagination, formulaires, fichiers et sa propre page de connexion.
 19. Dans l'administration, `alert` fait ressortir les valeurs d'un choix qui attendent une action.
+20. Page `/{id}/fiche` pour chaque élément, grille d'images pour une ressource avec un fichier, et numéros de page dans les listes.
+21. Composants `icone`, `image` et `pagination`, dans les deux syntaxes de gabarits.
+22. Dans les pages, bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres.
 
 ### Modifié
 
