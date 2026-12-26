@@ -11,6 +11,7 @@ mod existing;
 mod field;
 mod files;
 mod inputs;
+mod journal;
 mod labels;
 mod layout;
 mod links;
