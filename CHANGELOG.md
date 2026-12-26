@@ -30,6 +30,8 @@ Ce projet suit le versionnement sémantique.
 22. Dessins choisis d'après le nom d'une rubrique ou d'un élément, et tuiles pour les listes courtes, dans les pages et l'administration.
 23. Bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres, dans les pages et les trois clients.
 24. Fiche, grille d'images, tuiles, dessins, numéros de page et menu à cinq rubriques dans les clients React, Vue et Angular.
+25. Ressource en lecture seule dans l'administration, quand le code garde seulement la règle `READ`, et règle `Access::Nobody`.
+26. Boutique témoin complète : base de données, catégories, étiquettes, images, comptes, administration et commandes qui réservent le stock.
 
 ### Modifié
 

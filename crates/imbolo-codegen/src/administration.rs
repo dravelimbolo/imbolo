@@ -85,11 +85,17 @@ fn resource(
         return Ok(None);
     };
     let api = contract::parse(root, &path)?;
-    let (Some(place), Some(request)) = (navigation::constant(&api, "PATH"), body(&api, "Request"))
-    else {
+    let Some(place) = navigation::constant(&api, "PATH") else {
         return Ok(None);
     };
-    let answer = body(&api, "Response").map_or_else(Vec::new, |(_, fields)| fields);
+    let response = body(&api, "Response");
+    let answer = response
+        .as_ref()
+        .map_or_else(Vec::new, |(_, fields)| fields.clone());
+    let read_only = || response.map(|(attributes, fields)| (attributes, shown(&fields)));
+    let Some(request) = body(&api, "Request").or_else(read_only) else {
+        return Ok(None);
+    };
     let fields = request.1.iter().map(|field| read(field, &answer));
     let files = answer.iter().filter(|field| is_file(field)).map(file);
     let fields: Vec<_> = fields.chain(files).collect();
@@ -379,7 +385,22 @@ fn title(
     Ok(chosen.map_or_else(default, |(_, plural)| plural.to_owned()))
 }
 
+/// Champs d'une ressource qui n'a pas d'écriture. Le nom d'un lien s'affiche déjà avec lui.
+fn shown<'a>(answer: &[&'a syn::Field]) -> Vec<&'a syn::Field> {
+    let names: Vec<_> = answer.iter().map(|field| name_of(field)).collect();
+    let is_link = |name: &str| {
+        let mut links = [format!("{name}_id"), format!("{name}_ids")].into_iter();
+        links.any(|link| names.contains(&link))
+    };
+    let fields = answer.iter().copied().filter(|field| {
+        let name = name_of(field);
+        name != "id" && !is_file(field) && !is_link(&name)
+    });
+    fields.collect()
+}
+
 /// Une règle écrite autrement demande une connexion : l'API garde le dernier mot.
+/// Sans règle d'écriture, l'action n'existe pas.
 fn rule(api: &syn::File, name: &str) -> TokenStream {
     // Avant les droits par ressource, une seule règle couvrait toutes les écritures.
     let found = navigation::expression(api, name);
@@ -397,6 +418,7 @@ fn rule(api: &syn::File, name: &str) -> TokenStream {
             Some((name, text)) if name == "Role" => quote!(Access::Role(#text)),
             _ => quote!(Access::Authenticated),
         },
+        None if name != "READ" => quote!(Access::Nobody),
         _ => quote!(Access::Authenticated),
     }
 }
@@ -458,6 +480,29 @@ mod tests {
             ("neuf", "En euros")
         );
         assert_eq!(answer.iter().filter(|field| is_file(field)).count(), 1);
+    }
+
+    #[test]
+    fn montre_sans_la_modifier_une_ressource_en_lecture_seule() {
+        let api = syn::parse_file(
+            r#"
+            const READ: Access = Access::Permission("a.b.voir");
+            struct VenteResponse {
+                id: i64,
+                total: i64,
+                client_id: i64,
+                client: Option<String>,
+                photo: Option<imbolo_runtime::file::FileInfo>,
+            }
+        "#,
+        )
+        .unwrap();
+        let (_, answer) = body(&api, "Response").unwrap();
+        let names: Vec<_> = shown(&answer).into_iter().map(name_of).collect();
+        assert_eq!(names, ["total", "client_id"]);
+        for action in ["CREATE", "UPDATE", "DELETE"] {
+            assert_eq!(text(&rule(&api, action)), "Access::Nobody");
+        }
     }
 
     #[test]

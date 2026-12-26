@@ -47,6 +47,8 @@ Les écrans appellent l'API avec la session de la personne. Une règle écrite d
 
 `fw generate wiring` relit le code après une modification à la main. Un champ dont `fw` ne connaît pas le type laisse la ressource en lecture seule, avec une explication.
 
+Une action sans règle dans le code n'existe pas : ni bouton, ni page. Une ressource qui garde seulement `READ` s'affiche donc sans pouvoir être modifiée, même par un administrateur. C'est utile quand une autre partie du code crée ces éléments, comme les commandes de l'[application témoin](../examples/boutique/README.md). L'écran montre alors les champs de la réponse de l'API.
+
 ## Droits
 
 `administration.ouvrir` ouvre l'espace et rien d'autre. Chaque ressource garde ses propres droits.

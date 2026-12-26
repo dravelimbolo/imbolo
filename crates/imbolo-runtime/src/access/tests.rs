@@ -153,3 +153,14 @@ async fn versionne_l_api_et_pas_les_pages() {
         );
     }
 }
+
+#[test]
+fn personne_ne_passe_une_action_absente() {
+    let administrator = Identity {
+        id: 1,
+        roles: vec![ADMINISTRATOR.to_owned()],
+        permissions: Vec::new(),
+    };
+    assert!(administrator.passes(Access::Permission("articles.modifier")));
+    assert!(!administrator.passes(Access::Nobody));
+}

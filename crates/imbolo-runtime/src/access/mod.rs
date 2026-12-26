@@ -26,6 +26,8 @@ pub enum Access {
     ///
     /// Le rôle [`ADMINISTRATOR`] possède tous les droits.
     Permission(&'static str),
+    /// Refusée à tous, administrateur compris : l'action n'est pas proposée.
+    Nobody,
 }
 
 /// Personne connectée, disponible en paramètre d'une fonction HTTP.
@@ -61,6 +63,7 @@ impl Identity {
             Access::Public | Access::Authenticated => true,
             Access::Role(role) => self.has_role(role),
             Access::Permission(permission) => self.can(permission),
+            Access::Nobody => false,
         }
     }
 }

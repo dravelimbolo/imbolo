@@ -124,7 +124,7 @@ impl Operation {
         if self.access != Access::Public {
             refuse("401", "Connexion requise");
         }
-        if let Access::Role(_) | Access::Permission(_) = self.access {
+        if let Access::Role(_) | Access::Permission(_) | Access::Nobody = self.access {
             refuse("403", "Droit insuffisant");
         }
         refuse("default", "Autre erreur");
@@ -174,6 +174,7 @@ fn access(access: Access) -> String {
         Access::Authenticated => "Accès : personnes connectées".to_owned(),
         Access::Role(role) => format!("Accès : rôle {role}"),
         Access::Permission(permission) => format!("Accès : droit {permission}"),
+        Access::Nobody => "Accès : personne".to_owned(),
     }
 }
 
