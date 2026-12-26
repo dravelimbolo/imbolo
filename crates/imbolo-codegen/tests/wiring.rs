@@ -106,6 +106,39 @@ fn inclut_seulement_les_traductions_presentes() {
     assert!(text.contains("languages: None"), "{text}");
 }
 
+/// Un projet créé avant le journal garde un contrat à une seule fonction, et compile encore.
+#[test]
+fn branche_le_journal_si_le_contrat_le_recoit() {
+    let identity = "async fn authenticate(&self, token: String) -> Result<Identity>;";
+    let note = "async fn note(&self, author: i64, deed: Deed) -> Result<()>;";
+    for (functions, expected) in [(identity.to_owned(), 0), (format!("{identity} {note}"), 1)] {
+        let directory = tempfile::tempdir().unwrap();
+        let contract = format!("pub trait Auth {{ {functions} }}\n");
+        let files = [
+            (
+                "modules/auth/src/lib.rs",
+                "pub fn build(database: DatabaseConnection) -> Module {}\n",
+            ),
+            ("modules/auth/Cargo.toml", ""),
+            ("contracts/auth/src/lib.rs", contract.as_str()),
+        ];
+        for (path, text) in FILES.into_iter().chain(files) {
+            let path = directory.path().join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        let manifest = "[architecture]\ncode = \"n-tiers\"\ndeploiement = \"evenementiel\"\n[modules.auth]\ndatabase = \"sqlite\"\n";
+        let manifest = Manifest::parse(manifest).unwrap();
+        let files = imbolo_codegen::generate(directory.path(), &manifest).unwrap();
+        let wiring = &files[Path::new("generated/wiring/src/lib.rs")];
+        assert_eq!(
+            wiring.matches(".with_journal(").count(),
+            expected,
+            "{wiring}"
+        );
+    }
+}
+
 #[test]
 fn propose_les_droits_exiges_par_les_modules() {
     let directory = tempfile::tempdir().unwrap();
