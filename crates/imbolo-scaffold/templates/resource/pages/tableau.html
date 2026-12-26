@@ -1,14 +1,14 @@
 {% call ui::tableau((frame.t(TITLE)) ~ ", " ~ frame.t("page " ~ (page + 1) ~ " sur " ~ pages)) %}
   <thead>
     <tr>
-{{headers}}      {% if can_update || can_delete %}<th scope="col">{{ frame.t("Actions") }}</th>{% endif %}
+{{headers}}      {% if can_update || can_delete %}<th class="gestes" scope="col">{{ frame.t("Actions") }}</th>{% endif %}
     </tr>
   </thead>
   <tbody>
     {% for item in items %}
     <tr>
 {{cells}}      {% if can_update || can_delete %}
-      <td>
+      <td class="gestes">
         <div class="actions">
           {% if can_update %}<a class="geste" href="/{{module}}/pages/{{plural}}/{{ item.id }}" aria-label="{{ frame.t("Modifier l'élément " ~ item.id) }}">{% call ui::icone("modifier") %}{% endcall %}{{ frame.t("Modifier") }}</a>{% endif %}
           {% if can_delete %}<a class="geste geste-danger" href="/{{module}}/pages/{{plural}}/{{ item.id }}/suppression" aria-label="{{ frame.t("Supprimer l'élément " ~ item.id) }}" title="{{ frame.t("Supprimer") }}">{% call ui::icone("supprimer") %}{% endcall %}</a>{% endif %}

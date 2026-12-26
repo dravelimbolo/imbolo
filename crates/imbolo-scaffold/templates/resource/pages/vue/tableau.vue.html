@@ -1,0 +1,17 @@
+      <Tableau :legende="(frame.t(TITLE)) ~ ', ' ~ frame.t('page ' ~ (page + 1) ~ ' sur ' ~ pages)">
+        <thead>
+          <tr>
+{{headers}}            <th v-if="can_update || can_delete" class="gestes" scope="col">{{ frame.t("Actions") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in items" :key="item.id">
+{{cells}}            <td v-if="can_update || can_delete" class="gestes">
+              <div class="actions">
+                <a v-if="can_update" class="geste" :href="'/{{module}}/pages/{{plural}}/' ~ item.id" :aria-label="frame.t('Modifier l\'élément ' ~ item.id)"><Icone nom="modifier" />{{ frame.t("Modifier") }}</a>
+                <a v-if="can_delete" class="geste geste-danger" :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/suppression'" :aria-label="frame.t('Supprimer l\'élément ' ~ item.id)" :title="frame.t('Supprimer')"><Icone nom="supprimer" /></a>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </Tableau>

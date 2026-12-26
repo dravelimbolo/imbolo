@@ -1,0 +1,8 @@
+      <ul class="grille" role="list">
+        <li v-for="item in items" :key="item.id">
+          <a class="objet" :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/fiche'">
+            <Image :adresse="{{picture}}" />
+            <span class="objet-nom">{{item_title}}</span>
+{{card_facts}}          </a>
+        </li>
+      </ul>

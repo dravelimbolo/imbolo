@@ -83,7 +83,8 @@ async fn une_donnee_ne_devient_pas_du_code() {
     let mut all = all.as_array().unwrap().iter();
     let position = all.position(|item| item["id"] == product["id"]).unwrap();
     let pages = format!("{pages}?page={}", position / 20);
-    for path in [&pages, &page, &removal] {
+    let sheet = format!("{page}/fiche");
+    for path in [&pages, &page, &sheet, &removal] {
         let body = app.page(path).await.body;
         assert!(body.contains("&#60;script&#62;alert(1)"), "{path} : {body}");
         assert!(!body.contains("<script>alert"), "{path} : {body}");
