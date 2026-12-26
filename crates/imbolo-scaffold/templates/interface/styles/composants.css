@@ -596,3 +596,100 @@ dt {
     grid-column: 2;
   }
 }
+
+/* Connexion, inscription et mot de passe oublié. */
+.porte {
+  display: grid;
+  align-content: start;
+  gap: var(--espace-6);
+}
+
+/* Mot de passe et code à 6 chiffres */
+.secret,
+.chiffres {
+  position: relative;
+}
+
+.champ .secret input {
+  padding-inline-end: calc(var(--cible) + var(--espace-2));
+}
+
+.oeil {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--cible);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--couleur-texte-discret);
+  cursor: pointer;
+}
+
+.oeil[hidden],
+.oeil[aria-pressed="false"] .icone:last-child,
+.oeil[aria-pressed="true"] .icone:first-child {
+  display: none;
+}
+
+.cases-code {
+  display: none;
+}
+
+.en-cases .cases-code {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--espace-2) repeat(3, minmax(0, 1fr));
+  gap: var(--espace-2);
+  pointer-events: none;
+}
+
+.cases-code span {
+  display: grid;
+  place-items: center;
+  height: 3.5rem;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--couleur-surface);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cases-code span:nth-child(4) {
+  grid-column: 5;
+}
+
+.chiffres.en-cases input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.chiffres.en-cases input::selection {
+  background: none;
+  color: transparent;
+}
+
+.en-cases input:focus + .cases-code .active {
+  border-color: var(--couleur-action);
+  outline: 2px solid var(--couleur-action);
+}
+
+.autre {
+  min-height: var(--cible);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}

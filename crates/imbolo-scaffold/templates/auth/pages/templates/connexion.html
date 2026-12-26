@@ -4,6 +4,7 @@
 {% block titre %}{{ frame.t("Se connecter") }}{% endblock %}
 
 {% block contenu %}
+<div class="porte">
 <h1>{{ frame.t("Se connecter") }}</h1>
 <form class="formulaire" method="post" action="/auth/pages/connexion">
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
@@ -25,4 +26,5 @@
 {% endif %}
 {% if sends_messages %}<p><a href="/auth/pages/mot-de-passe/oubli">{{ frame.t("Mot de passe oublié ?") }}</a></p>{% endif %}
 {% if is_open %}<p>{{ frame.t("Pas encore de compte ?") }} <a href="/auth/pages/inscription">{{ frame.t("Créer un compte") }}</a></p>{% endif %}
+</div>
 {% endblock %}

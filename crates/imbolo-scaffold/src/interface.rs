@@ -17,10 +17,11 @@ macro_rules! files {
     };
 }
 
-pub(crate) const SERVER: [(&str, &str); 11] = files![
+pub(crate) const SERVER: [(&str, &str); 12] = files![
     "Cargo.toml" from "Cargo.toml.txt",
     "askama.toml" from "askama.toml",
     "scripts/copier.js" from "scripts/copier.js",
+    "scripts/saisie.js" from "scripts/saisie.js",
     "src/bienvenue.rs" from "src/bienvenue.rs.txt",
     "src/lib.rs" from "src/lib.rs.txt",
     "src/theme.rs" from "src/theme.rs.txt",
