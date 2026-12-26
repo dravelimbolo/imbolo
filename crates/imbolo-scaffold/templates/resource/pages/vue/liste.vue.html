@@ -1,7 +1,7 @@
 <template>
   <Page :titre="frame.t(TITLE)">
     <div class="entete">
-      <h1>{{ frame.t(TITLE) }}</h1>
+      <div class="entete-titre"><span class="dessin"><Icone :nom="frame.resource_icon(ICON, TITLE)" /></span><h1>{{ frame.t(TITLE) }}</h1></div>
       <LienBouton v-if="can_create && !items.is_empty()" to="/{{module}}/pages/{{plural}}/ajout" icone="plus">{{ frame.t("Ajouter un élément") }}</LienBouton>
     </div>
 {{filter_form}}    <EtatVide v-if="pages == 0 && list.is_filtered()" :titre="frame.t('Aucun résultat')" :message="frame.t('Aucun élément ne correspond à cette recherche.')">

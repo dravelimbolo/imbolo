@@ -1,8 +1,8 @@
 //! Pages d'une ressource à la syntaxe d'Askama.
 
 use super::{
-    Field, FieldType, GRID, Resource, TABLE, TextFormat, displayed, files, files_line, is_known,
-    layout, rules, search, text,
+    Field, FieldType, GRID, Resource, Shape, TABLE, TILES, TextFormat, displayed, files,
+    files_line, is_known, layout, rules, search, text,
 };
 
 /// Gabarit de chaque page et valeurs qu'il affiche, avec Askama.
@@ -18,10 +18,10 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{use_template}}", "use askama::Template;\n".to_owned()),
         (
             "{{items}}",
-            if resource.files.is_empty() {
-                TABLE
-            } else {
-                GRID
+            match layout::shape(resource) {
+                Shape::Pictures => GRID,
+                Shape::Tiles => TILES,
+                Shape::Table => TABLE,
             }
             .to_owned(),
         ),
@@ -71,9 +71,12 @@ fn cells(resource: &Resource) -> String {
     let cells = columns.map(|(index, field)| {
         let value = displayed(field);
         if index == 0 {
-            format!("      <th scope=\"row\"><a href=\"/{{{{module}}}}/pages/{{{{plural}}}}/{{{{ item.id }}}}/fiche\">{value}</a></th>\n")
+            format!("      <th scope=\"row\"><a href=\"/{{{{module}}}}/pages/{{{{plural}}}}/{{{{ item.id }}}}/fiche\"><span class=\"dessin\">{{% call ui::icone(frame.resource_icon(ICON, TITLE)) %}}{{% endcall %}}</span>{value}</a></th>\n")
         } else {
-            format!("      <td>{value}</td>\n")
+            let icon = layout::value_icon(field).map_or_else(String::new, |icon| {
+                format!("{{% call ui::icone(\"{icon}\") %}}{{% endcall %}}")
+            });
+            format!("      <td>{icon}{value}</td>\n")
         }
     });
     cells.collect()
@@ -92,7 +95,8 @@ fn picture(resource: &Resource) -> String {
 
 fn sheet_picture(resource: &Resource) -> String {
     if resource.files.is_empty() {
-        return String::new();
+        return "  <span class=\"dessin\">{% call ui::icone({{item_icon}}) %}{% endcall %}</span>\n"
+            .to_owned();
     }
     format!(
         "  {{% call ui::image({}) %}}{{% endcall %}}\n",

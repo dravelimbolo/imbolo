@@ -1,8 +1,8 @@
 {% extends "cadre.html" %}
 {% block titre %}{{ shell.frame.t(resource.title) }}{% endblock %}
 {% block contenu %}
-<div class="titre">
-  <h1>{{ shell.frame.t(resource.title) }}</h1>
+<div class="titre bandeau">
+  <div class="nom"><span class="dessin">{% call ui::icone(icon) %}{% endcall %}</span><h1>{{ shell.frame.t(resource.title) }}</h1></div>
   {% if can_add %}<a class="bouton principal" href="{{ resource.page }}/ajouter">{% call ui::icone("plus") %}{% endcall %}{{ shell.frame.t("Ajouter") }}</a>{% endif %}
 </div>
 {% if resource.has_search() || !filters.is_empty() %}
@@ -51,6 +51,14 @@
       {% else %}{% call ui::icone(icon) %}{% endcall %}<p>{{ shell.frame.t("Aucun élément pour le moment.") }}</p>{% if can_add %}<a class="bouton" href="{{ resource.page }}/ajouter">{% call ui::icone("plus") %}{% endcall %}{{ shell.frame.t("Ajouter") }}</a>{% endif %}{% endif %}
     </div>
   {% else %}
+    {% if is_short %}
+    <ul class="tuiles">
+      {% for ligne in rows %}
+      <li><a href="{{ ligne.page }}"><span class="dessin">{% call ui::icone(shell.frame.item_icon(ligne.title, icon)) %}{% endcall %}</span><span class="tuile-texte"><strong>{{ ligne.title }}</strong>
+        {% for cellule in ligne.cells %}{% if !loop.first && !cellule.is_empty() %}<span>{% if columns[loop.index0].is_number() %}{{ shell.frame.t(columns[loop.index0].label) }} : {% endif %}{% call ui::valeur(cellule, false) %}{% endcall %}</span>{% endif %}{% endfor %}</span>{% if can_edit %}{% call ui::icone("pencil") %}{% endcall %}{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
     <div class="tableau" role="region" aria-label="{{ shell.frame.t(resource.title) }}" tabindex="0">
       <table class="lignes{% if has_images %} avec-image{% endif %}">
         <thead><tr>
@@ -64,8 +72,8 @@
           {% for ligne in rows %}
           <tr>
             {% for cellule in ligne.cells %}
-            {% if loop.first %}<th scope="row"><a href="{{ ligne.page }}">{% if !ligne.image.is_empty() %}<img class="vignette" src="{{ ligne.image }}" alt="" loading="lazy">{% else if has_images %}<span class="vignette sans-image">{% call ui::icone(icon) %}{% endcall %}</span>{% endif %}<span>{% if cellule.is_empty() %}{{ ligne.title }}{% else %}{% call ui::valeur(cellule, false) %}{% endcall %}{% endif %}</span></a></th>
-            {% else %}<td{% if columns[loop.index0].is_number() %} class="chiffre"{% endif %}>{% call ui::valeur(cellule, false) %}{% endcall %}</td>{% endif %}
+            {% if loop.first %}<th scope="row"><a href="{{ ligne.page }}">{% if !ligne.image.is_empty() %}<img class="vignette" src="{{ ligne.image }}" alt="" loading="lazy">{% else if has_images %}<span class="vignette sans-image">{% call ui::icone(icon) %}{% endcall %}</span>{% else %}<span class="dessin">{% call ui::icone(icon) %}{% endcall %}</span>{% endif %}<span>{% if cellule.is_empty() %}{{ ligne.title }}{% else %}{% call ui::valeur(cellule, false) %}{% endcall %}{% endif %}</span></a></th>
+            {% else %}<td{% if columns[loop.index0].is_number() %} class="chiffre"{% endif %}>{% if !cellule.is_empty() && !columns[loop.index0].icon().is_empty() %}{% call ui::icone(columns[loop.index0].icon()) %}{% endcall %}{% endif %}{% call ui::valeur(cellule, false) %}{% endcall %}</td>{% endif %}
             {% endfor %}
             {% if can_edit %}<td class="geste" aria-hidden="true"><span>{% call ui::icone("pencil") %}{% endcall %}{{ shell.frame.t("Modifier") }}</span></td>{% endif %}
           </tr>
@@ -73,6 +81,7 @@
         </tbody>
       </table>
     </div>
+    {% endif %}
     <nav class="pages" aria-label="{{ shell.frame.t("Pages") }}">
       <p>{{ shell.frame.t(span.text()) }}</p>
       {% if !span.is_alone() %}

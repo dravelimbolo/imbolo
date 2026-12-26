@@ -68,10 +68,10 @@ impl Settings {
         self.title.unwrap_or(project)
     }
 
-    pub(crate) fn icon(&self, resource: &Resource) -> Icon {
-        self.resources
-            .get(resource.name)
-            .map_or_else(Icon::default, |known| known.icon)
+    /// Dessin choisi par le projet, vide sinon.
+    pub(crate) fn icon(&self, resource: &Resource) -> &'static str {
+        let known = self.resources.get(resource.name);
+        known.map_or("", |known| known.icon.id())
     }
 
     /// Lit les valeurs d'une ressource avec les mots choisis par le projet.

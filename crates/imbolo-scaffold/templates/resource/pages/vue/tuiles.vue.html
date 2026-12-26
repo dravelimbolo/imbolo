@@ -1,0 +1,8 @@
+      <ul class="tuiles" role="list">
+        <li v-for="item in items" :key="item.id">
+          <a class="tuile" :href="'/{{module}}/pages/{{plural}}/' ~ item.id ~ '/fiche'">
+            <span class="dessin"><Icone :nom="{{item_icon}}" /></span>
+            <span class="tuile-texte"><span class="objet-nom">{{item_title}}</span>{{tile_fact}}</span>
+          </a>
+        </li>
+      </ul>

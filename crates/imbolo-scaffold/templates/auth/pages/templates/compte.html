@@ -10,7 +10,7 @@
 </div>
 <ul class="reglages" role="list">
   <li>
-    {% call ui::icone("cle") %}{% endcall %}
+    {% call ui::icone("key-round") %}{% endcall %}
     <div>
       <h2>{{ frame.t("Mot de passe") }}</h2>
       <p>{{ frame.t("Le changer ferme toutes les sessions ouvertes.") }}</p>
@@ -18,7 +18,7 @@
     <div class="actions"><a class="bouton bouton-secondaire" href="/auth/pages/mot-de-passe">{{ frame.t("Changer le mot de passe") }}</a></div>
   </li>
   <li>
-    {% call ui::icone("bouclier") %}{% endcall %}
+    {% call ui::icone("shield-check") %}{% endcall %}
     <div>
       <h2>{{ frame.t("Double authentification") }}</h2>
       <p>{% if profile.has_second_factor %}{{ frame.t("Active : un code est demandé à chaque connexion.") }}{% else %}{{ frame.t("Inactive : le mot de passe suffit pour se connecter.") }}{% endif %}</p>
@@ -29,7 +29,7 @@
     </div>
   </li>
   <li>
-    {% call ui::icone("langue") %}{% endcall %}
+    {% call ui::icone("globe") %}{% endcall %}
     <div>
       <h2>{{ frame.t("Langue et fuseau") }}</h2>
       <p>{{ frame.t("Ils changent les textes, les dates et les courriels.") }}</p>
@@ -38,7 +38,7 @@
   </li>
   {% if !providers.is_empty() || !linked.is_empty() %}
   <li>
-    {% call ui::icone("lien") %}{% endcall %}
+    {% call ui::icone("link") %}{% endcall %}
     <div>
       <h2>{{ frame.t("Connexion externe") }}</h2>
       <p>{{ frame.t("Relier un fournisseur permet ensuite de se connecter avec lui.") }}</p>

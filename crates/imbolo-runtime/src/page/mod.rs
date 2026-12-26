@@ -11,6 +11,7 @@
 
 pub mod client;
 mod errors;
+mod icon;
 mod list;
 mod presentation;
 mod shown;
@@ -35,6 +36,7 @@ use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
+pub use icon::{ICONS, icon};
 pub use list::List;
 pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
@@ -132,6 +134,22 @@ impl Frame {
     pub fn file(&self, file: &Option<FileInfo>) -> String {
         let file = file.as_ref();
         file.map_or_else(|| self.t("Aucun fichier"), |file| file.name.clone())
+    }
+
+    /// Dessin d'une ressource : celui du projet, sinon celui qui convient à son titre.
+    #[must_use]
+    pub fn resource_icon<'a>(&self, chosen: &'a str, title: &str) -> &'a str {
+        if chosen.is_empty() {
+            icon::icon_or_default(title)
+        } else {
+            chosen
+        }
+    }
+
+    /// Dessin d'un élément d'après son nom, sinon celui de sa ressource.
+    #[must_use]
+    pub fn item_icon<'a>(&self, name: impl Display, otherwise: &'a str) -> &'a str {
+        icon(&name.to_string()).unwrap_or(otherwise)
     }
 
     /// Adresse d'une image jointe, ou un texte vide si le fichier manque ou n'est pas une image.

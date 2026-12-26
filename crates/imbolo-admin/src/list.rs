@@ -2,6 +2,7 @@
 
 use askama::Template;
 use axum::extract::{RawQuery, State};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use imbolo_runtime::access::Routes;
 use imbolo_runtime::file::FileInfo;
@@ -12,12 +13,14 @@ use serde_json::Value;
 
 use crate::file::Attached;
 use crate::input::Input;
-use crate::resource::{Field, Resource};
+use crate::resource::{Field, Kind, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell, Reader};
 use crate::{Here, OPEN};
 
 const SIZE: u64 = 20;
+/// Colonnes d'une liste montrée en tuiles.
+const SHORT: usize = 2;
 
 #[derive(Template)]
 #[template(path = "liste.html")]
@@ -32,6 +35,8 @@ struct ListPage {
     span: Span,
     can_add: bool,
     can_edit: bool,
+    /// Vrai pour un nom et une valeur au plus : un tableau serait presque vide.
+    is_short: bool,
     /// Vrai si une ligne montre une image.
     has_images: bool,
     /// Raison pour laquelle la liste ne s'affiche pas, vide sinon.
@@ -81,6 +86,9 @@ async fn list(
     let empty = Vec::new();
     let items = items.as_array().unwrap_or(&empty);
     let reader = admin.0.settings.reader(resource, &shell.frame);
+    let icon = shell
+        .frame
+        .resource_icon(admin.0.settings.icon(resource), resource.title);
     let rows: Vec<_> = items
         .iter()
         .map(|item| row(resource, &columns, item, &reader))
@@ -93,7 +101,8 @@ async fn list(
     }
     let is_available = problem.is_empty();
     let page = Page(ListPage {
-        icon: admin.0.settings.icon(resource).id(),
+        icon,
+        is_short: is_short(&columns, &rows),
         can_add: shell.frame.allows(resource.access.create) && resource.unknown().is_none(),
         can_edit: shell.frame.allows(resource.access.update) && resource.unknown().is_none(),
         has_images: rows.iter().any(|row| !row.image.is_empty()),
@@ -106,12 +115,19 @@ async fn list(
         rows,
         problem,
     });
-    let status = if is_available {
-        axum::http::StatusCode::OK
-    } else {
-        axum::http::StatusCode::SERVICE_UNAVAILABLE
+    let status = match is_available {
+        true => StatusCode::OK,
+        false => StatusCode::SERVICE_UNAVAILABLE,
     };
     Ok((status, page).into_response())
+}
+
+/// Des images, plusieurs colonnes ou une longue adresse gardent leur tableau.
+fn is_short(columns: &[&Field], rows: &[Row]) -> bool {
+    let is_named = columns
+        .first()
+        .is_some_and(|field| !matches!(field.kind, Kind::Email | Kind::Url));
+    is_named && columns.len() <= SHORT && rows.iter().all(|row| row.image.is_empty())
 }
 
 fn row(resource: &Resource, columns: &[&'static Field], item: &Value, reader: &Reader<'_>) -> Row {

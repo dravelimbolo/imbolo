@@ -180,7 +180,31 @@ tbody th a { display: flex; align-items: center; gap: 1rem; min-height: 2.5rem; 
 tbody th a::after { content: ""; position: absolute; inset: 0; }
 tbody tr:hover th a { color: var(--lien); }
 .vignette { flex: none; width: 4.5rem; height: 3.375rem; object-fit: cover; border-radius: 0.375rem; }
-.sans-image { display: grid; place-items: center; background: var(--survol); color: var(--discret); }
+.sans-image { display: grid; place-items: center; }
+/* Bandeau d'une rubrique : la vallée ferme le titre. */
+.bandeau { justify-content: flex-start; min-height: 9rem; margin: -3.5rem calc(-1 * var(--marge)) 2rem; padding: 1.5rem var(--marge); background: linear-gradient(90deg, var(--pose) calc(100% - 44rem), transparent calc(100% - 26rem)), var(--vallee) right bottom / 44rem 8rem no-repeat, var(--pose); }
+.nom { display: flex; align-items: center; gap: 1.25rem; }
+/* Dessin d'une rubrique ou d'un élément. Les trois teintes sont celles du site. */
+.dessin { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: var(--rayon); background: #b0c7ae; color: #0f5c4a; }
+.dessin .icone { width: 1.5rem; height: 1.5rem; }
+:is(li, tr):nth-child(3n + 2) > :is(a, th) .dessin { background: #d7c6a7; color: #6b4312; }
+:is(li, tr):nth-child(3n) > :is(a, th) .dessin { background: #a9c6be; }
+.sans-image { background: #b0c7ae; color: #0f5c4a; }
+.sans-image .icone { width: 1.75rem; height: 1.75rem; }
+tr:nth-child(3n + 2) .sans-image { background: #d7c6a7; color: #6b4312; }
+tr:nth-child(3n) .sans-image { background: #a9c6be; }
+.bandeau .dessin { width: 4rem; height: 4rem; }
+.bandeau .dessin .icone { width: 2.25rem; height: 2.25rem; }
+.lignes td > .icone { margin-right: 0.625rem; color: var(--lien); vertical-align: -0.25rem; }
+.tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.tuiles a { display: flex; align-items: center; gap: 1.25rem; height: 100%; min-height: 6rem; overflow: hidden; padding-right: 1.25rem; background: var(--pose); border-radius: var(--rayon); color: var(--encre); text-decoration: none; }
+.tuiles a:hover { background: var(--survol); }
+.tuiles .dessin { align-self: stretch; width: 6rem; height: auto; border-radius: 0; }
+.tuiles .dessin .icone { width: 2.75rem; height: 2.75rem; stroke-width: 1.5; }
+.tuiles a > .icone { margin-left: auto; color: var(--lien); }
+.tuile-texte { display: grid; gap: 0.125rem; min-width: 0; }
+.tuile-texte strong { font-size: 1.0625rem; font-weight: 650; }
+.tuile-texte > span { color: var(--discret); }
 .chiffre { text-align: right; font-variant-numeric: tabular-nums; }
 .attente { display: inline-flex; align-items: center; vertical-align: middle; gap: 0.5rem; color: var(--ocre); font-weight: 600; }
 .geste { width: 1%; }
@@ -280,6 +304,7 @@ tbody tr:hover th a { color: var(--lien); }
   .bascule:checked ~ .panneau { display: flex; }
   main { padding-top: 2rem; }
   .retour { margin-top: -0.75rem; }
+  .bandeau { margin-top: -2rem; }
   .vallee { min-height: 14rem; margin-top: -2rem; padding-top: 2rem; background-size: 100% 7rem; }
 }
 @media (max-width: 48rem) {
@@ -291,6 +316,9 @@ tbody tr:hover th a { color: var(--lien); }
   .porte main { align-content: start; padding: 2rem 1rem 3rem; }
 }
 @media (max-width: 40rem) {
+  .bandeau { padding-bottom: 6rem; background: var(--pose) var(--vallee) bottom / 100% 5rem no-repeat; }
+  .lignes:not(.avec-image):has(.dessin) tbody tr { padding-left: 3.75rem; }
+  .lignes .dessin { position: absolute; left: 0; top: 0.75rem; }
   .titre .bouton, .gestes li, .gestes a, .actions .bouton { width: 100%; }
   .loupe { flex: 1 1 100%; }
   .volet { position: static; width: auto; max-height: none; margin-top: 0.5rem; }

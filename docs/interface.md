@@ -79,11 +79,15 @@ Les icônes viennent de Lucide. Leur licence est dans `styles/bienvenue/LICENCE-
 | `etat_vide` | Liste sans élément, avec l'action qui la remplit |
 | `pagination` | Nombre d'éléments, numéros de page, page précédente et suivante |
 | `image` | Image d'un élément, ou un dessin si elle manque |
-| `icone` | Dessin à côté d'un texte : `plus`, `modifier`, `supprimer`, `chercher`, `retour`, `suite`, `cle`, `bouclier`, `langue`, `lien`, `voir`, `masquer`, `image` |
+| `icone` | Dessin à côté d'un texte, comme `plus`, `pencil` ou `calendar` |
 
 Un champ de type `password` a un bouton pour afficher le mot de passe. Un champ rempli par `one-time-code` montre six cases, et un lien passe au code de secours si une aide est donnée. Le script `interface/scripts/saisie.js` s'en charge : sans JavaScript, les deux restent des champs ordinaires.
 
 Une page a un seul bouton principal. Le genre `danger` est réservé à ce qui détruit.
+
+Les dessins viennent de Lucide. La planche `/icones.svg` est fournie par `imbolo_runtime::page::ICONS`, et chaque dessin y garde son nom d'origine.
+
+Le menu montre cinq rubriques, chacune avec son dessin. Les suivantes passent sous « Plus ». L'administration, le compte et la déconnexion sont à droite, en icônes nommées pour les lecteurs d'écran.
 
 Ces composants s'écrivent aussi [à la syntaxe de Vue](gabarits-vue.md), avec les noms du client Vue.
 

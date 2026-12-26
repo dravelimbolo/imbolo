@@ -145,6 +145,18 @@ impl Field {
         )
     }
 
+    /// Dessin placé devant une valeur qui se reconnaît à sa forme, vide pour les autres.
+    pub(crate) const fn icon(&self) -> &'static str {
+        match self.kind {
+            Kind::Email => "mail",
+            Kind::Url => "globe",
+            Kind::Phone => "phone",
+            Kind::Date | Kind::Instant => "calendar",
+            Kind::Time => "clock",
+            _ => "",
+        }
+    }
+
     /// Un nombre se compare plus facilement aligné à droite.
     pub(crate) const fn is_number(&self) -> bool {
         matches!(self.kind, Kind::Integer | Kind::Decimal(_))
