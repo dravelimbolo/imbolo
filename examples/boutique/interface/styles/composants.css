@@ -1,0 +1,870 @@
+/* Un bloc par composant de templates/composants.html. */
+
+/* Bouton */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--cible);
+  padding: var(--espace-2) var(--espace-6);
+  border: 1px solid transparent;
+  border-radius: var(--arrondi-bouton);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bouton-principal {
+  background: var(--couleur-action);
+  color: var(--couleur-action-texte);
+}
+
+.bouton-principal:hover {
+  background: var(--couleur-action-survol);
+}
+
+.bouton-secondaire {
+  background: var(--couleur-secondaire);
+  border-color: var(--couleur-secondaire-bordure);
+  color: var(--couleur-texte);
+}
+
+.bouton-secondaire:hover {
+  background: var(--couleur-secondaire-survol);
+}
+
+/* Réservé à ce qui détruit. */
+.bouton-danger {
+  background: var(--couleur-erreur);
+  color: var(--couleur-erreur-texte);
+}
+
+.bouton-danger:hover {
+  background: var(--couleur-erreur-survol);
+}
+
+.bouton-discret {
+  padding-inline: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+}
+
+.bouton-discret:hover {
+  text-decoration: underline;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-3);
+}
+
+/* Entête de page */
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-4);
+}
+
+/* Recherche dans une liste */
+.apercu {
+  display: block;
+  max-width: min(100%, 30rem);
+  height: auto;
+}
+
+.filtres {
+  display: grid;
+  gap: var(--espace-4);
+}
+
+.loupe {
+  position: relative;
+  max-width: 32rem;
+}
+
+.loupe input {
+  width: 100%;
+  min-height: var(--cible);
+  padding-inline: var(--espace-4) calc(var(--cible) + var(--espace-2));
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--couleur-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.loupe input::placeholder {
+  color: var(--couleur-texte-discret);
+  opacity: 1;
+}
+
+.loupe button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--cible);
+  border: 0;
+  background: none;
+  color: var(--couleur-texte-discret);
+  cursor: pointer;
+}
+
+.volet summary {
+  width: fit-content;
+  font-weight: 600;
+}
+
+.volet-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--espace-4);
+  padding-block: var(--espace-2) var(--espace-4);
+}
+
+/* Champ */
+.formulaire {
+  display: grid;
+  gap: var(--espace-6);
+  max-width: var(--largeur-formulaire);
+}
+
+.champ {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.champ label,
+.champ legend {
+  font-weight: 600;
+}
+
+fieldset.champ {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  column-gap: var(--espace-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.champ > :not(.case) {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+.champ .case label {
+  font-weight: 400;
+}
+
+.champ-aide,
+.champ-option {
+  color: var(--couleur-texte-discret);
+  font-size: var(--texte-petit);
+  font-weight: 400;
+}
+
+.champ input:not([type="checkbox"]),
+.champ textarea,
+.champ select {
+  width: 100%;
+  min-height: var(--cible);
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--couleur-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.champ textarea {
+  resize: vertical;
+}
+
+.champ input[type="color"] {
+  max-width: 8rem;
+  padding: var(--espace-1);
+}
+
+.champ input[aria-invalid="true"],
+.champ select[aria-invalid="true"],
+.champ textarea[aria-invalid="true"] {
+  border: 2px solid var(--couleur-erreur);
+}
+
+.champ-erreur {
+  color: var(--couleur-erreur);
+  font-size: var(--texte-petit);
+  font-weight: 600;
+}
+
+.case label {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  min-height: var(--cible);
+}
+
+.case input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--couleur-action);
+}
+
+/* Carte */
+.cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--espace-4);
+}
+
+.carte {
+  display: grid;
+  gap: var(--espace-3);
+  align-content: start;
+  padding: var(--espace-6);
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-separateur);
+  border-radius: var(--arrondi);
+}
+
+/* Liste de valeurs. */
+dt {
+  color: var(--couleur-texte-discret);
+  font-size: var(--texte-petit);
+}
+
+/* Tableau : il défile dans son cadre, la page reste à la largeur de l'écran. */
+.tableau {
+  display: block;
+  overflow-x: auto;
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-separateur);
+  border-radius: var(--arrondi);
+}
+
+.tableau table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tableau caption {
+  padding: var(--espace-3) var(--espace-4);
+  color: var(--couleur-texte-discret);
+  font-size: var(--texte-petit);
+  text-align: start;
+}
+
+.tableau th,
+.tableau td {
+  padding: var(--espace-3) var(--espace-4);
+  border-top: 1px solid var(--couleur-separateur);
+  text-align: start;
+}
+
+.tableau td a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible);
+}
+
+.tableau th a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  min-height: var(--cible);
+}
+
+/* Décor : l'ordre est annoncé par aria-sort. */
+.tableau th[aria-sort="ascending"] a::after {
+  content: "↑" / "";
+}
+
+.tableau th[aria-sort="descending"] a::after {
+  content: "↓" / "";
+}
+
+/* Les liens gardent leur hauteur : côte à côte, ils n'allongent pas la ligne. */
+.tableau .actions {
+  flex-wrap: nowrap;
+}
+
+/* Sur un téléphone, une ligne devient un bloc : le nom, puis ses valeurs. */
+@media (max-width: 40rem) {
+  .tableau:has(th[scope="row"]) :is(tbody, tr, th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .tableau:has(th[scope="row"]) thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .tableau:has(th[scope="row"]) table,
+  .tableau:has(th[scope="row"]) caption {
+    display: block;
+  }
+
+  .tableau:has(th[scope="row"]) tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espace-1) var(--espace-4);
+    padding: var(--espace-3) var(--espace-4);
+    border-top: 1px solid var(--couleur-separateur);
+  }
+
+  .tableau:has(th[scope="row"]) tbody :is(th, .gestes) {
+    flex-basis: 100%;
+    text-align: start;
+  }
+
+  .tableau:has(th[scope="row"]) td {
+    color: var(--couleur-texte-discret);
+    overflow-wrap: anywhere;
+  }
+
+  /* Sans entête de colonne, un nombre ne se comprend pas seul. */
+  .tableau td[data-libelle]::before {
+    content: attr(data-libelle) " ";
+  }
+
+  .tableau .gestes .actions {
+    justify-content: flex-start;
+    margin-inline-start: calc(-1 * var(--espace-2));
+  }
+}
+
+/* Alerte */
+.alerte {
+  display: grid;
+  gap: var(--espace-1);
+  padding: var(--espace-4);
+  border-inline-start: 4px solid currentcolor;
+  border-radius: var(--arrondi);
+}
+
+.alerte-erreur {
+  background: var(--couleur-erreur-fond);
+  color: var(--couleur-erreur);
+}
+
+.alerte-succes {
+  background: var(--couleur-succes-fond);
+  color: var(--couleur-succes);
+}
+
+.alerte-information {
+  background: var(--couleur-surface);
+  color: var(--couleur-texte);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.alerte-information .bouton {
+  min-height: 0;
+  padding-block: 0;
+  text-decoration: underline;
+}
+
+/* Messages reçus pendant la visite */
+.notifications {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+/* Vide, elle reste lue par les lecteurs d'écran mais n'écarte rien. */
+.notifications:empty {
+  margin-block-end: calc(-1 * var(--espace-6));
+}
+
+/* État vide */
+.chiffre {
+  font-size: var(--texte-titre);
+  font-variant-numeric: tabular-nums;
+}
+
+.etat-vide {
+  display: grid;
+  justify-items: start;
+  gap: var(--espace-3);
+  padding: var(--espace-8) var(--espace-6);
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-separateur);
+  border-radius: var(--arrondi);
+}
+
+/* Dessin placé à côté d'un texte. */
+.icone {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Dessin d'une rubrique ou d'un élément, sur un fond de couleur. */
+.dessin {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--arrondi);
+  background: var(--couleur-secondaire);
+}
+
+.dessin .icone {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.entete-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+}
+
+.entete-titre .dessin {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.entete-titre .dessin .icone {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* Tuiles d'une liste courte */
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--espace-4);
+  padding: 0;
+  list-style: none;
+}
+
+.tuile {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+  min-height: 6rem;
+  height: 100%;
+  overflow: hidden;
+  padding-inline-end: var(--espace-4);
+  border-radius: var(--arrondi);
+  background: var(--couleur-surface);
+  text-decoration: none;
+}
+
+.tuile .dessin {
+  align-self: stretch;
+  width: 6rem;
+  height: auto;
+  border-radius: 0;
+}
+
+.tuile .dessin .icone {
+  width: 2.75rem;
+  height: 2.75rem;
+  stroke-width: 1.5;
+}
+
+.tuile-texte {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.tuile:is(:hover, :focus-visible) {
+  background: var(--couleur-secondaire);
+}
+
+.tableau th[scope="row"] a {
+  gap: var(--espace-3);
+}
+
+.tableau td:has(> .icone) {
+  white-space: nowrap;
+}
+
+.tableau td > .icone {
+  margin-inline-end: var(--espace-2);
+  color: var(--couleur-texte-discret);
+  vertical-align: text-bottom;
+}
+
+.fiche-dessinee {
+  display: grid;
+  gap: var(--espace-6);
+}
+
+.fiche-dessinee > .dessin {
+  width: 7rem;
+  height: 7rem;
+}
+
+.fiche-dessinee > .dessin .icone {
+  width: 3.5rem;
+  height: 3.5rem;
+  stroke-width: 1.5;
+}
+
+@media (min-width: 48rem) {
+  .fiche-dessinee {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--espace-8);
+  }
+}
+
+.bouton:has(.icone) {
+  gap: var(--espace-2);
+}
+
+.retour a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: var(--cible);
+  text-decoration: none;
+}
+
+.geste {
+  gap: var(--espace-2);
+  padding-inline: var(--espace-2);
+  text-decoration: none;
+}
+
+/* Grille d'images */
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--espace-12) var(--espace-8);
+  padding: 0;
+  list-style: none;
+}
+
+.objet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--espace-1) var(--espace-3);
+  text-decoration: none;
+}
+
+.objet-image {
+  display: grid;
+  grid-column: 1 / -1;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-block-end: var(--espace-2);
+  object-fit: cover;
+  background: var(--couleur-secondaire);
+  color: var(--couleur-texte-discret);
+}
+
+.fiche > .objet-image {
+  grid-column: auto;
+  margin: 0;
+}
+
+.sans-image .icone {
+  width: 3rem;
+  height: 3rem;
+}
+
+.objet-nom {
+  font-size: var(--texte-section);
+  font-weight: 600;
+}
+
+.objet:is(:hover, :focus-visible) .objet-nom {
+  text-decoration: underline;
+}
+
+.objet-montant {
+  font-size: var(--texte-section);
+  font-variant-numeric: tabular-nums;
+}
+
+.objet-faits {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 var(--espace-4);
+  color: var(--couleur-texte-discret);
+}
+
+/* Lu par un lecteur d'écran, invisible ailleurs. */
+.lu {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Fiche d'un élément */
+.fiche-texte {
+  display: grid;
+  align-content: start;
+  gap: var(--espace-6);
+}
+
+.fiche-recit {
+  white-space: pre-line;
+}
+
+.valeurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  column-gap: var(--espace-8);
+}
+
+.valeurs div {
+  padding-block: var(--espace-3);
+  border-block-end: 1px solid var(--couleur-separateur);
+}
+
+.fiche-tarif {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espace-2) var(--espace-6);
+  padding-block-end: var(--espace-6);
+  border-block-end: 1px solid var(--couleur-separateur);
+}
+
+.fiche-tarif .objet-montant {
+  font-size: var(--texte-titre);
+  font-weight: 600;
+}
+
+@media (min-width: 60rem) {
+  .fiche-illustree {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--espace-12);
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .fiche-illustree {
+    display: grid;
+    gap: var(--espace-6);
+  }
+}
+
+/* Pages d'une liste */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-3);
+}
+
+.pages p {
+  margin-inline-end: auto;
+  color: var(--couleur-texte-discret);
+  font-variant-numeric: tabular-nums;
+}
+
+.pages ul {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+}
+
+.pages li {
+  display: grid;
+  place-items: center;
+  min-width: var(--cible);
+  min-height: var(--cible);
+}
+
+.pages li a {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--arrondi-bouton);
+  text-decoration: none;
+}
+
+.pages li a:hover {
+  background: var(--couleur-secondaire);
+}
+
+.pages li a[aria-current="page"] {
+  background: var(--couleur-secondaire);
+  font-weight: 700;
+}
+
+/* Formulaire d'un élément : les champs courts se placent côte à côte. */
+.formulaire-large {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: end;
+  column-gap: var(--espace-8);
+  max-width: none;
+}
+
+.formulaire-large > :is(.alerte, .actions, fieldset, :has(> :is(fieldset, textarea))) {
+  grid-column: 1 / -1;
+}
+
+/* Réglages, un par ligne. */
+.reglages {
+  padding: 0;
+  list-style: none;
+}
+
+.reglages li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-4);
+  padding-block: var(--espace-6);
+  border-block-end: 1px solid var(--couleur-separateur);
+}
+
+.reglages p {
+  color: var(--couleur-texte-discret);
+}
+
+.reglages .icone {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (max-width: 40rem) {
+  .reglages li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .reglages li > .actions {
+    grid-column: 2;
+  }
+}
+
+/* Connexion, inscription et mot de passe oublié. */
+.porte {
+  display: grid;
+  align-content: start;
+  gap: var(--espace-6);
+}
+
+/* Mot de passe et code à 6 chiffres */
+.secret,
+.chiffres {
+  position: relative;
+}
+
+.secret input {
+  padding-inline-end: calc(var(--cible) + var(--espace-2)) !important;
+}
+
+.oeil {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--cible);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--couleur-texte-discret);
+  cursor: pointer;
+}
+
+.oeil[hidden],
+.oeil[aria-pressed="false"] .icone:last-child,
+.oeil[aria-pressed="true"] .icone:first-child {
+  display: none;
+}
+
+.cases-code {
+  display: none;
+}
+
+.en-cases .cases-code {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--espace-2) repeat(3, minmax(0, 1fr));
+  gap: var(--espace-2);
+  pointer-events: none;
+}
+
+.cases-code span {
+  display: grid;
+  place-items: center;
+  height: 3.5rem;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--couleur-surface);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cases-code span:nth-child(4) {
+  grid-column: 5;
+}
+
+.chiffres.en-cases input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+}
+
+.chiffres.en-cases input::selection {
+  background: none;
+  color: transparent;
+}
+
+.en-cases input:focus + .cases-code .active {
+  border-color: var(--couleur-action);
+  outline: 2px solid var(--couleur-action);
+}
+
+.autre {
+  min-height: var(--cible);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Les actions se rangent au bout de la ligne. */
+.tableau .gestes {
+  text-align: end;
+}
+
+.gestes .actions {
+  justify-content: flex-end;
+}

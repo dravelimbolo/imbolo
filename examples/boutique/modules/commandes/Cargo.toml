@@ -1,0 +1,18 @@
+[package]
+name = "commandes"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+askama.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+catalogue-contract.workspace = true
+imbolo-data.workspace = true
+imbolo-runtime.workspace = true
+serde.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

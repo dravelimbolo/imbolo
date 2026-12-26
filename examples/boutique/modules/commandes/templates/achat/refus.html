@@ -1,0 +1,22 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Commande refusée") }}{% endblock %}
+
+{% block contenu %}
+<div class="etat-vide">
+  <h1>{% if product.is_on_sale %}{{ frame.t("Stock insuffisant") }}{% else %}{{ frame.t("Vente en pause") }}{% endif %}</h1>
+  {% if !product.is_on_sale %}
+  <p>{{ product.name }} : {{ frame.t("ce produit ne se commande pas pour le moment.") }}</p>
+  {% else if product.stock == 0 %}
+  <p>{{ product.name }} : {{ frame.t("ce produit vient d'être épuisé.") }}</p>
+  {% else %}
+  <p>{{ product.name }} : {{ frame.t("vous en avez demandé " ~ wished ~ ", il en reste " ~ product.stock ~ ".") }}</p>
+  {% endif %}
+  <p>{{ frame.t("Aucune commande n'a été enregistrée.") }}</p>
+  <div class="actions">
+    {% if product.is_on_sale && product.stock > 0 %}{% call ui::lien_bouton("/catalogue/pages/produits/" ~ product.id ~ "/fiche?quantite=" ~ product.stock, frame.t("Modifier la quantité")) %}{% endcall %}{% endif %}
+    {% call ui::lien_bouton("/catalogue/pages/produits", frame.t("Voir les autres objets"), "secondaire") %}{% endcall %}
+  </div>
+</div>
+{% endblock %}

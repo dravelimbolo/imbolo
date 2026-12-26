@@ -34,6 +34,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
       - run: cargo fmt --all --check
       - run: cargo fmt --all --check --manifest-path tests/boutique/Cargo.toml
+      - run: cargo fmt --all --check --manifest-path examples/boutique/Cargo.toml
 
   lint:
     name: Lint
@@ -49,8 +50,10 @@ jobs:
           workspaces: |
             .
             tests/boutique
+            examples/boutique
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo clippy --manifest-path tests/boutique/Cargo.toml --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --manifest-path examples/boutique/Cargo.toml --workspace --all-targets --locked -- -D warnings
 
   test:
     name: Tests
@@ -66,8 +69,10 @@ jobs:
           workspaces: |
             .
             tests/boutique
+            examples/boutique
       - run: cargo test --workspace --exclude imbolo --exclude imbolo-scaffold --exclude imbolo-evolve --exclude imbolo-data --all-features --locked
       - run: cargo test --manifest-path tests/boutique/Cargo.toml --workspace --locked
+      - run: cargo test --manifest-path examples/boutique/Cargo.toml --workspace --locked
 
   projects:
     name: Projets générés
@@ -83,9 +88,11 @@ jobs:
           workspaces: |
             .
             tests/boutique
+            examples/boutique
       # Le scénario des événements tourne dans Évolution, celui des ressources dans Bases de données.
       - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre --skip le_crud_fonctionne_avec
       - run: cargo run --locked -p imbolo -- check --only architecture --project tests/boutique
+      - run: cargo run --locked -p imbolo -- check --only architecture --project examples/boutique
 
   evolution:
     name: Évolution
@@ -101,6 +108,7 @@ jobs:
           workspaces: |
             .
             tests/boutique
+            examples/boutique
       - run: cargo test --locked -p imbolo-evolve
       - run: cargo test --locked -p imbolo --test events
       - run: cargo test --locked -p imbolo --test tasks
@@ -195,6 +203,7 @@ jobs:
           tool: cargo-deny@0.22.3
       - run: cargo deny --locked --all-features check
       - run: cargo deny --locked --manifest-path tests/boutique/Cargo.toml --config deny.toml check
+      - run: cargo deny --locked --manifest-path examples/boutique/Cargo.toml --config deny.toml check
 
   inventory:
     name: Inventaire

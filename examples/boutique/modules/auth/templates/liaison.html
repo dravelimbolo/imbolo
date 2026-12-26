@@ -1,0 +1,19 @@
+{% extends "gabarits/page.html" %}
+{% import "composants.html" as ui %}
+
+{% block titre %}{{ frame.t("Relier " ~ provider) }}{% endblock %}
+
+{% block contenu %}
+<h1>{{ frame.t("Relier " ~ provider) }}</h1>
+<p>{{ frame.t("Ce fournisseur ouvrira ensuite votre compte sans mot de passe. Confirmez que c'est bien vous.") }}</p>
+<form class="formulaire" method="post">
+  {% call ui::identifiant(email) %}{% endcall %}
+  {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
+  {% call ui::champ(form, "password", frame.t("Mot de passe"), "password", remplissage="current-password") %}{% endcall %}
+  {% if has_second_factor %}{% call ui::champ(form, "code", frame.t("Code"), aide=frame.t("Code à 6 chiffres du téléphone, ou code de secours"), remplissage="one-time-code") %}{% endcall %}{% endif %}
+  <div class="actions">
+    {% call ui::bouton(frame.t("Relier " ~ provider)) %}{% endcall %}
+    {% call ui::lien_bouton("/auth/pages/compte", frame.t("Annuler"), "secondaire") %}{% endcall %}
+  </div>
+</form>
+{% endblock %}

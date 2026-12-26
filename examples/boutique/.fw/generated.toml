@@ -1,0 +1,17 @@
+# Empreintes des fichiers générés. À versionner, ne pas modifier.
+
+[files]
+"deploiement/.env.example" = "762f25d4872696181e0d218a2a899a62a27098549db13ab8d72fe39a811068c4"
+"deploiement/Dockerfile" = "8ae48642bc6bab83b483b6d4d65beda8bb28c3d39382e84e62e69de2f07bbacf"
+"deploiement/Dockerfile.dockerignore" = "7d74925db43ebe51de7cc3e09b244bd79e49fea15cbff3c4dc7e04ced42f9bd9"
+"deploiement/compose.yaml" = "3045a019fc885523c47f718fb3a5ddab9c678eb0f3f4b589c39c4988156b1112"
+"generated/migrate/Cargo.toml" = "0883a151b3f596c6b449894dceeea9155015df215bfa47c64db808448851649a"
+"generated/migrate/src/main.rs" = "fe16595da2bd446fefee29bd94bbc35c2072e740ee69ae827354b54ae3055951"
+"generated/wiring/Cargo.toml" = "832fa80a571a9318d9b8c169e6a7f270fe4624859437ec650534456922ca1097"
+"generated/wiring/src/administration.rs" = "b7522c1f77faf32804ca6cfd371b4d8b6b04cf8fc1b086d02f83f5c92476032d"
+"generated/wiring/src/lib.rs" = "e7fa06f5d6a5e055b8143d75921d5317a307af4f443686418425b3c80d78a72e"
+"interface/src/project.rs" = "58962a23805266ec8419a896fa11ad965f774ca415949318dd4a363c65bff3dc"
+"interface/templates/generated/navigation.html" = "2c8ae9ec1ebf7b56713f649bd11c4240ac7f981fcf9413d95a7e287234eb10d2"
+"modules/auth/src/permissions.rs" = "14bb2dd9204cf3fb6b3c08c219c08217adf738146d4eaa2ece3a054096d3f6fd"
+"modules/catalogue/src/resources.rs" = "771521ed3208f31fa4a36fcbe771ee0bf455894a24057272b50911efda344f0b"
+"modules/commandes/src/resources.rs" = "9b1e138f552f981dac3495b128af7560a2a91411c3ca27a9c848a19e6ee501f0"
