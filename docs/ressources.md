@@ -182,7 +182,7 @@ curl -X PUT -H "Content-Type: application/octet-stream" --data-binary @lampe.png
 | `PUT` à la même adresse | Ajouter ou remplacer | `UPDATE` |
 | `DELETE` à la même adresse | Retirer | `UPDATE` |
 
-Le fichier s'ajoute après la création de l'élément. Modifier l'élément le garde, supprimer l'élément le supprime. Dans les pages du serveur et les écrans des clients, la colonne du fichier ouvre une page pour le voir, le remplacer ou le retirer.
+Le fichier s'ajoute après la création de l'élément. Modifier l'élément le garde, supprimer l'élément le supprime. Dans les pages du serveur, la fiche de l'élément mène à la page du fichier. Dans les écrans des clients, c'est sa colonne dans la liste. Cette page sert à le voir, le remplacer ou le retirer.
 
 La limite est de 5 Mio, réglée par `FW_FILE_LIMIT`. Une règle du projet, comme n'accepter que des images, s'ajoute dans la méthode `photo` du service. Voir la [sécurité](securite.md) et la [décision](adr/026-fichiers.md).
 
@@ -322,11 +322,19 @@ Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi le
 
 | Page | Contenu | Accès |
 |---|---|---|
-| `/catalogue/pages/produits` | Liste, 20 éléments par page | Règle `READ` de l'API |
+| `/catalogue/pages/produits` | Liste, 20 éléments par page, avec les numéros de page | Règle `READ` de l'API |
+| `/catalogue/pages/produits/{id}/fiche` | Un élément en entier | Règle `READ` de l'API |
 | `/catalogue/pages/produits/ajout` | Formulaire vide | Règle `CREATE` de l'API |
 | `/catalogue/pages/produits/{id}` | Formulaire rempli | Règle `UPDATE` de l'API |
 | `/catalogue/pages/produits/{id}/suppression` | Confirmation | Règle `DELETE` de l'API |
 | `/catalogue/pages/produits/{id}/photo` | Le fichier joint, son envoi et son retrait | `READ`, puis `UPDATE` pour envoyer |
+
+La liste prend l'une de ces deux formes :
+
+1. Une ressource avec un fichier donne une grille d'images. Le premier fichier sert d'image, et un dessin le remplace s'il manque ou n'est pas une image. Le nom, le premier montant et deux valeurs courtes apparaissent dessous.
+2. Une autre ressource donne un tableau de cinq colonnes au plus.
+
+Dans les deux cas, le nom ouvre la fiche, qui montre les autres champs. Pour changer ce choix, modifier `liste.html` : le fichier appartient au projet.
 
 Avec un [client séparé](clients.md), elle crée les mêmes écrans dans `client/src/pages`.
 

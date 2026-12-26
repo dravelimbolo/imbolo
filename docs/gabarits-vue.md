@@ -50,7 +50,7 @@ struct ListPage {
 | Composant | Propriétés | Contenu |
 |---|---|---|
 | `Bouton` | `genre` | Texte |
-| `LienBouton` | `to`, `genre` | Texte |
+| `LienBouton` | `to`, `genre`, `icone` | Texte |
 | `Alerte` | `genre` | Texte |
 | `Champ` | `nom`, `libelle`, `type`, `aide`, `step`, `facultatif`, `autocomplete` | Aucun |
 | `Case` | `nom`, `libelle` | Aucun |
@@ -62,6 +62,9 @@ struct ListPage {
 | `Recherche` | `libelle` | Aucun |
 | `Fichier` | `nom`, `libelle` | Aucun |
 | `Apercu` | `adresse`, `libelle` | Aucun |
+| `Icone` | `nom` | Aucun |
+| `Image` | `adresse` | Aucun |
+| `Pagination` | `etendue` | Aucun |
 | `Carte` | `titre` | Éléments |
 | `Tableau` | `legende` | Éléments |
 | `EtatVide` | `titre`, `message` | Éléments |

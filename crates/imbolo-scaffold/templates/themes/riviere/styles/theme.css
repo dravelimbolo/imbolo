@@ -77,15 +77,15 @@ body:is(:has(.bienvenue), :has(.contenu > .entete), :has(.porte))::after {
 
 /* Les images reposent sur trois teintes claires, comme dans une vitrine. */
 :is(.grille, .fiche) .objet-image {
-  background: #b0c7ae;
+  background-color: #b0c7ae;
 }
 
 .grille li:nth-child(3n + 2) .objet-image {
-  background: #d7c6a7;
+  background-color: #d7c6a7;
 }
 
 .grille li:nth-child(3n) .objet-image {
-  background: #a9c6be;
+  background-color: #a9c6be;
 }
 
 .objet-image.sans-image:is(span) {
