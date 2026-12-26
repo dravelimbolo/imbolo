@@ -54,6 +54,28 @@ const LINKED_RESOURCE: [&str; 9] = [
     "catalogue",
 ];
 
+/// Deux colonnes au plus : la liste devient des tuiles.
+const SHORT_RESOURCE: [&str; 8] = [
+    "generate",
+    "resource",
+    "Rayon",
+    "nom:text",
+    "rang:int?",
+    "recit:longtext?",
+    "--module",
+    "catalogue",
+];
+
+/// Un nom seul : la fiche n'a aucune autre valeur.
+const NAMED_RESOURCE: [&str; 6] = [
+    "generate",
+    "resource",
+    "Etiquette",
+    "nom:text",
+    "--module",
+    "catalogue",
+];
+
 const PUBLIC_RESOURCE: [&str; 10] = [
     "generate",
     "resource",
@@ -240,6 +262,8 @@ fn verify(kind: &str) {
     succeeds(&fw(root, &RESOURCE));
     succeeds(&fw(root, &LINKED_RESOURCE));
     succeeds(&fw(root, &PUBLIC_RESOURCE));
+    succeeds(&fw(root, &SHORT_RESOURCE));
+    succeeds(&fw(root, &NAMED_RESOURCE));
     succeeds(&fw(root, &WIDE_RESOURCE));
     succeeds(&fw(root, &FULL_RESOURCE));
     run("npm", &["ci", "--prefix", "client", "--no-fund"]);

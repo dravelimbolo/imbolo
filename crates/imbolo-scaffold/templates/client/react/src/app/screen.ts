@@ -4,6 +4,8 @@ import type { RouteObject } from "react-router";
 export interface Screen {
   /** Texte du menu. */
   title: string;
+  /** Dessin de Lucide, pris dans ui/icones.svg. */
+  icon?: string;
   /** Adresse, sans barre au début. */
   path: string;
   /** Vrai si l'écran s'ouvre sans connexion. */

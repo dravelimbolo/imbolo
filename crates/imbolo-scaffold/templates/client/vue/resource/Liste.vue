@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { useQuery } from "@tanstack/vue-query";
 import { computed } from "vue";
-import { RouterLink, useRoute{{vue_router}} } from "vue-router";
+import { useRoute{{vue_router}} } from "vue-router";
 
 import { Criteria{{search_readers}} } from "../../../api/criteria";
-import { {{display_functions}} } from "../../../api/display";
 {{search_import}}import { t } from "../../../api/language";
-{{role_import}}import { Alerte, {{search_components}}EtatVide, LienBouton, Tableau } from "../../../ui";
+{{role_import}}import { Alerte, {{search_components}}EtatVide, Icone, LienBouton, Pagination } from "../../../ui";
 import { FILTERS, PAGE_SIZE } from "./data";
+import Elements from "./Elements.vue";
 import { {{list_choices_of}}pageOf } from "./queries";
+import screen from "./routes";
 
 const PATH = "/{{module}}/{{plural}}";
 
@@ -21,14 +22,18 @@ const { data, error } = useQuery(
   computed(() => pageOf(criteria.value.at(page.value))),
 );
 {{vue_search}}{{vue_rights}}const items = computed(() => data.value?.items ?? []);
-const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
+const total = computed(() => data.value?.total ?? 0);
+const pages = computed(() => Math.ceil(total.value / PAGE_SIZE));
 </script>
 
 <template>
   <div class="entete">
-    <h1>{{ t("{{title}}") }}</h1>
+    <div class="entete-titre">
+      <span class="dessin"><Icone :nom="screen.icon" /></span>
+      <h1>{{ t("{{title}}") }}</h1>
+    </div>
     <LienBouton v-if="rights.add && items.length > 0" :to="`${PATH}/ajout`">
-      {{ t("Ajouter un élément") }}
+      <Icone nom="plus" />{{ t("Ajouter un élément") }}
     </LienBouton>
   </div>
 {{vue_form}}  <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
@@ -51,59 +56,16 @@ const pages = computed(() => Math.ceil((data.value?.total ?? 0) / PAGE_SIZE));
       {{ t("Revenir au début de la liste") }}
     </LienBouton>
     <LienBouton v-else-if="rights.add" :to="`${PATH}/ajout`">
-      {{ t("Ajouter un élément") }}
+      <Icone nom="plus" />{{ t("Ajouter un élément") }}
     </LienBouton>
   </EtatVide>
-  <Tableau
-    v-if="items.length > 0"
-    :legende="t('{{title}}') + ', ' + t('page {page} sur {pages}', { page: page + 1, pages })"
-  >
-    <thead>
-      <tr>
-{{vue_headers}}{{vue_file_headers}}        <th v-if="rights.change || rights.remove" scope="col">{{ t("Actions") }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="item in items" :key="item.id">
-{{vue_cells}}{{vue_file_cells}}        <td v-if="rights.change || rights.remove">
-          <div class="actions">
-            <RouterLink
-              v-if="rights.change"
-              :to="`${PATH}/${item.id}`"
-              :aria-label="t('Modifier l\'élément {id}', { id: item.id })"
-            >
-              {{ t("Modifier") }}
-            </RouterLink>
-            <RouterLink
-              v-if="rights.remove"
-              :to="`${PATH}/${item.id}/suppression`"
-              :aria-label="t('Supprimer l\'élément {id}', { id: item.id })"
-            >
-              {{ t("Supprimer") }}
-            </RouterLink>
-          </div>
-        </td>
-      </tr>
-    </tbody>
-  </Tableau>
-  <nav
-    v-if="pages > 1 && page < pages"
-    class="actions"
-    :aria-label="t('Pages de la liste')"
-  >
-    <LienBouton
-      v-if="page > 0"
-      :to="{ path: PATH, query: criteria.at(page - 1) }"
-      genre="secondaire"
-    >
-      {{ t("Page précédente") }}
-    </LienBouton>
-    <LienBouton
-      v-if="page + 1 < pages"
-      :to="{ path: PATH, query: criteria.at(page + 1) }"
-      genre="secondaire"
-    >
-      {{ t("Page suivante") }}
-    </LienBouton>
-  </nav>
+  <template v-if="items.length > 0">
+    <Elements {{vue_elements}} />
+    <Pagination
+      :chemin="PATH"
+      :criteres="criteria"
+      :total="total"
+      :taille="PAGE_SIZE"
+    />
+  </template>
 </template>

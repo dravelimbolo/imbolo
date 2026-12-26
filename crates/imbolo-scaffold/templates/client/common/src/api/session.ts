@@ -1,6 +1,6 @@
 import { API, ApiError } from "./call";
 import { t } from "./language";
-import { hasAccounts } from "../generated/settings";
+import { hasAccounts, hasAdministration } from "../generated/settings";
 
 /** Personne connectée. */
 export interface Session {
@@ -51,6 +51,11 @@ export function can(session: Visitor, permission: string): boolean {
     hasRole(session, "admin") ||
     (session?.permissions.includes(permission) ?? false)
   );
+}
+
+/** Indique s'il faut montrer le lien vers l'espace d'administration. */
+export function canAdminister(session: Visitor): boolean {
+  return hasAdministration && can(session, "administration.ouvrir");
 }
 
 /** Lit les droits d'écriture sur une ressource, comme `catalogue.produits`. */

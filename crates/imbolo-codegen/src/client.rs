@@ -11,7 +11,7 @@ use crate::module::{self, Input};
 use crate::project::Project;
 use crate::topology::IDENTITY_MODULE;
 use crate::wiring::HEADER;
-use crate::{CodegenError, translations};
+use crate::{CodegenError, administration, translations};
 
 const PAGES: &str = "client/src/pages";
 
@@ -42,16 +42,29 @@ pub(crate) fn generate(
     );
     files.insert("client/src/generated/screens.ts".into(), screens);
     let settings = format!(
-        "// {HEADER}\n\n/** Vrai si le projet a des comptes. */\nexport const hasAccounts: boolean = {};\n\n/** Vrai si l'inscription et l'oubli du mot de passe passent par un message. */\nexport const sendsMessages: boolean = {};\n",
+        "// {HEADER}\n\n/** Vrai si le projet a des comptes. */\nexport const hasAccounts: boolean = {};\n\n/** Vrai si l'inscription et l'oubli du mot de passe passent par un message. */\nexport const sendsMessages: boolean = {};\n\n/** Vrai si le serveur a un espace d'administration. */\nexport const hasAdministration: boolean = {};\n",
         manifest.modules().contains_key(IDENTITY_MODULE),
-        sends_messages(root, manifest)?
+        sends_messages(root, manifest)?,
+        administration::is_installed(root)
     );
     files.insert("client/src/generated/settings.ts".into(), settings);
+    files.insert("client/src/generated/icons.ts".into(), icons());
     let project = Project::read(root, manifest)?.typescript();
     files.insert("client/src/generated/project.ts".into(), project);
     let translations = translations(root, manifest)?;
     files.insert("client/src/generated/translations.ts".into(), translations);
     Ok(())
+}
+
+/// Mots connus et leur dessin, les mêmes que côté serveur.
+fn icons() -> String {
+    let mut text = format!(
+        "// {HEADER}\n\n/** Dessin de Lucide, puis les noms qu'il illustre. */\nexport const icons: readonly (readonly [string, readonly string[]])[] = [\n"
+    );
+    for (icon, names) in imbolo_icons::KNOWN {
+        let _ = writeln!(text, "  [{icon:?}, {names:?}],");
+    }
+    text + "];\n"
 }
 
 /// Textes de chaque langue, sauf la première : c'est celle du code.

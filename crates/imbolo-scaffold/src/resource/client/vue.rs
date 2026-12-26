@@ -2,7 +2,7 @@
 
 use super::super::{Field, FieldType, Resource};
 use super::choices::{load_error, variable};
-use super::{attributes, choices_list, component, displayed, search, start, when};
+use super::{attributes, choices_list, component, displayed, start, when};
 
 pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
     let each = |line: &dyn Fn(&Field) -> String| resource.fields.iter().map(line).collect();
@@ -16,16 +16,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             resource.scope()
         )
     };
-    let listed = |line: &dyn Fn(&Field) -> String| {
-        let fields = resource.fields.iter().filter(|field| field.is_listed());
-        fields.map(line).collect()
-    };
     vec![
-        ("{{vue_headers}}", listed(&search::vue_header)),
-        (
-            "{{vue_cells}}",
-            listed(&|f| format!("        <td>{{{{ {} }}}}</td>\n", displayed(f))),
-        ),
         ("{{vue_details}}", each(&detail)),
         ("{{vue_inputs}}", each(&input)),
         ("{{components_import}}", components.collect()),

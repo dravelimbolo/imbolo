@@ -6,4 +6,8 @@ export { Cases } from "./Cases";
 export { Case, Champ, Choix, ListeDeroulante, OuiNon, Zone } from "./Champ";
 export { EtatVide } from "./EtatVide";
 export { Apercu, Fichier } from "./Fichier";
+export { Icone } from "./Icone";
+export { Pagination } from "./Pagination";
+export { Recherche } from "./Recherche";
 export { Tableau } from "./Tableau";
+export { Vignette } from "./Vignette";

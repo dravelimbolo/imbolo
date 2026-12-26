@@ -29,7 +29,7 @@ const field = async () => {
 };
 
 test("remplace une image, visible aussitôt", async () => {
-  const { replies, sent, user } = open(PATH, {
+  const { replies, sent, user } = open(`${PATH}/3/fiche`, {
     "GET /auth/moi": [200, ADMIN],
 {{choices_replies}}    [`GET ${PATH}`]: [200, [item("avant.png")], { "x-total-count": "1" }],
     [`GET ${PATH}/3`]: [200, item("avant.png")],

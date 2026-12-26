@@ -1,16 +1,15 @@
 //! Pages d'une ressource, ajoutées si le projet a des écrans rendus par le serveur.
 
 mod askama;
-mod layout;
+mod summary;
 mod vue;
-
-use layout::Shape;
 
 use std::path::Path;
 
 use imbolo_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
 
-use super::{Field, FieldType, Resource, TextFormat, files, rules, search};
+use super::layout::Shape;
+use super::{Field, FieldType, Resource, TextFormat, files, layout, rules, search};
 use crate::ScaffoldError;
 use crate::interface::TRANSLATOR;
 use crate::workspace::Workspace;
@@ -197,16 +196,16 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     let sheet_facts = if has_picture {
         format!(
             "    <div class=\"fiche-tarif\">\n{}    </div>\n",
-            layout::summary(resource, "      ")
+            summary::summary(resource, "      ")
         )
     } else {
         String::new()
     };
     vec![
-        ("{{item_title}}", layout::title(resource)),
-        ("{{item_icon}}", layout::item_icon(resource)),
-        ("{{tile_fact}}", layout::tile_fact(resource)),
-        ("{{card_facts}}", layout::summary(resource, "      ")),
+        ("{{item_title}}", summary::title(resource)),
+        ("{{item_icon}}", summary::item_icon(resource)),
+        ("{{tile_fact}}", summary::tile_fact(resource)),
+        ("{{card_facts}}", summary::summary(resource, "      ")),
         ("{{sheet_class}}", sheet_class.to_owned()),
         ("{{sheet_facts}}", sheet_facts),
         (

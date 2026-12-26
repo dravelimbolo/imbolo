@@ -20,16 +20,7 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
             resource.scope()
         )
     };
-    let listed = |line: &dyn Fn(&Field) -> String| {
-        let fields = resource.fields.iter().filter(|field| field.is_listed());
-        fields.map(line).collect()
-    };
     vec![
-        ("{{headers}}", listed(&search::react_header)),
-        (
-            "{{cells}}",
-            listed(&|f| format!("      <td>{{{}}}</td>\n", displayed(f))),
-        ),
         (
             "{{react_display}}",
             when(resource.has_instant(), "instantInput, "),

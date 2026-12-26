@@ -1,0 +1,13 @@
+<ul class="tuiles" role="list">
+  @for (item of items(); track item.id) {
+    <li>
+      <a class="tuile" [routerLink]="[path, item.id, 'fiche']">
+        {{angular_drawing}}
+        <span class="tuile-texte">
+          <span class="objet-nom">{{ nameOf(item) }}</span>
+          {{angular_tile_fact}}
+        </span>
+      </a>
+    </li>
+  }
+</ul>
