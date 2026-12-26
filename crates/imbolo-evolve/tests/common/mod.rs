@@ -21,7 +21,7 @@ impl Project {
             .canonicalize()
             .unwrap();
         let directory = tempfile::tempdir().unwrap();
-        copy(&repository.join("examples/boutique"), directory.path());
+        copy(&repository.join("tests/boutique"), directory.path());
         let project = Self { directory };
         let runtime = repository
             .join("crates/imbolo-runtime")

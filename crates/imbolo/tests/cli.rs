@@ -32,7 +32,7 @@ fn refuse_une_commande_inconnue() {
     assert!(!fw(&["inconnue"]).status.success());
 }
 
-const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/boutique");
+const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/boutique");
 
 #[test]
 fn check_accepte_l_application_temoin_depuis_un_sous_dossier() {

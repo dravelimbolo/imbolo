@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use imbolo_manifest::{Deployment, Execution, Manifest};
 
 fn generate(manifest: &Manifest) -> BTreeMap<PathBuf, String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/boutique");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/boutique");
     imbolo_codegen::generate(&root, manifest).unwrap()
 }
 

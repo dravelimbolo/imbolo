@@ -56,7 +56,7 @@ fn accepted(path: &str, text: &str) {
 
 #[test]
 fn accepte_l_application_temoin() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/boutique");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/boutique");
     let manifest = Manifest::parse(&fs::read_to_string(root.join("fw.toml")).unwrap()).unwrap();
     assert_eq!(check(&root, &manifest).unwrap(), []);
     let found = shared_transactions(&root, &manifest).unwrap();
