@@ -11,7 +11,6 @@
 
 pub mod client;
 mod errors;
-mod icon;
 mod list;
 mod presentation;
 mod shown;
@@ -36,7 +35,7 @@ use crate::{Error, ErrorKind, Result};
 
 pub(crate) use errors::present;
 pub use errors::{ErrorView, Pages};
-pub use icon::{ICONS, icon};
+pub use imbolo_icons::{ICONS, icon};
 pub use list::List;
 pub use shown::Shown;
 pub use site::{Count, Entry, Overview, Site};
@@ -140,7 +139,7 @@ impl Frame {
     #[must_use]
     pub fn resource_icon<'a>(&self, chosen: &'a str, title: &str) -> &'a str {
         if chosen.is_empty() {
-            icon::icon_or_default(title)
+            imbolo_icons::icon_or_default(title)
         } else {
             chosen
         }

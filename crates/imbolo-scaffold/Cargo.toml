@@ -10,6 +10,7 @@ repository.workspace = true
 
 [dependencies]
 imbolo-codegen.workspace = true
+imbolo-icons.workspace = true
 imbolo-manifest.workspace = true
 quote.workspace = true
 syn.workspace = true
