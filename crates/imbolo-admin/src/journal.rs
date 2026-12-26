@@ -228,9 +228,11 @@ impl Here {
     }
 }
 
-/// L'API refuse l'historique d'une ressource à qui n'a pas le droit de la voir.
+/// Même règle que l'API : le droit `voir`, ou un autre droit si chacun lit la ressource.
 pub(crate) fn is_readable(resource: &Resource, frame: &Frame) -> bool {
-    frame.can(&format!("{}.voir", resource.name))
+    let can = |action: &str| frame.can(&format!("{}.{action}", resource.name));
+    let is_open = resource.access.read == Access::Public;
+    can("voir") || is_open && ["ajouter", "modifier", "supprimer"].into_iter().any(can)
 }
 
 /// Remplace le nom de la ressource par son titre, et rend la page de l'élément s'il existe encore.
@@ -269,5 +271,39 @@ fn icon(action: &str) -> &'static str {
         "ajout" => "plus",
         "suppression" => "trash-2",
         _ => "pencil",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use imbolo_runtime::access::Identity;
+
+    use super::*;
+
+    #[test]
+    fn une_ressource_lue_par_tous_montre_son_historique_a_qui_y_travaille() {
+        let frame = |permission: &str| {
+            let mut frame = Frame::default();
+            frame.visitor = Some(Identity {
+                id: 1,
+                roles: Vec::new(),
+                permissions: vec![permission.to_owned()],
+            });
+            frame
+        };
+        let mut resource = JOURNAL;
+        resource.name = "catalogue.produits";
+        for (read, permission, expected) in [
+            (Access::Public, "catalogue.produits.modifier", true),
+            (Access::Public, "catalogue.categories.modifier", false),
+            (OPEN, "catalogue.produits.modifier", false),
+            (OPEN, "catalogue.produits.voir", true),
+        ] {
+            resource.access.read = read;
+            let found = is_readable(&resource, &frame(permission));
+            assert_eq!(found, expected, "{permission}");
+        }
     }
 }

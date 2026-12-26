@@ -45,7 +45,7 @@ Les listes des comptes et des groupes acceptent `page`, `size` et `search`, et a
 GET /api/v1/auth/comptes?search=exemple.fr&page=0&size=20
 ```
 
-Le journal accepte aussi `resource`, `element`, `action` et `mine=true`. Un administrateur lit tout. Une autre personne lit ses propres actions, ou celles d'une ressource dont elle a le droit `voir`.
+Le journal accepte aussi `resource`, `element`, `action` et `mine=true`. Un administrateur lit tout. Une autre personne lit ses propres actions, ou celles d'une ressource dont elle a le droit `voir`. Quand tous lisent une ressource, ce droit n'existe pas : un autre droit sur elle suffit.
 
 Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
 

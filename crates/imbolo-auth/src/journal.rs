@@ -134,7 +134,8 @@ impl Accounts {
     /// [`MAXIMUM_PAGE`].
     ///
     /// Un administrateur lit tout. Une autre personne lit ses propres actions, ou celles d'une
-    /// ressource dont elle a le droit `voir`.
+    /// ressource dont elle a le droit `voir`. Si tous lisent cette ressource, ce droit n'existe pas :
+    /// un autre droit sur elle suffit.
     ///
     /// # Errors
     ///
@@ -147,17 +148,32 @@ impl Accounts {
         size: u64,
     ) -> Result<(u64, Vec<Entry>)> {
         let is_own = filter.author == Some(reader.id);
-        let can_see = |resource: &String| {
-            let wanted = format!("{resource}.voir");
-            reader.permissions.contains(&wanted)
-        };
         let is_allowed = reader.roles.iter().any(|role| role == ADMINISTRATOR)
             || is_own
-            || filter.resource.as_ref().is_some_and(can_see);
+            || filter
+                .resource
+                .as_ref()
+                .is_some_and(|resource| self.can_follow(reader, resource));
         if !is_allowed {
             return Err(Error::new(ErrorKind::Forbidden, "droit insuffisant"));
         }
         let size = size.clamp(1, MAXIMUM_PAGE);
         self.store.journal(filter, page, size).await
+    }
+
+    fn can_follow(&self, reader: &Identity, resource: &str) -> bool {
+        let see = format!("{resource}.voir");
+        if reader.permissions.contains(&see) {
+            return true;
+        }
+        let scopes = self.settings.permissions.iter();
+        let known: Vec<_> = scopes
+            .flat_map(|scope| scope.permissions)
+            .filter(|name| name.rsplit_once('.').is_some_and(|(of, _)| of == resource))
+            .collect();
+        !known.contains(&&see.as_str())
+            && known
+                .iter()
+                .any(|name| reader.permissions.iter().any(|own| own == **name))
     }
 }
