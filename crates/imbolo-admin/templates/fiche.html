@@ -4,15 +4,16 @@
 {% block contenu %}
 <div class="titre"><h1>{{ title }}</h1></div>
 {% if !obstacle.is_empty() %}<p class="avis avis-note">{% call ui::icone("circle-alert") %}{% endcall %}<span>{{ shell.with("Le champ {} a un type écrit à la main : cette ressource se modifie seulement par son API.", obstacle) }}</span></p>{% endif %}
-<div class="colonnes{% if files.is_empty() && !can_delete %} seule-colonne{% endif %}">
+<div class="colonnes{% if files.is_empty() && !can_delete && !can_follow %} seule-colonne{% endif %}">
   <dl class="lecture">
     {% for (champ, cellule) in lines %}<div><dt>{{ shell.frame.t(champ.label) }}</dt><dd>{% call ui::valeur(cellule, true) %}{% endcall %}</dd></div>
     {% endfor %}
   </dl>
-  {% if !files.is_empty() || can_delete %}
+  {% if !files.is_empty() || can_delete || can_follow %}
   <div class="marge">
     {% let can_edit = false %}
     {% include "fichiers.html" %}
+    {% if can_follow %}<a class="bouton" href="{{ item }}/historique">{% call ui::icone("history") %}{% endcall %}{{ shell.frame.t("Historique") }}</a>{% endif %}
     {% if can_delete %}<a class="bouton ecart" href="{{ item }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
   </div>
   {% endif %}

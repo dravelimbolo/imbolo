@@ -7,15 +7,17 @@ use axum::response::{IntoResponse, Response};
 use imbolo_runtime::access::Routes;
 use imbolo_runtime::input::{FormState, Path};
 use imbolo_runtime::page::{Frame, Page, Sent, Visit, again, done};
+use imbolo_runtime::time::Zone;
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde_json::Value;
 
 use crate::file::Attached;
 use crate::input::{Input, Shape};
+use crate::journal::Action;
 use crate::resource::{Field, Kind, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell, Reader};
-use crate::{Here, OPEN};
+use crate::{Here, OPEN, journal};
 
 /// Suite choisie après l'enregistrement.
 const NEXT: &str = "_suite";
@@ -35,6 +37,7 @@ struct FormPage {
     files: Vec<Attached>,
     fingerprint: String,
     can_delete: bool,
+    can_follow: bool,
 }
 
 #[derive(Template)]
@@ -47,6 +50,7 @@ struct SheetPage {
     lines: Vec<(&'static Field, Cell)>,
     files: Vec<Attached>,
     can_delete: bool,
+    can_follow: bool,
     /// Champ qui empêche la modification, vide si c'est une question de droit.
     obstacle: &'static str,
 }
@@ -120,6 +124,7 @@ impl Here {
             fingerprint: saved
                 .map_or_else(String::new, |(_, item)| value::fingerprint(resource, item)),
             can_delete: shell.frame.allows(resource.access.delete),
+            can_follow: journal::is_readable(resource, &shell.frame),
             shell,
             resource,
             form,
@@ -159,6 +164,7 @@ async fn item_page(
         lines: lines.collect(),
         files: Attached::all(resource, id, &item),
         can_delete: shell.frame.allows(resource.access.delete),
+        can_follow: journal::is_readable(resource, &shell.frame),
         obstacle: resource
             .unknown()
             .filter(|_| can_update)
@@ -232,7 +238,13 @@ async fn create(
     let site = &here.admin.0.site;
     let sent = site.send(&visit, Method::POST, here.resource.api, received.body()?);
     match sent.await {
-        Ok(answer) => received.next(here.resource, &answer.content["id"], "cree"),
+        Ok(answer) => {
+            let item = &answer.content;
+            let title = value::title(here.resource, item);
+            here.note(&visit, Action::Addition, &item["id"], &title, &[])
+                .await;
+            received.next(here.resource, &item["id"], "cree")
+        }
         Err(error) => here.refuse(&visit, shell, &received, error, None).await,
     }
 }
@@ -265,7 +277,18 @@ async fn update(
         .site
         .send(&visit, Method::PUT, &path, received.body()?);
     match sent.await {
-        Ok(_) => received.next(resource, &id.into(), "modifie"),
+        Ok(_) => {
+            let zone = &shell.frame.zone;
+            let state = received.state();
+            let changed = different(resource, &item, &state, zone);
+            let fields: Vec<_> = changed.map(|field| field.name).collect();
+            // Enregistrer sans rien changer n'apprend rien à personne.
+            if !fields.is_empty() {
+                let title = value::title(resource, &item);
+                here.note(&visit, Action::Change, id, &title, &fields).await;
+            }
+            received.next(resource, &id.into(), "modifie")
+        }
         Err(error) => here.refuse(&visit, shell, &received, error, saved).await,
     }
 }
@@ -305,10 +328,15 @@ impl Here {
     }
 }
 
-/// Quelqu'un a modifié l'élément depuis l'ouverture du formulaire : montrer chaque différence.
-fn changed(resource: &Resource, item: &Value, form: &FormState, reader: &Reader<'_>) -> Error {
-    let different = resource.inputs().filter(|field| {
-        let saved = value::input(field, item, &reader.frame.zone);
+/// Champs dont la saisie diffère de la valeur enregistrée.
+fn different<'a>(
+    resource: &'a Resource,
+    item: &'a Value,
+    form: &'a FormState,
+    zone: &'a Zone,
+) -> impl Iterator<Item = &'static Field> + 'a {
+    resource.inputs().filter(move |field| {
+        let saved = value::input(field, item, zone);
         let typed = form.value(field.name);
         match field.kind {
             Kind::Boolean => (saved == "true") != form.is_checked(field.name),
@@ -319,7 +347,12 @@ fn changed(resource: &Resource, item: &Value, form: &FormState, reader: &Reader<
             }
             _ => saved != typed,
         }
-    });
+    })
+}
+
+/// Quelqu'un a modifié l'élément depuis l'ouverture du formulaire : montrer chaque différence.
+fn changed(resource: &Resource, item: &Value, form: &FormState, reader: &Reader<'_>) -> Error {
+    let different = different(resource, item, form, &reader.frame.zone);
     let fields = different.map(|field| {
         let text = match reader.cell(field, item) {
             Cell::Text(text) | Cell::Alert(text) | Cell::Link(_, text) | Cell::Color(text) => text,

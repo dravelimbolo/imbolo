@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::Here;
-use crate::accounts::{Boxes, ONLY_ADMINISTRATOR, RESOURCES};
+use crate::accounts::{Boxes, ONLY_ADMINISTRATOR, RESOURCES, same};
 use crate::delete::DeletePage;
+use crate::journal::{self, Action};
 use crate::resource::Resource;
 use crate::rights::{self, Grid};
 use crate::shell::Shell;
@@ -57,6 +58,7 @@ pub(crate) fn routes() -> Routes<Here> {
         .action(&item, ONLY_ADMINISTRATOR, update)
         .page(&removal, ONLY_ADMINISTRATOR, confirm)
         .action(&removal, ONLY_ADMINISTRATOR, delete)
+        .merge(journal::group_routes(PAGE))
 }
 
 /// Tous les groupes, page après page.
@@ -76,7 +78,7 @@ pub(crate) async fn all(here: &Here, visit: &Visit) -> Result<Vec<Group>> {
 }
 
 /// Cherche le groupe dans la liste : un nom inconnu ne devient jamais une adresse de l'API.
-async fn find(here: &Here, visit: &Visit, name: &str) -> Result<Group> {
+pub(crate) async fn find(here: &Here, visit: &Visit, name: &str) -> Result<Group> {
     let mut groups = all(here, visit).await?.into_iter();
     groups
         .find(|group| group.name == name)
@@ -127,7 +129,11 @@ async fn create(
         Err(error) => Err(error),
     };
     match created {
-        Ok(_) => Ok(done(PAGE, "cree")?.into_response()),
+        Ok(_) => {
+            let name = state.value("name");
+            here.note(&visit, Action::Addition, name, name, &[]).await;
+            Ok(done(PAGE, "cree")?.into_response())
+        }
         Err(error) => {
             let form = state.clone().refused(error.clone());
             let page = here.group_page(&visit, shell, form, String::new()).await?;
@@ -156,10 +162,17 @@ async fn update(
 ) -> Result<Response> {
     let group = find(&here, &visit, &name).await?;
     let scopes = rights::scopes(&here.admin, &visit).await?;
-    let rights = Sent::Json(json!({ "permissions": rights::chosen(&scopes, &state) }));
+    let chosen = rights::chosen(&scopes, &state);
+    let is_changed = !same(&chosen, &group.permissions);
+    let rights = Sent::Json(json!({ "permissions": chosen }));
     let path = format!("{API}/{}/droits", group.name);
     let site = &here.admin.0.site;
     site.send(&visit, Method::PUT, &path, rights).await?;
+    if is_changed {
+        let name = &group.name;
+        here.note(&visit, Action::Change, name, name, &["permissions"])
+            .await;
+    }
     Ok(done(PAGE, "modifie")?.into_response())
 }
 
@@ -186,5 +199,7 @@ async fn delete(
     let site = &here.admin.0.site;
     site.send(&visit, Method::DELETE, &path, Sent::Nothing)
         .await?;
+    here.note(&visit, Action::Removal, &group.name, &group.name, &[])
+        .await;
     Ok(done(PAGE, "supprime")?.into_response())
 }

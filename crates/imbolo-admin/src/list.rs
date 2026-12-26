@@ -7,16 +7,17 @@ use axum::response::{IntoResponse, Response};
 use imbolo_runtime::access::Routes;
 use imbolo_runtime::file::FileInfo;
 use imbolo_runtime::input::FormState;
-use imbolo_runtime::page::{List, Page, Span, Visit};
+use imbolo_runtime::page::{Frame, List, Page, Span, Visit};
 use imbolo_runtime::{Error, ErrorKind, Result};
 use serde_json::Value;
 
+use crate::accounts::{GROUPS, JOURNAL};
 use crate::file::Attached;
 use crate::input::Input;
 use crate::resource::{Field, Kind, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell, Reader};
-use crate::{Here, OPEN};
+use crate::{Admin, Here, OPEN, journal};
 
 const SIZE: u64 = 20;
 /// Colonnes d'une liste montrée en tuiles.
@@ -35,6 +36,8 @@ struct ListPage {
     span: Span,
     can_add: bool,
     can_edit: bool,
+    /// Vrai si plusieurs lignes peuvent être supprimées ensemble.
+    can_choose: bool,
     /// Vrai pour un nom et une valeur au plus : un tableau serait presque vide.
     is_short: bool,
     /// Vrai si une ligne montre une image.
@@ -44,6 +47,9 @@ struct ListPage {
 }
 
 struct Row {
+    /// Identifiant, pour une action sur plusieurs lignes.
+    key: String,
+    /// Adresse de l'élément, vide s'il n'existe plus.
     page: String,
     title: String,
     /// Adresse de son image, vide sinon.
@@ -83,16 +89,10 @@ async fn list(
         Err(error) => return Err(error),
     };
     let columns = admin.0.settings.columns(resource);
-    let empty = Vec::new();
-    let items = items.as_array().unwrap_or(&empty);
-    let reader = admin.0.settings.reader(resource, &shell.frame);
     let icon = shell
         .frame
         .resource_icon(admin.0.settings.icon(resource), resource.title);
-    let rows: Vec<_> = items
-        .iter()
-        .map(|item| row(resource, &columns, item, &reader))
-        .collect();
+    let rows = rows(&admin, resource, &columns, &shell.frame, items);
     let mut filters = Vec::new();
     for field in resource.filters() {
         // Un filtre sans ses choix est inutile, mais la liste reste lisible.
@@ -105,6 +105,9 @@ async fn list(
         is_short: is_short(&columns, &rows),
         can_add: shell.frame.allows(resource.access.create) && resource.unknown().is_none(),
         can_edit: shell.frame.allows(resource.access.update) && resource.unknown().is_none(),
+        can_choose: shell.frame.allows(resource.access.delete)
+            && resource.name != GROUPS.name
+            && !rows.is_empty(),
         has_images: rows.iter().any(|row| !row.image.is_empty()),
         span: Span::new(&list, page, SIZE, rows.len() as u64, total),
         shell,
@@ -130,6 +133,29 @@ fn is_short(columns: &[&Field], rows: &[Row]) -> bool {
     is_named && columns.len() <= SHORT && rows.iter().all(|row| row.image.is_empty())
 }
 
+fn rows(
+    admin: &Admin,
+    resource: &Resource,
+    columns: &[&'static Field],
+    frame: &Frame,
+    items: Value,
+) -> Vec<Row> {
+    let Value::Array(items) = items else {
+        return Vec::new();
+    };
+    let reader = admin.0.settings.reader(resource, frame);
+    let is_journal = resource.name == JOURNAL.name;
+    let rows = items.into_iter().map(|mut item| {
+        let place = is_journal.then(|| journal::present(admin, frame, &mut item));
+        let row = row(resource, columns, &item, &reader);
+        Row {
+            page: place.unwrap_or(row.page),
+            ..row
+        }
+    });
+    rows.collect()
+}
+
 fn row(resource: &Resource, columns: &[&'static Field], item: &Value, reader: &Reader<'_>) -> Row {
     let files = item["id"]
         .as_i64()
@@ -139,6 +165,7 @@ fn row(resource: &Resource, columns: &[&'static Field], item: &Value, reader: &R
     Row {
         image: image.map_or_else(String::new, |file| file.content),
         page: format!("{}/{}", resource.page, value::key(item)),
+        key: value::key(item),
         title: value::title(resource, item),
         cells: columns
             .iter()

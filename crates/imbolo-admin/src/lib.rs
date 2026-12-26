@@ -4,6 +4,7 @@
 //! adresse s'appliquent donc comme à tout autre client, au même endroit.
 
 mod accounts;
+mod bulk;
 mod delete;
 mod door;
 mod file;
@@ -12,6 +13,7 @@ mod groups;
 mod home;
 mod icon;
 mod input;
+mod journal;
 mod list;
 mod resource;
 mod rights;
@@ -24,7 +26,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
-use imbolo_runtime::access::{Access, Guard};
+use imbolo_runtime::access::{Access, Guard, Routes};
 use imbolo_runtime::page::Site;
 
 pub use icon::Icon;
@@ -89,12 +91,15 @@ pub fn router(
         let pages = list::routes(resource.page)
             .merge(form::routes(resource.page))
             .merge(file::routes(resource.page))
-            .merge(delete::routes(resource.page));
+            .merge(delete::routes(resource.page))
+            .merge(bulk::routes(resource.page))
+            .merge(journal::routes(resource.page));
         routes.merge(pages.with_state(here))
     });
-    let accounts = accounts::RESOURCES
-        .iter()
-        .zip([accounts::routes(), groups::routes()]);
+    let accounts =
+        accounts::RESOURCES
+            .iter()
+            .zip([accounts::routes(), groups::routes(), Routes::new()]);
     let routes = accounts.fold(routes, |routes, (resource, pages)| {
         let admin = admin.clone();
         let pages = pages.merge(list::routes(resource.page));

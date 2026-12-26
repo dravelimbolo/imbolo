@@ -88,6 +88,8 @@ pub enum Icon {
     News,
     /// Accès.
     Lock,
+    /// Historique.
+    History,
 }
 
 impl Icon {
@@ -136,6 +138,7 @@ impl Icon {
             Self::Music => "music",
             Self::News => "newspaper",
             Self::Lock => "lock-keyhole",
+            Self::History => "history",
         }
     }
 }

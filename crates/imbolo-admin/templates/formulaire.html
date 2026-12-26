@@ -4,7 +4,7 @@
 {% block contenu %}
 <div class="titre"><h1>{{ title }}</h1></div>
 {% if !form.message().is_empty() %}{% call ui::refus(shell.frame.t(form.message())) %}{% endcall %}{% endif %}
-<div class="colonnes{% if item.is_empty() || files.is_empty() && !can_delete %} seule-colonne{% endif %}">
+<div class="colonnes{% if item.is_empty() || files.is_empty() && !can_delete && !can_follow %} seule-colonne{% endif %}">
   <form class="fiche" method="post" action="{% if item.is_empty() %}{{ resource.page }}/ajouter{% else %}{{ item }}{% endif %}">
     {% if !item.is_empty() %}<input type="hidden" name="_empreinte" value="{{ fingerprint }}">{% endif %}
     {% for (nom, saisies) in sections %}
@@ -22,10 +22,11 @@
       <a class="bouton" href="{{ resource.page }}">{{ shell.frame.t("Annuler") }}</a>
     </div>
   </form>
-  {% if !item.is_empty() && (!files.is_empty() || can_delete) %}
+  {% if !item.is_empty() && (!files.is_empty() || can_delete || can_follow) %}
   <div class="marge">
     {% let can_edit = true %}
     {% include "fichiers.html" %}
+    {% if can_follow %}<a class="bouton" href="{{ item }}/historique">{% call ui::icone("history") %}{% endcall %}{{ shell.frame.t("Historique") }}</a>{% endif %}
     {% if can_delete %}<a class="bouton ecart" href="{{ item }}/supprimer">{% call ui::icone("trash-2") %}{% endcall %}{{ shell.frame.t("Supprimer") }}</a>{% endif %}
   </div>
   {% endif %}

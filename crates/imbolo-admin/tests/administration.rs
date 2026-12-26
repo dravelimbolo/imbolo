@@ -554,3 +554,71 @@ fn chaque_phrase_a_sa_traduction_anglaise() {
         }
     }
 }
+
+/// Trois lampes, dont l'une est encore employée ailleurs.
+fn shelf() -> (Router, Arc<Mutex<Vec<i64>>>) {
+    let kept = Arc::new(Mutex::new(vec![1, 2, 3]));
+    let lamp = |id: i64| json!({ "id": id, "nom": format!("Lampe {id}"), "etat": "neuf" });
+    let list = async move |State(kept): State<Arc<Mutex<Vec<i64>>>>| {
+        let lamps: Vec<_> = kept.lock().unwrap().iter().map(|id| lamp(*id)).collect();
+        Json(json!(lamps))
+    };
+    let read = async move |State(kept): State<Arc<Mutex<Vec<i64>>>>, Path(id): Path<i64>| {
+        if kept.lock().unwrap().contains(&id) {
+            return Ok(Json(lamp(id)));
+        }
+        Err(Error::new(ErrorKind::NotFound, "lampe introuvable"))
+    };
+    let delete = async |State(kept): State<Arc<Mutex<Vec<i64>>>>, Path(id): Path<i64>| {
+        if id == 2 {
+            return Err(Error::new(ErrorKind::Conflict, "encore dans une commande"));
+        }
+        kept.lock().unwrap().retain(|known| *known != id);
+        Ok(StatusCode::NO_CONTENT)
+    };
+    let api = Routes::new()
+        .get("/magasin/lampes", READ, list)
+        .get("/magasin/lampes/{id}", READ, read)
+        .delete("/magasin/lampes/{id}", WRITE, delete)
+        .with_state(Arc::clone(&kept));
+    let guard = Guard::new(|token: String| async move {
+        Ok(Identity {
+            id: 7,
+            roles: Vec::new(),
+            permissions: token.split('+').map(ToOwned::to_owned).collect(),
+        })
+    });
+    let public = api.into_router(guard.clone());
+    let site = Site::new(public.clone(), &[]);
+    let space = imbolo_admin::router(site, "essai", RESOURCES, Settings::new(), guard);
+    (public.merge(space), kept)
+}
+
+#[tokio::test]
+async fn supprime_la_selection_et_dit_ce_qui_reste() {
+    let (application, kept) = shelf();
+    let bulk = format!("{LIST}/suppression-groupee");
+    let (_, page) = call(&application, WRITER, LIST, None).await;
+    assert_eq!(page.matches("form=\"selection\"").count(), 3);
+    let (_, page) = call(&application, READER, LIST, None).await;
+    assert!(!page.contains("form=\"selection\""));
+
+    // Sans droit, ni la question ni l'action. Un numéro disparu est laissé de côté.
+    let asked = format!("{bulk}?id=1&id=2&id=9");
+    let (status, _) = call(&application, READER, &asked, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = call(&application, READER, &bulk, Some("id=1")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (_, page) = call(&application, WRITER, &asked, None).await;
+    assert!(page.contains("Supprimer ces 2 éléments ?") && page.contains("Lampe 2"));
+    assert_eq!(*kept.lock().unwrap(), [1, 2, 3]);
+    let (status, _) = call(&application, WRITER, &bulk, None).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+
+    // Le journal manque ici : les suppressions réussissent quand même.
+    let (status, page) = call(&application, WRITER, &bulk, Some("id=1&id=2&id=3")).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(page.contains("encore dans une commande") && page.contains("Éléments supprimés : 2"));
+    assert!(!page.contains("Lampe 3"));
+    assert_eq!(*kept.lock().unwrap(), [2]);
+}

@@ -10,10 +10,11 @@ use imbolo_runtime::page::{Page, Sent, Visit, done};
 use imbolo_runtime::{ErrorKind, Result};
 use serde_json::Value;
 
-use crate::resource::Field;
+use crate::journal::Action;
+use crate::resource::{Field, Resource};
 use crate::shell::Shell;
 use crate::value::{self, Cell};
-use crate::{Here, OPEN};
+use crate::{Here, OPEN, accounts};
 
 #[derive(Template)]
 #[template(path = "suppression.html")]
@@ -40,7 +41,7 @@ impl DeletePage {
             title: value::title(resource, item),
             item: format!("{}/{}", resource.page, value::key(item)),
             lines: lines.collect(),
-            warning: "Cette action est définitive.",
+            warning: warning(resource),
             shell,
             problem,
         }
@@ -49,6 +50,14 @@ impl DeletePage {
     pub(crate) fn warning(self, warning: &'static str) -> Self {
         Self { warning, ..self }
     }
+}
+
+/// Ce que la suppression entraîne pour cette ressource.
+pub(crate) fn warning(resource: &Resource) -> &'static str {
+    if resource.name == accounts::ACCOUNTS.name {
+        return "Ses sessions se ferment aussitôt. Les éléments créés avec ce compte restent.";
+    }
+    "Cette action est définitive."
 }
 
 pub(crate) fn routes(page: &str) -> Routes<Here> {
@@ -81,15 +90,20 @@ async fn delete(
     shell: Shell,
 ) -> Result<Response> {
     let path = format!("{}/{id}", here.resource.api);
+    // Son nom ne sera plus lisible après.
+    let item = here.item(&visit, id).await?;
     let site = &here.admin.0.site;
     match site
         .send(&visit, Method::DELETE, &path, Sent::Nothing)
         .await
     {
-        Ok(_) => Ok(done(here.resource.page, "supprime")?.into_response()),
+        Ok(_) => {
+            let title = value::title(here.resource, &item);
+            here.note(&visit, Action::Removal, id, &title, &[]).await;
+            Ok(done(here.resource.page, "supprime")?.into_response())
+        }
         // Un autre élément en dépend : la personne doit savoir pourquoi rien n'a changé.
         Err(error) if matches!(error.kind, ErrorKind::Conflict | ErrorKind::Invalid) => {
-            let item = here.item(&visit, id).await?;
             let status = error.kind.status();
             let page = DeletePage::new(&here, shell, &item, error.message);
             Ok((status, Page(page)).into_response())
