@@ -34,8 +34,9 @@ Ce projet suit le versionnement sémantique.
 26. Boutique témoin complète : base de données, catégories, étiquettes, images, comptes, administration et commandes qui réservent le stock.
 27. Suppression d'un compte par un administrateur, dans l'API et dans l'administration.
 28. Suppression de plusieurs éléments dans l'administration, avec confirmation et raison de chaque refus.
-29. Journal des créations, modifications et suppressions de chaque personne connectée, depuis l'administration, les pages, les clients ou l'API : historique d'un élément, liste complète pour l'administrateur et derniers éléments à reprendre sur l'accueil. `fw migrate` crée sa table, et `journal` choisit la durée de conservation.
-30. Un module peut garder ses données dans MongoDB : `fw generate resource … --database mongodb`. La même option choisit une autre base SQL pour un module.
+29. Modification de plusieurs éléments dans l'administration, pour un champ à choix ou un oui ou non.
+30. Journal des créations, modifications et suppressions de chaque personne connectée, depuis l'administration, les pages, les clients ou l'API : historique d'un élément, liste complète pour l'administrateur et derniers éléments à reprendre sur l'accueil. `fw migrate` crée sa table, et `journal` choisit la durée de conservation.
+31. Un module peut garder ses données dans MongoDB : `fw generate resource … --database mongodb`. La même option choisit une autre base SQL pour un module.
 
 ### Modifié
 

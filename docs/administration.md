@@ -79,18 +79,25 @@ Une personne nouvelle reçoit d'abord un groupe, par exemple `vendeurs`. Un droi
 
 Supprimer un compte ferme ses sessions et retire ses droits, sa double authentification et ses liens reçus par message. Trois comptes ne se suppriment pas : le sien, le dernier administrateur et celui de `FW_ADMIN_EMAIL`, que l'application recréerait à son démarrage. Les éléments créés avec ce compte restent, avec son ancien numéro.
 
-## Supprimer plusieurs éléments
+## Agir sur plusieurs éléments
 
-Une case accompagne chaque ligne pour qui a le droit `supprimer`. Le bouton « Supprimer la sélection » apparaît dès qu'une case est cochée, puis une page montre les éléments et demande confirmation.
+Une case accompagne chaque ligne pour qui peut modifier ou supprimer. Dès qu'une case est cochée, les actions permises apparaissent :
+
+| Bouton | Droit | Ce qu'il fait |
+|---|---|---|
+| « Modifier la sélection » | `modifier` | Donne la même valeur à tous les éléments, pour un champ à choix ou un oui ou non |
+| « Supprimer la sélection » | `supprimer` | Supprime les éléments |
+
+Une page montre ensuite les éléments choisis. Pour une modification, chaque champ propose « Ne pas changer » au départ, et tous les autres champs gardent leur valeur. Pour une suppression, la page demande confirmation.
 
 ```mermaid
 flowchart LR
-    A["Cases<br>cochées"] --> B["Page de<br>confirmation"]
+    A["Cases<br>cochées"] --> B["Page des<br>éléments choisis"]
     B --> C["API, un élément<br>après l'autre"]
     C --> D["Liste, ou raison<br>de chaque refus"]
 ```
 
-Un refus n'arrête pas les suivants. Une page montre alors ce qui reste et pourquoi, par exemple une catégorie encore employée. Les groupes se suppriment un par un.
+Un refus n'arrête pas les suivants. Une page montre alors ce qui reste et pourquoi, par exemple une catégorie encore employée. Les groupes se suppriment un par un. Le [journal](#journal-et-historique) garde une ligne par élément changé, et un élément qui avait déjà la valeur reste tel quel.
 
 ## Journal et historique
 
@@ -280,5 +287,5 @@ Le formulaire porte une empreinte de ce qu'il montrait. Si l'élément a changé
 3. « Mon compte » s'ouvre dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages.
 4. Le journal ne note rien sans personne connectée : adresse publique, tâche, événement, `fw demo` et `fw superuser`. Un achat qui baisse un stock n'y ajoute pas de ligne pour ce produit.
 5. Le journal aide à comprendre, ce n'est pas une preuve : qui accède à la base peut le modifier. Un fichier joint y figure avec son champ, sans le nom de l'élément.
-6. La suppression est la seule action sur plusieurs lignes, limitée à 100 éléments.
+6. Une action sur plusieurs lignes est limitée à 100 éléments. Elle ne vide pas un champ et ne change ni un texte, ni un nombre, ni un lien.
 7. Une API écrite autrement que par `fw generate resource` n'apparaît pas.
