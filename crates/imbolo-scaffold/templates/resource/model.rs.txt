@@ -18,5 +18,14 @@ impl {{Name}}Content {
     #[must_use]
     pub fn errors(&self) -> Vec<(&'static str, String)> {
 {{validation}}    }
+
+    /// Champs différents dans `after`. Le journal garde leur nom, jamais leur valeur.
+    #[must_use]
+    pub fn changes(&self, after: &Self) -> Vec<&'static str> {
+        // Un champ ajouté plus tard bloque la compilation ici, tant qu'il n'est pas comparé.
+        let Self { {{known}} } = self;
+        imbolo_runtime::journal::differences([
+{{compared}}        ])
+    }
 }
 {{search_model}}

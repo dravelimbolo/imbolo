@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-{{service_imports}}use imbolo_runtime::journal::{Deed, differences, note};
+{{service_imports}}use imbolo_runtime::journal::{Deed, note};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
 use {{model}}::{{name}}::{{{Name}}, {{Name}}Content, {{Name}}Search};{{port_import}}
@@ -58,7 +58,7 @@ impl {{Name}}Service {
 {{links_check}}        let before = self.find(id).await?.content;
         let updated = self.repository.update(id, content).await?;
         let item = updated.ok_or_else(|| missing(id))?;
-        let fields = changes(&before, &item.content);
+        let fields = before.changes(&item.content);
         note(Deed::changed(RESOURCE, id, {{item_title}}, &fields));
         Ok(item)
     }
@@ -79,12 +79,6 @@ fn check(content: &{{Name}}Content) -> Result<()> {
         return Ok(());
     }
     Err(Error::invalid_fields(errors))
-}
-
-/// Champs changés, pour le journal. Il garde leur nom, jamais leur valeur.
-fn changes(before: &{{Name}}Content, after: &{{Name}}Content) -> Vec<&'static str> {
-    differences([
-{{compared}}    ])
 }
 
 fn missing(id: i64) -> Error {
