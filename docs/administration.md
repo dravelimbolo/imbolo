@@ -141,6 +141,8 @@ note(Deed::changed("catalogue.produits", id, &nom, &["prix"]));
 
 `Deed::added` décrit une création et `Deed::removed` une suppression. La personne ne se choisit pas : la règle d'accès de l'adresse la connaît.
 
+La fonction `changes` du modèle compare chaque champ. Si vous ajoutez un champ à la main, la compilation s'arrête là tant qu'il n'y figure pas : le journal n'oublie donc rien en silence.
+
 Sans cet appel, une adresse protégée par un droit comme `catalogue.produits.modifier` est notée quand même, sans le nom de l'élément ni ses champs. Une adresse protégée par `Access::Authenticated` ou `Access::Role` n'est notée que si le service appelle `note`.
 
 ### Mettre à jour un projet plus ancien
