@@ -285,7 +285,7 @@ Le formulaire porte une empreinte de ce qu'il montrait. Si l'élément a changé
 1. Entre la vérification de l'empreinte et l'écriture, une autre modification reste possible pendant un très court instant.
 2. Un élément lié se crée dans sa propre page, pas dans le formulaire qui l'utilise.
 3. « Mon compte » s'ouvre dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages.
-4. Le journal ne note rien sans personne connectée : adresse publique, tâche, événement, `fw demo` et `fw superuser`. Un achat qui baisse un stock n'y ajoute pas de ligne pour ce produit.
+4. Le journal ne note rien sans personne connectée : adresse publique, tâche, événement, `fw demo` et `fw superuser`. Dans la boutique, la page d'achat est ouverte à tous : aucun achat n'y figure, même celui d'un client connecté, et le stock baisse sans ligne. La commande enregistrée en garde la trace.
 5. Le journal aide à comprendre, ce n'est pas une preuve : qui accède à la base peut le modifier. Un fichier joint y figure avec son champ, sans le nom de l'élément.
 6. Une action sur plusieurs lignes est limitée à 100 éléments. Elle ne vide pas un champ et ne change ni un texte, ni un nombre, ni un lien.
 7. Une API écrite autrement que par `fw generate resource` n'apparaît pas.
