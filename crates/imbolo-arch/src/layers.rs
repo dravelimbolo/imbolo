@@ -3,7 +3,7 @@
 use imbolo_manifest::CodeStyle;
 
 /// Bibliothèques techniques, réservées aux couches extérieures.
-pub(crate) const TECHNICAL: [&str; 12] = [
+pub(crate) const TECHNICAL: [&str; 13] = [
     "askama",
     "axum",
     "imbolo_data",
@@ -11,13 +11,14 @@ pub(crate) const TECHNICAL: [&str; 12] = [
     "imbolo_template",
     "hyper",
     "lettre",
+    "mongodb",
     "reqwest",
     "sea_orm",
     "sqlx",
     "tower",
     "tower_http",
 ];
-const DATABASE: [&str; 3] = ["imbolo_data", "sea_orm", "sqlx"];
+const DATABASE: [&str; 4] = ["imbolo_data", "mongodb", "sea_orm", "sqlx"];
 const WEB: [&str; 4] = ["axum", "hyper", "tower", "tower_http"];
 
 /// Interdictions d'une couche.

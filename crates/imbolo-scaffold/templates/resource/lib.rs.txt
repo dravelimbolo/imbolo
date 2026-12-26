@@ -1,9 +1,7 @@
 //! Module {{module}}.
 
 {{modules}}
-use imbolo_data::migration::Migrations;
-use imbolo_data::sea_orm::DatabaseConnection;
-use imbolo_runtime::access::Routes;
+{{data_imports}}use imbolo_runtime::access::Routes;
 
 /// Ce que le module fournit au câblage.
 pub struct Module {
@@ -12,7 +10,7 @@ pub struct Module {
 
 /// Assemble le module.
 #[must_use]
-pub fn build(database: DatabaseConnection) -> Module {
+pub fn build(database: {{connection}}) -> Module {
     Module {
         routes: resources::routes(&database),
     }

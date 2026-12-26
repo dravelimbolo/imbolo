@@ -242,6 +242,8 @@ pub enum Database {
     Mysql,
     /// SQLite.
     Sqlite,
+    /// MongoDB, pour un module sans événement ni tâche.
+    Mongodb,
 }
 
 impl Deployment {
@@ -283,8 +285,14 @@ impl Deployment {
 }
 
 impl Database {
-    /// Toutes les bases prises en charge.
-    pub const ALL: [Self; 3] = [Self::Sqlite, Self::Postgres, Self::Mysql];
+    /// Bases SQL, les seules proposées à un projet entier.
+    pub const RELATIONAL: [Self; 3] = [Self::Sqlite, Self::Postgres, Self::Mysql];
+
+    /// Indique si la base parle SQL. Les comptes, les événements et les tâches le demandent.
+    #[must_use]
+    pub const fn is_relational(self) -> bool {
+        !matches!(self, Self::Mongodb)
+    }
 
     /// Nom employé dans le manifeste.
     #[must_use]
@@ -293,6 +301,7 @@ impl Database {
             Self::Postgres => "postgres",
             Self::Mysql => "mysql",
             Self::Sqlite => "sqlite",
+            Self::Mongodb => "mongodb",
         }
     }
 
@@ -303,6 +312,7 @@ impl Database {
             Self::Postgres => "PostgreSQL",
             Self::Mysql => "MySQL",
             Self::Sqlite => "SQLite",
+            Self::Mongodb => "MongoDB",
         }
     }
 }

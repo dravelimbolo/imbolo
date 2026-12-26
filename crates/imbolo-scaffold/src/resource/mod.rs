@@ -6,6 +6,7 @@ mod attributes;
 mod client;
 pub(crate) mod demo;
 mod details;
+mod documents;
 mod existing;
 mod field;
 mod files;
@@ -66,7 +67,7 @@ pub struct Resource {
     pub plural: String,
     /// Module qui la reçoit, créé s'il n'existe pas.
     pub module: String,
-    /// Base d'un nouveau module.
+    /// Base du module. Celle d'un module déjà créé reste la sienne.
     pub database: Database,
     /// Ouvre toutes les URL, même en écriture, à des personnes non connectées.
     pub is_public: bool,
@@ -138,7 +139,8 @@ impl Resource {
         for field in self.fields.iter().filter(|field| field.is_many()) {
             self.validate_table(&links::join_table(self, field))?;
         }
-        self.validate_files()
+        self.validate_files()?;
+        documents::validate(self)
     }
 
     fn validate_table(&self, table: &str) -> Result<(), ScaffoldError> {
@@ -201,6 +203,11 @@ pub fn add(
     resource: &Resource,
     date: &str,
 ) -> Result<Vec<PathBuf>, ScaffoldError> {
+    let mut resource = resource.clone();
+    // Un module déjà créé garde sa base.
+    if let Some(module) = manifest.modules().get(&resource.module) {
+        resource.database = module.database.unwrap_or(resource.database);
+    }
     resource.validate()?;
     if !resource.is_public
         && !manifest
@@ -211,7 +218,7 @@ pub fn add(
             "les URL seront réservées aux personnes connectées : lancer d'abord fw add auth, ou ajouter --public pour les ouvrir à tous".to_owned(),
         ));
     }
-    let resource = target::resolve(root, manifest, resource)?;
+    let resource = target::resolve(root, manifest, &resource)?;
     reversible(root, |workspace| {
         write(workspace, manifest, &resource, date)
     })
@@ -246,7 +253,11 @@ fn write(
     let layers = [
         (layout.model, "Règles métier.", render::MODEL),
         (layout.service, "Cas d'usage.", render::SERVICE),
-        (layout.storage, "Stockage.", render::STORAGE),
+        (
+            layout.storage,
+            "Stockage.",
+            render::storage(resource.database),
+        ),
         (layout.http, "URL publiques.", render::HTTP),
     ];
     for (layer, title, template) in layers {

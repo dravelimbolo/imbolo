@@ -211,6 +211,7 @@ fn database_url(module: &str, database: Database) -> Diagnosis {
         Database::Sqlite => "sqlite:",
         Database::Postgres => "postgres",
         Database::Mysql => "mysql:",
+        Database::Mongodb => "mongodb",
     };
     let problem = match env::var(&variable) {
         Ok(url) if url.starts_with(prefix) => None,

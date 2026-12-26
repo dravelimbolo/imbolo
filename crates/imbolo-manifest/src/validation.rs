@@ -2,19 +2,23 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Content, Execution, InterfaceKind, Module, TemplateSyntax};
+use crate::model::{Content, Database, Execution, InterfaceKind, Module, TemplateSyntax};
 use crate::{ManifestError, SCHEMA_VERSION};
 
 /// Processus déjà présents dans un déploiement. Un service du même nom prendrait leur place.
-const RESERVED_SERVICES: [&str; 7] = [
+const RESERVED_SERVICES: [&str; 8] = [
     "application",
     "autorite",
     "certificats",
     "frontal",
     "migrations",
+    "mongodb",
     "mysql",
     "postgres",
 ];
+
+/// Modules fournis par Imbolo, dont les tables sont en SQL.
+const SQL_MODULES: [&str; 2] = ["auth", "notifications"];
 
 /// Premiers mots d'adresse que l'application sert elle-même.
 const RESERVED_ADDRESSES: [&str; 6] = ["api", "app", "docs", "documentation", "health", "sante"];
@@ -32,7 +36,14 @@ pub(crate) fn validate(content: &Content) -> Result<(), ManifestError> {
     }
     check_interfaces(content)?;
     check_languages(&content.languages)?;
+    let is_documents = |database: Option<Database>| database.is_some_and(|d| !d.is_relational());
+    if is_documents(content.defaults.database) {
+        return Err(ManifestError::DocumentsByDefault);
+    }
     for (name, module) in &content.modules {
+        if is_documents(module.database) && SQL_MODULES.contains(&name.as_str()) {
+            return Err(ManifestError::DocumentsRefused(name.clone()));
+        }
         if !is_valid_name(name) {
             return Err(ManifestError::InvalidName(name.escape_debug().to_string()));
         }
@@ -141,10 +152,11 @@ fn check_events(name: &str, module: &Module, content: &Content) -> Result<(), Ma
                 "passer d'abord en événementiel : fw evolve --to evenementiel",
             );
         }
-        if module.database.is_none() || found.database.is_none() {
+        let is_sql = |module: &Module| module.database.is_some_and(Database::is_relational);
+        if !is_sql(module) || !is_sql(found) {
             return refuse(
                 emitter,
-                "les deux modules doivent déclarer une base, où les événements sont écrits avec les données",
+                "les deux modules doivent déclarer une base SQL, où les événements sont écrits avec les données",
             );
         }
     }

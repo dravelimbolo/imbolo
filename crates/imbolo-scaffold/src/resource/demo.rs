@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use imbolo_manifest::{Layout, Manifest};
+use imbolo_manifest::{Database, Layout, Manifest};
 
 use super::render::path;
 use super::target::Target;
@@ -25,6 +25,11 @@ pub(crate) fn content(
     let Some(content) = manifest.modules().get(module) else {
         return refuse(format!("le module « {module} » n'existe pas"));
     };
+    if content.database == Some(Database::Mongodb) {
+        return refuse(format!(
+            "le module « {module} » est dans MongoDB : les exemples demandent une base SQL"
+        ));
+    }
     if content.resources.is_empty() {
         return refuse(format!(
             "le module « {module} » n'a pas de ressource créée par fw generate resource"
@@ -280,7 +285,7 @@ fn value(field: &Field, title: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use imbolo_manifest::{CodeStyle, Database};
+    use imbolo_manifest::CodeStyle;
 
     use super::*;
     use crate::resource::Details;

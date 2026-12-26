@@ -236,12 +236,18 @@ impl Project<'_> {
         if self.uses(Database::Mysql) {
             text += include_str!("../templates/mysql.yaml.txt");
         }
+        if self.uses(Database::Mongodb) {
+            text += include_str!("../templates/mongodb.yaml.txt");
+        }
         text += include_str!("../templates/networks.yaml.txt");
         if self.uses(Database::Postgres) {
             text += "  postgres:\n";
         }
         if self.uses(Database::Mysql) {
             text += "  mysql:\n";
+        }
+        if self.uses(Database::Mongodb) {
+            text += "  mongodb:\n";
         }
         if self.is_split() {
             for name in self.certificate_names() {
@@ -252,7 +258,11 @@ impl Project<'_> {
     }
 
     fn waits_for_servers(&self) -> String {
-        let servers = [(Database::Postgres, "postgres"), (Database::Mysql, "mysql")];
+        let servers = [
+            (Database::Postgres, "postgres"),
+            (Database::Mysql, "mysql"),
+            (Database::Mongodb, "mongodb"),
+        ];
         let mut text = String::new();
         for (_, name) in servers.iter().filter(|(kind, _)| self.uses(*kind)) {
             let _ = writeln!(text, "      {name}: {{ condition: service_healthy }}");
@@ -328,6 +338,9 @@ impl Project<'_> {
                     "postgres://fw:${FW_DATABASE_PASSWORD}@postgres:5432/fw"
                 }
                 Some(Database::Mysql) => "mysql://fw:${FW_DATABASE_PASSWORD}@mysql:3306/fw",
+                Some(Database::Mongodb) => {
+                    "mongodb://fw:${FW_DATABASE_PASSWORD}@mongodb:27017/fw?authSource=admin"
+                }
                 Some(Database::Sqlite) | None => continue,
             };
             let variable = crate::database_url_variable(name);
@@ -338,7 +351,8 @@ impl Project<'_> {
 
     fn settings(&self) -> String {
         let mut text = format!("{HEADER}{}", include_str!("../templates/env.txt"));
-        if self.uses(Database::Postgres) || self.uses(Database::Mysql) {
+        let has_server = [Database::Postgres, Database::Mysql, Database::Mongodb];
+        if has_server.into_iter().any(|database| self.uses(database)) {
             text += "# Mot de passe de la base, sans caractère spécial : openssl rand -hex 32\nFW_DATABASE_PASSWORD=\n";
         }
         text

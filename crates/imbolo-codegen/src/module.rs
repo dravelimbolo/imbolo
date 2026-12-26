@@ -40,7 +40,7 @@ pub(crate) fn inputs(root: &Path, module: &str) -> Result<Vec<Input>, CodegenErr
     let inputs = build.sig.inputs.iter().map(input).collect::<Option<_>>();
     inputs.ok_or_else(|| {
         unsupported(
-            "build accepte seulement Transactions, Events, DatabaseConnection, Mailer et Arc<dyn Contrat>",
+            "build accepte seulement Transactions, Events, DatabaseConnection, Database, Mailer et Arc<dyn Contrat>",
         )
     })
 }
@@ -54,7 +54,7 @@ fn input(argument: &FnArg) -> Option<Input> {
     match words.as_slice() {
         [.., "Events"] => Some(Input::Events),
         [.., "Transactions"] => Some(Input::Transactions),
-        [.., "DatabaseConnection"] => Some(Input::Database),
+        [.., "DatabaseConnection" | "Database"] => Some(Input::Database),
         [.., "Mailer"] => Some(Input::Mailer),
         [.., name, ">"] if text.contains("Arc < dyn ") => Some(Input::Contract((*name).to_owned())),
         _ => None,

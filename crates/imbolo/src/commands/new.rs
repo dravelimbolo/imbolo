@@ -171,12 +171,12 @@ fn ask_syntax() -> anyhow::Result<TemplateSyntax> {
 }
 
 fn ask_database() -> anyhow::Result<Database> {
-    let names = Database::ALL.map(Database::as_str).to_vec();
+    let names = Database::RELATIONAL.map(Database::as_str).to_vec();
     let question = Select::new("Base de données", names).with_help_message(
         "sqlite : aucun serveur à installer. Flèches pour choisir, Entrée pour valider",
     );
     let index = question.raw_prompt().context("création abandonnée")?.index;
-    Ok(Database::ALL[index])
+    Ok(Database::RELATIONAL[index])
 }
 
 /// Préfère la copie demandée, puis le clone d'où vient l'outil, puis la version publiée.
