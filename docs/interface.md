@@ -74,7 +74,7 @@ Les icônes viennent de Lucide. Leur licence est dans `styles/bienvenue/LICENCE-
 | `identifiant` | Adresse du compte, cachée, pour les gestionnaires de mots de passe |
 | `fichier`, `apercu` | Choix d'un fichier, et image déjà envoyée |
 | `carte` | Groupe d'informations |
-| `tableau` | Liste, qui défile dans son cadre sur un petit écran |
+| `tableau` | Liste en colonnes. Sur un téléphone, chaque ligne devient un bloc |
 | `alerte` | Confirmation ou problème |
 | `etat_vide` | Liste sans élément, avec l'action qui la remplit |
 | `pagination` | Nombre d'éléments, numéros de page, page précédente et suivante |
@@ -85,7 +85,7 @@ Un champ de type `password` a un bouton pour afficher le mot de passe. Un champ 
 
 Une page a un seul bouton principal. Le genre `danger` est réservé à ce qui détruit.
 
-Les dessins viennent de Lucide. La planche `/icones.svg` est fournie par `imbolo_runtime::page::ICONS`, et chaque dessin y garde son nom d'origine.
+Les dessins viennent de Lucide. La planche `/icones.svg` est fournie par `imbolo_runtime::page::ICONS`, qui vient de la crate `imbolo-icons`, et chaque dessin y garde son nom d'origine.
 
 Le menu montre cinq rubriques, chacune avec son dessin. Les suivantes passent sous « Plus ». L'administration, le compte et la déconnexion sont à droite, en icônes nommées pour les lecteurs d'écran.
 

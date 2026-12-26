@@ -333,7 +333,7 @@ La liste prend l'une de ces trois formes :
 
 1. Une ressource avec un fichier donne une grille d'images. Le premier fichier sert d'image, et un dessin le remplace s'il manque ou n'est pas une image. Le nom, le premier montant et deux valeurs courtes apparaissent dessous.
 2. Une ressource avec un nom et une autre valeur au plus donne des tuiles, comme des catégories ou des étiquettes.
-3. Une autre ressource donne un tableau de cinq colonnes au plus.
+3. Une autre ressource donne un tableau de cinq colonnes au plus. Sur un téléphone, chaque ligne devient un bloc : le nom, puis ses valeurs. Un nombre y garde son titre, grâce à l'attribut `data-libelle`.
 
 Dans tous les cas, le nom ouvre la fiche, qui montre les autres champs. Pour changer ce choix, modifier `liste.html` : le fichier appartient au projet.
 
