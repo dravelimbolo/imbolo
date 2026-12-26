@@ -2,6 +2,9 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[path = "http/journal.rs"]
+mod journal;
+
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -134,8 +137,8 @@ async fn scenario(kind: Kind, url: &str) {
     migrator.apply(&database).await.unwrap();
     let mut app = App::new(database.clone(), open());
     let account = register(&mut app).await;
-    // Les comptes déjà créés traversent l'ajout des préférences et des groupes.
-    migrator.revert(&database, 2).await.unwrap();
+    // Les comptes déjà créés traversent l'ajout des préférences, des groupes et du journal.
+    migrator.revert(&database, 3).await.unwrap();
     migrator.apply(&database).await.unwrap();
     remembers_preferences(&mut app).await;
     replaces_sessions(&mut app, &database, &account).await;
@@ -145,9 +148,14 @@ async fn scenario(kind: Kind, url: &str) {
     protects_with_a_code(&mut app).await;
     app.client = 4;
     changes_password(&mut app).await;
-    confirms_addresses(&database).await;
-    distinguishes_similar_addresses(&database).await;
-    migrator.revert(&database, 6).await.unwrap();
+    checks_addresses(&database).await;
+    journal::check(&mut app, &database).await;
+    migrator.revert(&database, 7).await.unwrap();
+}
+
+async fn checks_addresses(database: &DatabaseConnection) {
+    confirms_addresses(database).await;
+    distinguishes_similar_addresses(database).await;
 }
 
 async fn register(app: &mut App) -> Value {

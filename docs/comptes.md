@@ -31,6 +31,9 @@ Un projet créé avec `fw new` a déjà ses comptes. `fw add auth` les ajoute à
 | `GET /api/v1/auth/comptes/{id}` | Lire un compte et l'origine de ses droits | Rôle `admin` |
 | `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les groupes et les rôles d'un compte | Rôle `admin` |
 | `PUT /api/v1/auth/comptes/{id}/droits` | Remplacer les droits propres à un compte | Rôle `admin` |
+| `DELETE /api/v1/auth/comptes/{id}` | Supprimer le compte d'une autre personne | Rôle `admin` |
+| `GET /api/v1/auth/journal` | Lire le journal de l'administration | `administration.ouvrir` |
+| `POST /api/v1/auth/journal` | Noter une action en son propre nom | `administration.ouvrir` |
 | `GET /api/v1/auth/droits` | Lister les droits que le code demande | Rôle `admin` |
 | `GET` et `POST /api/v1/auth/groupes` | Lister et créer les groupes | Rôle `admin` |
 | `PUT /api/v1/auth/groupes/{nom}/droits` | Remplacer les droits d'un groupe | Rôle `admin` |
@@ -41,6 +44,8 @@ Les listes des comptes et des groupes acceptent `page`, `size` et `search`, et a
 ```http
 GET /api/v1/auth/comptes?search=exemple.fr&page=0&size=20
 ```
+
+Le journal accepte aussi `resource`, `element`, `action` et `mine=true`. Un administrateur lit tout. Une autre personne lit ses propres actions, ou celles d'une ressource dont elle a le droit `voir`.
 
 Avec l'[envoi de messages](messages.md), l'inscription demande seulement l'adresse, et deux requêtes s'ajoutent :
 

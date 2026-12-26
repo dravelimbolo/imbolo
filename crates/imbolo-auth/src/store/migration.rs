@@ -15,6 +15,7 @@ const INVITATIONS: &str = "auth_invitations";
 const GROUPS: &str = "auth_groups";
 const GROUP_PERMISSIONS: &str = "auth_group_permissions";
 const ACCOUNT_PERMISSIONS: &str = "auth_account_permissions";
+const JOURNAL: &str = "auth_journal";
 
 /// Migrations des comptes, dans leur ordre d'application.
 #[must_use]
@@ -26,6 +27,7 @@ pub fn migrations() -> Migrations {
         Box::new(CreateInvitations),
         Box::new(AddPreferences),
         Box::new(CreateGroups),
+        Box::new(CreateJournal),
     ]
 }
 
@@ -298,3 +300,51 @@ impl MigrationTrait for CreateGroups {
         drop_tables(manager, &[ACCOUNT_PERMISSIONS, GROUP_PERMISSIONS, GROUPS]).await
     }
 }
+
+struct CreateJournal;
+
+impl MigrationName for CreateJournal {
+    fn name(&self) -> &'static str {
+        "m20261226_000007_ajouter_le_journal"
+    }
+}
+
+/// Supprimer un compte garde ses actions : aucune clé étrangère ne le désigne.
+#[async_trait]
+impl MigrationTrait for CreateJournal {
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        let mut journal = Table::create();
+        journal
+            .table(Alias::new(JOURNAL))
+            .col(schema::big_pk_auto("id"))
+            .col(schema::big_integer("at"))
+            .col(schema::big_integer("account_id"))
+            .col(schema::string_len("email", 254))
+            .col(schema::string_len("action", 20))
+            .col(schema::string_len("resource", 190))
+            .col(schema::string_len("element", 190))
+            .col(schema::string_len("title", 190))
+            .col(schema::string_len("fields", 2000));
+        manager.create_table(journal).await?;
+        for (name, columns) in JOURNAL_INDEXES {
+            let mut index = Index::create();
+            index.name(name).table(Alias::new(JOURNAL));
+            for column in columns {
+                index.col(Alias::new(*column));
+            }
+            manager.create_index(index).await?;
+        }
+        Ok(())
+    }
+
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        drop_tables(manager, &[JOURNAL]).await
+    }
+}
+
+/// Historique d'un élément, dernières actions d'une personne, puis oubli des plus anciennes.
+const JOURNAL_INDEXES: [(&str, &[&str]); 3] = [
+    ("idx_auth_journal_element", &["resource", "element"]),
+    ("idx_auth_journal_account_id", &["account_id"]),
+    ("idx_auth_journal_at", &["at"]),
+];

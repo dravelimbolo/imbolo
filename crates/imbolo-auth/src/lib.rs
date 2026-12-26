@@ -9,6 +9,7 @@ mod external;
 mod groups;
 mod http;
 mod invitation;
+pub mod journal;
 mod password;
 mod preferences;
 mod second_factor;
