@@ -4,6 +4,7 @@ mod account;
 mod external;
 mod group;
 mod invitation;
+mod journal;
 mod migration;
 mod role;
 mod second_factor;
@@ -17,6 +18,7 @@ use imbolo_data::sea_orm::{
 };
 use imbolo_data::search::containing;
 use imbolo_runtime::Result;
+use imbolo_runtime::access::ADMINISTRATOR;
 
 pub use migration::migrations;
 
@@ -116,6 +118,34 @@ impl Store {
             ..Default::default()
         };
         account.update(&self.0).await.map(|_| ()).map_err(failed)
+    }
+
+    /// Supprime un compte, ses droits, ses sessions et ses liens. Rend `false` s'il manque, ou
+    /// s'il ne resterait aucun administrateur.
+    ///
+    /// Les administrateurs restent verrouillés jusqu'à la fin : deux d'entre eux ne peuvent pas
+    /// se supprimer l'un l'autre au même moment.
+    pub(crate) async fn delete(&self, account: &Account) -> Result<bool> {
+        let transaction = self.0.begin().await.map_err(failed)?;
+        let administrators = role::Entity::find()
+            .filter(role::Column::Name.eq(ADMINISTRATOR))
+            .order_by_asc(role::Column::AccountId)
+            .lock_exclusive();
+        let administrators = administrators.all(&transaction).await.map_err(failed)?;
+        if administrators
+            .iter()
+            .all(|row| row.account_id == account.id)
+        {
+            return Ok(false);
+        }
+        invitation::forget(&transaction, &account.email).await?;
+        // Les autres tables désignent le compte : la base retire leurs lignes avec lui.
+        let deleted = account::Entity::delete_by_id(account.id).exec(&transaction);
+        if deleted.await.map_err(failed)?.rows_affected == 0 {
+            return Ok(false);
+        }
+        transaction.commit().await.map_err(failed)?;
+        Ok(true)
     }
 
     /// Change le mot de passe, ferme toutes les sessions et annule les liaisons commencées.

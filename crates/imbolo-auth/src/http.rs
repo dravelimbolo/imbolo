@@ -2,6 +2,7 @@
 
 mod addresses;
 mod groups;
+mod journal;
 mod listing;
 
 use std::sync::Arc;
@@ -388,4 +389,13 @@ async fn set_roles(
     Input(Roles { roles }): Input<Roles>,
 ) -> Result<Json<Identity>> {
     accounts.set_roles(author.id, id, roles).await.map(Json)
+}
+
+async fn delete(
+    State(accounts): Service,
+    author: Identity,
+    Path(id): Path<i64>,
+) -> Result<StatusCode> {
+    accounts.delete(author.id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

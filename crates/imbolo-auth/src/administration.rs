@@ -103,6 +103,40 @@ impl Accounts {
         self.identity(id).await
     }
 
+    /// Supprime le compte d'une autre personne. Ses sessions se ferment aussitôt.
+    ///
+    /// Les modules qui ont gardé son numéro ne sont pas modifiés.
+    ///
+    /// # Errors
+    ///
+    /// Renvoie [`ErrorKind::NotFound`] si le compte est inconnu, et [`ErrorKind::Conflict`] si
+    /// c'est celui de `author`, celui de [`ADMIN_EMAIL_VARIABLE`] ou le dernier administrateur.
+    pub async fn delete(&self, author: i64, id: i64) -> Result<()> {
+        if author == id {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                "un autre administrateur doit supprimer votre compte",
+            ));
+        }
+        let account = self.store.find(id).await?.ok_or_else(unknown_account)?;
+        // L'application le recréerait à son prochain démarrage.
+        let named = env::var(ADMIN_EMAIL_VARIABLE).ok();
+        let named = named.and_then(|email| normalize_email(&email).ok());
+        if named.is_some_and(|email| email == account.email) {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                "ce compte vient de FW_ADMIN_EMAIL : retirer d'abord cette variable",
+            ));
+        }
+        if self.store.delete(&account).await? {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorKind::Conflict,
+            "ce compte n'existe plus, ou c'est le dernier administrateur",
+        ))
+    }
+
     /// Crée le premier administrateur. Un compte existant n'est jamais modifié.
     pub(crate) async fn create_administrator(&self) -> Result<()> {
         let variables = (
