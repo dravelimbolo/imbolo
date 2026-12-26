@@ -4,6 +4,7 @@
 {% block titre %}{{ frame.t("Mot de passe oublié") }}{% endblock %}
 
 {% block contenu %}
+<div class="porte">
 <h1>{{ frame.t("Mot de passe oublié") }}</h1>
 <p>{{ frame.t("Un lien pour en choisir un nouveau sera envoyé à cette adresse.") }}</p>
 <form class="formulaire" method="post">
@@ -14,4 +15,5 @@
     {% call ui::lien_bouton("/auth/pages/connexion", frame.t("Annuler"), "secondaire") %}{% endcall %}
   </div>
 </form>
+</div>
 {% endblock %}

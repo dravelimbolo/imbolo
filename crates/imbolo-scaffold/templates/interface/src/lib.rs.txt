@@ -19,6 +19,8 @@ const STYLES: &str = concat!(
 );
 
 const ICON: &str = include_str!("../styles/icone.svg");
+/// Mot de passe visible à la demande et code à 6 chiffres.
+const INPUT_SCRIPT: &str = include_str!("../scripts/saisie.js");
 const NIGHT_ICON: &str = include_str!("../styles/icone-nuit.svg");
 
 #[derive(Template)]
@@ -42,6 +44,7 @@ pub fn routes() -> Routes {
     let routes = Routes::new()
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
+        .asset("/saisie.js", "text/javascript; charset=utf-8", INPUT_SCRIPT)
         .asset("/icone.svg", "image/svg+xml", ICON)
         .asset("/icone-nuit.svg", "image/svg+xml", NIGHT_ICON);
     let routes = bienvenue::attach(routes);

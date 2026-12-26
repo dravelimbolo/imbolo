@@ -4,6 +4,7 @@
 {% block titre %}{{ frame.t("Créer un compte") }}{% endblock %}
 
 {% block contenu %}
+<div class="porte">
 <h1>{{ frame.t("Créer un compte") }}</h1>
 <form class="formulaire" method="post">
   {% if !form.message().is_empty() %}{% call ui::alerte("erreur", frame.t(form.message())) %}{% endcall %}{% endif %}
@@ -17,4 +18,5 @@
   {% endif %}
 </form>
 <p>{{ frame.t("Déjà inscrit ?") }} <a href="/auth/pages/connexion">{{ frame.t("Se connecter") }}</a></p>
+</div>
 {% endblock %}

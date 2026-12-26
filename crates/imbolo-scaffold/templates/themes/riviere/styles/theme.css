@@ -38,7 +38,7 @@ body::after {
 }
 
 /* L'accueil et les pages à grand titre ont déjà leur vallée. */
-body:is(:has(.bienvenue), :has(.contenu > .entete))::after {
+body:is(:has(.bienvenue), :has(.contenu > .entete), :has(.porte))::after {
   content: none;
 }
 
@@ -164,5 +164,61 @@ main .objet:not(.bouton) {
     width: 100%;
     height: 6rem;
     clip-path: polygon(0 100%, 40% 0, 100% 0, 100% 100%);
+  }
+}
+
+/* Connexion en deux parties : la vallée et le caïman d'un côté, le formulaire de l'autre. */
+.contenu:has(> .porte) {
+  align-content: stretch;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 0;
+  max-width: none;
+  padding: 0;
+}
+
+.contenu:has(> .porte)::before {
+  content: "";
+  background:
+    url("riviere/symbole.svg") center 34% / 9rem no-repeat,
+    url("riviere/paysage.svg") bottom / auto 17rem no-repeat,
+    var(--couleur-barre);
+}
+
+.contenu > .alerte:has(~ .porte) {
+  grid-column: 1 / -1;
+}
+
+.contenu > .porte {
+  align-content: center;
+  justify-self: center;
+  width: min(100%, 30rem);
+  padding: var(--espace-8);
+}
+
+.porte .bouton {
+  width: 100%;
+}
+
+.autre {
+  color: var(--couleur-action);
+  font-weight: 600;
+}
+
+@media (max-width: 60rem) {
+  .contenu:has(> .porte) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .contenu:has(> .porte)::before {
+    height: 9rem;
+    background:
+      url("riviere/symbole.svg") center 1rem / 3.5rem no-repeat,
+      url("riviere/paysage.svg") bottom / 100% 5rem no-repeat,
+      var(--couleur-barre);
+  }
+
+  .contenu > .porte {
+    padding: var(--espace-8) var(--espace-4);
   }
 }

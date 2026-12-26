@@ -4,6 +4,7 @@
 {% block titre %}{{ frame.t("Choisir un mot de passe") }}{% endblock %}
 
 {% block contenu %}
+<div class="porte">
 <h1>{{ frame.t("Choisir un mot de passe") }}</h1>
 {% if email.is_empty() %}
 {% call ui::etat_vide(frame.t("Ce lien ne fonctionne plus"), frame.t("Il a expiré ou a déjà servi. Demandez-en un autre.")) %}
@@ -22,4 +23,5 @@
   {% call ui::bouton(frame.t("Enregistrer le mot de passe")) %}{% endcall %}
 </form>
 {% endif %}
+</div>
 {% endblock %}
