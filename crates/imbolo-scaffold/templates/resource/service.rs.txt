@@ -49,7 +49,7 @@ impl {{Name}}Service {
     pub async fn create(&self, content: {{Name}}Content) -> Result<{{Name}}> {
         check(&content)?;
 {{links_check}}        let item = self.repository.insert(content).await?;
-        note(Deed::added(RESOURCE, item.id, {{item_title}}));
+        note(Deed::added(RESOURCE, item.id, {{deed_title}}));
         Ok(item)
     }
 
@@ -59,7 +59,7 @@ impl {{Name}}Service {
         let updated = self.repository.update(id, content).await?;
         let item = updated.ok_or_else(|| missing(id))?;
         let fields = before.changes(&item.content);
-        note(Deed::changed(RESOURCE, id, {{item_title}}, &fields));
+        note(Deed::changed(RESOURCE, id, {{deed_title}}, &fields));
         Ok(item)
     }
 
@@ -68,7 +68,7 @@ impl {{Name}}Service {
         if !self.repository.delete(id).await? {
             return Err(missing(id));
         }
-        note(Deed::removed(RESOURCE, item.id, {{item_title}}));
+        note(Deed::removed(RESOURCE, item.id, {{deed_title}}));
         Ok(())
     }
 {{links_service}}{{files_service}}}

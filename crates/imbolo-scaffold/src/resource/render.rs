@@ -33,6 +33,13 @@ pub(super) const fn storage(database: Database) -> &'static str {
 
 /// Remplit un modèle. `date` préfixe le nom de la migration.
 pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date: &str) -> String {
+    let values = values(resource, style, date).into_iter();
+    values.fold(template.to_owned(), |text, (from, to)| {
+        text.replace(from, &to)
+    })
+}
+
+fn values(resource: &Resource, style: CodeStyle, date: &str) -> Vec<(&'static str, String)> {
     // Ces valeurs figurent aussi dans celles qui précèdent.
     let names = [
         ("{{model}}", path(style.layout().model)),
@@ -45,7 +52,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         ("{{name}}", resource.snake_name()),
         ("{{Name}}", resource.name.clone()),
     ];
-    let replacements = organisation(style)
+    let values = organisation(style)
         .into_iter()
         .chain(field_lines(&resource.fields))
         .chain(field_tests(resource))
@@ -60,9 +67,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .chain(unique::values(resource))
         .chain(access(resource))
         .chain(names);
-    replacements.fold(template.to_owned(), |text, (from, to)| {
-        text.replace(from, &to)
-    })
+    values.collect()
 }
 
 /// Chemin Rust d'un dossier du module.
@@ -293,4 +298,33 @@ fn invalid_http(field: &Field) -> String {
         "let mut empty = {{{{call_body}}}};\nempty[\"{0}\"] = json!(\" \");\nlet (status, error) = app.post(PATH, empty).await;\nassert_eq!((status, &error[\"fields\"][\"{0}\"]), (422, &json!(\"est obligatoire\")));\n",
         field.name
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Le premier repère remplacé gagne : un second du même nom afficherait la mauvaise valeur.
+    #[test]
+    fn chaque_repere_a_une_seule_valeur() {
+        let field = |text: &str| {
+            text.parse::<Field>()
+                .unwrap_or_else(|error| panic!("{error}"))
+        };
+        let resource = Resource {
+            name: "Produit".to_owned(),
+            plural: "produits".to_owned(),
+            module: "catalogue".to_owned(),
+            database: Database::Sqlite,
+            is_public: false,
+            fields: ["nom:text", "prix:decimal"].map(field).to_vec(),
+            files: Vec::new(),
+            labels: labels::Labels::default(),
+        };
+        let mut seen = std::collections::BTreeMap::new();
+        for (name, value) in values(&resource, CodeStyle::Hexagonal, "m1") {
+            let known = seen.insert(name, value.clone());
+            assert!(known.is_none_or(|known| known == value), "{name}");
+        }
+    }
 }

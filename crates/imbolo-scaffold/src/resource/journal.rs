@@ -26,7 +26,7 @@ pub(super) fn values(resource: &Resource) -> [(&'static str, String); 3] {
     let known = known.map(|field| format!("{}: _,", field.name));
     [
         ("{{known}}", known.collect()),
-        ("{{item_title}}", title),
+        ("{{deed_title}}", title),
         ("{{compared}}", compared.collect()),
     ]
 }
