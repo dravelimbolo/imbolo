@@ -21,6 +21,14 @@ impl CategorieContent {
         check.text("nom", self.nom.as_str()).required().maximum(60);
         check.errors()
     }
+
+    /// Champs différents dans `after`. Le journal garde leur nom, jamais leur valeur.
+    #[must_use]
+    pub fn changes(&self, after: &Self) -> Vec<&'static str> {
+        // Un champ ajouté plus tard bloque la compilation ici, tant qu'il n'est pas comparé.
+        let Self { nom: _ } = self;
+        imbolo_runtime::journal::differences([("nom", self.nom != after.nom)])
+    }
 }
 
 /// Critères d'une liste. Une valeur absente ne réduit rien.

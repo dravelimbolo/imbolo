@@ -67,6 +67,49 @@ impl ProduitContent {
         check.links("etiquettes_ids", &self.etiquettes_ids);
         check.errors()
     }
+
+    /// Champs différents dans `after`. Le journal garde leur nom, jamais leur valeur.
+    #[must_use]
+    pub fn changes(&self, after: &Self) -> Vec<&'static str> {
+        // Un champ ajouté plus tard bloque la compilation ici, tant qu'il n'est pas comparé.
+        let Self {
+            nom: _,
+            reference: _,
+            description: _,
+            prix: _,
+            stock: _,
+            etat: _,
+            matiere: _,
+            couleur: _,
+            parution: _,
+            fabricant: _,
+            categorie_id: _,
+            etiquettes_ids: _,
+        } = self;
+        imbolo_runtime::journal::differences([
+            ("nom", self.nom != after.nom),
+            ("reference", self.reference != after.reference),
+            ("description", self.description != after.description),
+            ("prix", self.prix != after.prix),
+            ("stock", self.stock != after.stock),
+            ("etat", self.etat != after.etat),
+            ("matiere", self.matiere != after.matiere),
+            ("couleur", self.couleur != after.couleur),
+            ("parution", self.parution != after.parution),
+            ("fabricant", self.fabricant != after.fabricant),
+            ("categorie_id", self.categorie_id != after.categorie_id),
+            (
+                "etiquettes_ids",
+                self.etiquettes_ids
+                    .iter()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    != after
+                        .etiquettes_ids
+                        .iter()
+                        .collect::<std::collections::BTreeSet<_>>(),
+            ),
+        ])
+    }
 }
 
 /// Critères d'une liste. Une valeur absente ne réduit rien.
