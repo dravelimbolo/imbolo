@@ -73,7 +73,7 @@ Le rôle `admin` ouvre deux rubriques de plus, `/administration/auth/comptes` et
 | Un compte | Ses groupes, puis ses droits propres. « par un groupe » signale un droit déjà reçu |
 | Groupes | Liste avec le nombre de membres, création d'un groupe |
 | Un groupe | Ses droits, une ligne par élément et une colonne par action |
-| Journal | Toutes les actions faites dans l'espace, avec recherche et filtre |
+| Journal | Toutes les actions des personnes connectées, avec recherche et filtre |
 
 Une personne nouvelle reçoit d'abord un groupe, par exemple `vendeurs`. Un droit propre sert seulement à une exception.
 
@@ -94,7 +94,18 @@ Un refus n'arrête pas les suivants. Une page montre alors ce qui reste et pourq
 
 ## Journal et historique
 
-Chaque écriture faite dans l'espace est notée : la personne, le moment, l'élément, l'action et le nom des champs changés. Les valeurs ne sont pas notées, car elles peuvent être confidentielles.
+Chaque création, modification ou suppression réussie est notée : la personne, le moment, l'élément, l'action et le nom des champs changés. Les valeurs ne sont pas notées, car elles peuvent être confidentielles.
+
+L'endroit ne compte pas : cet espace, les pages du site, un client React, Vue ou Angular, ou un appel direct de l'API.
+
+```mermaid
+flowchart LR
+    A["Page, client<br>ou administration"] --> B["Règle d'accès,<br>qui est-ce ?"]
+    B --> C["Service, quel<br>champ change ?"]
+    C --> D["Journal, si<br>l'action réussit"]
+```
+
+Un refus ne laisse aucune ligne. Enregistrer un formulaire sans rien changer non plus.
 
 | Où | Ce que l'on lit | Pour qui |
 |---|---|---|
@@ -102,9 +113,51 @@ Chaque écriture faite dans l'espace est notée : la personne, le moment, l'él�
 | Bouton « Historique » d'un élément | Les actions sur cet élément | Droit `voir` de la ressource, ou un autre droit sur elle si tous la lisent |
 | Comptes et droits, « Journal » | Toutes les actions | Rôle `admin` |
 
-Le journal est dans la base du module `auth`, table `auth_journal`. Un projet qui existe déjà la reçoit avec `fw migrate`. Une action est effacée après un an. L'adresse de la personne reste lisible dans ses actions même si son compte est supprimé.
+Le journal est dans la base du module `auth`, table `auth_journal`. Un projet qui existe déjà la reçoit avec `fw migrate`. L'adresse de la personne reste lisible dans ses actions même si son compte est supprimé.
 
 Si le journal est en panne, l'action réussit quand même et l'erreur est écrite dans la sortie du serveur.
+
+### Choisir la durée de conservation
+
+Une action est effacée après un an. Pour une autre durée, ajouter `journal` aux réglages de `modules/auth/src/lib.rs` :
+
+```rust
+Settings {
+    // Trois mois.
+    journal: std::time::Duration::from_hours(90 * 24),
+    ..Settings::default()
+}
+```
+
+### Noter une action écrite à la main
+
+Le service produit par `fw generate resource` annonce déjà ses changements. Dans un autre service, appeler `note` après l'écriture :
+
+```rust
+use imbolo_runtime::journal::{Deed, note};
+
+note(Deed::changed("catalogue.produits", id, &nom, &["prix"]));
+```
+
+`Deed::added` décrit une création et `Deed::removed` une suppression. La personne ne se choisit pas : la règle d'accès de l'adresse la connaît.
+
+Sans cet appel, une adresse protégée par un droit comme `catalogue.produits.modifier` est notée quand même, sans le nom de l'élément ni ses champs. Une adresse protégée par `Access::Authenticated` ou `Access::Role` n'est notée que si le service appelle `note`.
+
+### Mettre à jour un projet plus ancien
+
+`fw doctor` signale un module de comptes qui ne reçoit pas les actions. Ajouter alors la fonction au trait de `contracts/auth/src/lib.rs`, avec `pub use imbolo_runtime::journal::Deed;` en tête :
+
+```rust
+async fn note(&self, author: i64, deed: Deed) -> Result<()>;
+```
+
+Puis l'écrire dans `modules/auth/src/lib.rs`, en important `Deed` depuis `auth_contract`, et lancer `fw generate wiring` :
+
+```rust
+async fn note(&self, author: i64, deed: Deed) -> Result<()> {
+    self.0.note(author, deed).await
+}
+```
 
 ## Présenter une ressource
 
@@ -223,6 +276,7 @@ Le formulaire porte une empreinte de ce qu'il montrait. Si l'élément a changé
 1. Entre la vérification de l'empreinte et l'écriture, une autre modification reste possible pendant un très court instant.
 2. Un élément lié se crée dans sa propre page, pas dans le formulaire qui l'utilise.
 3. « Mon compte » s'ouvre dans les pages du module `auth`. Un mot de passe oublié se remplace aussi depuis ces pages.
-4. Le journal ne connaît que les actions faites dans cet espace. Une écriture par l'API, par les pages du site ou par une commande n'y figure pas. Il aide à comprendre, ce n'est pas une preuve : une personne qui ouvre l'espace peut y noter une action en son propre nom.
-5. La suppression est la seule action sur plusieurs lignes, limitée à 100 éléments.
-6. Une API écrite autrement que par `fw generate resource` n'apparaît pas.
+4. Le journal ne note rien sans personne connectée : adresse publique, tâche, événement, `fw demo` et `fw superuser`. Un achat qui baisse un stock n'y ajoute pas de ligne pour ce produit.
+5. Le journal aide à comprendre, ce n'est pas une preuve : qui accède à la base peut le modifier. Un fichier joint y figure avec son champ, sans le nom de l'élément.
+6. La suppression est la seule action sur plusieurs lignes, limitée à 100 éléments.
+7. Une API écrite autrement que par `fw generate resource` n'apparaît pas.

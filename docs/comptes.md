@@ -32,8 +32,7 @@ Un projet créé avec `fw new` a déjà ses comptes. `fw add auth` les ajoute à
 | `PUT /api/v1/auth/comptes/{id}/roles` | Remplacer les groupes et les rôles d'un compte | Rôle `admin` |
 | `PUT /api/v1/auth/comptes/{id}/droits` | Remplacer les droits propres à un compte | Rôle `admin` |
 | `DELETE /api/v1/auth/comptes/{id}` | Supprimer le compte d'une autre personne | Rôle `admin` |
-| `GET /api/v1/auth/journal` | Lire le journal de l'administration | `administration.ouvrir` |
-| `POST /api/v1/auth/journal` | Noter une action en son propre nom | `administration.ouvrir` |
+| `GET /api/v1/auth/journal` | Lire le journal des actions | `administration.ouvrir` |
 | `GET /api/v1/auth/droits` | Lister les droits que le code demande | Rôle `admin` |
 | `GET` et `POST /api/v1/auth/groupes` | Lister et créer les groupes | Rôle `admin` |
 | `PUT /api/v1/auth/groupes/{nom}/droits` | Remplacer les droits d'un groupe | Rôle `admin` |
