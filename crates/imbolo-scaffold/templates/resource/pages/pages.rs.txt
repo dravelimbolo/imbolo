@@ -17,6 +17,8 @@ use {{model}}::{{name}}::{{{Name}}, {{Name}}Content};
 pub const PATH: &str = "/pages/{{plural}}";
 /// Titre de la liste. Le menu le reprend après `fw generate wiring`.
 pub const TITLE: &str = "{{title}}";
+/// Dessin de la rubrique : un nom de la planche, ou rien pour le choisir d'après le titre.
+pub const ICON: &str = "";
 
 const LIST: &str = "/{{module}}/pages/{{plural}}";
 const PAGE_SIZE: u64 = 20;

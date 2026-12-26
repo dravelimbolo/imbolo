@@ -130,11 +130,12 @@ L'œil affiche le mot de passe. Le code à 6 chiffres se saisit ou se colle dans
 
 ## Icônes
 
-`fw add admin` écrit une ligne par ressource existante, avec `Icon::List`. Remplacer ce nom par un de ceux du tableau.
+Le dessin d'une rubrique se choisit d'après son titre, avec `Icon::Auto`. Dans une liste courte, chaque élément reçoit le sien de la même façon. Pour imposer celui d'une rubrique, remplacer ce nom par un de ceux du tableau.
 
 | Icône | Sujet |
 |---|---|
-| `List` | Liste, employée sans réglage |
+| `Auto` | Choisie d'après le titre, employée sans réglage |
+| `List` | Liste |
 | `Package` | Colis ou produit |
 | `Tags` | Étiquettes ou catégories |
 | `Bookmark` | Marque-page |

@@ -362,6 +362,124 @@ dt {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Dessin d'une rubrique ou d'un élément, sur un fond de couleur. */
+.dessin {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--arrondi);
+  background: var(--couleur-secondaire);
+}
+
+.dessin .icone {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.entete-titre {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+}
+
+.entete-titre .dessin {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.entete-titre .dessin .icone {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* Tuiles d'une liste courte */
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--espace-4);
+  padding: 0;
+  list-style: none;
+}
+
+.tuile {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+  min-height: 6rem;
+  height: 100%;
+  overflow: hidden;
+  padding-inline-end: var(--espace-4);
+  border-radius: var(--arrondi);
+  background: var(--couleur-surface);
+  text-decoration: none;
+}
+
+.tuile .dessin {
+  align-self: stretch;
+  width: 6rem;
+  height: auto;
+  border-radius: 0;
+}
+
+.tuile .dessin .icone {
+  width: 2.75rem;
+  height: 2.75rem;
+  stroke-width: 1.5;
+}
+
+.tuile-texte {
+  display: grid;
+  gap: var(--espace-1);
+}
+
+.tuile:is(:hover, :focus-visible) {
+  background: var(--couleur-secondaire);
+}
+
+.tableau th[scope="row"] a {
+  gap: var(--espace-3);
+}
+
+.tableau td:has(> .icone) {
+  white-space: nowrap;
+}
+
+.tableau td > .icone {
+  margin-inline-end: var(--espace-2);
+  color: var(--couleur-texte-discret);
+  vertical-align: text-bottom;
+}
+
+.fiche-dessinee {
+  display: grid;
+  gap: var(--espace-6);
+}
+
+.fiche-dessinee > .dessin {
+  width: 7rem;
+  height: 7rem;
+}
+
+.fiche-dessinee > .dessin .icone {
+  width: 3.5rem;
+  height: 3.5rem;
+  stroke-width: 1.5;
+}
+
+@media (min-width: 48rem) {
+  .fiche-dessinee {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--espace-8);
+  }
 }
 
 .bouton:has(.icone) {

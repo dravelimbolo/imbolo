@@ -5,7 +5,7 @@
 
 {% block contenu %}
 <div class="entete">
-  <h1>{{ frame.t(TITLE) }}</h1>
+  <div class="entete-titre"><span class="dessin">{% call ui::icone(frame.resource_icon(ICON, TITLE)) %}{% endcall %}</span><h1>{{ frame.t(TITLE) }}</h1></div>
   {% if can_create && !items.is_empty() %}{% call ui::lien_bouton("/{{module}}/pages/{{plural}}/ajout", frame.t("Ajouter un élément"), icone="plus") %}{% endcall %}{% endif %}
 </div>
 {{filter_form}}{% if pages == 0 && list.is_filtered() %}

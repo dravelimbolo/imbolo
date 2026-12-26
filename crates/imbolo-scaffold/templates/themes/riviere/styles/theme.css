@@ -99,10 +99,11 @@ body:is(:has(.bienvenue), :has(.contenu > .entete), :has(.porte))::after {
   visibility: hidden;
 }
 
-main .objet:not(.bouton) {
+main :is(.objet, .tuile):not(.bouton) {
   color: var(--couleur-texte);
 }
 
+.tuile:is(:hover, :focus-visible) .objet-nom,
 .objet:is(:hover, :focus-visible) .objet-nom {
   color: var(--couleur-action);
 }
@@ -221,4 +222,27 @@ main .objet:not(.bouton) {
   .contenu > .porte {
     padding: var(--espace-8) var(--espace-4);
   }
+}
+
+/* Les dessins reprennent les trois teintes des images. */
+.contenu .dessin {
+  background: #b0c7ae;
+  color: #0f5c4a;
+}
+
+:is(li, tr):nth-child(3n + 2) > :is(a, th) .dessin {
+  background: #d7c6a7;
+  color: #6b4312;
+}
+
+:is(li, tr):nth-child(3n) > :is(a, th) .dessin {
+  background: #a9c6be;
+}
+
+.barre .rubriques .icone {
+  color: var(--couleur-action);
+}
+
+.barre-contenu {
+  min-height: 4.5rem;
 }

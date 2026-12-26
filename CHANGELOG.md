@@ -27,7 +27,8 @@ Ce projet suit le versionnement sémantique.
 19. Dans l'administration, `alert` fait ressortir les valeurs d'un choix qui attendent une action.
 20. Page `/{id}/fiche` pour chaque élément, grille d'images pour une ressource avec un fichier, et numéros de page dans les listes.
 21. Composants `icone`, `image` et `pagination`, dans les deux syntaxes de gabarits.
-22. Dans les pages, bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres.
+22. Dessins choisis d'après le nom d'une rubrique ou d'un élément, et tuiles pour les listes courtes, dans les pages et l'administration.
+23. Dans les pages, bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres.
 
 ### Modifié
 
@@ -37,6 +38,7 @@ Ce projet suit le versionnement sémantique.
 4. Une ressource neuve demande un droit pour chaque action, lecture comprise. Le rôle `admin` les a tous. Une ressource déjà créée garde ses règles.
 5. Le menu montre seulement les écrans que la personne peut lire.
 6. `fw new` crée un projet avec ses pages, ses comptes et son administration. `--interface aucun` garde l'ancien comportement, et `--no-auth` retire les comptes.
+7. Le menu des pages montre cinq rubriques avec leur dessin. L'administration, le compte et la déconnexion deviennent des icônes.
 
 Pour proposer les droits dans un projet existant, ajouter `mod permissions;` et `permissions: permissions::ALL,` dans les réglages de `modules/auth/src/lib.rs`, puis lancer `fw generate wiring` et `fw migrate`.
 

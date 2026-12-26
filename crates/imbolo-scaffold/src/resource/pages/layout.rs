@@ -4,6 +4,8 @@ use super::{Field, FieldType, Resource, TextFormat, displayed, text};
 
 /// Au-delà, les colonnes serrées coupent les mots. La fiche montre le reste.
 const MAXIMUM_COLUMNS: usize = 5;
+/// Colonnes d'une liste montrée en tuiles.
+const MAXIMUM_TILE: usize = 2;
 /// Valeurs montrées sous le nom d'une image.
 const MAXIMUM_FACTS: usize = 2;
 
@@ -30,6 +32,58 @@ pub(super) fn title(resource: &Resource) -> String {
         || "{{ frame.t(\"{{label}}\") }} {{ item.id }}".to_owned(),
         displayed,
     )
+}
+
+/// Dessin d'un élément.
+pub(super) fn item_icon(resource: &Resource) -> String {
+    let icon = "frame.resource_icon(ICON, TITLE)";
+    title_field(resource).map_or_else(
+        || icon.to_owned(),
+        |field| format!("frame.item_icon(item.content.{}, {icon})", field.name),
+    )
+}
+
+/// Forme de la liste.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shape {
+    /// Images des éléments.
+    Pictures,
+    /// Un nom et une valeur au plus : un tableau serait presque vide.
+    Tiles,
+    Table,
+}
+
+pub(super) fn shape(resource: &Resource) -> Shape {
+    if !resource.files.is_empty() {
+        Shape::Pictures
+    } else if title_field(resource).is_some() && columns(resource).len() <= MAXIMUM_TILE {
+        Shape::Tiles
+    } else {
+        Shape::Table
+    }
+}
+
+/// Valeur écrite sous le nom d'une tuile.
+pub(super) fn tile_fact(resource: &Resource) -> String {
+    let field = columns(resource).into_iter().nth(1);
+    field.map_or_else(String::new, |field| {
+        format!("<span class=\"objet-faits\">{}</span>", fact(field))
+    })
+}
+
+/// Dessin placé devant une valeur qui se reconnaît à sa forme.
+pub(super) fn value_icon(field: &Field) -> Option<&'static str> {
+    match field.kind {
+        FieldType::Date | FieldType::Instant => Some("calendar"),
+        FieldType::Time => Some("clock"),
+        FieldType::Text => match field.details.format {
+            TextFormat::Email => Some("mail"),
+            TextFormat::Url => Some("globe"),
+            TextFormat::Phone => Some("phone"),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Colonnes d'un tableau.

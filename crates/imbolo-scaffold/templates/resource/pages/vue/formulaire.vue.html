@@ -1,6 +1,6 @@
 <template>
   <Page :titre="title">
-    <p class="retour"><a href="/{{module}}/pages/{{plural}}"><Icone nom="retour" />{{ frame.t(TITLE) }}</a></p>
+    <p class="retour"><a href="/{{module}}/pages/{{plural}}"><Icone nom="arrow-left" />{{ frame.t(TITLE) }}</a></p>
     <h1>{{ title }}</h1>
     <form class="formulaire formulaire-large" method="post" :action="action">
       <Alerte v-if="!form.message().is_empty()" genre="erreur">{{ frame.t(form.message()) }}</Alerte>

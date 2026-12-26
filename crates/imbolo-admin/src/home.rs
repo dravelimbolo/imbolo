@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use imbolo_runtime::Result;
 use imbolo_runtime::access::cookie::preference;
 use imbolo_runtime::access::{Access, Routes};
-use imbolo_runtime::page::{Count, Frame, Page, Visit, go_to};
+use imbolo_runtime::page::{Count, Frame, ICONS, Page, Visit, go_to};
 
 use crate::shell::{Item, LIGHT, Shell, THEME};
 use crate::{Admin, OPEN, PATH};
@@ -67,11 +67,7 @@ pub(crate) fn routes() -> Routes<Admin> {
             include_str!("../scripts/mot-de-passe.js"),
         )
         .asset(&file("code.js"), SCRIPT, include_str!("../scripts/code.js"))
-        .asset(
-            &file("icones.svg"),
-            SVG,
-            include_str!("../styles/icones.svg"),
-        )
+        .asset(&file("icones.svg"), SVG, ICONS)
         .asset(
             &file("symbole.svg"),
             SVG,

@@ -1,8 +1,8 @@
 //! Pages d'une ressource à la syntaxe de Vue.
 
 use super::{
-    Field, FieldType, Resource, TextFormat, VUE_GRID, VUE_TABLE, displayed, files, files_line,
-    is_known, layout, rules, search, text,
+    Field, FieldType, Resource, Shape, TextFormat, VUE_GRID, VUE_TABLE, VUE_TILES, displayed,
+    files, files_line, is_known, layout, rules, search, text,
 };
 
 const FORM_PAGE: &str = "        let (title, action) = match id {
@@ -29,10 +29,10 @@ pub(super) fn values(resource: &Resource) -> Vec<(&'static str, String)> {
         ("{{use_template}}", String::new()),
         (
             "{{items}}",
-            if resource.files.is_empty() {
-                VUE_TABLE
-            } else {
-                VUE_GRID
+            match layout::shape(resource) {
+                Shape::Pictures => VUE_GRID,
+                Shape::Tiles => VUE_TILES,
+                Shape::Table => VUE_TABLE,
             }
             .to_owned(),
         ),
@@ -84,9 +84,11 @@ fn cells(resource: &Resource) -> String {
     let cells = columns.map(|(index, field)| {
         let value = displayed(field);
         if index == 0 {
-            format!("            <th scope=\"row\"><a :href=\"'/{{{{module}}}}/pages/{{{{plural}}}}/' ~ item.id ~ '/fiche'\">{value}</a></th>\n")
+            format!("            <th scope=\"row\"><a :href=\"'/{{{{module}}}}/pages/{{{{plural}}}}/' ~ item.id ~ '/fiche'\"><span class=\"dessin\"><Icone :nom=\"frame.resource_icon(ICON, TITLE)\" /></span>{value}</a></th>\n")
         } else {
-            format!("            <td>{value}</td>\n")
+            let icon = layout::value_icon(field);
+            let icon = icon.map_or_else(String::new, |icon| format!("<Icone nom=\"{icon}\" />"));
+            format!("            <td>{icon}{value}</td>\n")
         }
     });
     cells.collect()
@@ -104,7 +106,7 @@ fn picture(resource: &Resource) -> String {
 
 fn sheet_picture(resource: &Resource) -> String {
     if resource.files.is_empty() {
-        return String::new();
+        return "      <span class=\"dessin\"><Icone :nom=\"{{item_icon}}\" /></span>\n".to_owned();
     }
     format!("      <Image :adresse=\"{}\" />\n", picture(resource))
 }

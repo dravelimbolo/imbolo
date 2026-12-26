@@ -6,7 +6,7 @@ mod theme;
 
 use askama::Template;
 use imbolo_runtime::access::{Access, Routes};
-use imbolo_runtime::page::{ErrorView, Frame, Page};
+use imbolo_runtime::page::{ErrorView, Frame, ICONS, Page};
 
 use project::{PROJECT, Project};
 
@@ -45,6 +45,7 @@ pub fn routes() -> Routes {
         .page("/", Access::Public, home)
         .asset("/styles.css", "text/css; charset=utf-8", STYLES)
         .asset("/saisie.js", "text/javascript; charset=utf-8", INPUT_SCRIPT)
+        .asset("/icones.svg", "image/svg+xml", ICONS)
         .asset("/icone.svg", "image/svg+xml", ICON)
         .asset("/icone-nuit.svg", "image/svg+xml", NIGHT_ICON);
     let routes = bienvenue::attach(routes);

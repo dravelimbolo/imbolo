@@ -4,6 +4,8 @@ mod askama;
 mod layout;
 mod vue;
 
+use layout::Shape;
+
 use std::path::Path;
 
 use imbolo_manifest::{InterfaceKind, Layout, Manifest, TemplateSyntax};
@@ -23,6 +25,8 @@ const CONTROLLER: &str = template!("pages.rs.txt");
 const TEST: &str = template!("test.rs.txt");
 const TABLE: &str = template!("tableau.html");
 const GRID: &str = template!("grille.html");
+const TILES: &str = template!("tuiles.html");
+const VUE_TILES: &str = template!("vue/tuiles.vue.html");
 const VUE_TABLE: &str = template!("vue/tableau.vue.html");
 const VUE_GRID: &str = template!("vue/grille.vue.html");
 const SCREENS: &[(&str, &str)] = &[
@@ -181,24 +185,27 @@ pub(super) fn common(resource: &Resource) -> Vec<(&'static str, String)> {
     } else {
         ["", ""]
     };
-    // Une grille d'images mène à la fiche, qui porte les actions.
-    let has_row_actions = resource.files.is_empty();
+    // Une grille ou des tuiles mènent à la fiche, qui porte les actions.
+    let has_row_actions = layout::shape(resource) == Shape::Table;
+    let has_picture = !resource.files.is_empty();
     let row = |line: &str| if has_row_actions { line } else { "" }.to_owned();
-    let sheet_class = if has_row_actions {
-        ""
-    } else {
+    let sheet_class = if has_picture {
         " fiche-illustree"
-    };
-    let sheet_facts = if has_row_actions {
-        String::new()
     } else {
+        " fiche-dessinee"
+    };
+    let sheet_facts = if has_picture {
         format!(
             "    <div class=\"fiche-tarif\">\n{}    </div>\n",
             layout::summary(resource, "      ")
         )
+    } else {
+        String::new()
     };
     vec![
         ("{{item_title}}", layout::title(resource)),
+        ("{{item_icon}}", layout::item_icon(resource)),
+        ("{{tile_fact}}", layout::tile_fact(resource)),
         ("{{card_facts}}", layout::summary(resource, "      ")),
         ("{{sheet_class}}", sheet_class.to_owned()),
         ("{{sheet_facts}}", sheet_facts),

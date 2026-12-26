@@ -83,7 +83,7 @@ fn item(admin: &Admin, frame: &Frame, resource: &Resource) -> Item {
         title: resource.title,
         page: resource.page,
         api: resource.api,
-        icon: admin.0.settings.icon(resource).id(),
+        icon: frame.resource_icon(admin.0.settings.icon(resource), resource.title),
         can_add: frame.allows(resource.access.create) && resource.unknown().is_none(),
     }
 }

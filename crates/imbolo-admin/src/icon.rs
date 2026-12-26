@@ -3,8 +3,10 @@
 /// Icône du menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Icon {
-    /// Liste, employée sans réglage.
+    /// Choisie d'après le nom de la ressource.
     #[default]
+    Auto,
+    /// Liste.
     List,
     /// Colis ou produit.
     Package,
@@ -89,9 +91,10 @@ pub enum Icon {
 }
 
 impl Icon {
-    /// Nom dans la planche `styles/icones.svg`.
+    /// Nom dans la planche du socle, vide pour un choix automatique.
     pub(crate) const fn id(self) -> &'static str {
         match self {
+            Self::Auto => "",
             Self::List => "list",
             Self::Package => "package",
             Self::Tags => "tags",

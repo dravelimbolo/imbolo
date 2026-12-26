@@ -47,7 +47,7 @@ fn settings(root: &Path, manifest: &Manifest) -> Result<String, ScaffoldError> {
     let names = imbolo_codegen::administration::names(root, manifest)?;
     let lines = names
         .iter()
-        .map(|name| format!(".resource({name:?}, |resource| resource.icon(Icon::List))"));
+        .map(|name| format!(".resource({name:?}, |resource| resource.icon(Icon::Auto))"));
     let imports = if names.is_empty() {
         "Settings"
     } else {

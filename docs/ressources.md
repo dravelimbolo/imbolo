@@ -329,12 +329,15 @@ Si le projet a l'[interface](interface.md) `serveur`, la commande crée aussi le
 | `/catalogue/pages/produits/{id}/suppression` | Confirmation | Règle `DELETE` de l'API |
 | `/catalogue/pages/produits/{id}/photo` | Le fichier joint, son envoi et son retrait | `READ`, puis `UPDATE` pour envoyer |
 
-La liste prend l'une de ces deux formes :
+La liste prend l'une de ces trois formes :
 
 1. Une ressource avec un fichier donne une grille d'images. Le premier fichier sert d'image, et un dessin le remplace s'il manque ou n'est pas une image. Le nom, le premier montant et deux valeurs courtes apparaissent dessous.
-2. Une autre ressource donne un tableau de cinq colonnes au plus.
+2. Une ressource avec un nom et une autre valeur au plus donne des tuiles, comme des catégories ou des étiquettes.
+3. Une autre ressource donne un tableau de cinq colonnes au plus.
 
-Dans les deux cas, le nom ouvre la fiche, qui montre les autres champs. Pour changer ce choix, modifier `liste.html` : le fichier appartient au projet.
+Dans tous les cas, le nom ouvre la fiche, qui montre les autres champs. Pour changer ce choix, modifier `liste.html` : le fichier appartient au projet.
+
+Le dessin d'une rubrique se choisit d'après son titre : « Catégories » donne des formes, « Clients » des personnes. Une tuile fait de même avec son nom : « Luminaires » donne une lampe. Un mot inconnu reçoit le dessin de sa rubrique. Pour imposer celui d'une rubrique, écrire son nom dans la constante `ICON` du fichier `produit_pages.rs`, puis lancer `fw generate wiring`.
 
 Avec un [client séparé](clients.md), elle crée les mêmes écrans dans `client/src/pages`.
 
