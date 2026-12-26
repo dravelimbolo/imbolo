@@ -12,6 +12,7 @@ use imbolo_admin::Settings;
 use imbolo_runtime::access::cookie::SESSION;
 use imbolo_runtime::access::{ADMINISTRATOR, Access, Guard, Identity, Routes};
 use imbolo_runtime::input::Path;
+use imbolo_runtime::journal::{Deed, note};
 use imbolo_runtime::page::{Site, Total};
 use imbolo_runtime::{Error, ErrorKind};
 use serde::Deserialize;
@@ -85,18 +86,9 @@ async fn journal() -> (Total, Json<Value>) {
     (Total(2), Json(json!(entries)))
 }
 
-/// Ce que le journal attend pour un élément.
-fn noted(
-    action: &str,
-    resource: &str,
-    element: &str,
-    title: &str,
-    fields: &Value,
-) -> (String, Value) {
-    let entry = json!({
-        "action": action, "resource": resource, "element": element, "title": title, "fields": fields,
-    });
-    ("journal".to_owned(), entry)
+/// Ligne du journal écrite par un appel de l'API.
+fn noted(name: &str) -> (String, Value) {
+    ("journal".to_owned(), json!(name))
 }
 
 fn application() -> (Router, Received) {
@@ -116,6 +108,7 @@ fn application() -> (Router, Received) {
                     "un autre administrateur doit retirer ce rôle",
                 ));
             }
+            note(Deed::added("auth.comptes", 2, name));
             received.lock().unwrap().push((name.to_owned(), body));
             Ok((StatusCode::OK, Json(json!({ "id": 2 }))))
         }
@@ -139,7 +132,6 @@ fn application() -> (Router, Received) {
         .delete("/auth/groupes/{name}", ONLY, keep("suppression"))
         .delete("/auth/comptes/{id}", ONLY, keep("suppression du compte"))
         .get("/auth/journal", ONLY, journal)
-        .post("/auth/journal", ONLY, keep("journal"))
         .with_state(Arc::clone(&received));
     let guard = Guard::new(|token: String| async move {
         let permissions = vec!["administration.ouvrir".to_owned()];
@@ -148,6 +140,12 @@ fn application() -> (Router, Received) {
             roles: vec![token],
             permissions,
         })
+    });
+    let written = Arc::clone(&received);
+    let guard = guard.with_journal(move |author, deed: Deed| {
+        assert_eq!(author, 7);
+        written.lock().unwrap().push(noted(&deed.title));
+        async { Ok(()) }
     });
     let public = api.into_router(guard.clone());
     let site = Site::new(public.clone(), &[]);
@@ -287,10 +285,7 @@ async fn cree_un_compte_puis_ouvre_ses_droits() {
         (303, "/administration/auth/comptes/2?avis=cree")
     );
     let expected = json!({ "email": "ada", "password": "tres-secret" });
-    let expected = [
-        ("compte".to_owned(), expected),
-        noted("ajout", "auth.comptes", "2", "ada", &json!([])),
-    ];
+    let expected = [("compte".to_owned(), expected), noted("compte")];
     assert_eq!(*received.lock().unwrap(), expected);
 }
 
@@ -323,17 +318,12 @@ async fn garde_les_roles_et_n_envoie_que_des_droits_connus() {
     );
     let expected = [
         ("roles".to_owned(), json!({ "roles": ["ancien"] })),
+        noted("roles"),
         (
             "droits".to_owned(),
             json!({ "permissions": ["catalogue.produits.exporter"] }),
         ),
-        noted(
-            "modification",
-            "auth.comptes",
-            "2",
-            "ada@exemple.test",
-            &json!(["roles", "permissions"]),
-        ),
+        noted("droits"),
     ];
     assert_eq!(*received.lock().unwrap(), expected);
 
@@ -351,7 +341,7 @@ async fn garde_les_roles_et_n_envoie_que_des_droits_connus() {
             "name=\"droit:catalogue.produits.voir\" aria-label=\"Produits : Voir\" checked"
         )
     );
-    assert_eq!(received.lock().unwrap().len(), 3);
+    assert_eq!(received.lock().unwrap().len(), 4);
 }
 
 #[tokio::test]
@@ -387,19 +377,14 @@ async fn gere_un_groupe() {
             "groupe".to_owned(),
             json!({ "name": "vendeurs", "permissions": ["catalogue.produits.voir"] }),
         ),
-        noted("ajout", "auth.groupes", "vendeurs", "vendeurs", &json!([])),
+        noted("groupe"),
         (
             "droits du groupe".to_owned(),
             json!({ "permissions": ["catalogue.produits.voir"] }),
         ),
+        noted("droits du groupe"),
         ("suppression".to_owned(), Value::Null),
-        noted(
-            "suppression",
-            "auth.groupes",
-            "groupe100",
-            "groupe100",
-            &json!([]),
-        ),
+        noted("suppression"),
     ];
     assert_eq!(*received.lock().unwrap(), expected);
     // Un nom hostile n'atteint jamais l'API.
@@ -415,7 +400,7 @@ async fn gere_un_groupe() {
             );
         }
     }
-    assert_eq!(received.lock().unwrap().len(), 5);
+    assert_eq!(received.lock().unwrap().len(), 6);
 }
 
 #[tokio::test]
@@ -431,13 +416,7 @@ async fn supprime_un_compte_apres_confirmation() {
     );
     let expected = [
         ("suppression du compte".to_owned(), Value::Null),
-        noted(
-            "suppression",
-            "auth.comptes",
-            "2",
-            "ada@exemple.test",
-            &json!([]),
-        ),
+        noted("suppression du compte"),
     ];
     assert_eq!(*received.lock().unwrap(), expected);
 }

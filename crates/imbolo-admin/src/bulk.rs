@@ -11,7 +11,6 @@ use imbolo_runtime::access::Routes;
 use imbolo_runtime::page::{Page, Sent, Visit, done, go_to};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
-use crate::journal::Action;
 use crate::shell::Shell;
 use crate::{Here, OPEN, delete, value};
 
@@ -125,11 +124,7 @@ async fn remove(
         let site = &here.admin.0.site;
         let sent = site.send(&visit, Method::DELETE, &path, Sent::Nothing);
         match sent.await {
-            Ok(_) => {
-                done_count += 1;
-                here.note(&visit, Action::Removal, id, &chosen.title, &[])
-                    .await;
-            }
+            Ok(_) => done_count += 1,
             Err(error) => refused.push(Chosen {
                 problem: error.message,
                 ..chosen
