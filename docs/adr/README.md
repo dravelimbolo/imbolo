@@ -35,3 +35,4 @@
 | [031](031-types-et-attributs.md) | Décrire les champs par un type et des attributs | Acceptée |
 | [032](032-plusieurs-a-plusieurs.md) | Relier plusieurs éléments à plusieurs autres par une table de liaison | Acceptée |
 | [033](033-mongodb.md) | Garder un module dans MongoDB | Acceptée |
+| [034](034-journal.md) | Noter les actions à la règle d'accès | Acceptée |
