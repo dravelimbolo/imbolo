@@ -28,7 +28,7 @@ Ce projet suit le versionnement sémantique.
 20. Page `/{id}/fiche` pour chaque élément, grille d'images pour une ressource avec un fichier, et numéros de page dans les listes.
 21. Composants `icone`, `image` et `pagination`, dans les deux syntaxes de gabarits.
 22. Dessins choisis d'après le nom d'une rubrique ou d'un élément, et tuiles pour les listes courtes, dans les pages et l'administration.
-23. Dans les pages, bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres.
+23. Bouton pour afficher un mot de passe et six cases pour un code à 6 chiffres, dans les pages et les trois clients.
 24. Fiche, grille d'images, tuiles, dessins, numéros de page et menu à cinq rubriques dans les clients React, Vue et Angular.
 
 ### Modifié

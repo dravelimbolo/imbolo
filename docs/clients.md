@@ -60,6 +60,7 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | `Bouton`, `LienBouton` | Action ou page à ouvrir : `principal`, `secondaire`, `danger`, `discret` |
 | `Champ`, `Zone`, `Case`, `Choix`, `ListeDeroulante`, `OuiNon` | Saisie avec libellé, aide et erreur. Avec `filtre`, saisie d'une recherche, jamais obligatoire |
 | `Cases` | Plusieurs éléments liés, à cocher |
+| `Code` | Code à 6 chiffres dans six cases, ou code de secours |
 | `Fichier`, `Apercu` | Choix d'un fichier, et image déjà envoyée |
 | `Carte` | Groupe d'informations |
 | `Tableau` | Liste en colonnes. Sur un téléphone, chaque ligne devient un bloc |
@@ -71,6 +72,8 @@ Les couleurs et les formes restent dans `interface/styles`, comme pour les pages
 | `EtatVide` | Liste sans élément, avec l'action qui la remplit |
 
 En Angular, un composant est un élément comme `<app-champ>`, sauf les boutons, qui restent natifs : `<button appBouton>` et `<a appLienBouton routerLink="/">`.
+
+Un `Champ` de type `password` a un bouton pour afficher le mot de passe, masqué de nouveau à l'envoi.
 
 Les dessins sont les mêmes que dans les pages du serveur. La planche `icones.svg` et la licence de Lucide sont copiées dans `src/ui`. `src/api/icons.ts` choisit un dessin d'après un nom, avec la liste écrite par `fw` dans `src/generated/icons.ts`.
 
