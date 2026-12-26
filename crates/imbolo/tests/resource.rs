@@ -7,6 +7,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use common::{command, fw, snapshot, succeeds};
 use imbolo_evolve::{Plan, Request};
@@ -259,8 +260,15 @@ fn become_hexagonal(root: &Path) {
     plan.changes.apply(root).unwrap();
 }
 
+/// Les projets partagent leur dossier de compilation : un seul scénario à la fois.
+fn alone() -> MutexGuard<'static, ()> {
+    static ALONE: Mutex<()> = Mutex::new(());
+    ALONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[test]
-fn le_crud_fonctionne_sur_chaque_base() {
+fn le_crud_fonctionne_avec_sqlite() {
+    let _alone = alone();
     let hexagonal = scenario("hexagonal", "sqlite", &["aucun"], None);
     let n_tiers = scenario("n-tiers", "sqlite", &["serveur"], None);
     let vue = ["serveur", "--gabarits", "vue", "--theme", "bootstrap"];
@@ -269,17 +277,27 @@ fn le_crud_fonctionne_sur_chaque_base() {
         hexagonal == n_tiers && n_tiers == vue,
         "l'API dépend de l'organisation ou des pages"
     );
-    for (database, variable) in [
-        ("postgres", "FW_TEST_POSTGRES_URL"),
-        ("mysql", "FW_TEST_MYSQL_URL"),
-    ] {
-        match std::env::var(variable) {
-            Ok(url) => drop(scenario("n-tiers", database, &["aucun"], Some(url))),
-            Err(_) => assert!(
-                std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
-                "{variable}"
-            ),
-        }
+}
+
+#[test]
+fn le_crud_fonctionne_avec_postgres() {
+    works_with("postgres", "FW_TEST_POSTGRES_URL");
+}
+
+#[test]
+fn le_crud_fonctionne_avec_mysql() {
+    works_with("mysql", "FW_TEST_MYSQL_URL");
+}
+
+/// Sans l'adresse d'un serveur, la base est ignorée, sauf dans la CI.
+fn works_with(database: &str, variable: &str) {
+    let _alone = alone();
+    match std::env::var(variable) {
+        Ok(url) => drop(scenario("n-tiers", database, &["aucun"], Some(url))),
+        Err(_) => assert!(
+            std::env::var_os("FW_TEST_ALL_DATABASES").is_none(),
+            "{variable}"
+        ),
     }
 }
 

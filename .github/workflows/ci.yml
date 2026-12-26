@@ -84,7 +84,7 @@ jobs:
             .
             examples/boutique
       # Le scénario des événements tourne dans Évolution, celui des ressources dans Bases de données.
-      - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre --skip le_crud_fonctionne_sur_chaque_base
+      - run: cargo test --locked -p imbolo -p imbolo-scaffold -- --skip un_module_reagit_a_un_autre --skip le_crud_fonctionne_avec
       - run: cargo run --locked -p imbolo -- check --only architecture --project examples/boutique
 
   evolution:
@@ -122,10 +122,23 @@ jobs:
           package-manager-cache: false
       - run: cargo test --locked -p imbolo --test client -- --ignored
 
-  databases:
-    name: Bases de données
+  # Un travail par base : l'un après l'autre, les scénarios dépassaient la limite.
+  each-database:
+    name: Base ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: crates
+            tests: -p imbolo-data -p imbolo-auth
+          - part: sqlite
+            tests: -p imbolo --test resource le_crud_fonctionne_avec_sqlite
+          - part: postgres
+            tests: -p imbolo --test resource le_crud_fonctionne_avec_postgres
+          - part: mysql
+            tests: -p imbolo --test resource le_crud_fonctionne_avec_mysql
     services:
       postgres:
         image: postgres:17-alpine
@@ -150,8 +163,23 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --locked -p imbolo-data -p imbolo-auth
-      - run: cargo test --locked -p imbolo --test resource
+        with:
+          key: ${{ matrix.part }}
+      - run: cargo test --locked $TESTS
+        env:
+          TESTS: ${{ matrix.tests }}
+
+  # Contrôle exigé avant une fusion : il réunit les travaux précédents.
+  databases:
+    name: Bases de données
+    if: always()
+    needs: each-database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.each-database.result }}
 
   audit:
     name: Audit
