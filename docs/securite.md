@@ -38,6 +38,7 @@ Routes::new()
 | `Access::Authenticated` | Les personnes connectées | 401 |
 | `Access::Permission("catalogue.produits.voir")` | Les personnes ayant ce [droit](comptes.md#groupes-et-droits), et le rôle `admin` | 401 ou 403 |
 | `Access::Role("nom")` | Les personnes ayant exactement ce rôle, sans exception pour `admin` | 401 ou 403 |
+| `Access::Nobody` | Personne, `admin` compris : l'administration ne propose pas l'action | 401 ou 403 |
 
 La règle est vérifiée avant l'exécution de la fonction. Sans module d'[identité](comptes.md), seules les URL publiques répondent. Une fonction reçoit la personne connectée avec un paramètre `Identity`.
 
