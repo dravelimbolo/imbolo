@@ -3,10 +3,12 @@
 //! Un groupe est un rôle auquel des droits sont attachés.
 
 use imbolo_runtime::access::Identity;
+use imbolo_runtime::journal::{Deed, differences, note};
 use imbolo_runtime::{Error, ErrorKind, Result};
 
 use crate::accounts::{invalid_field, now, unknown_account};
 use crate::administration::is_role;
+use crate::journal::{ACCOUNTS, GROUPS};
 use crate::{ADMINISTRATOR, Accounts};
 
 /// Droits d'un même élément, comme ceux des produits.
@@ -96,6 +98,7 @@ impl Accounts {
             ErrorKind::Conflict => Error::new(ErrorKind::Conflict, "ce groupe existe déjà"),
             _ => error,
         })?;
+        note(Deed::added(GROUPS, name, name));
         self.group(name).await
     }
 
@@ -110,6 +113,8 @@ impl Accounts {
         permissions: Vec<String>,
     ) -> Result<Group> {
         let permissions = self.known(permissions)?;
+        let before = self.group(name).await?;
+        let is_changed = !same(&before.permissions, &permissions);
         let is_found = is_role(name)
             && self
                 .store
@@ -118,6 +123,8 @@ impl Accounts {
         if !is_found {
             return Err(unknown_group());
         }
+        let fields = differences([("permissions", is_changed)]);
+        note(Deed::changed(GROUPS, name, name, &fields));
         self.group(name).await
     }
 
@@ -128,6 +135,7 @@ impl Accounts {
     /// Renvoie [`ErrorKind::NotFound`] si ce groupe n'existe pas.
     pub async fn delete_group(&self, name: &str) -> Result<()> {
         if is_role(name) && self.store.delete_group(name).await? {
+            note(Deed::removed(GROUPS, name, name));
             return Ok(());
         }
         Err(unknown_group())
@@ -155,8 +163,11 @@ impl Accounts {
     /// Renvoie une erreur si le compte ou un droit est inconnu.
     pub async fn set_permissions(&self, id: i64, permissions: Vec<String>) -> Result<Member> {
         let permissions = self.known(permissions)?;
-        self.store.find(id).await?.ok_or_else(unknown_account)?;
+        let before = self.member(id).await?;
+        let is_changed = !same(&before.direct_permissions, &permissions);
         self.store.replace_permissions(id, permissions).await?;
+        let fields = differences([("permissions", is_changed)]);
+        note(Deed::changed(ACCOUNTS, id, before.email, &fields));
         self.member(id).await
     }
 
@@ -174,6 +185,16 @@ impl Accounts {
         let message = "contient un droit inconnu de l'application";
         Err(invalid_field("permissions", message.to_owned()))
     }
+}
+
+/// Compare deux listes sans tenir compte de l'ordre.
+pub(crate) fn same(one: &[String], other: &[String]) -> bool {
+    let sorted = |list: &[String]| {
+        let mut list = list.to_vec();
+        list.sort_unstable();
+        list
+    };
+    sorted(one) == sorted(other)
 }
 
 fn unknown_group() -> Error {

@@ -47,6 +47,8 @@ pub struct Settings {
     pub password_page: &'static str,
     /// Droits que l'administrateur peut accorder, tenus à jour par `fw generate wiring`.
     pub permissions: &'static [Scope],
+    /// Durée de conservation des actions du journal, un an par défaut.
+    pub journal: Duration,
 }
 
 impl Default for Settings {
@@ -57,6 +59,7 @@ impl Default for Settings {
             session: Duration::from_hours(7 * 24),
             password_page: "/auth/pages/mot-de-passe/choix",
             permissions: &[],
+            journal: Duration::from_hours(365 * 24),
         }
     }
 }

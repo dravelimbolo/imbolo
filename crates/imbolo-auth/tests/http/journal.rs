@@ -1,6 +1,11 @@
-//! Journal de l'administration et suppression d'un compte.
+//! Journal et suppression d'un compte.
 
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use imbolo_auth::journal::{Action, Deed};
+use imbolo_auth::{Accounts, Settings};
 use imbolo_data::sea_orm::{ConnectionTrait, DatabaseConnection};
+use imbolo_runtime::ErrorKind;
 use serde_json::{Value, json};
 
 use super::{App, CHANGE_CATEGORIES, PASSWORD, SEE};
@@ -8,11 +13,14 @@ use super::{App, CHANGE_CATEGORIES, PASSWORD, SEE};
 const ADMINISTRATOR: &str = "ada@exemple.fr";
 const MEMBER: &str = "paul@exemple.fr";
 
-fn deed(action: &str, element: &str, fields: &Value) -> Value {
-    json!({
-        "action": action, "resource": "catalogue.produits", "element": element,
-        "title": format!("Lampe {element}"), "fields": fields,
-    })
+fn deed(action: Action, element: &str, fields: &[&str]) -> Deed {
+    Deed {
+        action,
+        resource: "catalogue.produits".to_owned(),
+        element: element.to_owned(),
+        title: format!("Lampe {element}"),
+        fields: fields.iter().map(ToString::to_string).collect(),
+    }
 }
 
 async fn count(app: &mut App, path: &str) -> (u16, usize, String) {
@@ -38,25 +46,81 @@ async fn keeps_a_journal(app: &mut App, database: &DatabaseConnection) {
         app.login(ADMINISTRATOR, "une autre phrase longue").await,
         200
     );
-    let account = json!({ "email": MEMBER, "password": PASSWORD });
-    let (_, member) = app.call("POST", "/comptes", account).await;
-    names_the_author(app).await;
-    refuses_wrong_deeds(app).await;
+    let administrator = app.call("GET", "/moi", Value::Null).await.1["id"].clone();
+    let administrator = administrator.as_i64().unwrap();
+    let member = follows_an_account(app, database).await;
+    names_the_author(app, administrator).await;
+    refuses_wrong_deeds(app, administrator).await;
 
-    let administrator = std::mem::take(&mut app.cookie);
+    let session = std::mem::take(&mut app.cookie);
     assert_eq!(app.login(MEMBER, PASSWORD).await, 200);
-    follows_permissions(app, database, &member["id"]).await;
-    app.cookie = administrator;
+    follows_permissions(app, database, member).await;
+    app.cookie = session;
     assert_eq!(count(app, "/journal?search=PAUL").await.1, 1);
     assert_eq!(count(app, "/journal?action=ajout").await.1, 1);
-    forgets_after_a_year(app, database).await;
+    forgets_old_deeds(app, database, administrator).await;
 }
 
-async fn names_the_author(app: &mut App) {
-    let added = deed("ajout", "1", &json!([]));
-    expect(app, "POST", "/journal", added, 204).await;
-    let changed = deed("modification", "1", &json!(["nom", "prix"]));
-    expect(app, "POST", "/journal", changed, 204).await;
+/// Chaque action réussie donne une ligne, avec le nom des champs changés. Rend le compte créé.
+async fn follows_an_account(app: &mut App, database: &DatabaseConnection) -> i64 {
+    let clear = "DELETE FROM auth_journal";
+    database.execute_unprepared(clear).await.unwrap();
+    let account = json!({ "email": MEMBER, "password": PASSWORD });
+    let (_, member) = app.call("POST", "/comptes", account.clone()).await;
+    let path = format!("/comptes/{}", member["id"]);
+    let (roles, rights) = (
+        json!({ "roles": ["lecteurs"] }),
+        json!({ "permissions": [SEE] }),
+    );
+    let nothing = (json!({ "roles": [] }), json!({ "permissions": [] }));
+    for (method, path, body, expected) in [
+        ("POST", "/comptes".to_owned(), account, 409),
+        ("PUT", format!("{path}/roles"), roles.clone(), 200),
+        // Enregistrer la même valeur n'est pas un changement.
+        ("PUT", format!("{path}/roles"), roles, 200),
+        ("PUT", format!("{path}/droits"), rights, 200),
+        ("PUT", format!("{path}/roles"), nothing.0, 200),
+        ("PUT", format!("{path}/droits"), nothing.1, 200),
+        (
+            "PUT",
+            "/comptes/9999/droits".to_owned(),
+            json!({ "permissions": [] }),
+            404,
+        ),
+    ] {
+        expect(app, method, &path, body, expected).await;
+    }
+    let (_, entries) = app.call("GET", "/journal", Value::Null).await;
+    let entries = entries.as_array().unwrap().iter().rev();
+    let found: Vec<_> = entries
+        .map(|entry| {
+            assert_eq!(
+                (&entry["title"], &entry["email"]),
+                (&json!(MEMBER), &json!(ADMINISTRATOR))
+            );
+            assert_eq!(entry["resource"], "auth.comptes");
+            format!("{} {}", entry["action"], entry["fields"]).replace('"', "")
+        })
+        .collect();
+    let expected = [
+        "ajout []",
+        "modification [roles]",
+        "modification [permissions]",
+        "modification [roles]",
+        "modification [permissions]",
+    ];
+    assert_eq!(found, expected);
+    // Seul le code écrit dans le journal : aucune adresse ne le permet.
+    expect(app, "POST", "/journal", json!({}), 405).await;
+    database.execute_unprepared(clear).await.unwrap();
+    member["id"].as_i64().unwrap()
+}
+
+async fn names_the_author(app: &mut App, author: i64) {
+    let added = deed(Action::Addition, "1", &[]);
+    app.accounts.note(author, added).await.unwrap();
+    let changed = deed(Action::Change, "1", &["nom", "prix"]);
+    app.accounts.note(author, changed).await.unwrap();
     let (_, entries) = app.call("GET", "/journal?size=1", Value::Null).await;
     let last = &entries[0];
     assert_eq!(app.total, "2");
@@ -70,17 +134,16 @@ async fn names_the_author(app: &mut App) {
     );
 }
 
-async fn follows_permissions(app: &mut App, database: &DatabaseConnection, id: &Value) {
-    let changed = deed("modification", "1", &json!(["nom", "prix"]));
+async fn follows_permissions(app: &mut App, database: &DatabaseConnection, id: i64) {
     expect(app, "GET", "/journal?mine=true", Value::Null, 403).await;
-    expect(app, "POST", "/journal", changed.clone(), 403).await;
     for right in ["administration.ouvrir", SEE, CHANGE_CATEGORIES] {
         let insert = format!(
             "INSERT INTO auth_account_permissions (account_id, permission) VALUES ({id}, '{right}')"
         );
         database.execute_unprepared(&insert).await.unwrap();
     }
-    expect(app, "POST", "/journal", changed, 204).await;
+    let changed = deed(Action::Change, "1", &["nom", "prix"]);
+    app.accounts.note(id, changed).await.unwrap();
     for (path, expected) in [
         ("/journal", (403, 0)),
         ("/journal?resource=ventes.clients", (403, 0)),
@@ -96,33 +159,52 @@ async fn follows_permissions(app: &mut App, database: &DatabaseConnection, id: &
     }
 }
 
-async fn refuses_wrong_deeds(app: &mut App) {
+async fn refuses_wrong_deeds(app: &mut App, author: i64) {
     let long = "a".repeat(191);
-    let mut signed = deed("ajout", "1", &json!([]));
-    signed["email"] = json!("autre@exemple.fr");
     for wrong in [
-        deed("lecture", "1", &json!([])),
-        deed("ajout", "", &json!([])),
-        deed("ajout", &long, &json!([])),
-        deed("ajout", "1", &json!(["nom,prix"])),
-        deed("ajout", "1", &json!(vec!["a"; 101])),
-        deed("ajout", "1", &json!(vec![&long[1..]; 11])),
-        signed,
+        deed(Action::Addition, &long, &[]),
+        deed(Action::Addition, "1", &["nom,prix"]),
+        deed(Action::Addition, "1", &["a"; 101]),
+        deed(Action::Addition, "1", &[&long[1..]; 11]),
     ] {
-        let status = app.call("POST", "/journal", wrong.clone()).await.0;
-        assert_eq!(status, 422, "{wrong}");
+        let refused = app.accounts.note(author, wrong).await.unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Invalid);
     }
+    let unknown = app
+        .accounts
+        .note(9999, deed(Action::Addition, "1", &[]))
+        .await;
+    assert_eq!(unknown.unwrap_err().kind, ErrorKind::NotFound);
     assert_eq!(count(app, "/journal").await.1, 2);
 }
 
-/// La prochaine action efface celles qui ont plus d'un an.
-async fn forgets_after_a_year(app: &mut App, database: &DatabaseConnection) {
-    let old = "UPDATE auth_journal SET at = 1000 WHERE action = 'ajout'";
-    database.execute_unprepared(old).await.unwrap();
-    let removed = deed("suppression", "1", &json!([]));
-    assert_eq!(app.call("POST", "/journal", removed).await.0, 204);
+/// La prochaine action efface celles qui dépassent la durée choisie, un an par défaut.
+async fn forgets_old_deeds(app: &mut App, database: &DatabaseConnection, author: i64) {
+    let day = 24 * 60 * 60;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let age = async |action: &str, days: u64| {
+        let at = now - days * day;
+        let old = format!("UPDATE auth_journal SET at = {at} WHERE action = '{action}'");
+        database.execute_unprepared(&old).await.unwrap();
+    };
+    age("ajout", 366).await;
+    age("modification", 40).await;
+    // Un élément sans numéro connu est accepté.
+    let removed = || deed(Action::Removal, "", &[]);
+    app.accounts.note(author, removed()).await.unwrap();
     assert_eq!(count(app, "/journal?action=ajout").await.1, 0);
     assert_eq!(count(app, "/journal").await.1, 3);
+    let month = Settings {
+        journal: Duration::from_secs(30 * day),
+        ..Settings::default()
+    };
+    let brief = Accounts::new(database.clone(), month);
+    brief.note(author, removed()).await.unwrap();
+    assert_eq!(count(app, "/journal?action=modification").await.1, 0);
+    assert_eq!(count(app, "/journal").await.1, 2);
 }
 
 /// Tout ce qui désigne le compte part avec lui, sauf ses actions.
