@@ -622,3 +622,110 @@ async fn supprime_la_selection_et_dit_ce_qui_reste() {
     assert!(!page.contains("Lampe 3"));
     assert_eq!(*kept.lock().unwrap(), [2]);
 }
+
+/// Trois lampes dont l'API refuse de changer la deuxième.
+fn workshop() -> (Router, Arc<Mutex<Vec<Value>>>) {
+    type Lamps = Arc<Mutex<Vec<Value>>>;
+    let lamp = |id| json!({ "id": id, "nom": format!("Lampe {id}"), "etat": "neuf", "etiquettes": ["Mer"], "etiquettes_ids": [2], "photo": { "name": "a.png" } });
+    let lamps = Arc::new(Mutex::new([1, 2, 3].map(lamp).to_vec()));
+    let list = async |State(lamps): State<Lamps>| Json(json!(*lamps.lock().unwrap()));
+    let read = async |State(lamps): State<Lamps>, Path(id): Path<i64>| {
+        let lamps = lamps.lock().unwrap();
+        let found = lamps.iter().find(|lamp| lamp["id"] == id).cloned();
+        let missing = || Error::new(ErrorKind::NotFound, "lampe introuvable");
+        found.map(Json).ok_or_else(missing)
+    };
+    let update =
+        async |State(lamps): State<Lamps>, Path(id): Path<i64>, Json(body): Json<Value>| {
+            if id == 2 {
+                return Err(Error::invalid_fields([(
+                    "etat",
+                    "encore en vitrine".to_owned(),
+                )]));
+            }
+            let mut lamps = lamps.lock().unwrap();
+            let lamp = lamps.iter_mut().find(|lamp| lamp["id"] == id).unwrap();
+            for (name, value) in body.as_object().unwrap() {
+                lamp[name] = value.clone();
+            }
+            Ok(StatusCode::OK)
+        };
+    let api = Routes::new()
+        .get("/magasin/lampes", READ, list)
+        .get("/magasin/lampes/{id}", READ, read)
+        .put("/magasin/lampes/{id}", WRITE, update)
+        .with_state(Arc::clone(&lamps));
+    let guard = Guard::new(|token: String| async move {
+        Ok(Identity {
+            id: 7,
+            roles: Vec::new(),
+            permissions: token.split('+').map(ToOwned::to_owned).collect(),
+        })
+    });
+    let public = api.into_router(guard.clone());
+    let site = Site::new(public.clone(), &[]);
+    let space = imbolo_admin::router(site, "essai", REMOVABLE, Settings::new(), guard);
+    (public.merge(space), lamps)
+}
+
+/// La suppression demande ici un autre droit que la modification.
+const REMOVABLE: &[Resource] = &[Resource {
+    access: Rules {
+        read: READ,
+        create: WRITE,
+        update: WRITE,
+        delete: Access::Permission("magasin.lampes.supprimer"),
+    },
+    ..RESOURCES[0]
+}];
+
+#[tokio::test]
+async fn change_la_selection_et_dit_ce_qui_reste() {
+    let (application, lamps) = workshop();
+    let bulk = format!("{LIST}/modification-groupee");
+    let before = lamps.lock().unwrap().clone();
+    let asked = format!("{bulk}?id=1&id=2&id=9");
+    let (status, _) = call(&application, READER, &asked, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = call(&application, READER, &bulk, Some("id=1&etat=use")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (_, page) = call(&application, WRITER, &asked, None).await;
+    assert!(page.contains("Modifier ces 2 éléments") && page.contains("Lampe 2"));
+    // Seul un champ à choix convient : ni le nom, ni les liens, ni la photo.
+    assert_eq!(page.matches("<select").count(), 1);
+    let (status, page) = call(&application, WRITER, &bulk, Some("id=1&etat=")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(page.contains("Choisissez au moins une valeur."));
+    let (status, _) = call(&application, WRITER, &bulk, Some("id=1&etat=casse")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(*lamps.lock().unwrap(), before);
+
+    let form = "id=1&id=2&id=3&etat=use&nom=Autre";
+    let (status, page) = call(&application, WRITER, &bulk, Some(form)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(page.contains("État : encore en vitrine") && page.contains("Éléments modifiés : 2"));
+    assert!(!page.contains("Lampe 3"));
+    let mut expected = before;
+    expected[0]["etat"] = json!("use");
+    expected[2]["etat"] = json!("use");
+    assert_eq!(*lamps.lock().unwrap(), expected);
+}
+
+#[tokio::test]
+async fn chaque_droit_montre_son_action_groupee() {
+    let (application, _) = workshop();
+    let remover = format!("{READER}+magasin.lampes.supprimer");
+    let both = format!("{WRITER}+magasin.lampes.supprimer");
+    for (rights, change, remove) in [
+        (READER, false, false),
+        (WRITER, true, false),
+        (&remover, false, true),
+        (&both, true, true),
+    ] {
+        let (_, page) = call(&application, rights, LIST, None).await;
+        assert_eq!(page.contains("/modification-groupee"), change, "{rights}");
+        assert_eq!(page.contains("/suppression-groupee"), remove, "{rights}");
+        let boxes = page.matches("name=\"id\"").count();
+        assert_eq!(boxes, if change || remove { 3 } else { 0 }, "{rights}");
+    }
+}

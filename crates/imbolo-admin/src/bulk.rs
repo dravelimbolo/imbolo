@@ -29,11 +29,11 @@ struct BulkPage {
     done: usize,
 }
 
-struct Chosen {
-    id: i64,
-    title: String,
+pub(crate) struct Chosen {
+    pub(crate) id: i64,
+    pub(crate) title: String,
     /// Raison du refus, vide avant la demande.
-    problem: String,
+    pub(crate) problem: String,
 }
 
 pub(crate) fn routes(page: &str) -> Routes<Here> {
@@ -44,10 +44,15 @@ pub(crate) fn routes(page: &str) -> Routes<Here> {
         .action(&path, OPEN, remove)
 }
 
+/// Champs d'un formulaire, dans leur ordre.
+pub(crate) fn pairs(text: &[u8]) -> Result<Vec<(String, String)>> {
+    serde_urlencoded::from_bytes(text)
+        .map_err(|_| Error::new(ErrorKind::Invalid, "formulaire incorrect"))
+}
+
 /// Numéros choisis, chacun une seule fois. Une autre valeur est ignorée.
-fn ids(text: &[u8]) -> Result<Vec<i64>> {
-    let pairs: Vec<(String, String)> = serde_urlencoded::from_bytes(text)
-        .map_err(|_| Error::new(ErrorKind::Invalid, "formulaire incorrect"))?;
+pub(crate) fn ids(text: &[u8]) -> Result<Vec<i64>> {
+    let pairs = pairs(text)?;
     let chosen = pairs.iter().filter(|(name, _)| name == "id");
     let mut ids: Vec<i64> = chosen.filter_map(|(_, id)| id.parse().ok()).collect();
     ids.sort_unstable();
@@ -70,7 +75,7 @@ impl Here {
     }
 
     /// Nom de l'élément, ou rien s'il a déjà disparu.
-    async fn chosen(&self, visit: &Visit, id: i64) -> Result<Option<Chosen>> {
+    pub(crate) async fn chosen(&self, visit: &Visit, id: i64) -> Result<Option<Chosen>> {
         match self.item(visit, id).await {
             Ok(item) => Ok(Some(Chosen {
                 id,

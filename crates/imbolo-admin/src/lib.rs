@@ -5,6 +5,7 @@
 
 mod accounts;
 mod bulk;
+mod change;
 mod delete;
 mod door;
 mod file;
@@ -93,6 +94,7 @@ pub fn router(
             .merge(file::routes(resource.page))
             .merge(delete::routes(resource.page))
             .merge(bulk::routes(resource.page))
+            .merge(change::routes(resource.page))
             .merge(journal::routes(resource.page));
         routes.merge(pages.with_state(here))
     });
