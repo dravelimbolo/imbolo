@@ -14,7 +14,7 @@ export function MotDePasseOublie() {
   });
   if (ask.isSuccess) return <MessageEnvoye />;
   return (
-    <>
+    <div className="porte">
       <title>{`${t("Mot de passe oublié")} | {{name}}`}</title>
       <h1>{t("Mot de passe oublié")}</h1>
       <form
@@ -38,6 +38,6 @@ export function MotDePasseOublie() {
       <p>
         <Link to="/auth/connexion">{t("Revenir à la connexion")}</Link>
       </p>
-    </>
+    </div>
   );
 }

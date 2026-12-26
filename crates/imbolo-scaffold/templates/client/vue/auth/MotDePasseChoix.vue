@@ -26,31 +26,33 @@ const fieldError = computed(() => fieldsOf(error.value).password);
 </script>
 
 <template>
-  <h1>{{ t("Choisir un mot de passe") }}</h1>
-  <form class="formulaire" @submit="mutate(sent($event))">
-    <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
-    <Champ
-      nom="password"
-      :libelle="t('Mot de passe')"
-      type="password"
-      :aide="t('12 caractères au moins. Une phrase convient bien.')"
-      autocomplete="new-password"
-      :erreur="fieldError"
-    />
-    <Bouton :en-cours="isPending">{{
-      t("Enregistrer le mot de passe")
-    }}</Bouton>
-  </form>
-  <div v-if="error && !fieldError" class="actions">
-    <LienBouton
-      v-if="registered?.open"
-      to="/auth/inscription"
-      genre="secondaire"
-    >
-      {{ t("Créer un compte") }}
-    </LienBouton>
-    <LienBouton to="/auth/mot-de-passe/oubli" genre="secondaire">
-      {{ t("Mot de passe oublié") }}
-    </LienBouton>
+  <div class="porte">
+    <h1>{{ t("Choisir un mot de passe") }}</h1>
+    <form class="formulaire" @submit="mutate(sent($event))">
+      <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
+      <Champ
+        nom="password"
+        :libelle="t('Mot de passe')"
+        type="password"
+        :aide="t('12 caractères au moins. Une phrase convient bien.')"
+        autocomplete="new-password"
+        :erreur="fieldError"
+      />
+      <Bouton :en-cours="isPending">{{
+        t("Enregistrer le mot de passe")
+      }}</Bouton>
+    </form>
+    <div v-if="error && !fieldError" class="actions">
+      <LienBouton
+        v-if="registered?.open"
+        to="/auth/inscription"
+        genre="secondaire"
+      >
+        {{ t("Créer un compte") }}
+      </LienBouton>
+      <LienBouton to="/auth/mot-de-passe/oubli" genre="secondaire">
+        {{ t("Mot de passe oublié") }}
+      </LienBouton>
+    </div>
   </div>
 </template>

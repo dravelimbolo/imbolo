@@ -9,7 +9,7 @@ import { optionalText, sent, text } from "../../api/form";
 import { refreshLanguage, t } from "../../api/language";
 import { SESSION } from "../../app/session";
 import { sendsMessages } from "../../generated/settings";
-import { Alerte, Bouton, Champ } from "../../ui";
+import { Alerte, Bouton, Champ, Code } from "../../ui";
 
 const queries = useQueryClient();
 const route = useRoute();
@@ -37,43 +37,38 @@ const errors = computed(() => fieldsOf(error.value));
 </script>
 
 <template>
-  <h1>{{ t("Se connecter") }}</h1>
-  <form class="formulaire" @submit="mutate(sent($event))">
-    <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
-    <Champ
-      nom="email"
-      :libelle="t('Adresse électronique')"
-      type="email"
-      autocomplete="username"
-      :erreur="errors.email"
-    />
-    <Champ
-      nom="password"
-      :libelle="t('Mot de passe')"
-      type="password"
-      autocomplete="current-password"
-      :erreur="errors.password"
-    />
-    <details :open="errors.code ? true : undefined">
-      <summary>{{ t("J'utilise la double authentification") }}</summary>
+  <div class="porte">
+    <h1>{{ t("Se connecter") }}</h1>
+    <form class="formulaire" @submit="mutate(sent($event))">
+      <Alerte v-if="error" genre="erreur">{{ error.message }}</Alerte>
       <Champ
-        nom="code"
-        :libelle="t('Code')"
-        :aide="t('Code à 6 chiffres du téléphone, ou code de secours')"
-        autocomplete="one-time-code"
-        :erreur="errors.code"
-        facultatif
+        nom="email"
+        :libelle="t('Adresse électronique')"
+        type="email"
+        autocomplete="username"
+        :erreur="errors.email"
       />
-    </details>
-    <Bouton :en-cours="isPending">{{ t("Se connecter") }}</Bouton>
-  </form>
-  <p v-if="sendsMessages">
-    <RouterLink to="/auth/mot-de-passe/oubli">{{
-      t("Mot de passe oublié ?")
-    }}</RouterLink>
-  </p>
-  <p v-if="registered?.open">
-    {{ t("Pas encore de compte ?") }}
-    <RouterLink to="/auth/inscription">{{ t("Créer un compte") }}</RouterLink>
-  </p>
+      <Champ
+        nom="password"
+        :libelle="t('Mot de passe')"
+        type="password"
+        autocomplete="current-password"
+        :erreur="errors.password"
+      />
+      <details :open="errors.code ? true : undefined">
+        <summary>{{ t("J'utilise la double authentification") }}</summary>
+        <Code nom="code" :erreur="errors.code" facultatif />
+      </details>
+      <Bouton :en-cours="isPending">{{ t("Se connecter") }}</Bouton>
+    </form>
+    <p v-if="sendsMessages">
+      <RouterLink to="/auth/mot-de-passe/oubli">{{
+        t("Mot de passe oublié ?")
+      }}</RouterLink>
+    </p>
+    <p v-if="registered?.open">
+      {{ t("Pas encore de compte ?") }}
+      <RouterLink to="/auth/inscription">{{ t("Créer un compte") }}</RouterLink>
+    </p>
+  </div>
 </template>

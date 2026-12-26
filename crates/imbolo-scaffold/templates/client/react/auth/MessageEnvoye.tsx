@@ -4,7 +4,7 @@ import { LienBouton } from "../../ui";
 /** Même réponse que le compte existe ou non : rien n'est révélé. */
 export function MessageEnvoye() {
   return (
-    <>
+    <div className="porte">
       <title>{`${t("Message envoyé")} | {{name}}`}</title>
       <h1>{t("Consultez vos messages")}</h1>
       <p role="status">
@@ -18,6 +18,6 @@ export function MessageEnvoye() {
           {t("Revenir à la connexion")}
         </LienBouton>
       </div>
-    </>
+    </div>
   );
 }

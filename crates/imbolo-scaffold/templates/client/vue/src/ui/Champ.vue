@@ -3,6 +3,7 @@ import { ref } from "vue";
 
 import { classes } from "./classes";
 import Libelle from "./Libelle.vue";
+import Oeil from "./Oeil.vue";
 
 interface Props {
   nom: string;
@@ -22,6 +23,7 @@ interface Props {
 defineOptions({ inheritAttrs: false });
 const { valeur, type = "text" } = defineProps<Props>();
 const saisie = ref(valeur);
+const visible = ref(false);
 
 /** Garde le texte saisi : v-model ferait d'un prix un nombre arrondi. */
 function keep(event: Event) {
@@ -37,23 +39,26 @@ function keep(event: Event) {
       :facultatif="facultatif && !filtre"
     />
     <p v-if="aide" :id="`${nom}-aide`" :class="classes.aide">{{ aide }}</p>
-    <input
-      :id="nom"
-      :value="saisie"
-      :class="classes.saisie"
-      :name="nom"
-      :type="type"
-      autocomplete="off"
-      :required="!facultatif && !filtre"
-      :aria-invalid="erreur ? true : undefined"
-      :aria-describedby="
-        [aide && `${nom}-aide`, erreur && `${nom}-erreur`]
-          .filter(Boolean)
-          .join(' ') || undefined
-      "
-      v-bind="$attrs"
-      @input="keep"
-    />
+    <div :class="{ secret: type === 'password' }">
+      <input
+        :id="nom"
+        :value="saisie"
+        :class="classes.saisie"
+        :name="nom"
+        :type="visible ? 'text' : type"
+        autocomplete="off"
+        :required="!facultatif && !filtre"
+        :aria-invalid="erreur ? true : undefined"
+        :aria-describedby="
+          [aide && `${nom}-aide`, erreur && `${nom}-erreur`]
+            .filter(Boolean)
+            .join(' ') || undefined
+        "
+        v-bind="$attrs"
+        @input="keep"
+      />
+      <Oeil v-if="type === 'password'" v-model="visible" :nom="nom" />
+    </div>
     <p v-if="erreur" :id="`${nom}-erreur`" :class="classes.erreur">
       {{ erreur }}
     </p>

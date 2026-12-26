@@ -5,3 +5,9 @@
   justify-items: start;
   gap: var(--espace-3);
 }
+
+/* L'œil prend la place prévue par chaque bibliothèque à la fin de la saisie. */
+:is(.MuiInputAdornment-root, .v-field__append-inner, .mat-mdc-form-field-icon-suffix) .oeil {
+  position: static;
+  height: var(--cible);
+}

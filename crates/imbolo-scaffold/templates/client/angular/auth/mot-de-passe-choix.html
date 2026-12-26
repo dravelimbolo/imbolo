@@ -1,29 +1,31 @@
-<h1>{{ t("Choisir un mot de passe") }}</h1>
-<form class="formulaire" (submit)="submit($event)">
-  @if (choose.error(); as error) {
-    <app-alerte genre="erreur">{{ error.message }}</app-alerte>
-  }
-  <app-champ
-    nom="password"
-    [libelle]="t('Mot de passe')"
-    type="password"
-    [aide]="t('12 caractères au moins. Une phrase convient bien.')"
-    autocomplete="new-password"
-    [erreur]="fieldError()"
-  />
-  <button appBouton [enCours]="choose.isPending()">
-    {{ t("Enregistrer le mot de passe") }}
-  </button>
-</form>
-@if (choose.isError() && !fieldError()) {
-  <div class="actions">
-    @if (registered.data()?.open) {
-      <a appLienBouton routerLink="/auth/inscription" genre="secondaire">
-        {{ t("Créer un compte") }}
-      </a>
+<div class="porte">
+  <h1>{{ t("Choisir un mot de passe") }}</h1>
+  <form class="formulaire" (submit)="submit($event)">
+    @if (choose.error(); as error) {
+      <app-alerte genre="erreur">{{ error.message }}</app-alerte>
     }
-    <a appLienBouton routerLink="/auth/mot-de-passe/oubli" genre="secondaire">
-      {{ t("Mot de passe oublié") }}
-    </a>
-  </div>
-}
+    <app-champ
+      nom="password"
+      [libelle]="t('Mot de passe')"
+      type="password"
+      [aide]="t('12 caractères au moins. Une phrase convient bien.')"
+      autocomplete="new-password"
+      [erreur]="fieldError()"
+    />
+    <button appBouton [enCours]="choose.isPending()">
+      {{ t("Enregistrer le mot de passe") }}
+    </button>
+  </form>
+  @if (choose.isError() && !fieldError()) {
+    <div class="actions">
+      @if (registered.data()?.open) {
+        <a appLienBouton routerLink="/auth/inscription" genre="secondaire">
+          {{ t("Créer un compte") }}
+        </a>
+      }
+      <a appLienBouton routerLink="/auth/mot-de-passe/oubli" genre="secondaire">
+        {{ t("Mot de passe oublié") }}
+      </a>
+    </div>
+  }
+</div>

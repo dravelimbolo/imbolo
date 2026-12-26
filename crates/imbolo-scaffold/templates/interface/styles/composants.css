@@ -776,8 +776,8 @@ dt {
   position: relative;
 }
 
-.champ .secret input {
-  padding-inline-end: calc(var(--cible) + var(--espace-2));
+.secret input {
+  padding-inline-end: calc(var(--cible) + var(--espace-2)) !important;
 }
 
 .oeil {
