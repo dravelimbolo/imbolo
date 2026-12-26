@@ -60,6 +60,14 @@ pub enum ManifestError {
     /// Plusieurs clients séparés.
     #[error("interface.clients : un seul client séparé est possible, à côté de serveur")]
     SeveralClients,
+    /// Base réservée à un module choisi.
+    #[error(
+        "defaults.database : mongodb se choisit pour un module, avec fw generate resource … --database mongodb"
+    )]
+    DocumentsByDefault,
+    /// Module fourni dont les tables sont en SQL.
+    #[error("modules.{0}.database : ce module demande sqlite, postgres ou mysql")]
+    DocumentsRefused(String),
     /// Module demandé mais absent.
     #[error("le module « {0} » n'existe pas dans fw.toml")]
     UnknownModule(String),

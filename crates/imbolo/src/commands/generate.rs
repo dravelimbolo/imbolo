@@ -3,13 +3,33 @@
 use std::process::ExitCode;
 
 use anyhow::bail;
-use clap::{Args, Subcommand};
+use clap::{Args, Subcommand, ValueEnum};
 use imbolo_codegen::Changes;
 use imbolo_manifest::Database;
 use imbolo_scaffold::resource::{self, Label, Part, Resource};
 
 use crate::client;
 use crate::project::Project;
+
+/// Bases d'un module.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum DatabaseChoice {
+    Sqlite,
+    Postgres,
+    Mysql,
+    Mongodb,
+}
+
+impl From<DatabaseChoice> for Database {
+    fn from(choice: DatabaseChoice) -> Self {
+        match choice {
+            DatabaseChoice::Sqlite => Self::Sqlite,
+            DatabaseChoice::Postgres => Self::Postgres,
+            DatabaseChoice::Mysql => Self::Mysql,
+            DatabaseChoice::Mongodb => Self::Mongodb,
+        }
+    }
+}
 
 #[derive(Debug, Subcommand)]
 pub enum Target {
@@ -41,6 +61,9 @@ pub struct Arguments {
     /// Module qui reçoit la ressource, créé au besoin [défaut : nom au pluriel]
     #[arg(long, value_name = "NOM")]
     module: Option<String>,
+    /// Base d'un nouveau module : sqlite, postgres, mysql ou mongodb [défaut : celle du projet]
+    #[arg(long, value_enum, value_name = "BASE")]
+    database: Option<DatabaseChoice>,
     /// Pluriel employé dans les URL [défaut : nom suivi de s]
     #[arg(long, value_name = "NOM")]
     plural: Option<String>,
@@ -108,6 +131,22 @@ fn demo(project: &Project, module: &str) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// Base demandée, sinon celle du module, sinon celle du projet.
+fn database(project: &Project, module: &str, chosen: Option<Database>) -> anyhow::Result<Database> {
+    let known = project.manifest.modules().get(module);
+    let known = known.and_then(|module| module.database);
+    if let (Some(known), Some(chosen)) = (known, chosen)
+        && known != chosen
+    {
+        bail!(
+            "le module « {module} » est déjà dans {}, et un module n'a qu'une base : choisir un autre module",
+            known.label()
+        );
+    }
+    let default = project.manifest.defaults().database;
+    Ok(chosen.or(known).or(default).unwrap_or(Database::Sqlite))
+}
+
 fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode> {
     let default = format!("{}s", resource::snake(&arguments.name));
     let plural = arguments.plural.clone().unwrap_or(default);
@@ -118,15 +157,13 @@ fn resource(project: &Project, arguments: &Arguments) -> anyhow::Result<ExitCode
             Part::File(file) => files.push(file),
         }
     }
+    let module = arguments.module.clone().unwrap_or_else(|| plural.clone());
+    let database = database(project, &module, arguments.database.map(Into::into))?;
     let mut resource = Resource {
         name: arguments.name.clone(),
-        module: arguments.module.clone().unwrap_or_else(|| plural.clone()),
+        module,
         plural,
-        database: project
-            .manifest
-            .defaults()
-            .database
-            .unwrap_or(Database::Sqlite),
+        database,
         is_public: arguments.public,
         fields,
         files,

@@ -1,9 +1,10 @@
 //! Remplissage des modèles.
 
-use imbolo_manifest::CodeStyle;
+use imbolo_manifest::{CodeStyle, Database};
 
 use super::{
-    Field, FieldType, Resource, existing, files, labels, links, pages, rules, search, unique,
+    Field, FieldType, Resource, documents, existing, files, labels, links, pages, rules, search,
+    unique,
 };
 
 macro_rules! template {
@@ -16,10 +17,19 @@ pub(super) const CARGO: &str = template!("Cargo.toml");
 pub(super) const LIBRARY: &str = template!("lib.rs");
 pub(super) const MODEL: &str = template!("model.rs");
 pub(super) const SERVICE: &str = template!("service.rs");
-pub(super) const STORAGE: &str = template!("storage.rs");
+const TABLE: &str = template!("storage.rs");
+const DOCUMENTS: &str = template!("documents.rs");
 const PORT: &str = template!("port.rs");
 pub(super) const HTTP: &str = template!("http.rs");
 pub(super) const TEST: &str = template!("test.rs");
+
+/// Modèle de stockage, selon la base du module.
+pub(super) const fn storage(database: Database) -> &'static str {
+    match database {
+        Database::Mongodb => DOCUMENTS,
+        Database::Sqlite | Database::Postgres | Database::Mysql => TABLE,
+    }
+}
 
 /// Remplit un modèle. `date` préfixe le nom de la migration.
 pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date: &str) -> String {
@@ -39,6 +49,7 @@ pub(super) fn render(template: &str, resource: &Resource, style: CodeStyle, date
         .into_iter()
         .chain(field_lines(&resource.fields))
         .chain(field_tests(resource))
+        .chain(documents::values(resource))
         .chain(files::values(resource))
         .chain(search::values(resource))
         .chain(pages::common(resource))

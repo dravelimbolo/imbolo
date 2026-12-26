@@ -7,7 +7,7 @@ use super::{Field, FieldType, Resource, TextFormat};
 const RESERVED: [&str; 5] = ["page", "size", "search", "sort", "avis"];
 
 /// Textes où chercher. Une couleur ou un choix ne se cherche pas mot à mot.
-fn texts(resource: &Resource) -> Vec<&Field> {
+pub(super) fn texts(resource: &Resource) -> Vec<&Field> {
     let is_searched = |field: &&Field| {
         let format = field.details.format;
         field.kind == FieldType::Text && !matches!(format, TextFormat::Color | TextFormat::Choice)
@@ -17,7 +17,7 @@ fn texts(resource: &Resource) -> Vec<&Field> {
 
 /// Colonnes proposées à la liste, en plus de l'identifiant. L'ordre d'un lien n'a pas de sens :
 /// la base ne connaît que son identifiant.
-fn sorts(resource: &Resource) -> Vec<&Field> {
+pub(super) fn sorts(resource: &Resource) -> Vec<&Field> {
     let fields = resource.fields.iter();
     fields.filter(|field| is_sortable(field)).collect()
 }

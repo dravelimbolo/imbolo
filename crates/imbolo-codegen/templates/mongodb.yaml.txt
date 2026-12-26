@@ -1,0 +1,14 @@
+
+  mongodb:
+    # MongoDB 8.0 refuse de démarrer sur les noyaux Linux 6.19 à 7.0.13.
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: fw
+      MONGO_INITDB_ROOT_PASSWORD: ${FW_DATABASE_PASSWORD:?à définir dans .env}
+    volumes: ["mongodb:/data/db"]
+    networks: [donnees]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host 127.0.0.1 --username fw --password $$MONGO_INITDB_ROOT_PASSWORD --eval 'db.adminCommand(\"ping\").ok' | grep -q 1"]
+      interval: 5s
+      retries: 30

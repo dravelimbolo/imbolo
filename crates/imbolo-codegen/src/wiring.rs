@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use imbolo_manifest::{
-    CodeStyle, Database, FILE_NAME, InterfaceKind, Manifest, TransactionStrategy,
+    CodeStyle, Database, FILE_NAME, InterfaceKind, Manifest, Module, TransactionStrategy,
 };
 
 use crate::contract::{Contract, Operation};
@@ -55,7 +55,7 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
         if !module.resources.is_empty() {
             let path = PathBuf::from(format!("modules/{name}/src/resources.rs"));
             let style = manifest.architecture().code;
-            files.insert(path, resources(root, name, &module.resources, style)?);
+            files.insert(path, resources(root, name, module, style)?);
         }
     }
     for process in processes(manifest) {
@@ -90,9 +90,16 @@ pub fn generate(root: &Path, manifest: &Manifest) -> Result<Files, CodegenError>
 fn resources(
     root: &Path,
     module: &str,
-    names: &[String],
+    description: &Module,
     style: CodeStyle,
 ) -> Result<String, CodegenError> {
+    let names = &description.resources;
+    let is_documents = is_documents(description);
+    let connection = if is_documents {
+        "Database"
+    } else {
+        "DatabaseConnection"
+    };
     let layout = style.layout();
     let path = |directory: &str| format!("crate::{}", directory.replace('/', "::"));
     let (http, service, storage) = (
@@ -122,7 +129,7 @@ fn resources(
         // Une fonction par ressource : aucune ne s'allonge quand le module grandit.
         let _ = write!(
             functions,
-            "\n\nfn {name}_routes(database: &DatabaseConnection{parameter}) -> Routes {{\nlet {name} = {service}::{name}::service({storage}::{name}::repository(database.clone(){events}));\nRoutes::new().nest({http}::{name}::PATH, {http}::{name}::routes({name}{shared})){pages}\n}}"
+            "\n\nfn {name}_routes(database: &{connection}{parameter}) -> Routes {{\nlet {name} = {service}::{name}::service({storage}::{name}::repository(database.clone(){events}));\nRoutes::new().nest({http}::{name}::PATH, {http}::{name}::routes({name}{shared})){pages}\n}}"
         );
         let _ = write!(routes, ".merge({name}_routes(database{argument}))");
         let _ = write!(migrations, ".chain({storage}::{name}::migrations())");
@@ -132,8 +139,13 @@ fn resources(
     } else {
         ("", "")
     };
+    let data = if is_documents {
+        "use imbolo_data::mongo::{Database, Migrations};"
+    } else {
+        "use imbolo_data::migration::Migrations;\nuse imbolo_data::sea_orm::DatabaseConnection;"
+    };
     Ok(format!(
-        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}use imbolo_data::migration::Migrations;\nuse imbolo_data::sea_orm::DatabaseConnection;\nuse imbolo_runtime::access::Routes;\n\npub fn routes(database: &DatabaseConnection{parameter}) -> Routes {{ Routes::new(){routes} }}{functions}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
+        "//! Ressources du module, listées dans `fw.toml`. {HEADER}\n\n{import}{data}\nuse imbolo_runtime::access::Routes;\n\npub fn routes(database: &{connection}{parameter}) -> Routes {{ Routes::new(){routes} }}{functions}\n\npub fn migrations() -> Migrations {{ std::iter::empty(){migrations}.collect() }}\n"
     ))
 }
 
@@ -155,9 +167,15 @@ fn migrations(root: &Path, manifest: &Manifest, files: &mut Files) -> Result<(),
         }
         let _ = writeln!(list, "{migrator}{demo}{command},");
     }
-    cargo += "imbolo-data.workspace = true\ntokio.workspace = true\n\n[lints]\nworkspace = true\n";
+    let _ = writeln!(cargo, "{}", data_dependency(manifest, modules.iter()));
+    cargo += "tokio.workspace = true\n\n[lints]\nworkspace = true\n";
+    let kind = if list.contains("Kind::") {
+        "use imbolo_data::Kind;\n"
+    } else {
+        ""
+    };
     let main = format!(
-        "//! Migrations de tous les modules. {HEADER}\n\nuse std::process::ExitCode;\n\nuse imbolo_data::Kind;\nuse imbolo_data::migration::{{Migrator, cli}};\n\n#[tokio::main]\nasync fn main() -> ExitCode {{ cli::run(&[{list}]).await }}\n"
+        "//! Migrations de tous les modules. {HEADER}\n\nuse std::process::ExitCode;\n\n{kind}use imbolo_data::migration::{{Migrator, cli}};\n\n#[tokio::main]\nasync fn main() -> ExitCode {{ cli::run(&[{list}]).await }}\n"
     );
     files.insert("generated/migrate/Cargo.toml".into(), cargo);
     files.insert("generated/migrate/src/main.rs".into(), main);
@@ -189,6 +207,35 @@ fn superuser(root: &Path, module: &str) -> Result<&'static str, CodegenError> {
     )
 }
 
+fn is_documents(module: &Module) -> bool {
+    module
+        .database
+        .is_some_and(|database| !database.is_relational())
+}
+
+/// Dépendance vers `imbolo-data`, avec le pilote de MongoDB si l'un de ces modules s'en sert.
+fn data_dependency<'m>(
+    manifest: &Manifest,
+    mut modules: impl Iterator<Item = &'m String>,
+) -> &'static str {
+    if modules.any(|name| is_documents(&manifest.modules()[name])) {
+        "imbolo-data = { workspace = true, features = [\"mongodb\"] }"
+    } else {
+        "imbolo-data.workspace = true"
+    }
+}
+
+/// Expression qui ouvre la base d'un module.
+fn opened(root: &Path, manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
+    let migrator = migrator(root, manifest, module)?;
+    if is_documents(&manifest.modules()[module]) {
+        return Ok(format!(
+            "imbolo_data::mongo::open(\"{module}\", {module}::migrations).await?"
+        ));
+    }
+    Ok(format!("imbolo_data::open(&{migrator}).await?"))
+}
+
 /// Expression qui décrit la base et les migrations d'un module.
 fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, CodegenError> {
     let database = manifest.modules()[module].database;
@@ -196,6 +243,19 @@ fn migrator(root: &Path, manifest: &Manifest, module: &str) -> Result<String, Co
         Some(Database::Sqlite) => "Sqlite",
         Some(Database::Postgres) => "Postgres",
         Some(Database::Mysql) => "Mysql",
+        Some(Database::Mongodb) => {
+            if module::has_tasks(root, module)? {
+                return Err(CodegenError::Unsupported {
+                    path: FILE_NAME.into(),
+                    message: format!(
+                        "modules.{module}.database : les tâches demandent une base SQL"
+                    ),
+                });
+            }
+            return Ok(format!(
+                "Migrator::documents(\"{module}\", {module}::migrations)"
+            ));
+        }
         None => {
             return Err(CodegenError::Unsupported {
                 path: FILE_NAME.into(),
@@ -332,7 +392,12 @@ impl Generator<'_> {
         };
         let mut text = package(package_name);
         for name in dependencies {
-            let _ = writeln!(text, "{name}.workspace = true");
+            if name == "imbolo-data" {
+                let line = data_dependency(self.manifest, self.process.modules.iter());
+                let _ = writeln!(text, "{line}");
+            } else {
+                let _ = writeln!(text, "{name}.workspace = true");
+            }
         }
         text + runtime + "\n[lints]\nworkspace = true\n"
     }
@@ -395,12 +460,9 @@ impl Generator<'_> {
             let mut arguments = Vec::new();
             let is_heard = events::is_heard(self.manifest, name);
             if is_heard {
-                let migrator = migrator(self.root, self.manifest, name)?;
+                let opened = opened(self.root, self.manifest, name)?;
                 modules.uses_database = true;
-                let _ = writeln!(
-                    modules.text,
-                    "let {name}_database = imbolo_data::open(&{migrator}).await?;"
-                );
+                let _ = writeln!(modules.text, "let {name}_database = {opened};");
             }
             for input in module::inputs(self.root, name)? {
                 arguments.push(match input {
@@ -415,8 +477,7 @@ impl Generator<'_> {
                     Input::Database if is_heard => format!("{name}_database.clone()"),
                     Input::Database => {
                         modules.uses_database = true;
-                        let migrator = migrator(self.root, self.manifest, name)?;
-                        format!("imbolo_data::open(&{migrator}).await?")
+                        opened(self.root, self.manifest, name)?
                     }
                     Input::Events => {
                         modules.uses_database = true;
