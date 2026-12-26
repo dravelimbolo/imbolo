@@ -9,7 +9,7 @@
 "generated/migrate/src/main.rs" = "fe16595da2bd446fefee29bd94bbc35c2072e740ee69ae827354b54ae3055951"
 "generated/wiring/Cargo.toml" = "832fa80a571a9318d9b8c169e6a7f270fe4624859437ec650534456922ca1097"
 "generated/wiring/src/administration.rs" = "b7522c1f77faf32804ca6cfd371b4d8b6b04cf8fc1b086d02f83f5c92476032d"
-"generated/wiring/src/lib.rs" = "e7fa06f5d6a5e055b8143d75921d5317a307af4f443686418425b3c80d78a72e"
+"generated/wiring/src/lib.rs" = "2a8dd34fd4f403186b5a578455998db322ac2961505132bc1b6e29fe9f175d6e"
 "interface/src/project.rs" = "58962a23805266ec8419a896fa11ad965f774ca415949318dd4a363c65bff3dc"
 "interface/templates/generated/navigation.html" = "2c8ae9ec1ebf7b56713f649bd11c4240ac7f981fcf9413d95a7e287234eb10d2"
 "modules/auth/src/permissions.rs" = "14bb2dd9204cf3fb6b3c08c219c08217adf738146d4eaa2ece3a054096d3f6fd"
