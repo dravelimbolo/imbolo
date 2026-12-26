@@ -540,8 +540,17 @@ impl Generator<'_> {
         } else {
             return "let guard = Guard::closed();\n".to_owned();
         };
+        // Un contrat écrit avant le journal n'a pas cette fonction : `fw doctor` le signale.
+        let (journal, writer) = if contract.has_journal() {
+            (
+                "\nlet journal = Arc::clone(&identity);",
+                ".with_journal(move |author, deed| { let journal = Arc::clone(&journal); async move { journal.note(author, deed).await } })",
+            )
+        } else {
+            ("", "")
+        };
         format!(
-            "let identity: Arc<dyn {IDENTITY_MODULE}_contract::{trait_name}> = {source};\nlet guard = Guard::new(move |token| {{ let identity = Arc::clone(&identity); async move {{ identity.authenticate(token).await }} }});\n"
+            "let identity: Arc<dyn {IDENTITY_MODULE}_contract::{trait_name}> = {source};{journal}\nlet guard = Guard::new(move |token| {{ let identity = Arc::clone(&identity); async move {{ identity.authenticate(token).await }} }}){writer};\n"
         )
     }
 
@@ -570,7 +579,7 @@ impl Generator<'_> {
         }
         let entries = navigation::entries(self.root, self.manifest)?;
         Ok(Some(format!(
-            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router({{guard}}));\n"
+            "let site = Site::new(public.clone(), &[{entries}]);\nlet public = public.merge(interface::dashboard::routes(site).into_router({{guard}}.without_journal()));\n"
         )))
     }
 
