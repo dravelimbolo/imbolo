@@ -37,6 +37,11 @@
 
 /* Tailwind retire l'apparence des liens et des titres, dont les écrans ont besoin. */
 @layer projet {
+  /* Une icône reste à côté de son texte. */
+  .icone {
+    display: inline-block;
+  }
+
   a {
     text-decoration: underline;
   }

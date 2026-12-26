@@ -298,6 +298,54 @@ dt {
   flex-wrap: nowrap;
 }
 
+/* Sur un téléphone, une ligne devient un bloc : le nom, puis ses valeurs. */
+@media (max-width: 40rem) {
+  .tableau:has(th[scope="row"]) :is(tbody, tr, th, td) {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .tableau:has(th[scope="row"]) thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .tableau:has(th[scope="row"]) table,
+  .tableau:has(th[scope="row"]) caption {
+    display: block;
+  }
+
+  .tableau:has(th[scope="row"]) tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espace-1) var(--espace-4);
+    padding: var(--espace-3) var(--espace-4);
+    border-top: 1px solid var(--couleur-separateur);
+  }
+
+  .tableau:has(th[scope="row"]) tbody :is(th, .gestes) {
+    flex-basis: 100%;
+    text-align: start;
+  }
+
+  .tableau:has(th[scope="row"]) td {
+    color: var(--couleur-texte-discret);
+    overflow-wrap: anywhere;
+  }
+
+  /* Sans entête de colonne, un nombre ne se comprend pas seul. */
+  .tableau td[data-libelle]::before {
+    content: attr(data-libelle) " ";
+  }
+
+  .tableau .gestes .actions {
+    justify-content: flex-start;
+    margin-inline-start: calc(-1 * var(--espace-2));
+  }
+}
+
 /* Alerte */
 .alerte {
   display: grid;
@@ -677,7 +725,7 @@ dt {
   max-width: none;
 }
 
-.formulaire-large > :is(.alerte, .actions, fieldset, :has(> textarea)) {
+.formulaire-large > :is(.alerte, .actions, fieldset, :has(> :is(fieldset, textarea))) {
   grid-column: 1 / -1;
 }
 
